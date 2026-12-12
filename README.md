@@ -339,7 +339,7 @@ På iPhone:
 3. Åpne ikonet. Trykk **Send kode**, og skriv koden fra e-posten inn i appen. Ikke trykk på lenken i e-posten hvis den åpner Safari. Koden lagres i hjemskjerm-appen.
 4. Google-knappen kan fortsatt havne i Safari, fordi iPhone holder hjemskjerm-appen og Safari adskilt. Bruk koden fra ikonet.
 
-Får noen ikke e-postkoden, sier appen hvorfor. Uten egen e-posttjeneste (SMTP) i Supabase sendes koden bare til medlemmer av Supabase-teamet, og appen ber da om Google-innlogging eller en kode fra en voksen. Se OPS-04 i [CODE_REVIEW.md](CODE_REVIEW.md).
+Får noen ikke e-postkoden, sier appen hvorfor. Uten egen e-posttjeneste (SMTP) i Supabase sendes koden bare til medlemmer av Supabase-teamet, og appen ber da om Google-innlogging eller en kode fra en voksen. Se OPS-04 i [CODE_REVIEW.md](CODE_REVIEW.md). KryssAv sender koden fra hei@kryssav.no. Se [E-post fra kryssav.no](#e-post-fra-kryssavno).
 
 Innloggingssiden har e-postkoden øverst. Under en linje med «eller» ligger den store hvite knappen **Logg inn med Google** med Googles G. Åpnes appen fra hjemskjermen på iPhone eller iPad, står det under Google-knappen at Google kan åpne Safari, og at koden fra e-posten er det som virker. På Android, PC og i Safari står det ingen slik forklaring.
 
@@ -348,6 +348,28 @@ Innloggingssiden har e-postkoden øverst. Under en linje med «eller» ligger de
 E-postadressen må stå i familielisten, og den må være bekreftet. Første gang trykker personen «Bli med» på invitasjonen. En ubekreftet registrering får ikke se oppgavene.
 
 Øverst på innloggingssiden står det kort hva appen er, for den som lander der uten å vite det. Nederst er en lenke til personvernerklæringen.
+
+### E-post fra kryssav.no
+
+Fra 1.20.1 er hei@kryssav.no appens adresse. Innloggingskodene sendes derfra, og personvernerklæringen ber folk skrive dit. Postkassen ligger hos Netim, og DNS for kryssav.no ligger i Cloudflare.
+
+Slik sender Supabase kodene fra hei@kryssav.no:
+
+1. Supabase → Authentication → Emails → SMTP Settings. Slå på Enable custom SMTP.
+2. Sender email: `hei@kryssav.no`. Sender name: `KryssAv`.
+3. Host: `mail1.netim.hosting`. Port: `465`. Username: `hei@kryssav.no`.
+4. Password: passordet til postkassen. Det skal bare ligge i Supabase, aldri i repoet eller i en chat.
+5. Lagre. Logg inn med en e-postadresse som ikke er med i Supabase-teamet, og sjekk at koden kommer frem.
+6. Åpne e-posten i Gmail → Vis original. SPF, DKIM og DMARC skal stå som PASS. Står DKIM ikke som PASS, se under.
+
+Hvor mange e-poster Supabase sender i timen, står under Authentication → Rate Limits.
+
+Postene for e-post i DNS (Cloudflare → kryssav.no → DNS):
+
+- MX: `mx1.netim.net` og `mx2.netim.net`, fra Netim. De tar imot e-post til hei@kryssav.no.
+- SPF: `v=spf1 ip4:185.26.104.0/22 ~all`, fra Netim. Det kan bare være én SPF-post. Skal en tjeneste til sende som kryssav.no, legges den inn i den samme posten.
+- DKIM: gir Netim en DKIM-post for postkassen, legg den inn i Cloudflare. Netim kan ikke legge inn poster selv når DNS ligger i Cloudflare.
+- DMARC: `_dmarc` med `v=DMARC1; p=none; rua=mailto:hei@kryssav.no`. Den stopper ingenting ennå, men rapportene kommer til hei@kryssav.no. Når SPF og DKIM står som PASS i rapportene, strammes den inn til `p=quarantine` og så `p=reject`. Da kan ingen andre sende e-post som ser ut til å komme fra kryssav.no.
 
 ## Varsling og påminnelse
 
