@@ -309,7 +309,7 @@ Produksjonsdatabasen er fortsatt 1.19.0 til `schema.sql` er kjørt der.
 | --- | --- | --- |
 | PERF-04 | Hele familien lastes på nytt, og bilder kopieres inn i hver uke | Delt i PERF-07 (bildene) og PERF-08 (innlastingen). Rettet i 1.20.0, unntatt PERF-08 punkt 3. |
 | PERF-06 | Rollen sjekkes før hver lagring | Rettet i 1.20.0 |
-| OPS-04 | E-postkoden kommer bare frem til Supabase-teamet | Delvis rettet i 1.15.0. Egen SMTP venter på domenet. |
+| OPS-04 | E-postkoden kommer bare frem til Supabase-teamet | Delvis rettet i 1.15.0. Fra 1.20.1 viser README SMTP fra hei@kryssav.no. Rettet når SMTP er lagt inn i Supabase. |
 | DATA-03 | Ingen automatisk sikkerhetskopi | Delvis rettet i 1.12.0 med myk sletting og nedlasting. Automatisk sikkerhetskopi gjenstår. |
 | DATA-04 | Lagringen går i mange steg uten transaksjon | Delvis rettet: godkjenning og tilbakesending er transaksjoner. Vanlig lagring er det ikke. |
 | OPS-05 | Databasen og appen publiseres hver for seg | Åpen |

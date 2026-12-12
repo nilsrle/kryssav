@@ -1,5 +1,15 @@
 # Endringslogg
 
+## 1.20.1 – 2026-12-12
+
+KryssAv har fått domenet kryssav.no og adressen hei@kryssav.no. Skriptene i appen er uendret.
+
+- **hei@kryssav.no er appens adresse.** Personvernerklæringen ber folk skrive dit, ikke til en privat adresse.
+- **Innloggingskodene kan sendes fra hei@kryssav.no.** README har et nytt avsnitt, «E-post fra kryssav.no», med innstillingene for SMTP i Supabase og postene i DNS. Når SMTP er lagt inn, kommer e-postkoden frem til alle, ikke bare til Supabase-teamet (OPS-04).
+- DNS for kryssav.no flyttes fra Netim til Cloudflare. MX og SPF er fra Netim, og DMARC gir bare rapporter (`p=none`) til den er strammet inn.
+- Appen ligger fortsatt på https://nilsrle.github.io/kryssav/ . Flyttingen til kryssav.no kommer i en egen versjon.
+- Ingen endring i databasen eller hurtigbufferen. Databasen er fortsatt 1.20.0, og cachen heter fortsatt `kryssav-v33`. Personvernerklæringen hentes fra nettet først, så den nye adressen vises med en gang.
+
 ## 1.20.0 – 2026-12-08
 
 Rettet funnene fra kodegjennomgangen av 1.19.0, som handlet om ytelse (`CODE_REVIEW.md`, del 7). Gjennomgangen målte produksjonsdatabasen, bare med lesing, og en oppdiktet familie lokalt. Den forrige gjennomgangen ligger i git-historikken (`git show 79465de:CODE_REVIEW.md`).

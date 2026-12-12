@@ -68,7 +68,7 @@ Ikke endre disse uten å oppdatere tester, `docs/regler.md`, README og CHANGELOG
 - `delete_child(p_family, p_child)` sletter barnet med uker, oppgaver i ukene, utbetalinger, anbud, sparemål, plikter, påminnelser, barnets egne oppgaver og plikter, kontoer og medlemskap. Felles oppgaver i søsknenes uker som barnet hadde tatt, blir ledige igjen når uken ikke er stengt. Bare en forelder, og ikke det siste barnet. `removeChild` i `js/logic.js` gjør det samme i prøvemodus.
 - `delete_family(p_family, p_name)` sletter hele familien. Navnet må skrives (store og små bokstaver og mellomrom i endene teller ikke). Bare en forelder. Se under for 1.12.0.
 - Turnstile (CAPTCHA) er av til `turnstileSiteKey` i `js/config.js` har en verdi. `captchaToken` i `js/app.js` laster skriptet fra `challenges.cloudflare.com`, lager en boks i `#captcha` utenfor `#app` og gir et nytt token for hver `signInWithOtp` og `signInAnonymously`. Feiler Turnstile, sendes innloggingen uten token, og Supabase avgjør. Secret key ligger bare i Supabase → Authentication → Attack Protection.
-- `personvern.html` er personvernerklæringen, med Nils Leganger som behandlingsansvarlig. Endres det appen lagrer eller tjenestene den bruker, oppdater den, `privacyDetails` og `aboutMe` i `js/render.js` sammen.
+- `personvern.html` er personvernerklæringen, med Nils Leganger som behandlingsansvarlig og hei@kryssav.no som adresse (fra 1.20.1). Skriv aldri en privat e-postadresse i appen eller dokumentasjonen. Endres det appen lagrer eller tjenestene den bruker, oppdater den, `privacyDetails` og `aboutMe` i `js/render.js` sammen.
 - Innloggingssiden har en kort forklaring av appen øverst (`loginIntro`).
 
 ## Myk sletting av en familie (1.12.0, DATA-03)
@@ -255,6 +255,7 @@ Push til `main` kjører `.github/workflows/pages.yml`, som bygger `_site` med `s
 - En konto uten e-post (innlogget med kode) skal aldri bli forelder eller opprette en familie.
 - Aldri legg `service_role`, `sb_secret_` eller en hemmelig nøkkel i frontend, repo eller logger.
 - `SUPABASE_SERVICE_ROLE_KEY` hører bare hjemme som GitHub Actions-hemmelighet for `scripts/remind.mjs`.
+- Passordet til hei@kryssav.no hører bare hjemme i Supabase → Authentication → SMTP Settings. Supabase sender innloggingskodene derfra (fra 1.20.1).
 - `GITHUB_TOKEN` til workeren hører bare hjemme som hemmelighet i Cloudflare. Den skal bare ha «Actions: Read and write» på dette repoet. Workeren sender aldri `test = "true"`, og den skal aldri få nøkkelen til Supabase.
 - Ikke svekk RLS for å få en lagring til å virke. Fiks rollen eller feilmeldingen.
 - Barn skal ikke kunne godkjenne, endre beløp eller skrive hele tabellen.
