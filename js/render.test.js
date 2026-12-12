@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, materialize, proposeMission, rejectMission, setGoal, submitWeek, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
-import { HISTORY_SHOWN, escapeHtml, renderApp } from "./render.js";
+import { HISTORY_SHOWN, escapeHtml, renderApp, renderFramed } from "./render.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -551,4 +551,12 @@ test("Penger viser alt som ikke er betalt, og de siste 12 som er betalt", () => 
   assert.equal((all.match(/>Betalt</g) || []).length, HISTORY_SHOWN + 3);
   assert.ok(!all.includes("Vis eldre utbetalinger"));
   assert.match(all, /data-older-start="payouts"/);
+});
+
+// SEC-14: i en annen side vises bare en lenke som åpner appen i en egen fane.
+test("appen i en ramme viser bare en lenke til en egen fane", () => {
+  const html = renderFramed(`https://eksempel.test/kryssav/${EVIL}`);
+  assert.match(html, /Åpne KryssAv i et eget vindu/);
+  assert.match(html, /target="_blank" rel="noopener noreferrer"/);
+  assert.doesNotMatch(html, /<img|<script|"><|data-action|<form|<button/);
 });

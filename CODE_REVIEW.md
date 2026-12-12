@@ -1,334 +1,315 @@
-# Kodegjennomgang: KryssAv, ytelse og optimalisering
+# Kodegjennomgang: KryssAv, sikkerhet, drift og kodekvalitet
 
 | | |
 | --- | --- |
-| Dato | 8. desember 2026 |
-| Versjon | `main` på commit `79465de` (1.19.0). Produksjonsdatabasen er også 1.19.0. |
-| Omfang | Hele appen, med vekt på ytelse: innlasting og sanntid (`js/app.js`, `js/storage.js`, `js/live.js`), reglene som kjøres ved hver tegning (`js/logic.js`, `js/render.js`), service workeren og filene som lastes ved oppstart (`sw.js`, `index.html`), og databasen (`supabase/schema.sql`: tilgangsregler, indekser, `claim_membership`, `maintain_periods` og sanntid). |
-| Metode | Statistikk fra produksjonsdatabasen, bare lest (se del 2). Lokale målinger med oppdiktede familier og datoer, i Node 22 og Postgres 16. Lest koden og fulgt dataflyten fra en hendelse i sanntid til skjermen er tegnet. |
-| Ikke gjort | Ingen skriving til produksjonsdatabasen, ingen lasttester mot den og ingen aktive sikkerhetstester. Ingen målinger på en ekte telefon. Ingen endringer i koden. |
-| Rettet | I 1.20.0, samme dag. Se [del 7](#7-rettet-i-1200). Funnene under er beskrevet slik de var i 1.19.0. |
-| Forrige gjennomgang | 1.17.1, med vedlegg C for den eksterne gjennomgangen av 1.18.1: `git show 79465de:CODE_REVIEW.md`. Status for de åpne funnene derfra står i [vedlegg A](#vedlegg-a-funn-fra-forrige-gjennomgang-og-status). ID-ene er de samme. |
+| Dato | 12. desember 2026 |
+| Versjon | `main` på commit `3c4ffa9` (1.20.1). Produksjonsdatabasen er 1.20.0. |
+| Omfang | Hele appen, med vekt på sikkerhet: tilgangsreglene og funksjonene i Supabase, nøkler og hemmeligheter, innlogging og sesjon, adresser for innlogging, grenser mot misbruk, svarhoder og CSP, hosting på GitHub Pages, Cloudflare og domenet kryssav.no, arbeidsflytene i GitHub Actions, kodekvalitet og ytelse. |
+| Metode | Lest koden, `supabase/schema.sql` og arbeidsflytene. Spørringer mot produksjonsdatabasen, bare lesing. Supabase sine sikkerhetsråd (advisors). Søkt gjennom Git-historikken etter nøkler. Sjekket i Chromium at CSP-en fra 1.20.2 slipper til det appen trenger og stopper resten. |
+| Ikke gjort | Ingen skriving i produksjonsdatabasen, ingen aktive sikkerhetstester og ingen lasttester mot produksjonen. Innstillingene i Supabase Auth, Turnstile og GitHub er bare delvis sett. |
+| Rettet | SEC-09 (delvis), SEC-14, CI-03 og BUILD-02 i 1.20.2, samme dag. Se [del 6](#6-rettet-i-1202). Funnene under er beskrevet slik de var i 1.20.1. |
+| Forrige gjennomgang | 1.19.0 (ytelse): `git show 3c4ffa9:CODE_REVIEW.md`. Status for de åpne funnene derfra og fra eldre gjennomganger står i [vedlegg A](#vedlegg-a-funn-fra-tidligere-gjennomganger-og-status). ID-ene er de samme. |
 
-Status på funnene:
-
-- **Målt**: tallene kommer fra produksjonsdatabasen eller fra en lokal måling.
-- **Bekreftet i kode**: følger direkte av koden, men er ikke målt.
-- **Må sjekkes**: avhenger av noe som ikke kan ses herfra.
+Linjenumrene gjelder commit `3c4ffa9`.
 
 ---
 
 ## 1. Sammendrag
 
-Appen er rask i dag. Familien har 3 kontoer, 7 oppgaver og 2 uker i databasen, og ingen bilder. Den største kostnaden i databasen er Supabase sin egen sanntidstjeneste, og den er også liten: 340 sekunder databasetid fordelt på 58 773 kall siden statistikken ble nullstilt 2. desember.
+**Ingen kritiske funn.** Ingen vei for en utenforstående til andre familiers data, ingen hemmelighet i koden eller Git-historikken, og ingen SQL-injeksjon.
 
-Problemene kommer når familien får historikk og bilder. Mye av arbeidet vokser med antall uker, og hver endring laster hele familien på nytt. De viktigste funnene, etter hvor mye de betyr:
+Tre funn er høye:
 
-1. **Bildet til en oppgave kopieres inn i hver uke, og alt lastes ned ved hver innlasting** (PERF-07). Etter ett år med tre bilder per barn er én innlasting 48 MB, mot 0,5 MB uten bilder. Det merkes i datatrafikken på telefonen og i kvoten hos Supabase. Ingen i familien har lagt inn bilder ennå, så dette kan rettes før det skjer.
-2. **Hver hendelse fra sanntid laster hele familien på nytt** (PERF-08). Det er 16–18 kall og all historikken, hver gang noen huker av, godkjenner eller lagrer. Det gjelder også ens egne lagringer.
-3. **Tilgangsreglene i databasen kjøres én gang per rad** (DB-01). Med tre års historikk tar lesingen av oppgavene i ukene 14,5 ms, mot 2,3 ms med en regel som sjekker tilgangen én gang. Opptellingen av radene koster nesten like mye en gang til (PERF-09).
-4. **`claim_membership` skriver medlemsraden ved hver innlasting** (DB-02). 738 oppdateringer av 3 rader.
+- **Ingen CSP og ingen sikkerhetshoder (SEC-09, SEC-14).** Ett XSS-hull ville gitt full tilgang til kontoen, og appen kunne legges i en usynlig ramme.
+- **Forsyningskjeden (CI-03, CI-02).** To actions var ikke festet til en commit, og `main` er ikke beskyttet. En kompromittert action eller et lekket token kunne publisert skadelig kode til alle.
+- **Flyttingen til kryssav.no (OPS-08)** har flere feller, blant annet CAPTCHA, adressene for innlogging og domenekapring.
 
-Ingen av funnene gir gale beløp eller gal tilgang. De gjelder ytelse, datatrafikk og drift.
+Flere punkter i bestillingen forutsatte en annen stack. Slik er den:
+
+| Forutsetning | Slik er det |
+| --- | --- |
+| TypeScript | Ren JavaScript (ES-moduler) uten byggesteg og uten npm-pakker. Ingen typesjekk. |
+| Cloudflare Pages med `_headers` | GitHub Pages. GitHub Pages kan ikke sette egne svarhoder. |
+| Cloudflare | Workeren `kryssav-paminnelse`, Turnstile og DNS for kryssav.no. Ikke hosting. |
+| Cookies | Sesjonen ligger i `localStorage` (PKCE). Ingen cookies. |
+| Edge Functions, Storage | Ikke i bruk. Logikken ligger i SQL-funksjoner. |
 
 ### Det som er bra
 
-- **Databasen gjør de tunge jobbene riktig.** `approve_week` og `send_back` er transaksjoner med lås. `maintain_periods` skriver bare når noe er endret (LIVE-01), og påminnelsen henter bare kolonnene den trenger (PERF-05).
-- **Tabellene har indekser på `family_id`.** Alle lesinger fra appen er avgrenset til familien og sortert på primærnøkkelen.
-- **Sanntid er avgrenset per familie** (`family_id=eq.…` i `subscribeFamily`), og flere hendelser blir én innlasting (`js/live.js`).
-- **Lagringen sender bare det som er endret** (SAVE-01), og like endringer på mange rader sendes samlet.
+- **RLS er på for alle 21 tabeller i produksjonen.** Skriving krever `parent_families()`, og lesing går gjennom `member_families()` og `visible_children()`. `guard_family()` stopper rader som peker på et barn i en annen familie. Fem tabeller har ingen regler med vilje og nås bare gjennom funksjoner: `code_attempts`, `join_codes`, `deleted_members`, `pay_reminders` og `settings`.
+- `anon` har ingen rettigheter til tabeller eller funksjoner.
+- Alle funksjoner med `security definer` har `search_path`.
+- `approve_week` regner beløp og bonus på serveren og sjekker betaleren. `create_family` krever bekreftet e-post og har grenser per konto og totalt.
+- **Ingen SQL-injeksjon.** `execute format(...)` brukes bare med `%I` og faste uttrykk, og verdier sendes med `using`. supabase-js sender alle verdier som parametere. `send_ntfy` poster til en fast adresse med emnet i JSON-kroppen.
+- **Ingen hemmeligheter i repoet** eller i de 50 siste commitene. Den eneste `sb_secret_`-strengen er en oppdiktet testnøkkel. `js/config.js` har bare den publiserbare nøkkelen og Turnstile-nøkkelen for nettsiden, og begge er laget for å være offentlige.
+- **XSS:** `escapeHtml` brukes på alle verdier i `js/render.js`, og `js/render.test.js` prøver en ondsinnet tekst på alle skjermene. Ingen `onclick=` eller lignende i HTML-en.
+- **Sesjon:** PKCE-flyt. Utlogging tømmer det lokale (`forgetSignedIn`) og kaller `signOut`. Sanntidskanalen fjernes før en ny lages, og filtrerer på `family_id`.
+- **CORS:** Supabase svarer med `*`. Det er ufarlig, fordi innloggingen sendes som et bearer-token i et hode, ikke som en cookie.
+- **Cache:** service workeren lagrer bare filer fra appens egen adresse (`sw.js:36-39`). Svar fra Supabase lagres aldri.
+- **Påminnelsen:** GitHub-tokenet i workeren har bare «Actions: Read and write». Alle 96 kjøringer siden 8. desember har gått bra.
+- **I produksjonen:** ingen anonyme eller ubekreftede kontoer, og `open_families` er av.
 
 ---
 
-## 2. Kontroller og målinger
+## 2. Høy
 
-| Kontroll | Resultat |
-| --- | --- |
-| `npm test` (Node 22) | 166 av 166 gikk gjennom |
-| Databasetestene (`scripts/test-db.sh`, lokal Postgres 16) | Alle gikk gjennom |
-| Advisors i Supabase (ytelse og sikkerhet) | Se DB-01, DB-03 og DB-05 |
-| Produksjonsdatabasen, bare lesing | `pg_stat_user_tables`, `pg_stat_statements` (siden 2. desember), `pg_policies`, `pg_index`, publiseringen for sanntid, funksjonene for tilgang og API-loggen for siste døgn. Ingen e-poster, emner eller nøkler er lest ut eller gjengitt her. |
-| Lokal måling av appen | Et skript bygger en oppdiktet familie med to barn og 7 oppgaver hver. Det går gjennom 52 eller 156 uker med avhuking, innsending og godkjenning, og måler `materialize`, `renderApp`, `structuredClone`, `JSON.stringify` og størrelsen på tabellene. Med og uten et bilde på 150 kB på tre av oppgavene. |
-| Lokal måling av databasen | `schema.sql` i en tom database, med 312 uker og 2 184 oppgaver i ukene for to oppdiktede barn. `EXPLAIN ANALYZE` som innlogget forelder, med og uten tilgangsregler. |
+### SEC-09 · Ingen CSP og ingen sikkerhetshoder
 
-### Tallene fra appen
+**Hvor:** `index.html:1-46`, `personvern.html`, hele nettstedet. Status: Bekreftet i kode.
 
-Målt i Node 22 på en PC. En vanlig telefon er gjerne 3–5 ganger tregere.
+GitHub Pages kan ikke sette egne svarhoder. Appen hadde derfor ingen av disse:
 
-| Måling | 52 uker, uten bilder | 52 uker, med bilder | 156 uker, med bilder |
-| --- | --- | --- | --- |
-| Tabellene som JSON (det som lastes ned) | 514 kB | 48 MB | 143 MB |
-| · av det oppgavene i ukene | 424 kB | 47 MB | 142 MB |
-| `materialize` | 1,9 ms | 1,9 ms | 16,2 ms |
-| `structuredClone(state)` | 1,4 ms | 55 ms | 153 ms |
-| `JSON.stringify` to ganger (sjekken i `refreshMemberBody`) | 1,9 ms | 175 ms | 569 ms |
-| `renderApp`, fanen Uker | 14,6 ms | 11,8 ms | 38,5 ms |
-| HTML for fanen Uker | 55 kB | 55 kB | 160 kB |
+- `Content-Security-Policy`
+- `Strict-Transport-Security`
+- `X-Content-Type-Options`
+- `Referrer-Policy`
 
-### Tallene fra produksjonsdatabasen
+Sesjonstokenet ligger i `localStorage`. Ett XSS-hull gir derfor full tilgang til kontoen. Uten CSP er `escapeHtml` det eneste forsvaret. Det er brukt riktig i dag, men ingenting stopper en feil i morgen.
 
-| Hva | Tall |
-| --- | --- |
-| `members` | 3 rader, 738 oppdateringer, 22 078 sekvensielle søk |
-| `allowed_emails` | 3 rader, 25 188 sekvensielle søk |
-| `periods` | 2 rader, 466 oppdateringer (de fleste før LIVE-01 ble rettet) |
-| Sanntid (`list_changes`) | 58 773 kall, 340 s, i snitt 5,8 ms |
-| `maintain_periods` | 156 kall, i snitt 61 ms |
-| `claim_membership` | 693 kall, i snitt 2,1 ms |
-| `child_action` | 424 kall, i snitt 2,6 ms |
-| Lesing av hele tabeller uten familie og uten sortering | Rundt 716 kall per tabell, se OBS-01 |
-| Plass | Alle tabellene er under 110 kB. `chore_instances` er 104 kB, altså ingen bilder. |
+**Forslag:**
+
+1. **Nå:** CSP som meta-tag, før importkartet. Importkartet er det eneste skriptet i siden og slippes til med en hash. Det ene `style=""` i `js/render.js:1008` flyttes til en klasse, så `style-src 'self'` holder. En test regner ut hashen og feiler når importkartet endres.
+2. **Når appen flytter til kryssav.no:** Cloudflare-proxy foran GitHub Pages og en Response Header Transform Rule med hodene under. Alternativet er Cloudflare Workers Static Assets med en `_headers`-fil, men det krever et Cloudflare-token i GitHub Actions.
+
+```text
+Content-Security-Policy:   <samme som i index.html>; frame-ancestors 'none'
+Strict-Transport-Security: max-age=300   (øk til 31536000 etter en uke uten feil)
+X-Content-Type-Options:    nosniff
+X-Frame-Options:           DENY
+Referrer-Policy:           strict-origin-when-cross-origin
+Permissions-Policy:        camera=(), microphone=(), geolocation=(), payment=()
+```
+
+### SEC-14 · Appen kan legges i en annen side (clickjacking)
+
+**Hvor:** `index.html`, `js/app.js:2193`. Status: Bekreftet i kode.
+
+Uten `frame-ancestors` eller `X-Frame-Options` kan en annen side legge appen i en usynlig ramme og lure en innlogget forelder til å trykke «Godkjenn» eller «Slett». `frame-ancestors` virker ikke i en meta-CSP.
+
+**Forslag:** Appen starter ikke når den er i en ramme. Den viser bare en lenke som åpner den i en egen fane. Etter flyttingen kommer `frame-ancestors 'none'` og `X-Frame-Options: DENY` som svarhoder i tillegg (SEC-09 punkt 2).
+
+### CI-03 · To actions var ikke festet, og Dependabot var ikke på
+
+**Hvor:** `.github/workflows/pages.yml:45` og `:62`. Status: Bekreftet i kode.
+
+- `actions/upload-pages-artifact@v3` og `actions/deploy-pages@v4` var festet til en tag som kan flyttes. Jobben har `pages: write` og `id-token: write`. Flyttes taggen til ondsinnet kode, publiseres den til appen, og alle sesjoner i `localStorage` kan stjeles.
+- Repoet er offentlig, og ingen `dependabot.yml` fantes. Ingen ville fått vite om en sårbar action.
+- Supabase-biblioteket ligger kopiert i `vendor/` og får ingen automatiske oppdateringer.
+
+`checkout` og `setup-node` var allerede festet med SHA.
+
+**Forslag:** Fest begge til commit-SHA med versjonen som kommentar, legg til `.github/dependabot.yml` for `github-actions`, og la en test kreve SHA i alle arbeidsflyter. Sjekk utgivelsene av supabase-js hver tredje måned.
+
+### CI-02 · `main` er ikke beskyttet
+
+**Hvor:** innstillingene for repoet. Status: Sjekket med GitHub-APIet.
+
+Et lekket GitHub-token med skrivetilgang kan pushe rett til `main`, og Pages publiserer automatisk. Workerens token kan ikke det; det har bare tilgang til Actions.
+
+**Forslag (i GitHub, ikke i koden):**
+
+- Settings → Branches → regel for `main`: krev pull request, krev at sjekken `test` er grønn, og blokker force-push og sletting.
+- Settings → Environments → `github-pages` → Deployment branches: bare `main`.
+- Settings → Code security: slå på Dependabot alerts.
+
+### OPS-08 · Flyttingen til kryssav.no har flere feller
+
+**Hvor:** `js/config.js`, Supabase Auth, DNS-sonen i Cloudflare, `sw.js:33-52`. Status: Må sjekkes.
+
+1. **Turnstile** godtar bare `nilsrle.github.io`. På kryssav.no feiler CAPTCHA, og barna kommer ikke inn med kode.
+2. **Supabase Site URL og Redirect URLs** må få de nye adressene. Bruk eksakte adresser, ikke jokertegn som `https://*.github.io/**`.
+3. **Domenekapring:** uten verifisert domene hos GitHub kan en annen konto i noen tilfeller ta domenet i bruk, for eksempel hvis Pages er av en periode.
+4. **Netim-parkeringen:** A-postene for `kryssav.no` og `www` peker til Netim og er proxied. De må byttes ut, ikke suppleres.
+5. **Innloggingene flytter ikke med.** `localStorage` hører til `nilsrle.github.io`. Alle må logge inn på nytt, og barna trenger ny kode. De gamle anonyme kontoene blir liggende (PRIV-02).
+6. **Service workeren** på den gamle adressen viser kopien når nettet ikke svarer innen 3 sekunder. Test at den gamle adressen sender folk videre også når workeren allerede er installert.
+
+**Forslag, i denne rekkefølgen:**
+
+```text
+1. GitHub (kontoen) → Settings → Pages → Verified domains → kryssav.no (TXT-post i Cloudflare)
+2. Cloudflare DNS: slett A-postene til Netim. Legg inn, med «DNS only» til GitHub har laget sertifikatet:
+     kryssav.no  A     185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153
+     kryssav.no  AAAA  2606:50c0:8000::153, 2606:50c0:8001::153, 2606:50c0:8002::153, 2606:50c0:8003::153
+     www         CNAME nilsrle.github.io
+3. Repoet: CNAME-fil med kryssav.no i det som publiseres. GitHub → Pages → Custom domain → Enforce HTTPS
+4. Når sertifikatet finnes: slå på proxy, SSL/TLS «Full (strict)», Transform Rule fra SEC-09
+5. Turnstile → Hostnames: legg til kryssav.no, behold nilsrle.github.io til alle har flyttet
+6. Supabase → Auth → URL Configuration: Site URL https://kryssav.no/ og eksakte Redirect URLs
+7. Google Cloud → OAuth consent screen: hjemmeside og personvernlenke på kryssav.no
+8. DNSSEC i Cloudflare når sonen er aktiv, og DS-posten hos Netim
+9. CAA: letsencrypt.org for GitHub. Cloudflare legger til sine egne når proxy er på
+10. Test e-post, Google, barnekode, sanntid, varsel, og den gamle adressen med installert service worker
+```
+
+Dette bør være en egen versjon. Oppdater README, AGENTS.md, `personvern.html` og manifestet i samme endring.
 
 ---
 
-## 3. Funn (P1: bør rettes før flere familier tas inn, eller før noen legger inn bilder)
+## 3. Medium
 
-### PERF-07 · Bildet kopieres inn i hver uke og lastes ned ved hver innlasting
+### SEC-15 · Ett globalt tak på kodeforsøk kan stenge barnas innlogging
 
-**Status:** Målt lokalt. I produksjonen er det ingen bilder ennå.
+**Hvor:** `supabase/schema.sql:2694` (`redeem_code`). Status: Bekreftet i kode.
 
-**Hvor:** `js/logic.js:641` (ny oppgave i uken) og `:1193` (oppgaven endres), `supabase/schema.sql:1638-1646` (`maintain_periods`) og `child_action` (`'pick'`, rundt `:1939`), `js/render.js:771` (bildet vises fra kopien). Grensen er 400 000 tegn per bilde i begge tabellene (`schema.sql:995-1001`). Appen krymper bildet til rundt 180 000 tegn (`js/app.js:756`).
+`redeem_code` stopper alle når det har vært 300 feil forsøk til sammen på ti minutter. Hver konto kan ha 10 feil forsøk i timen. 30 anonyme kontoer, som koster én Turnstile-løsning hver, kan derfor stenge kodeinnloggingen for alle familier, og angrepet kan gjentas.
 
-**Hva skjer:** Når en forelder legger et bilde på en oppgave, kopieres bildet inn i oppgaven i hver ny uke. Kopien blir liggende etter at uken er over. `loadCloud` leser alle kolonnene i alle ukene (`select("*")`). Med tre bilder per barn vokser én innlasting med rundt 45 MB per år. Hos en forelder gjør hver innlasting også `structuredClone` og to `JSON.stringify` av hele familien. Det tar 230 ms etter ett år på en PC, og mer på en telefon. Supabase teller den utgående trafikken mot kvoten i planen.
+Taket beskytter nesten ikke. Kodene har 50 bit tilfeldighet og varer i 15 minutter. 10 000 gjetninger gir rundt 1 av 10¹¹ i sjanse for å treffe en bestemt kode. Det er grensen per konto som beskytter.
 
-**Forslag:**
+**Forslag:** Hev taket så det bare stopper et massivt angrep, og senk grensen for anonyme innlogginger per IP i Supabase (Auth → Rate Limits).
 
-1. Bildet ligger bare på oppgaven i katalogen (`chores.instruction_image`). Oppgaven i uken viser bildet fra katalogen via `chore_id`. Slutt å kopiere i `logic.js`, `maintain_periods` og `child_action`.
-2. En migrering i `schema.sql` setter `instruction_image = null` i `chore_instances`. Kolonnen kan stå til eldre versjoner av appen er borte.
-3. Senere, hvis det trengs: legg bildene i Supabase Storage og lagre bare adressen. Da lastes bildet bare når det vises, og nettleseren kan hurtigbufre det.
+```sql
+if (select count(*) from public.code_attempts where at > now() - interval '10 minutes') >= 5000 then
+```
 
-En slettet oppgave mister da bildet i gamle uker. Historikken trenger ikke bildet.
+### PERF-13 · Katalogen lastes med alle bildene
 
-**Innsats:** Liten til middels. Krever en ny databaseversjon og tester for at bildet vises i uken.
+**Hvor:** `js/storage.js:467`, `:592` (`select("*")` på `chores`), `supabase/schema.sql:1085` (opptil 400 000 tegn per bilde). Status: Bekreftet i kode.
 
-### PERF-08 · Hver hendelse fra sanntid laster hele familien på nytt
+PERF-07 fjernet kopiene i ukene, men katalogen lastes fortsatt med bildene ved hver innlasting og ved hver sanntidsendring i katalogen. 20 oppgaver med bilde gir rundt 8 MB. Ingen har lagt inn bilder ennå.
 
-**Status:** Bekreftet i kode. Størrelsen er målt lokalt (tabellen i del 2).
+**Forslag:** En generert kolonne `has_image`, en kolonneliste uten `instruction_image` for `chores`, og bildet hentes når oppgaven åpnes. Lagringen må ikke tolke et bilde som ikke er lastet som et bilde som er fjernet (`js/map.js:95`). Det varige alternativet er en privat bøtte i Supabase Storage med RLS per familie.
 
-**Hvor:** `js/app.js:157-161` (`reloads` kaller `queueRefresh`), `js/app.js:576-683` (`refreshMemberBody`) og `js/storage.js:471-487` (`loadCloud`).
+```sql
+alter table public.chores
+  add column if not exists has_image boolean generated always as (instruction_image is not null) stored;
+```
 
-**Hva skjer:** En hendelse fra sanntid kjører hele innloggingsflyten på nytt:
+### SEC-16 · ntfy-emner kan være korte og lette å gjette
 
-| Steg | Kall |
-| --- | --- |
-| `claim_membership` | 1 (skriver også, se DB-02) |
-| `members` | 1 |
-| `loadFamilies` | 0–1 |
-| Barn: `child_action('maintain')` | 1 |
-| `loadCloud`: 12 tabeller, med opptelling | 12 eller flere |
-| Forelder: `schema_version` og kontoene med kode | 2 |
-| Forelder: `family_role` og lagring, hvis `materialize` endret noe | 0–2 |
+**Hvor:** `supabase/schema.sql:134` (`adults.ntfy_topic`, ingen sjekk), `:212` og `:1100` (`children.ntfy_topic`, bare høyst 200 tegn), `js/app.js:864`. Status: Bekreftet i kode.
 
-Det er 16–18 kall og all historikken, hver gang. Ens egne lagringer kommer også tilbake som hendelser. De venter til 4 sekunder etter lagringen (`quietUntil`, `js/app.js:327`), og så lastes alt på nytt. Når barnet huker av fem oppgaver, laster barnets telefon og hver forelder som har appen åpen, hele familien én gang hver.
+Alle som kjenner et emne på ntfy.sh, kan lese varslene: barnets navn, oppgaver og beløp. Knappen i appen lager gode emner (72 bit, `js/app.js:1045`), men en forelder kan skrive inn `emma`.
 
-**Forslag, i rekkefølge:**
+**Forslag:** Krev format og minstelengde i databasen og i skjemaet. Ingen emner er satt i produksjonen, så sjekken treffer ingen data.
 
-1. En hendelse fra sanntid laster bare dataene: `reloadCloud()`, `materialize` og `render`. `claim_membership`, `members`, `schema_version` og kontoene med kode lastes ved innlogging, når appen kommer tilbake fra bakgrunnen (`visibilitychange`) og når dagen er ny.
-2. Last bare tabellene hendelsen gjelder. Hendelsen fra Supabase sier hvilken tabell det gjelder (`table`). En avhuking trenger bare `chore_instances` og `periods`.
-3. Last uken som går nå og de siste 8–12 ukene ved oppstart. Eldre uker lastes når fanen Uker åpnes. Det var også et forslag i den eksterne gjennomgangen av 1.18.1.
+```sql
+alter table public.children add constraint children_ntfy_topic_format
+  check (ntfy_topic = '' or ntfy_topic ~ '^[A-Za-z0-9_-]{16,64}$');
+alter table public.adults add constraint adults_ntfy_topic_format
+  check (ntfy_topic = '' or ntfy_topic ~ '^[A-Za-z0-9_-]{16,64}$');
+```
 
-**Innsats:** Punkt 1 er lite. Punkt 2 og 3 er middels og trenger tester for at ingenting blir stående gammelt.
+### PRIV-02 · Anonyme og forlatte kontoer slettes aldri
 
----
+Fra før, fortsatt åpen. Hver barnekode gir en anonym konto som blir liggende når barnet logger ut, bytter telefon eller fjernes. Etter flyttingen (OPS-08 punkt 5) blir alle de gamle liggende.
 
-## 4. Funn (P2: bør gjøres når familien får historikk)
+**Forslag:** En funksjon bare service-rollen kan kjøre, kalt én gang i døgnet av påminnelsen. Test mot den lokale databasen først, fordi sletting i `auth.users` ikke kan angres.
 
-### DB-01 · Tilgangsreglene kjøres én gang per rad
+```sql
+create or replace function public.purge_orphan_accounts()
+returns integer language plpgsql security definer set search_path = '' as $$
+declare n integer;
+begin
+  delete from auth.users u
+   where u.is_anonymous
+     and u.created_at < now() - interval '30 days'
+     and not exists (select 1 from public.members m where m.user_id = u.id);
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke execute on function public.purge_orphan_accounts() from public, anon, authenticated;
+grant execute on function public.purge_orphan_accounts() to service_role;
+```
 
-**Status:** Målt lokalt. Advisors i Supabase melder det samme for `members_read`.
+### OPS-04 · E-postkoden kommer bare frem til Supabase-teamet
 
-**Hvor:** Reglene i `supabase/schema.sql:663-780` og `:1476`. Funksjonene `sees_child`, `is_parent` og `is_member` (`schema.sql:376-470`).
+Fra før. Til SMTP er lagt inn, sender Supabase bare e-post til medlemmer av teamet. SMTP fra hei@kryssav.no er beskrevet i README.
 
-**Hva skjer:** Reglene kaller en funksjon med en kolonne fra raden, for eksempel `sees_child(child_id)`. Da kan ikke Postgres sjekke tilgangen én gang. Funksjonen kjøres for hver rad, med et oppslag i `members` og `children` hver gang. `members_read` bruker `auth.uid()` direkte, og Supabase melder det som `auth_rls_initplan`.
+Hent DKIM-posten fra Netim. Stram inn DMARC fra `p=none` når rapportene er i orden. Sett grensen for e-post i Supabase etterpå.
 
-Regelen `*_write` er `for all` på åtte tabeller. Den gjelder derfor også når noen leser, så Postgres sjekker både `*_read` og `*_write` for hver rad (`multiple_permissive_policies`).
+### ARC-04 og CI-02 · Ingen typesjekk eller lint, og `app.js` har ingen tester
 
-Lokalt, 2 184 oppgaver i ukene, innlogget forelder:
+Fra før. `js/app.js` har 2193 linjer og styrer innlogging, lagring og sanntid uten tester.
 
-| Spørring | Med reglene i dag | Uten regler | Regel som sjekker én gang |
-| --- | --- | --- | --- |
-| Første side, 1 000 rader | 14,5 ms | 0,8 ms | 2,3 ms |
-| `count(*)` | 12,1 ms | – | 0,4 ms |
+**Forslag:** Typesjekk JavaScript med JSDoc og `checkJs`, uten byggesteg. Det krever TypeScript i CI, som er en ny avhengighet.
 
-**Forslag:** To nye funksjoner som returnerer listene én gang, for eksempel `my_parent_families()` og `my_child_ids()` (`stable`, `security definer`). Reglene blir da `family_id = any ((select public.my_parent_families()))` og `child_id = any ((select public.my_child_ids()))`. Med `select` rundt blir kallet en InitPlan som kjøres én gang per spørring. `guard_family` sørger allerede for at `family_id` på raden er familien til barnet. Del `*_write` i `insert`, `update` og `delete`. Bruk `(select auth.uid())` i `members_read`.
+```json
+{ "compilerOptions": { "checkJs": true, "noEmit": true, "target": "es2022", "module": "es2022",
+    "moduleResolution": "bundler", "lib": ["es2022", "dom"] }, "include": ["js/**/*.js", "sw.js"] }
+```
 
-Reglene skal bety det samme som før. `supabase/test/01-tilgang.sql` og `03-flere-barn.sql` dekker hvem som ser hva, og må gå gjennom uendret.
+### DATA-04 · Vanlig lagring går i mange steg uten transaksjon
 
-**Innsats:** Middels. Ingen endring i appen.
+Fra før. `saveCloud` (`js/storage.js:624`) lagrer tabell for tabell. Feiler ett steg, er databasen halvveis lagret. Lagrer to foreldre samtidig, vinner den siste uten at noen får beskjed.
 
-### PERF-09 · Hver side telles på nytt
-
-**Status:** Målt lokalt.
-
-**Hvor:** `js/storage.js:455-466` (`selectAll` med `count: "exact"`) og `:444-450` (`readAllPages`).
-
-**Hva skjer:** Med `count: "exact"` teller PostgREST alle radene i tillegg til å lese siden, med de samme reglene. For oppgavene i ukene koster opptellingen nesten like mye som selve lesingen (12,1 ms mot 14,5 ms lokalt). Det gjelder 12 tabeller ved hver innlasting.
-
-**Forslag:** Fjern opptellingen. `readAllPages` stopper når en side har færre rader enn `PAGE_SIZE`. `PAGE_SIZE` må ikke være større enn «Max rows» i Supabase (1 000 som standard).
-
-**Innsats:** Liten. Testene for `readAllPages` må endres.
-
-### DB-02 · `claim_membership` skriver ved hver innlasting
-
-**Status:** Målt i produksjonen.
-
-**Hvor:** `supabase/schema.sql:1318` (`purge_deleted_families`) og `:1361-1365` (oppdateringen av `members`).
-
-**Hva skjer:** Funksjonen oppdaterer medlemsraden hver gang, også når ingenting er endret. I produksjonen er det 738 oppdateringer av 3 rader på 693 kall. Hver oppdatering lager en ny versjon av raden som autovacuum må rydde bort. Funksjonen kjører også `purge_deleted_families` hver gang. Familielisten søkes med `lower(email)`, og det finnes ingen indeks for det. Det gir 25 188 sekvensielle søk i `allowed_emails`. Med mange familier blir hvert søk et søk i alle familienes e-poster.
-
-**Forslag:**
-
-1. Legg til `and (m.email, m.role, m.display_name, m.child_id) is distinct from (user_email, a.role, a.display_name, a.child_id)` i oppdateringen.
-2. La påminnelsen alene kjøre `purge_deleted_families`. Den kjører rundt 50 ganger i døgnet og gjør det allerede.
-3. `create index allowed_emails_lower_email on public.allowed_emails (lower(email))`.
-4. Kall `claim_membership` bare ved innlogging (PERF-08, punkt 1).
-
-**Innsats:** Liten. Ny databaseversjon.
-
-### DB-03 · Ingen indeks på `child_id`
-
-**Status:** Meldt av advisors i Supabase. Bekreftet i `pg_index`.
-
-**Hvor:** `chore_instances`, `periods`, `payouts`, `chores`, `duties`, `duty_checks`, `members`, `allowed_emails` og `join_codes` har fremmednøkkel på `child_id` uten indeks. Det samme gjelder `families.created_by`, `deleted_members.family_id` og `reminder_log.family_id`.
-
-**Hva skjer:** I dag er tabellene så små at det ikke betyr noe. Med mange familier blir oppslag per barn sekvensielle søk. Det gjelder `maintain_periods`, `child_action`, påminnelsen og slettingen av et barn, som må sjekke alle tabellene som peker på barnet.
-
-**Forslag:** Indekser på de store tabellene: `chore_instances (child_id)`, `periods (child_id, start_date)`, `payouts (child_id)` og `duty_checks (child_id)`. La de små tabellene være. Advisors melder også ni indekser som aldri er brukt. De skal stå. Tabellene er bare for små til at Postgres bruker dem ennå.
-
-**Innsats:** Liten.
-
-### PERF-10 · Reglene og skjermen vokser raskere enn historikken
-
-**Status:** Målt lokalt.
-
-**Hvor:** `js/app.js:259` (`render` kjører `materialize` hver gang), `js/logic.js:803` (`periodQualifies` for hver uke), `js/logic.js:806-808`, `js/logic.js:1683` (`periodSummaries`) og `js/render.js:1318` (`weeksTab`).
-
-**Hva skjer:** Hvert trykk tegner hele appen på nytt (`innerHTML`) og kjører `materialize` først. `materialize` går gjennom alle ukene, og for hver uke søker den gjennom oppgavene i alle ukene (`state.instances.filter` og `.some`). Tre ganger så mye historikk gir åtte ganger så lang tid: 1,9 ms etter ett år og 16 ms etter tre år. Fanen Uker viser alle ukene, 160 kB HTML etter tre år. På en telefon blir det fort 100 ms per trykk.
-
-**Forslag:**
-
-1. Hopp over uker som er stengt og har låste krav (`closed` og `requirementsFrozen`) i `materializeChild`. De kan ikke endre seg.
-2. Lag et oppslag fra uke til oppgaver (`Map`) én gang per `materialize` og én gang per tegning, i stedet for å søke i hele listen for hver uke.
-3. Fanen Uker viser de siste 12 ukene og en knapp «Vis eldre uker».
-
-**Innsats:** Liten til middels. Testene for reglene dekker det meste.
-
-### PERF-11 · Oppstarten venter på nettet
-
-**Status:** Bekreftet i kode.
-
-**Hvor:** `sw.js:65-82`, `index.html:16-18` og `js/storage.js:178`.
-
-**Hva skjer:**
-
-- Service workeren henter hver fil fra nettet først, med `cache: "no-cache"`, og bruker kopien bare når nettet feiler. På dårlig mobildekning venter oppstarten på rundt 15 forespørsler før noe vises, uten tidsgrense. Filene har `?v=32` i adressen, og innholdet bak en slik adresse endrer seg aldri.
-- Skriften lastes som et stilark fra Google Fonts i `<head>`. Det stopper tegningen til Google har svart.
-- Supabase-biblioteket lastes fra esm.sh når appen starter. Service workeren hurtigbufrer det ikke, så det hentes fra nettleserens vanlige buffer eller fra esm.sh.
-
-**Forslag:**
-
-1. Cache først for filer med `?v=` i adressen, med eksakt treff og uten `ignoreSearch`. Nett først bare for selve siden (`navigate`) og `sw.js`. Rettingen av SW-01 gjelder fortsatt, og en ny versjon har nye adresser.
-2. Legg DM Sans (woff2) og Supabase-biblioteket i repoet. Det løser også PRIV-03 og en del av SEC-09.
-3. `<link rel="modulepreload">` for modulene, så nettleseren ikke må lese `app.js` før den henter resten.
-
-**Innsats:** Middels. Punkt 2 legger filer fra andre inn i repoet og må godkjennes først.
+**Forslag:** Flytt lagringer som hører sammen inn i én RPC, slik `approve_week` gjør. Sjekk `updated_at` ved oppdatering, så den som har en gammel versjon, får beskjed.
 
 ---
 
-## 5. Andre funn (P3: backlog)
+## 4. Lav
 
 | ID | Hvor | Hva | Forslag |
 | --- | --- | --- | --- |
-| PERF-12 | `js/storage.js:350`, `:360` | `upsert(...).select()` og `update(...).select()` svarer med hele radene. Med bilder i ukene (PERF-07) kommer bildet tilbake ved hver lagring. `confirmUpsert` trenger bare antallet, og for katalogen `id`, `title` og `amount_kr`. | `.select(key)`, og `.select("id,title,amount_kr")` for `chores`. |
-| PERF-06 | `js/app.js:322` (`persist`) | Hver lagring hos en forelder spør om rollen først. Fra forrige gjennomgang, fortsatt åpent. | Spør ved innlasting. RLS stopper uansett feil rolle. |
-| RT-01 | `supabase/schema.sql:1276-1279`, `js/app.js:540` | `reminder_log` er med i publiseringen for sanntid, men appen lytter ikke på den. Hver påminnelse blir da en endring sanntid må lese og forkaste. | Ta `reminder_log` ut av listen i `schema.sql`, eller lytt på den. |
-| RT-02 | Sanntid | `postgres_changes` på 11 tabeller er den største kostnaden i databasen (340 s siden 2. desember). Supabase sjekker hver endring mot reglene for hver mottaker. | Når det er mange familier: én melding per familie med Broadcast fra en trigger i databasen (`realtime.send`), og ingen `postgres_changes`. Ikke nødvendig nå. |
-| DB-04 | `pg_stat_statements` | `maintain_periods` tar 61 ms i snitt i produksjonen, men 5 ms lokalt med tre års historikk. | Mål på nytt om en uke. Statistikken har kall fra før LIVE-01 ble rettet. Ingen endring nå. |
-| DB-05 | Advisors, sikkerhet | Triggerfunksjonene (`guard_*`, `handle_new_user`, `notify_parent_removed`, `sync_allowed_member`) kan kalles av `PUBLIC`. Et direkte kall feiler, så det er rydding, ikke et hull. | `revoke execute on function … from public` for triggerfunksjonene. |
-| OBS-01 | `pg_stat_statements` | Rundt 716 lesinger av hele tabeller uten familie og uten sortering, og like mange av `settings?id=eq.1`. Dagens app leser med `family_id` og sortering, og det gjør påminnelsen også. API-loggen for siste døgn har bare trafikk fra påminnelsen. | **Må sjekkes.** Kan være en gammel versjon av appen i hurtigbufferen på en telefon, eller tester fra før familiene kom. Se etter `settings` i API-loggen. |
+| SEC-17 | `supabase/schema.sql:1085`, `:1091` | `instruction_image` sjekkes bare på lengde. En `https://`-adresse godtas, og barnets telefon henter den da fra en fremmed server. Ingen XSS: `src` er escapet. | `check (instruction_image is null or instruction_image ~ '^data:image/(png\|jpeg\|webp);base64,')`. CSP-en (`img-src 'self' data: blob:`) stopper det allerede i nettleseren fra 1.20.2. |
+| RT-03 | Sanntid | DELETE-hendelser kan ikke filtreres på `family_id`. Alle som lytter på tabellen, får primærnøkkelen til slettede rader i andre familier. Nøklene har et tidsstempel, men ikke navn eller beløp. | Godta det, eller la klienten se bort fra nøkler den ikke kjenner. Vurderes sammen med RT-02. |
+| CODE-06 | `supabase/schema.sql:28`, `:33-34`, `:131`, `:198-199`, `:919`, `:1012-1049`, `:2306` | Rester fra før flere familier: tabellen `settings`, `families.ntfy_nils` og `ntfy_mor` (barn kan lese `families`), `member_role()` og `my_child_id()`, `payer_mode 'nils'` som standard, `'nils'` som reserve i `payer_for`, og familien `f-1` som lages ved første kjøring. | En egen versjon som fjerner dem, med sikkerhetskopi først og test mot den lokale databasen. |
+| CODE-07 | `js/storage.js:402`, `:524`, `js/logic.js:1796` | `schemaVersion`, `loadCloud` og `markReminded` brukes bare av testene. | Slett dem og testene, eller merk dem som testhjelpere. |
+| CODE-08 | `js/logic.js:23-29`, `js/map.js:366` | Nils og Mamma er standard voksne, og «Mamma og Nils» er standard familienavn. En familie uten voksne-tabellen får disse navnene. | Tom liste og «Legg til voksne». |
+| CI-04 | `.github/workflows/test.yml:29`, `pages.yml:33` | `checkout` mangler `persist-credentials: false`. Tokenet (bare `contents: read`) ligger i `.git/config` hele jobben. | Som i `reminder.yml`. |
+| BUILD-02 | `index.html`, `personvern.html`, `sw.js` | Versjonen i `?v=` står for hånd mange steder. Med CSP-hashen kommer en avhengighet til. | Rettet i 1.20.2: `scripts/csp.test.mjs` sjekker hashen, og `scripts/sw.test.mjs` sjekker at tallet er likt. |
+| SEC-18 | Supabase Auth | «Leaked password protection» er av. Det gjelder bare innlogging med passord, som appen ikke bruker. | Slå av passord i Supabase hvis det er på. Ellers slå på beskyttelsen (krever Pro). |
+| SEC-19 | `supabase/schema.sql:2381` | `approve_week` lagrer `detail` fra klienten etter en typesjekk. Lengden er begrenset (20 000 tegn), bare en forelder kan sende den, og innholdet escapes ved visning. | Bygg `detail` på serveren fra oppgavene som godkjennes, slik summen bygges. |
 
 ---
 
-## 6. Handlingsplan
+## 5. Handlingsplan
 
-1. **PERF-07 før noen legger inn et bilde.** Én databaseversjon: slutt å kopiere bildet, nullstill kopiene og vis bildet fra katalogen.
-2. **PERF-08 punkt 1, PERF-09 og DB-02** i samme versjon. Små endringer som fjerner 4–6 av kallene ved hver hendelse og nesten halvparten av databasetiden for lesingen.
-3. **DB-01 og DB-03** i én databaseversjon, med tilgangstestene uendret.
-4. **PERF-10** når familien har et halvt år med historikk.
-5. **PERF-11** sammen med SEC-09 og PRIV-03, når siden flyttes til eget domene.
-6. **PERF-08 punkt 2 og 3** og **RT-02** når det er flere familier.
+1. **Beskytt `main` (CI-02)** i innstillingene for repoet, og slå på Dependabot alerts. Festede actions og `dependabot.yml` kom i 1.20.2.
+2. **Gjør ferdig SMTP med hei@kryssav.no (OPS-04).** DKIM, test av e-postkoden og grensene i Supabase.
+3. **En liten databaseversjon med SEC-15, SEC-16 og SEC-17.** Hev det globale taket, krev format på ntfy-emner og bilder.
+4. **Flytt til kryssav.no etter sjekklisten i OPS-08**, som egen versjon. Svarhodene fra SEC-09 punkt 2 og `frame-ancestors` kommer med Transform Rule.
+5. **PRIV-02 rett etter flyttingen**, så de gamle anonyme kontoene ryddes. **PERF-13** før noen legger inn bilder.
 
 ---
 
-## 7. Rettet i 1.20.0
+## 6. Rettet i 1.20.2
 
-Alle funnene er gått gjennom. De fleste er rettet. Tre er bevisst ikke gjort, med begrunnelse under. `npm test` (189 tester) og databasetestene går gjennom. Den nye testfilen `supabase/test/15-ytelse.sql` dekker endringene i databasen. Tilgangstestene (`01-tilgang.sql`, `03-flere-barn.sql`) er uendret.
+`npm test` går gjennom, også de nye testene. Databasen er ikke endret.
 
 | ID | Status | Hva er gjort |
 | --- | --- | --- |
-| PERF-07 | Rettet | Forslag 1 og 2. Bildet kopieres ikke inn i uken i `js/logic.js`, `maintain_periods` eller `child_action('pick')`. `instructionImageOf` i `js/render.js` viser bildet fra katalogen, og kopien bare når oppgaven er slettet. `schema.sql` setter `chore_instances.instruction_image` til `null` hver gang den kjøres. Forslag 3 (Supabase Storage) er ikke gjort. |
-| PERF-08 | Punkt 1 og 2 rettet | En hendelse fra sanntid kjører ikke innloggingen på nytt. `refreshRows` leser bare radene hendelsene gjelder, med id, og en sletting fjerner raden uten å lese. Etter et brudd i sanntid leses alle tabellene. Det forelderen lagrer, legges inn i radene appen har lest (`applySaved`). Etter en handling hos barnet og en vurdering leses bare tabellene de endrer. **Punkt 3 er ikke gjort:** uker på rad, saldoen, nedlastingen og fanen Uker trenger alle ukene. Med PERF-07 og punkt 2 lastes historikken bare ved oppstart, når appen kommer tilbake fra bakgrunnen og når dagen er ny. |
-| DB-01 | Rettet | `member_families()`, `parent_families()` og `visible_children()`, og reglene bruker `in (select …)`. (`= any ((select …))` med en tabell som svar virker ikke i Postgres.) `*_write` er delt i `insert`, `update` og `delete`. `members_read` bruker `(select auth.uid())`. Lokalt: første side 2,2 ms mot 14,5 ms, `count(*)` 0,7 ms mot 12,1 ms. |
-| PERF-09 | **Ikke endret, med vilje** | Uten opptellingen kan ikke `readAllPages` skille en siste side fra en side Supabase har kortet ned fordi «Max rows» er lavere enn `PAGE_SIZE`. Da ville appen lest for lite uten å si fra, og `materialize` kunne laget rader som finnes. Etter DB-01 koster opptellingen 0,7 ms. |
-| DB-02 | Rettet | Forslag 1, 3 og 4, og forslag 2 delvis: `claim_membership` rydder slettede familier bare når det finnes en som er eldre enn sju dager. Oppdateringen hopper over rader uten endring. Indeks på `lower(email)`. |
-| DB-03 | Rettet | Indekser på `chore_instances (child_id)`, `periods (child_id, start_date)`, `payouts (child_id)`, `duty_checks (child_id)` og `reminder_log (family_id)`. |
-| PERF-10 | Rettet | `materialize` hopper over stengte uker med låste krav og ingen åpne oppgaver. `indexInstances` slår opp oppgavene i hver uke én gang i `streakInfo`, `periodSummaries` og `weeksAchieved`. Fanen Uker viser de siste 12 ukene og «Vis eldre uker», og Penger de siste 12 betalte utbetalingene og «Vis eldre utbetalinger». Profileringen viste at det meste av tiden for en tegning gikk til å lage nye `Intl`-formater for hvert beløp og hver dato. De lages nå én gang. |
-| PERF-11 | Rettet | Forslag 1, 2 og 3. Filer med `?v=`, `fonts/` og `vendor/` kommer fra kopien. Siden og `config.js` hentes fra nettet først, med kopien etter 3 sekunder. DM Sans og Supabase-biblioteket ligger i repoet, med lisensene. `modulepreload` for modulene. Sjekket i Chromium: ingen forespørsler til andre nettsteder, skriften er DM Sans, og appen starter uten nett. |
-| PERF-12 | Rettet | `returnedColumns`: `id,title,amount_kr` for katalogen, ellers nøkkelen. Familiens rad svarer med `id`. |
-| PERF-06 | Rettet | Rollen spørres bare når lagringen feiler, for å forklare feilen. |
-| RT-01 | Rettet | `reminder_log` er tatt ut av publiseringen. |
-| RT-02 | Ikke gjort | Ikke nødvendig med én familie, og kan ikke testes lokalt. Vurderes når det er flere familier. |
-| DB-04 | Venter | Mål på nytt om en uke, som foreslått. |
-| DB-05 | Rettet | `execute` er tatt fra `public`, `anon` og `authenticated` for triggerfunksjonene. |
-| OBS-01 | Sjekket, ikke funnet | API-loggen for siste døgn har ingen forespørsler til `settings`, bare påminnelsen (`node`) og ett kall med `curl` fra gjennomgangen. Ingen nettleser har brukt appen det døgnet. Telleren i `pg_stat_statements` gikk likevel fra 716 til 727 mellom to målinger. Loggen går bare ett døgn tilbake, så kallene kom trolig før det. Den eneste kjente kilden er en gammel versjon av appen i hurtigbufferen på en telefon. Ingen kode i repoet leser `settings`. Sjekk telleren igjen om en uke. Stiger den, se i loggen for det døgnet. |
+| SEC-09 | Delvis rettet | `index.html` har en CSP som meta-tag foran importkartet. Den slipper til appens egne filer, Supabase-prosjektet (`https` og `wss`), ntfy.sh og Turnstile, og ingenting annet. Ingen `'unsafe-inline'` eller `'unsafe-eval'`. Importkartet slippes til med hash. Feltet for kroner har klassen `amount-input` i stedet for `style=""`. `personvern.html` har en CSP uten skript. Svarhodene (HSTS, `nosniff`, `frame-ancestors`) gjenstår til appen flytter til kryssav.no (OPS-08). |
+| SEC-14 | Rettet | I en ramme starter ikke appen. `renderFramed` i `js/render.js` viser bare en lenke som åpner appen i en egen fane, uten `?`-delen av adressen. |
+| CI-03 | Rettet | `upload-pages-artifact` og `deploy-pages` er festet til commit-SHA (v3.0.1 og v4.0.5), slik GitHub løste taggene ved siste publisering. `.github/dependabot.yml` foreslår nye versjoner av actions hver mandag, samlet i én PR. Testen krever SHA og versjonskommentar i alle arbeidsflyter. `upload-pages-artifact` bruker selv `actions/upload-artifact@v4` med tag. Det kan ikke endres herfra. |
+| BUILD-02 | Rettet | `scripts/csp.test.mjs` regner ut hashen og sier hva den skal være når importkartet endres. |
 
-### Tallene etter 1.20.0
+Sjekket i Chromium med en lokal server:
 
-Den samme målingen som i del 2, med 156 uker og uten bilder:
+- Innloggingssiden i skymodus, med Supabase og Turnstile byttet ut med falske svar, og innlogging med kode til og med kallet til Supabase.
+- Alle fanene for forelderen i prøvemodus.
+- `personvern.html`.
+- Ingen av disse ga brudd på CSP-en.
+- En `fetch` til en fremmed adresse, et fremmed bilde, et skript i siden og `style=""` ble stoppet.
+- I en ramme fra en annen adresse ble bare lenken vist.
 
-| Måling | 1.19.0 | 1.20.0 |
-| --- | --- | --- |
-| `materialize` | 15,6 ms | 0,9 ms |
-| `renderApp`, Oppgaver | 14,5 ms | 0,7 ms |
-| `renderApp`, Godkjenn | 34,2 ms | 2,0 ms |
-| `renderApp`, Penger | 35,0 ms | 1,8 ms |
-| `renderApp`, Uker | 40,2 ms | 1,2 ms |
-| HTML for fanen Uker | 160 kB | 14 kB |
-| Første side med oppgaver fra databasen (lokalt) | 14,5 ms | 2,2 ms |
-| `count(*)` av oppgavene (lokalt) | 12,1 ms | 0,7 ms |
-
-I målingen er ingen utbetalinger betalt, så Godkjenn og Penger viser fortsatt alle 312. I en familie som betaler, er listene korte.
-
-Produksjonsdatabasen er fortsatt 1.19.0 til `schema.sql` er kjørt der.
+**Ikke sjekket:** den ekte Turnstile-widgeten, fordi `challenges.cloudflare.com` ikke kan nås herfra. Cloudflare krever `https://challenges.cloudflare.com` i `script-src` og `frame-src`, og CSP-en har det. Prøv innlogging med kode på en telefon etter publisering.
 
 ---
 
-## Vedlegg A: Funn fra forrige gjennomgang og status
+## Vedlegg A: Funn fra tidligere gjennomganger og status
 
 | ID | Tittel | Status |
 | --- | --- | --- |
-| PERF-04 | Hele familien lastes på nytt, og bilder kopieres inn i hver uke | Delt i PERF-07 (bildene) og PERF-08 (innlastingen). Rettet i 1.20.0, unntatt PERF-08 punkt 3. |
-| PERF-06 | Rollen sjekkes før hver lagring | Rettet i 1.20.0 |
-| OPS-04 | E-postkoden kommer bare frem til Supabase-teamet | Delvis rettet i 1.15.0. Fra 1.20.1 viser README SMTP fra hei@kryssav.no. Rettet når SMTP er lagt inn i Supabase. |
-| DATA-03 | Ingen automatisk sikkerhetskopi | Delvis rettet i 1.12.0 med myk sletting og nedlasting. Automatisk sikkerhetskopi gjenstår. |
-| DATA-04 | Lagringen går i mange steg uten transaksjon | Delvis rettet: godkjenning og tilbakesending er transaksjoner. Vanlig lagring er det ikke. |
+| OPS-04 | E-postkoden kommer bare frem til Supabase-teamet | Delvis rettet. README beskriver SMTP fra hei@kryssav.no. Rettet når SMTP er lagt inn i Supabase. |
+| SEC-09 | Tredjepartskode uten integritet, ingen CSP | Delvis rettet i 1.20.0 (biblioteket og skriften i repoet) og 1.20.2 (CSP). Svarhodene gjenstår (OPS-08). Turnstile lastes fra Cloudflare når CAPTCHA er på. |
+| CI-02 | `main` er ikke beskyttet, ingen lint eller typesjekk | Åpen. Beskyttelsen er sjekket: den er ikke på. |
+| DATA-03 | Ingen automatisk sikkerhetskopi | Delvis rettet i 1.12.0. Automatisk kopi gjenstår. |
+| DATA-04 | Lagringen går i mange steg uten transaksjon | Delvis rettet. Godkjenning og tilbakesending er transaksjoner. |
 | OPS-05 | Databasen og appen publiseres hver for seg | Åpen |
-| SEC-09 | Tredjepartskode uten integritet, ingen CSP | Delvis rettet i 1.20.0: Supabase-biblioteket og skriften ligger i repoet (PERF-11). Turnstile lastes fortsatt fra Cloudflare når CAPTCHA er på. CSP gjenstår. |
-| PRIV-02 | Kontoene i Supabase Auth slettes aldri | Åpen |
-| PRIV-03 | Skriften lastes fra Google | Rettet i 1.20.0 (PERF-11) |
-| ARC-01 | Reglene finnes både i JavaScript og SQL | Åpen. PERF-07 ble endret begge steder i 1.20.0. |
+| PRIV-02 | Kontoene i Supabase Auth slettes aldri | Åpen. Forslag i del 3. |
+| ARC-01 | Reglene finnes både i JavaScript og SQL | Åpen |
 | ARC-04 | `app.js` er for stor og uten tester | Åpen |
-| CI-02 | `main` er ikke beskyttet, ingen linting eller typesjekk | Åpen. Beskyttelsen må sjekkes. |
+| PERF-08 | Hver hendelse fra sanntid lastet hele familien | Punkt 1 og 2 rettet i 1.20.0. Punkt 3 er ikke gjort, med begrunnelse i `git show 3c4ffa9:CODE_REVIEW.md`, del 7. |
+| PERF-09 | Hver side telles på nytt | Ikke endret, med vilje (samme sted). |
+| RT-02 | Sanntid med `postgres_changes` | Ikke gjort. Vurderes når det er flere familier. |
+| DB-04 | `maintain_periods` tar lengre tid i produksjonen | Venter på ny måling. |
+| PERF-07, DB-01, DB-02, DB-03, DB-05, PERF-06, PERF-10, PERF-11, PERF-12, RT-01 | Fra 1.19.0 | Rettet i 1.20.0. PERF-07 gjaldt ukene. Katalogen er PERF-13. |
 | LOGIC-04, LOGIC-05, CODE-05, UX-02 | Se `git show 79465de:CODE_REVIEW.md`, del 4 | Åpne. Ikke vurdert på nytt. |
-| OPS-03, SEC-11, SEC-13, CODE-03, CODE-04 | Fra 1.11.0 | Rettet i 1.14.0 og 1.15.0. Se `git show 79465de:CODE_REVIEW.md`, vedlegg A. |
-| LOGIC-01, LOGIC-02, LOGIC-03, OPS-07, PERF-05, DATA-05, TEXT-01 | Fra 1.17.1 | Rettet i 1.18.0 |
-| LIVE-01, SAVE-01, PAY-01, AUTH-01, NOTIFY-01, BUILD-01, SW-01, DEMO-01 | Ekstern gjennomgang av 1.18.1 | Rettet i 1.19.0. Funksjonene i produksjonen er de samme som i `schema.sql`. Effekten av LIVE-01 er ikke målt der ennå (se vedlegg B). |
+| Eldre funn | Fra 1.11.0, 1.17.1 og 1.18.1 | Rettet i 1.14.0–1.19.0. Se `git show 3c4ffa9:CODE_REVIEW.md`, vedlegg A. |
 
 ## Vedlegg B: Begrensninger
 
-- Statistikken i `pg_stat_statements` og `pg_stat_user_tables` er samlet siden 2. desember, før 1.19.0. Noen tall gjelder derfor også eldre versjoner. Tellerne for tabellene så ikke ut til å følge med: påminnelsen oppdaterte `schema_version` mens gjennomgangen pågikk, uten at telleren endret seg. Les tallene som størrelsesorden.
-- Målingene av appen er gjort i Node på en PC. Tegningen i nettleseren (DOM) er ikke målt, og ingenting er målt på en telefon.
-- Målingene av databasen er gjort lokalt i Postgres 16. Produksjonen kjører Postgres 17 hos Supabase. Det er forholdet mellom tallene som teller, ikke tallene selv.
-- Innstillingene i Supabase (for eksempel «Max rows»), Cloudflare og GitHub er ikke sett.
-- Linjenumrene i del 3–5 gjelder commit `79465de`.
-- Tallene i del 7 er målt lokalt på samme måte som i del 2. Ingenting er målt på en telefon eller i produksjonen etter rettingene.
+- Innstillingene i Supabase Auth (rate limits, leverandører, adresser), Turnstile og GitHub er bare delvis sett. Om passordinnlogging er på, er ikke sjekket.
+- Ingen aktive sikkerhetstester mot produksjonen. Det som står om misbruk (SEC-15, SEC-16), er regnet ut fra koden.
+- DNS for kryssav.no venter på navnetjenerne hos Netim. Postene er sett i Cloudflare, ikke slått opp på nettet.
+- Linjenumrene i del 2–4 gjelder commit `3c4ffa9`.
