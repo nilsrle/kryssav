@@ -1,5 +1,33 @@
 # Endringslogg
 
+## 1.20.2 – 2026-12-12
+
+Ny kodegjennomgang av 1.20.1 med vekt på sikkerhet, drift og kodekvalitet i `CODE_REVIEW.md`. Den forrige (1.19.0, ytelse) ligger i git-historikken (`git show 3c4ffa9:CODE_REVIEW.md`). Ingen funn var kritiske. Denne versjonen retter de to første tiltakene.
+
+- **Sikkerhetsregler i siden (SEC-09).** `index.html` har en Content Security Policy:
+  - Nettleseren laster bare appens egne filer.
+  - Den snakker bare med Supabase-prosjektet, ntfy.sh og Turnstile.
+  - Den kjører ingen skript eller stil som står i selve HTML-en. Importkartet slippes til med en hash.
+  - Feltet for kroner ved «Legg til» har fått en klasse i stedet for `style=""`.
+  - `personvern.html` har en regel uten skript.
+  - Svarhodene (HSTS, `nosniff`, `frame-ancestors`) kommer når appen flytter til kryssav.no med Cloudflare foran.
+- **Appen starter ikke inne i en annen side (SEC-14).** Den viser bare en lenke som åpner den i en egen fane. Ingen kan legge den i en usynlig ramme og lure en forelder til å trykke «Godkjenn».
+- **Alle actions er festet til en commit (CI-03).**
+  - `upload-pages-artifact` og `deploy-pages` var festet til en tag som kunne flyttes.
+  - `.github/dependabot.yml` foreslår nye versjoner hver mandag i én pull request.
+- Nye tester i `scripts/csp.test.mjs`:
+  - Hashen passer importkartet, og testen skriver den nye når `?v=` endres.
+  - CSP-en står først og slipper til Supabase-adressen fra `config.js`.
+  - Ingen side eller modul har `style=""`, `onclick=""` eller skript i HTML-en.
+  - Alle actions har SHA og versjonskommentar.
+- I `js/render.test.js` er det en ny test for siden som vises i en ramme.
+- Sjekket i Chromium:
+  - Innloggingen med kode og alle fanene for forelderen gir ingen brudd.
+  - En fremmed adresse, et fremmed bilde, skript i siden og `style=""` stoppes.
+- **Ikke sjekket:** den ekte Turnstile-boksen. Prøv innlogging med kode på en telefon etter publisering.
+- **Gjør selv i GitHub:** beskytt `main` og slå på Dependabot alerts (CI-02). Stegene står under «GitHub Pages» i README.
+- Cachen heter `kryssav-v34`, og filene har `?v=34`. Databasen er uendret (1.20.0).
+
 ## 1.20.1 – 2026-12-12
 
 KryssAv har fått domenet kryssav.no og adressen hei@kryssav.no. Skriptene i appen er uendret.

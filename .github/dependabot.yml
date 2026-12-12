@@ -1,0 +1,15 @@
+# Dependabot foreslår nye versjoner av GitHub Actions én gang i uken, samlet i én PR (CI-03 i CODE_REVIEW.md).
+# Actionene er festet til en commit (SHA) med versjonen som kommentar, og Dependabot oppdaterer begge.
+# Appen har ingen npm-pakker. Supabase-biblioteket i vendor/ oppdateres for hånd (se docs/arkitektur.md).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Oslo
+    groups:
+      actions:
+        patterns:
+          - "*"

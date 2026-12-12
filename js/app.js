@@ -55,7 +55,7 @@ import {
 } from "./logic.js";
 import { publish } from "./notify.js";
 import { authNeedsReload, changeFromPayload, createReloadQueue } from "./live.js";
-import { renderApp } from "./render.js";
+import { renderApp, renderFramed } from "./render.js";
 import { exportFamily, payoutsCsv, stateFromTables } from "./map.js";
 import {
   OUTDATED_DATABASE,
@@ -2190,4 +2190,9 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-boot();
+// Inne i en annen side starter ikke appen (SEC-14). Se renderFramed i render.js.
+if (window.self === window.top) {
+  boot();
+} else {
+  root.innerHTML = renderFramed(location.origin + location.pathname);
+}

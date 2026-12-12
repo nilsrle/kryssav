@@ -634,6 +634,8 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
   border-radius: var(--radius-md);
   padding: 10px var(--space-3);
 }
+/* Beløpsfeltet ved «Legg til». Stilen står her, ikke i style="", fordi CSP-en stopper stil i HTML (SEC-09). */
+.add-row .amount-input { max-width: 88px; }
 :is(input, textarea, select):focus-visible { border-color: var(--color-primary); }
 ::placeholder { color: #5e6e6b; opacity: 1; } /* 5,4:1 på hvitt */
 .stack { display: grid; gap: var(--space-2); }

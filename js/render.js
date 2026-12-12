@@ -97,6 +97,18 @@ export function deadlineText(today, end) {
   return `Siste dag ${weekdayName(weekdayOf(end))}, om ${days} dager`;
 }
 
+// Vises i stedet for appen når siden er lagt inn i en annen side, for eksempel i en usynlig ramme som
+// skal lure en forelder til å trykke «Godkjenn» (clickjacking, SEC-14). GitHub Pages kan ikke sende
+// svarhodet som forbyr innramming, og frame-ancestors virker ikke i en meta-CSP. Lenken åpner appen i
+// en egen fane. href er adressen uten ?-delen, så en innloggingskode i adressen ikke følger med.
+export function renderFramed(href) {
+  return `<section class="card">
+    <h1>Åpne KryssAv i et eget vindu</h1>
+    <p>Av sikkerhetshensyn vises ikke KryssAv inne i en annen side.</p>
+    <p><a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">Åpne KryssAv</a></p>
+  </section>`;
+}
+
 export function renderApp(vm) {
   if (vm.authView === "loading") return `<main class="login"><p>Laster…</p></main>`;
   if (vm.authView === "login") return `${notice(vm)}${loginView(vm)}`;
@@ -1005,7 +1017,7 @@ function choresTab(vm) {
       }).join("")}
       <form class="add-row" data-form="add-chore">
         <input name="title" placeholder="Ny oppgave for ${e(child.name)}" maxlength="80" required aria-label="Ny oppgave">
-        <input name="amount" inputmode="numeric" value="40" aria-label="Kroner" style="max-width:88px">
+        <input class="amount-input" name="amount" inputmode="numeric" value="40" aria-label="Kroner">
         <button class="ghost" type="submit">Legg til</button>
       </form>
     </section>

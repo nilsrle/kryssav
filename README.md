@@ -134,7 +134,7 @@ Fuglen får nye antrekk etter 1, 3, 6, 10 og 15 hele uker. Reiret fylles med én
 
 ## Arkitektur
 
-Alt brukeren ser, er statiske filer: `index.html`, `personvern.html`, `css/app.css`, `js/`, ikonene, skriften i `fonts/` og Supabase-biblioteket i `vendor/`. Ingenting lastes fra andre nettsteder. Farger, skrift, logoer og ikoner er beskrevet i [docs/designprofil.md](docs/designprofil.md), og fargene endres i `:root` øverst i `css/app.css`. Byggesteget kopierer bare de filene til mappen som publiseres (`scripts/build-site.mjs`). Reglene for uker, penger, streak og stenging ligger i `js/logic.js`, og testes med `node --test`.
+Alt brukeren ser, er statiske filer: `index.html`, `personvern.html`, `css/app.css`, `js/`, ikonene, skriften i `fonts/` og Supabase-biblioteket i `vendor/`. Ingenting lastes fra andre nettsteder, bortsett fra Turnstile når CAPTCHA er på. Farger, skrift, logoer og ikoner er beskrevet i [docs/designprofil.md](docs/designprofil.md), og fargene endres i `:root` øverst i `css/app.css`. Byggesteget kopierer bare de filene til mappen som publiseres (`scripts/build-site.mjs`). Reglene for uker, penger, streak og stenging ligger i `js/logic.js`, og testes med `node --test`.
 
 Når `js/config.js` har Supabase-URL og den offentlige nøkkelen, logger familien inn med Google eller en engangskode på e-post, via Supabase Auth. Et barn kan også logge inn med en kode fra en voksen, uten e-post. Bare e-postadresser i `allowed_emails` og telefoner som har brukt en kode, får en rad i `members`, med rollen `parent` eller `child`. Radbeskyttelse (RLS) i `supabase/schema.sql` gjør at:
 
@@ -160,7 +160,7 @@ python3 -m http.server 4173
 
 Åpne http://127.0.0.1:4173/
 
-`npm test` tester reglene, lagringen, påminnelsens adresse og feilmeldinger, at tekst fra databasen aldri blir HTML på skjermen, og at bygget til GitHub Pages bare har appens filer.
+`npm test` tester reglene, lagringen, påminnelsens adresse og feilmeldinger, at tekst fra databasen aldri blir HTML på skjermen, at bygget til GitHub Pages bare har appens filer, og at sikkerhetsreglene i siden (CSP) passer appen.
 
 Databasetestene kjører `supabase/schema.sql` i en tom Postgres og sjekker hvem som kan lese, skrive og kalle funksjonene, at søsken ikke ser hverandres data, at to familier ikke ser eller rører hverandres data, hvordan felles oppgaver tas, og hva som skjer ved ukeslutt. De oppgraderer også en database fra 1.0.12 og sjekker at alt blir Fugls og familien Mamma og Nils. De trenger en lokal Postgres der brukeren `postgres` har passordet `postgres`, eller `PGHOST`, `PGUSER` og `PGPASSWORD` satt til noe annet:
 
@@ -168,7 +168,7 @@ Databasetestene kjører `supabase/schema.sql` i en tom Postgres og sjekker hvem 
 npm run test:db
 ```
 
-Begge testene kjører i GitHub Actions ved hver push til `main` og i pull requests (`.github/workflows/test.yml`). Publiseringen stopper hvis `npm test` eller databasetestene feiler. Handlingene i arbeidsflytene er låst til en bestemt commit, bortsett fra de to som laster opp og publiserer til Pages.
+Begge testene kjører i GitHub Actions ved hver push til `main` og i pull requests (`.github/workflows/test.yml`). Publiseringen stopper hvis `npm test` eller databasetestene feiler. Alle handlingene i arbeidsflytene er låst til en bestemt commit, med versjonen som kommentar. Dependabot foreslår nye versjoner hver mandag i én pull request (`.github/dependabot.yml`), og testene sjekker at ingen handling bruker en tag som `@v4`.
 
 På localhost kan du legge `?dato=2027-01-06` etter adressen for å se appen som om det var den dagen. Det virker ikke på GitHub Pages.
 
@@ -190,6 +190,20 @@ Det du må gjøre én gang i GitHub:
 6. Siden skal da ligge på https://nilsrle.github.io/kryssav/
 
 Første gangen kan GitHub spørre om miljøet `github-pages` skal godkjennes. Godkjenn det.
+
+Beskytt `main`, så ingen kan publisere uten en pull request med grønne tester (CI-02 i [CODE_REVIEW.md](CODE_REVIEW.md)):
+
+1. Settings → Branches → Add branch ruleset (eller «Add rule») for `main`.
+2. Krev pull request før merge, og krev at sjekken `test` er grønn.
+3. Blokker force-push og sletting.
+4. Settings → Environments → `github-pages` → Deployment branches: bare `main`.
+5. Settings → Code security: slå på Dependabot alerts.
+
+## Sikkerhetsregler i siden (CSP)
+
+Fra 1.20.2 har `index.html` en Content Security Policy. Nettleseren laster bare appens egne filer, snakker bare med Supabase-prosjektet, ntfy.sh og Turnstile, og kjører ingen skript eller stil som står i selve HTML-en. Lurer noen inn HTML i appen, kjøres den ikke. GitHub Pages kan ikke sende svarhoder, så regelen står som en meta-tag i siden. Appen starter heller ikke inne i en annen side, så ingen kan legge den i en usynlig ramme og lure en forelder til å trykke.
+
+Når du endrer `?v=`, endres hashen for importkartet. `npm test` feiler da og skriver hashen som skal inn i `script-src` i `index.html`. Bytter du Supabase-prosjekt eller legger til en tjeneste på nett, må adressen inn i CSP-en også. Detaljene står i [docs/arkitektur.md](docs/arkitektur.md#sikkerhetsregler-i-nettleseren-csp).
 
 Hvis `deploy` feiler med «No artifacts named "github-pages"», har GitHub ikke rukket å vise opplastingen ennå. Åpne kjøringen under Actions og trykk **Re-run failed jobs**. Da publiseres de samme filene uten ny opplasting.
 
