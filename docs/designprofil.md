@@ -59,7 +59,7 @@ Regler:
 | `--text-lg` | 1,08rem | `h3`, oppgavenavn, kroner i fremdriften |
 | `--text-md` | 1rem | Brødtekst |
 | `--text-sm` | 0,92rem | Merkelapper, prøvemodus |
-| `--text-xs` | 0,82rem | Undertekst. På barnets sider er den minst 16 px |
+| `--text-xs` | 0,875rem | Undertekst, 14 px (fra 1.23.5, før 0,82rem). På barnets sider er den minst 16 px |
 
 Overskrifter og oppgavenavn er fete (700). Hierarkiet på barnets side er: hilsenen, så uken (hvem den er hos og datoene med siste dag), så oppgavenavnet, så linjen under med beløp og punkter.
 
@@ -98,11 +98,13 @@ Oppgaveraden (`choreRow` i `js/render.js`, `.chore` i `css/app.css`) er mønster
 - Merkelapper (`.pill`, `.price`): `green` er godkjent, `wait` er lys oransje for det som venter, `coral` er rødt, `grey` er dempet.
 - Kort (`.card`): hvitt, 1 px kant, 16 px hjørner.
 - Beskjeder (`.note`): lys oransje. En feil (`role="alert"`) er lys rød med rød kant til venstre. Det som gikk bra (`.ok`), er lys grønt. En beskjed står der personen ser den. Svarer den på en knapp langt ned på siden, står den under knappen (`.note.placed`, fra 1.23.1), ikke øverst.
-- Faner (`.dock`): hvit stripe nederst. Den aktive fanen er petrol med hvit tekst. Tellere er oransje med blekk. Barnets faner har et ikon på 24 px over navnet (`.dock.icons`, `.dock-icon`), tegnet med strek i `currentColor`, så det får samme farge som navnet. Navnet står alltid, ikonet er bare hjelp. Hold navnene korte: på en iPhone SE har hver fane 92 px til tekst.
+- Faner (`.dock`): hvit stripe nederst. Den aktive fanen er petrol med hvit tekst. Tellere er oransje med blekk. Fanene har et ikon på 24 px over navnet (`.dock.icons`, `.dock-icon`), tegnet med strek i `currentColor`, så det får samme farge som navnet: barnets fra 1.23.0, de voksnes fra 1.23.5 (`.dock.five`). Navnet står alltid, ikonet er bare hjelp. Hold navnene korte: på en iPhone SE har hver av barnets tre faner 92 px til tekst, og hver av de voksnes fem 61 px. Der er navnene 12 px, og «Oppgaver» bruker 58 px. Ellers er de 13 px. Hos de voksne står telleren på Godkjenn som et merke på ikonet (`.dot.badge`), så den ikke tar plass ved ordet. Fanene står fast nederst for både barnet (`.dock.two`) og de voksne (`.dock.five`, fra 1.23.5), også når siden er kort. `.app` har plass til dem nederst, og `scroll-padding-bottom` ruller et felt som får fokus, fri av dem.
 - Barnets «Send inn»-knapp er lys (`.ghost.submit-early`) og ligger i listen midt i uken. Den blir mørk og fast over fanene først når uken er klar. Bare én ting om gangen skal ligge fast over innholdet.
 - Barnets lommebok (`.child-wallet`): «Til gode» stort til venstre, reiret (116 px) til høyre, og «Se mer» under. Bare ett tall om penger synes før barnet ber om mer.
 - Barnets uke (`.week-line`) er én dempet linje under hilsenen. Fremdriften har kroner til venstre og antall til høyre på samme linje.
 - Et skjema barnet bruker sjelden, ligger bak en hovedknapp som sier hva den gjør, for eksempel «Foreslå noe nytt» under Ekstra (`.new-mission`, fra 1.23.3). Det barnet skal se eller svare på, står over knappen. Åpent skjema har «Avbryt» som tekstknapp under hovedknappen.
+- Linjer som åpner mer (`summary`), for eksempel «Avansert», «Hva appen lagrer», «Send tilbake» og ukene under Uker, er minst 44 px høye (fra 1.23.5). Det samme er en lenke som står alene på linjen (`a.tap-link`).
+- Forelderens oppgaverader (`.edit-main`) deler ikke ord. Under 360 px bredde er blyanten borte, så «oppvaskmaskin» får plass. Hele raden er knappen. Feltet for en ny oppgave får hele linjen når det er trangt, og beløpet og «Legg til» står sammen under (`.add-tail`).
 - Innstillinger (`details.settings`) samler det barnet sjelden trenger, nederst på Meg. Kortene inni mister ramme og skygge og skilles med en tynn linje. Overskriftene (`summary`) er minst 44 px høye.
 - Felt: hvite, 1,5 px kant i `--color-border-strong`, 44 px høye. Fokus gir petrol kant og fokusramme.
 - Dialog (`.overlay`, `.celebrate`): mørk petrol bak, hvit boks med 20 px hjørner. Den mørke bakgrunnen dekker også fanene nederst (`z-index` 7, over `.dock.two` med 6).
@@ -162,7 +164,7 @@ Ikonene er sjekket i faktisk størrelse med sirkel (Android), avrundet firkant (
 - Tekst har minst 4,5:1 mot bakgrunnen. Store overskrifter har minst 3:1. Kanter på felt og avkrysning har minst 3:1.
 - Fokusrammen er 3 px petrol med 2 px luft, på alt som kan få fokus. Etter at siden er tegnet på nytt, står fokus på samme knapp.
 - Treffområdene er minst 44 px. Avkrysningen er 48 px.
-- Tekst barnet ser, er minst 14 px (0,875 rem), også små merkelapper som «Neste» og ordene under tallene i lommeboken. Får et ord ikke plass, brytes linjen mellom ordene.
+- Tekst er minst 14 px (0,875 rem), også små merkelapper som «Neste» og ordene under tallene i lommeboken. Fra 1.23.5 gjelder det de voksnes sider også. Unntaket er navnene under ikonene i fanene nederst (12–13 px), som i fanene på iPhone og Android. Får et ord ikke plass, brytes linjen mellom ordene.
 - Med 200 % tekst ruller ingen side sidelengs. Fanene bryter ordene, og ikonene i radene holder seg i boksen sin.
 - I Windows med høy kontrast får haken og den aktive fanen systemfargene (`forced-colors`).
 - `prefers-reduced-motion` slår av hoppet til fuglen og overgangen på avkrysningen.

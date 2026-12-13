@@ -5,7 +5,7 @@
   <!-- Sikkerhetsregler for siden (SEC-09). Bare appens egne filer, Supabase, ntfy.sh og Turnstile er lov.
        Hashen er for importkartet under og endres når ?v= endres: scripts/csp.test.mjs gir den nye.
        frame-ancestors virker ikke her. Sperren mot innramming ligger i js/app.js (SEC-14). -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-TWaa8WrUktO/FSKUrD3/GZrGcv+JeNr4sHB1TrP1Lt4=' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://qjkeohhskmhglyeozoxo.supabase.co wss://qjkeohhskmhglyeozoxo.supabase.co https://ntfy.sh https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NYNU4/Pw+0fLeAZPBoNSaG3dtsW/3ljrY6KLeOUNluE=' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://qjkeohhskmhglyeozoxo.supabase.co wss://qjkeohhskmhglyeozoxo.supabase.co https://ntfy.sh https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#faf8f2">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,35 +18,35 @@
   <link rel="icon" href="./icons/favicon-16.png" sizes="16x16" type="image/png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="preload" href="./fonts/dm-sans-5.3.1-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./css/app.css?v=42">
+  <link rel="stylesheet" href="./css/app.css?v=43">
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=42",
-      "./js/logic.js": "./js/logic.js?v=42",
-      "./js/storage.js": "./js/storage.js?v=42",
-      "./js/map.js": "./js/map.js?v=42",
-      "./js/render.js": "./js/render.js?v=42",
-      "./js/bird.js": "./js/bird.js?v=42",
-      "./js/notify.js": "./js/notify.js?v=42",
-      "./js/live.js": "./js/live.js?v=42",
-      "./js/config.js": "./js/config.js?v=42"
+      "./js/app.js": "./js/app.js?v=43",
+      "./js/logic.js": "./js/logic.js?v=43",
+      "./js/storage.js": "./js/storage.js?v=43",
+      "./js/map.js": "./js/map.js?v=43",
+      "./js/render.js": "./js/render.js?v=43",
+      "./js/bird.js": "./js/bird.js?v=43",
+      "./js/notify.js": "./js/notify.js?v=43",
+      "./js/live.js": "./js/live.js?v=43",
+      "./js/config.js": "./js/config.js?v=43"
     }
   }
   </script>
   <!-- Nettleseren henter modulene med en gang, i stedet for å lese app.js først (PERF-11). -->
-  <link rel="modulepreload" href="./js/app.js?v=42">
-  <link rel="modulepreload" href="./js/logic.js?v=42">
-  <link rel="modulepreload" href="./js/render.js?v=42">
-  <link rel="modulepreload" href="./js/storage.js?v=42">
-  <link rel="modulepreload" href="./js/map.js?v=42">
-  <link rel="modulepreload" href="./js/live.js?v=42">
-  <link rel="modulepreload" href="./js/notify.js?v=42">
-  <link rel="modulepreload" href="./js/bird.js?v=42">
+  <link rel="modulepreload" href="./js/app.js?v=43">
+  <link rel="modulepreload" href="./js/logic.js?v=43">
+  <link rel="modulepreload" href="./js/render.js?v=43">
+  <link rel="modulepreload" href="./js/storage.js?v=43">
+  <link rel="modulepreload" href="./js/map.js?v=43">
+  <link rel="modulepreload" href="./js/live.js?v=43">
+  <link rel="modulepreload" href="./js/notify.js?v=43">
+  <link rel="modulepreload" href="./js/bird.js?v=43">
 </head>
 <body>
   <div id="app" class="app">Laster…</div>
-  <script src="./js/config.js?v=42"></script>
-  <script type="module" src="./js/app.js?v=42"></script>
+  <script src="./js/config.js?v=43"></script>
+  <script type="module" src="./js/app.js?v=43"></script>
 </body>
 </html>

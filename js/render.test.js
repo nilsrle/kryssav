@@ -966,3 +966,40 @@ test("Meg: lommeboken viser «Til gode» og reiret, og resten bak «Se mer» (1.
   assert.match(parent, /<p class="wallet-label">Tjent<\/p>/, "Forelderen ser lommeboken som før");
   assert.ok(!parent.includes("help-lommebok"));
 });
+
+test("De voksnes meny har ikon over ordet, og tallet på Godkjenn står etter ordet (1.23.5)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const period = Object.values(state.periods).find((item) => item.start <= DAY && item.end >= DAY);
+  const week = state.instances.filter((item) => item.periodId === period.id);
+  toggleInstance(state, week[0].id);
+  toggleInstance(state, week[1].id);
+  submitWeek(state, period.id, DAY);
+  const quiet = { role: "parent", notice: "", error: "", dbWarning: "" };
+  const html = renderApp(viewModel(state, { ...quiet, tab: "oppgaver" }));
+  const dock = html.slice(html.indexOf('<nav class="dock'), html.indexOf("</nav>", html.indexOf('<nav class="dock')));
+  assert.match(dock, /<nav class="dock icons five" aria-label="Sider">/);
+  assert.equal((dock.match(/class="dock-icon"/g) || []).length, 5, "Alle fem fanene har ikon");
+  for (const word of ["Oppgaver", "Godkjenn", "Penger", "Uker", "Mer"]) {
+    assert.match(dock, new RegExp(`<svg class="dock-icon"[^>]*aria-hidden="true"[\\s\\S]*?</svg><span>${word}</span>`), `${word} har ikon over ordet`);
+  }
+  // Tallet står etter ordet, så skjermleseren sier «Godkjenn 2». CSS flytter det opp på ikonet.
+  assert.match(dock, /<span>Godkjenn<\/span> <span class="dot badge">2<\/span>/);
+  assert.match(dock, /data-tab="oppgaver" class="on" aria-current="page"/);
+  const empty = renderApp(viewModel(materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY), { ...quiet, tab: "oppgaver" }));
+  assert.ok(!empty.includes('class="dot badge"'), "Ingen prikk når ingenting venter");
+});
+
+test("Små rettelser for de voksne: kort tekst i feltet, lenken er stor nok, og forhåndsvisningen sier det én gang (1.23.5)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const quiet = { notice: "", error: "", dbWarning: "" };
+  const chores = renderApp(viewModel(state, { ...quiet, role: "parent", tab: "oppgaver" }));
+  // Navnet på barnet står ikke i feltet, så teksten får plass. Beløpet og knappen står sammen.
+  assert.match(chores, /<form class="add-row add-chore" data-form="add-chore">\s*<input name="title" placeholder="Ny oppgave" /);
+  assert.match(chores, /<span class="add-tail">\s*<input class="amount-input"[^>]*>\s*<button class="ghost" type="submit">Legg til<\/button>\s*<\/span>/);
+  const more = renderApp(viewModel(state, { ...quiet, role: "parent", tab: "mer" }));
+  assert.match(more, /<a class="tap-link" href="\.\/personvern\.html">Les hele personvernerklæringen<\/a>/);
+  // Beskjeden øverst sier at ingenting lagres. Meg gjentar det ikke.
+  const preview = renderApp(viewModel(state, { ...quiet, role: "parent", preview: true, tab: "meg", notice: "Forhåndsvisning. Ingenting lagres." }));
+  assert.equal((preview.match(/Forhåndsvisning\. Ingenting lagres\./g) || []).length, 1);
+  assert.ok(preview.includes(">Tilbake til forelder</button>"));
+});

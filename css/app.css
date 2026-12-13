@@ -55,7 +55,7 @@
 
   /* Skrift. DM Sans lastes i index.html. Systemfonten tar over uten nett. */
   --font-sans: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --text-xs: 0.82rem;
+  --text-xs: 0.875rem;                 /* minst 14 px (fra 1.23.5) */
   --text-sm: 0.92rem;
   --text-md: 1rem;
   --text-lg: 1.08rem;
@@ -480,6 +480,7 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
 
 .progress { margin: var(--space-1) var(--space-1) var(--space-3); }
 .progress-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); margin-bottom: 6px; }
+.progress-top .text-btn { flex: none; white-space: nowrap; }
 .progress-top strong { font-size: var(--text-lg); }
 .progress progress {
   /* Blokk, så linjehøyden ikke gir en glipe over stolpen. */
@@ -514,7 +515,7 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
 .help-btn[aria-expanded="true"] { background: var(--color-primary); color: var(--color-on-primary); }
 .help-box { background: var(--color-surface-muted); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); margin: 0 0 var(--space-2); }
 .help-box[hidden] { display: none; }
-.help-box p { color: var(--color-text-muted); font-size: 0.86rem; margin: var(--space-1) 0; }
+.help-box p { color: var(--color-text-muted); font-size: var(--text-xs); margin: var(--space-1) 0; }
 
 /* «Velg bilde» i stedet for nettleserens filvelger. */
 .image-field .inline { margin-top: var(--space-2); align-items: center; }
@@ -525,7 +526,7 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
 
 /* Lommeboken under Meg og Penger. */
 .wallet-num { font-weight: var(--weight-bold); font-size: 2.5rem; line-height: 1; margin: 0; letter-spacing: -0.01em; }
-.wallet-label { font-weight: var(--weight-bold); font-size: 0.86rem; margin: var(--space-3) 0 6px; }
+.wallet-label { font-weight: var(--weight-bold); font-size: var(--text-xs); margin: var(--space-3) 0 6px; }
 .wallet-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); margin: 0; }
 .wallet-grid div { display: flex; flex-direction: column-reverse; justify-content: flex-end; background: var(--color-surface-muted); border-radius: var(--radius-md); padding: var(--space-2); }
 .wallet-grid dt { color: var(--color-text-muted); font-size: 0.875rem; font-weight: var(--weight-medium); }
@@ -575,7 +576,7 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
 .settings-body > details.card > summary { padding: 12px 0; margin: -12px 0; }
 .settings-body > .account { margin: 0; padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 .install .tiny { margin: 0 0 var(--space-2); }
-.install summary { font-weight: var(--weight-bold); cursor: pointer; }
+.install summary { font-weight: var(--weight-bold); cursor: pointer; padding: 11px 0; }
 .install ol { margin: var(--space-2) 0 0; padding-left: 20px; display: grid; gap: var(--space-1); }
 .install ol + .tiny { margin-top: var(--space-2); }
 
@@ -649,6 +650,29 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
 /* Barnets meny har ikon over ordet (1.23.0). */
 .dock.icons button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 4px; }
 .dock-icon { width: 24px; height: 24px; flex: none; }
+/* De voksnes meny har også ikon over ordet (1.23.5). Fem faner: ordene får plass uten å deles,
+   og tallet på Godkjenn står som et merke på ikonet, så det ikke tar plass ved ordet.
+   Med 200 % tekst brytes ordene som før, i stedet for å gå inn i fanen ved siden av. */
+.dock.five button { position: relative; padding: 8px 0; font-size: 0.8125rem; }
+/* De voksnes meny står fast nederst, som barnets, også når siden er kort (1.23.5). Før fulgte den
+   innholdet og stod midt på skjermen, for eksempel under Godkjenn når ingenting venter.
+   .app har plass til den nederst (padding-bottom), og fokus rulles fri av den (scroll-padding-bottom). */
+.dock.five {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(480px, 100%);
+  margin: 0;
+}
+html:has(.dock.five) { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.dock.five .badge { position: absolute; top: 3px; left: calc(50% + 5px); margin: 0; font-size: 0.75rem; }
+/* På de smaleste telefonene (iPhone SE) får fanene litt mer plass, så «Oppgaver» står på én linje. */
+@media (max-width: 359px) {
+  .dock.five { gap: 2px; padding-inline: 4px; }
+  .dock.five button { font-size: 0.75rem; }
+}
 .mission h3 { margin: 0; }
 .examples { margin: 0; padding-left: 18px; display: grid; gap: var(--space-1); }
 .mission p { margin: 0; }
@@ -680,6 +704,11 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
 }
 /* Beløpsfeltet ved «Legg til». Stilen står her, ikke i style="", fordi CSP-en stopper stil i HTML (SEC-09). */
 .add-row .amount-input { max-width: 88px; }
+/* Ny oppgave: når det er trangt, får navnet hele linjen og beløpet og knappen står sammen under (1.23.5). */
+.add-chore { flex-wrap: wrap; }
+.add-chore input[name="title"] { flex: 1 1 200px; min-width: 0; }
+.add-tail { display: flex; gap: var(--space-2); align-items: center; flex: none; }
+.add-tail button { flex: none; white-space: nowrap; }
 :is(input, textarea, select):focus-visible { border-color: var(--color-primary); }
 ::placeholder { color: #5e6e6b; opacity: 1; } /* 5,4:1 på hvitt */
 .stack { display: grid; gap: var(--space-2); }
@@ -688,10 +717,12 @@ label span, .field span { display: block; font-weight: var(--weight-bold); margi
 .checkline input[type="checkbox"] { width: 22px; height: 22px; flex: none; margin: 0; padding: 0; accent-color: var(--color-primary); }
 /* «Flere valg» og «Avansert»: det som trengs sjelden, ligger samlet. */
 details.advanced { border-top: 1px solid var(--color-border); padding-top: var(--space-2); }
-details.advanced summary { font-weight: var(--weight-bold); cursor: pointer; padding: 10px 0; }
+details.advanced summary { font-weight: var(--weight-bold); cursor: pointer; padding: 11px 0; }
 details.advanced[open] summary { margin-bottom: var(--space-2); }
 details.advanced > * + * { margin-top: var(--space-2); }
-.edit-main .row-text { display: grid; gap: 2px; }
+.edit-main .row-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: break-word; hyphens: manual; }
+/* Smale telefoner: blyanten tas bort, så lange ord som «oppvaskmaskin» får plass (1.23.5). Hele raden er knappen. */
+@media (max-width: 359px) { .edit-main .chevron { display: none; } }
 .edit-main {
   flex: 1;
   min-width: 0;
@@ -715,7 +746,9 @@ details.advanced > * + * { margin-top: var(--space-2); }
 .invites h2 { margin: 0; font-size: var(--text-lg); }
 .invite p { margin: 0 0 var(--space-2); }
 .privacy-link { margin-top: 18px; }
-.privacy-link a, .privacy a { color: inherit; }
+.privacy-link a, .privacy a, a.tap-link { color: inherit; }
+/* En lenke alene på linjen får like stort treffområde som en knapp (1.23.5). */
+a.tap-link { display: inline-flex; align-items: center; min-height: var(--tap); }
 
 /* personvern.html: en vanlig side med tekst, uten appen rundt. */
 .app.doc { padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom)); }
@@ -1005,7 +1038,7 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 #confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 .thanks { margin: 10px 0 14px; padding: 10px var(--space-3); background: var(--color-accent-soft); border-radius: var(--radius-md); }
 .thanks p { margin: 0; font-weight: var(--weight-bold); font-size: 1.05rem; }
-.thanks footer { color: var(--color-text-muted); font-size: 0.86rem; margin-top: var(--space-1); }
+.thanks footer { color: var(--color-text-muted); font-size: var(--text-xs); margin-top: var(--space-1); }
 
 /* Godkjenn: én rad per oppgave, med «Send tilbake» på raden. */
 .approve-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -1013,13 +1046,13 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 .approve-row:first-child { border-top: 0; padding-top: 0; }
 .approve-main { display: flex; gap: 10px; align-items: center; }
 .back { margin: var(--space-1) 0 0 40px; }
-.back summary { color: var(--color-danger); font-weight: var(--weight-bold); cursor: pointer; font-size: var(--text-sm); padding: 10px 0; }
+.back summary { color: var(--color-danger); font-weight: var(--weight-bold); cursor: pointer; font-size: var(--text-sm); padding: 12px 0; }
 .back[open] summary { margin-bottom: 6px; }
 .back .ghost { width: 100%; }
 .preview { width: 100%; max-height: 260px; object-fit: contain; border-radius: var(--radius-md); margin-top: var(--space-2); }
 .is-area .group-fields { display: none; }
 .history details { margin-bottom: var(--space-2); }
-.history summary { font-weight: var(--weight-bold); cursor: pointer; padding: 6px 0; }
+.history summary { font-weight: var(--weight-bold); cursor: pointer; padding: 11px 0; }
 .status-line { display: flex; justify-content: space-between; gap: var(--space-2); margin: 6px 0; }
 
 /* De voksne under Mer → Familien. Hver voksen står for seg, med en strek over. */
@@ -1031,7 +1064,7 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 .pay-actions .ghost, .pay-actions .primary { flex: 1 1 140px; width: auto; }
 
 /* «Hva appen lagrer» og «Dette vet appen om meg». */
-.privacy summary { font-weight: var(--weight-bold); cursor: pointer; padding: 6px 0; }
+.privacy summary { font-weight: var(--weight-bold); cursor: pointer; padding: 11px 0; }
 .privacy ul { margin: var(--space-2) 0; padding-left: 20px; }
 .privacy li { margin: var(--space-1) 0; }
 
@@ -1045,7 +1078,7 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 .goal .progress { margin: var(--space-2) 0; }
 .goal .row h3 { margin: 0; overflow-wrap: anywhere; }
 .goal-edit { margin-top: var(--space-2); }
-.goal-edit summary { font-weight: var(--weight-bold); cursor: pointer; padding: 10px 0; }
+.goal-edit summary { font-weight: var(--weight-bold); cursor: pointer; padding: 11px 0; }
 .goal-edit[open] summary { margin-bottom: var(--space-2); }
 
 /* Nettbrett: ukeoversikten til venstre og oppgavene til høyre.
@@ -1059,6 +1092,8 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
   .app:has(.split.two) { width: min(1040px, 100%); }
   .dock { margin-left: calc(-1 * var(--space-5)); margin-right: calc(-1 * var(--space-5)); }
   .dock.two { width: min(560px, 100%); }
+  .dock.five { width: min(680px, 100%); margin: 0; }
+  .app:has(.split.two) .dock.five { width: min(1040px, 100%); }
   .logo-wide { height: 34px; }
   .app-bar h1 { font-size: var(--text-xl); }
   .split.two {
