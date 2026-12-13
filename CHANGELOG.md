@@ -16,7 +16,7 @@ Ny innlogging, i steg. Databasen er uendret (1.20.0).
   - er nye familier av, står det «Det er ikke åpnet for nye familier ennå»;
   - en telefon som logget inn med kode, ser **Nesten inne** og feltet for koden.
 - Feil og beskjeder står i steget, rett under overskriften. Hvert steg har «‹ Tilbake», og overskriften får fokus når steget byttes.
-- Eieren har bestemt at alle skal kunne starte en familie. Appen viser «Start en ny familie» når `open_families` er på. Bryteren er ikke endret i denne versjonen. Den slås på i SQL Editor, se README.
+- Eieren har bestemt at alle skal kunne starte en familie. Appen viser «Start en ny familie» når `open_families` er på. Koden endrer ikke bryteren, men den ble slått på i produksjonen 13. desember 2026 med `update public.app_settings set open_families = true;`. Grensene fra 1.10.0 gjelder: bekreftet e-post, høyst 3 familier per konto og 30 nye familier i timen til sammen.
 - Nye tester for hvert steg, rekkefølgen på iPhone, velkomsten med og uten nye familier, `readPendingLogin` og `resendWait`. Sjekket i Chromium på telefonstørrelse med falsk Supabase og Turnstile: alle stegene, omstart på kodesteget, innlimt kode, ingen sending tast for tast, riktig kode til velkomsten, utlogging tilbake til forsiden og ingen brudd på CSP-en.
 - Cachen heter `kryssav-v36`, og filene har `?v=36`. Hashen for importkartet i CSP-en er ny.
 

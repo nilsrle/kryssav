@@ -47,7 +47,7 @@ Flere punkter i bestillingen forutsatte en annen stack. Slik er den:
 - **CORS:** Supabase svarer med `*`. Det er ufarlig, fordi innloggingen sendes som et bearer-token i et hode, ikke som en cookie.
 - **Cache:** service workeren lagrer bare filer fra appens egen adresse (`sw.js:36-39`). Svar fra Supabase lagres aldri.
 - **Påminnelsen:** GitHub-tokenet i workeren har bare «Actions: Read and write». Alle 96 kjøringer siden 8. desember har gått bra.
-- **I produksjonen:** ingen anonyme eller ubekreftede kontoer, og `open_families` er av.
+- **I produksjonen:** ingen anonyme eller ubekreftede kontoer. `open_families` var av da gjennomgangen ble gjort, og ble slått på 13. desember 2026 (1.21.0).
 
 ---
 
