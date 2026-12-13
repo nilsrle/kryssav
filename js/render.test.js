@@ -233,7 +233,10 @@ test("barnet logger inn med kode, og foreldrene lager koder og ser telefonene", 
   const noCodes = renderApp(viewModel(state, { authView: "login", loginStep: "child", ...quiet }));
   assert.ok(!noCodes.includes('data-form="join-code"') && noCodes.includes('data-action="login-step" data-step="adult"'));
   const login = renderApp(viewModel(state, { authView: "login", loginStep: "child", codeLogin: true, ...quiet }));
-  assert.ok(login.includes("Skriv koden fra en voksen") && login.includes('data-form="join-code"'));
+  // 1.22.0: barnet får et tall som en voksen skriver inn. Koden ligger under «Har du fått en kode?».
+  assert.ok(login.includes('<button class="primary" type="button" data-action="start-pairing">Vis et tall</button>'));
+  assert.ok(login.includes("<summary>Har du fått en kode?</summary>") && login.includes('data-form="join-code"'));
+  assert.ok(login.indexOf('data-action="start-pairing"') < login.indexOf('data-form="join-code"'), "Tallet først");
   assert.ok(login.includes(">Jeg har egen e-post</button>"));
 
   // Den som ikke er med i en familie, kan bruke en kode, og opprette en familie når det er åpnet.
@@ -242,7 +245,7 @@ test("barnet logger inn med kode, og foreldrene lager koder og ser telefonene", 
   assert.ok(!denied.includes('data-form="create-family"'));
   assert.ok(renderApp(viewModel(state, { authView: "denied", openFamilies: true, ...quiet })).includes('data-form="create-family"'));
   const phone = renderApp(viewModel(state, { authView: "denied", openFamilies: true, anonymous: true, ...quiet, email: "" }));
-  assert.ok(phone.includes("Innlogget med kode"));
+  assert.ok(phone.includes("Innlogget uten e-post"));
   assert.ok(!phone.includes('data-form="create-family"'), "En telefon uten e-post kan ikke opprette en familie");
 
   // Forelderen lager en kode for et barn eller en voksen, og ser telefonene som er med.
@@ -255,7 +258,7 @@ test("barnet logger inn med kode, og foreldrene lager koder og ser telefonene", 
   }));
   assert.ok(mer.includes('data-form="make-code"') && mer.includes('<option value="parent">En voksen</option>'));
   assert.ok(mer.includes(">ABCDE-12345<") && mer.includes("Gjelder til kl. 18:15"));
-  assert.ok(mer.includes("telefonen til Fugl, trykk «Jeg er barn»"));
+  assert.ok(mer.includes("telefonen til Fugl, trykk «Jeg er barn» og «Har du fått en kode?»"));
   assert.ok(mer.includes('data-action="remove-code-member" data-user="u-1"') && mer.includes("Med siden 5. desember 2026"));
   assert.ok(mer.includes("Bli med i en annen familie med kode"));
   assert.ok(!mer.includes('data-form="switch-family"'), "Valget vises bare for den som er med i flere familier");
@@ -425,7 +428,7 @@ test("den som ikke er med i en familie, får en velkomst og kan starte en famili
 
   // En telefon som logget inn med kode, har ingen e-post og kan bare bruke en ny kode.
   const phone = renderApp(viewModel(state, { ...quiet, authView: "denied", openFamilies: true, anonymous: true, email: "" }));
-  assert.ok(phone.includes("<h1>Nesten inne</h1>") && phone.includes('data-form="join-code"'));
+  assert.ok(phone.includes('<h1 tabindex="-1">Nesten inne</h1>') && phone.includes('data-form="join-code"'));
   assert.ok(!phone.includes('data-form="create-family"') && !phone.includes('data-action="recheck"'));
 
   // En feil fra koden eller den nye familien står i velkomsten.
@@ -709,4 +712,56 @@ test("invitasjonen gjør fritekst til tekst", () => {
       assertSafe(renderApp(viewModel(state, { tab: "mer", invite, canShare, appUrl: `https://eksempel.test/${EVIL}` })), `invitasjon ${canShare}`);
     }
   }
+});
+
+// 1.22.0: paringstall. Telefonen viser tallet, spør om familien stemmer, eller gir et nytt tall.
+test("telefonen til barnet viser tallet og spør om familien stemmer", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const quiet = { notice: "", error: "", dbWarning: "", email: "", authView: "denied", anonymous: true, codeLogin: true, pendingEmail: "", missionDraft: null };
+  const fresh = renderApp(viewModel(state, quiet));
+  assert.ok(fresh.includes('data-action="new-pairing">Vis et tall</button>') && fresh.includes('data-form="join-code"'));
+
+  const waiting = renderApp(viewModel(state, { ...quiet, pairing: { number: "048213", until: "18:15", status: "waiting" } }));
+  assert.ok(waiting.includes('<p class="pair-number" aria-label="Tallet er 0 4 8 2 1 3">048 213</p>'));
+  assert.ok(waiting.includes("Venter på en voksen") && waiting.includes("Tallet gjelder til kl. 18:15."));
+  assert.ok(waiting.includes("under Mer → Konto og personvern"));
+  assert.ok(waiting.includes('data-action="new-pairing">Nytt tall</button>') && waiting.includes('data-form="join-code"'));
+  assert.ok(!waiting.includes('data-action="confirm-pairing"'), "Ingen ja før en voksen har skrevet tallet");
+
+  const offered = renderApp(viewModel(state, { ...quiet, pairing: { number: "048213", status: "offered", familyName: "Berg", childName: "Mia", parentName: "Kari" } }));
+  assert.ok(offered.includes('<h1 tabindex="-1">Er dette familien din?</h1>'));
+  assert.ok(offered.includes("<strong>Kari</strong> vil koble telefonen til <strong>Berg</strong> som <strong>Mia</strong>."));
+  assert.ok(offered.includes('data-action="confirm-pairing">Ja, det stemmer</button>') && offered.includes('data-action="decline-pairing">Nei</button>'));
+  assert.ok(!offered.includes("048 213"), "Tallet trengs ikke lenger");
+  const anonymousParent = renderApp(viewModel(state, { ...quiet, pairing: { status: "offered", familyName: "Berg", childName: "Mia", parentName: "" } }));
+  assert.ok(anonymousParent.includes("En voksen vil koble telefonen til <strong>Berg</strong>"));
+
+  const expired = renderApp(viewModel(state, { ...quiet, pairing: { number: "048213", status: "expired" } }));
+  assert.ok(expired.includes("Tallet virker ikke lenger") && expired.includes('data-action="new-pairing">Nytt tall</button>'));
+
+  // Uten codeLogin finnes ikke tallet. Da gjelder bare koden.
+  const noCodes = renderApp(viewModel(state, { ...quiet, codeLogin: false, pairing: { number: "048213", status: "waiting" } }));
+  assert.ok(!noCodes.includes("pair-number") && !noCodes.includes("new-pairing") && noCodes.includes('data-form="join-code"'));
+
+  for (const status of ["waiting", "offered", "expired"]) {
+    const pairing = { number: EVIL, until: EVIL, status, familyName: EVIL, childName: EVIL, parentName: EVIL };
+    assertSafe(renderApp(viewModel(state, { ...quiet, pairing })), `tall ${status}`);
+  }
+});
+
+test("forelderen skriver tallet og velger barnet under Mer", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const quiet = { tab: "mer", notice: "", error: "", dbWarning: "", email: "nils@example.com" };
+  const without = renderApp(viewModel(state, quiet));
+  assert.ok(!without.includes('data-form="pair-phone"'), "Bare når innlogging uten e-post er slått på");
+  const mer = renderApp(viewModel(state, { ...quiet, codeLogin: true }));
+  assert.ok(mer.includes('<form class="stack" data-form="pair-phone">'));
+  assert.ok(mer.includes('<input name="number" required inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="123 456">'));
+  for (const child of childrenOf(state)) assert.ok(mer.includes(`<option value="${child.id}">${child.name}</option>`));
+  assert.ok(mer.indexOf('data-form="pair-phone"') < mer.indexOf('data-form="make-code"'), "Tallet før koden");
+  assert.ok(!mer.includes("Nå står familien på telefonen"));
+  const paired = renderApp(viewModel(state, { ...quiet, codeLogin: true, paired: { childName: "Mia", count: 0 } }));
+  assert.ok(paired.includes("Nå står familien på telefonen til <strong>Mia</strong>. Trykk «Ja, det stemmer» der."));
+  const { state: evil } = evilState();
+  assertSafe(renderApp(viewModel(evil, { tab: "mer", codeLogin: true, paired: { childName: EVIL, count: 0 } })), "tall under Mer");
 });

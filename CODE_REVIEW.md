@@ -155,6 +155,8 @@ Dette bør være en egen versjon. Oppdater README, AGENTS.md, `personvern.html` 
 
 Taket beskytter nesten ikke. Kodene har 50 bit tilfeldighet og varer i 15 minutter. 10 000 gjetninger gir rundt 1 av 10¹¹ i sjanse for å treffe en bestemt kode. Det er grensen per konto som beskytter.
 
+Fra 1.22.0 deler paringstallet (`offer_pairing`) det samme taket og den samme tabellen. Feil koder fra anonyme kontoer kan derfor også stoppe foreldre som skriver inn et tall. Tallet har bare seks sifre, men bare en forelder i en familie kan gjette, og en telefon blir ikke med før noen trykker «Ja» på den. Taket kan derfor heves også for tallene.
+
 **Forslag:** Hev taket så det bare stopper et massivt angrep, og senk grensen for anonyme innlogginger per IP i Supabase (Auth → Rate Limits).
 
 ```sql

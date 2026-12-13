@@ -3,7 +3,7 @@ import test from "node:test";
 import { approveMission, approvePending, blankState as freshState, counterMission, deleteChore, endGoal, materialize, proposeMission, removeAdult, sendBack, setChildReminder, setGoal, submitWeek, toggleDuty, toggleInstance, updateFamily, updateSettings, upsertChild, upsertChore } from "./logic.js";
 import { EXPORT_FORMAT, exportFamily, payoutsCsv, stateFromTables, tablesFromState } from "./map.js";
 import { readFileSync } from "node:fs";
-import { DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, notifyWarning, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS } from "./storage.js";
+import { DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, notifyWarning, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING } from "./storage.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -222,11 +222,12 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(olderVersion("1.7.0", "1.7.0"), false);
   assert.equal(olderVersion("1.10.0", "1.7.0"), false);
   assert.equal(olderVersion("2.0", "1.7.0"), false);
-  assert.equal(databaseWarning("1.20.0"), "");
-  assert.equal(databaseWarning("1.21.0"), "");
+  assert.equal(databaseWarning("1.22.0"), "");
+  assert.equal(databaseWarning("1.23.0"), "");
   assert.equal(databaseWarning(null), "");
-  assert.match(databaseWarning("1.19.0"), /på versjon 1\.19\.0.*trenger 1\.20\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.20\.0/);
+  // 1.22.0 har paringstall. En database på 1.20.0 eller 1.21.0 må kjøre schema.sql på nytt.
+  assert.match(databaseWarning("1.20.0"), /på versjon 1\.20\.0.*trenger 1\.22\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.22\.0/);
   assert.match(databaseWarning(""), /eldre enn 1\.7\.0/);
 
   const answer = (result) => ({ from: () => ({ select: () => ({ limit: async () => result }) }) });
@@ -1061,4 +1062,23 @@ test("innloggingen husker koden som er sendt, i en time, og «Send ny kode» ven
   assert.equal(resendWait(now - 18500, now), 42);
   assert.equal(resendWait(now - 60000, now), 0);
   assert.equal(resendWait(now + 3600000, now), 60, "Klokken er stilt tilbake");
+});
+
+// 1.22.0: telefonen husker tallet den viser, så det står der om appen starter på nytt.
+test("tallet på telefonen leses bare når det er helt og ikke har gått ut", () => {
+  const now = Date.parse("2026-12-15T17:00:00Z");
+  const saved = (value) => JSON.stringify(value);
+  assert.equal(PAIRING_KEY, "kryssav-paring");
+  assert.deepEqual(readPairing(saved({ number: "048213", expiresAt: now + 60_000 }), now), { number: "048213", expiresAt: now + 60_000 });
+  assert.equal(readPairing(null, now), null);
+  assert.equal(readPairing("{ødelagt", now), null);
+  assert.equal(readPairing(saved({ number: "48213", expiresAt: now + 60_000 }), now), null, "fem sifre");
+  assert.equal(readPairing(saved({ number: 482130, expiresAt: now + 60_000 }), now), null, "et tall, ikke tekst");
+  assert.equal(readPairing(saved({ number: "04821a", expiresAt: now + 60_000 }), now), null);
+  assert.equal(readPairing(saved({ number: "048213", expiresAt: now }), now), null, "gått ut");
+  assert.equal(readPairing(saved({ number: "048213", expiresAt: now + 60 * 60_000 }), now), null, "for langt frem i tid");
+  assert.equal(readPairing(saved({ number: "048213" }), now), null);
+  assert.match(OUTDATED_PAIRING, /schema\.sql/);
+  assert.equal(codeLoginError({ message: "boom" }, "Fikk ikke laget et tall."), "Fikk ikke laget et tall.");
+  assert.match(codeLoginError({ message: "Anonymous sign-ins are disabled" }, "x"), /ikke slått på/);
 });

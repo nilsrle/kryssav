@@ -78,6 +78,10 @@ import {
   databaseWarning,
   missingFunction,
   OUTDATED_CODES,
+  OUTDATED_PAIRING,
+  PAIRING_KEY,
+  PAIRING_POLL_MS,
+  readPairing,
   notifyWarning,
   reminderWarning,
   schemaInfo,
@@ -133,6 +137,11 @@ const ui = {
   codeMembers: [],
   // E-posten forelderen nettopp la inn. Da vises «Del invitasjonen» under skjemaet (1.22.0).
   invite: null,
+  // Paringstall (1.22.0). På telefonen til barnet: { number, expiresAt, until, status, familyName,
+  // childName, parentName }, der status er waiting, offered eller expired. Hos forelderen som skrev
+  // tallet: { childName, count }, til telefonen er med.
+  pairing: null,
+  paired: null,
   // Familier som har invitert e-posten, men som kontoen ikke har sagt ja til (SEC-06).
   invites: [],
   // Familier kontoen var forelder i, som er slettet de siste sju dagene og kan hentes tilbake (1.12.0).
@@ -150,7 +159,7 @@ const FAMILY_KEY = "kryssav-familie";
 // (CODE-04). Prøvedataene (LOCAL_KEY) og valget i prøvemodus («kryssav-rolle») er ikke familiens og blir stående.
 // E-posten det er sendt en kode til (PENDING_KEY), glemmes også, både ved innlogging og utlogging.
 const PENDING_KEY = "kryssav-innlogging";
-const SIGNED_IN_KEYS = [FAMILY_KEY, "kryssav-barn", "kryssav-sett-utbetaling", PENDING_KEY];
+const SIGNED_IN_KEYS = [FAMILY_KEY, "kryssav-barn", "kryssav-sett-utbetaling", PENDING_KEY, PAIRING_KEY];
 
 function forgetSignedIn() {
   for (const key of SIGNED_IN_KEYS) {
@@ -313,6 +322,8 @@ function viewModel() {
     familyId: familyId(),
     joinCode: ui.joinCode,
     invite: ui.invite,
+    pairing: ui.pairing,
+    paired: ui.paired,
     canShare: typeof navigator.share === "function",
     appUrl: mode === "cloud" ? redirectUrl() : "",
     codeMembers: ui.codeMembers,
@@ -714,7 +725,9 @@ async function refreshMemberBody() {
     state = null;
     baseline = null;
     cloudTables = null;
-    Object.assign(ui, { anonymous: false, openFamilies: false, settingsUser: null, families: [], joinCode: null, invite: null, codeMembers: [], invites: [], deletedFamilies: [] });
+    Object.assign(ui, { anonymous: false, openFamilies: false, settingsUser: null, families: [], joinCode: null, invite: null, paired: null, codeMembers: [], invites: [], deletedFamilies: [] });
+    // Uten innlogging finnes ikke telefonen som tallet var for lenger.
+    setPairing(null);
     ui.authView = "login";
     render();
     return;
@@ -754,7 +767,10 @@ async function refreshMemberBody() {
     state = null;
     baseline = null;
     ui.authView = "denied";
-    ui.error = claim.data.message || `${ui.email || "Denne kontoen"} har ingen rolle.`;
+    // En telefon uten e-post som ikke er med ennå, er ingen feil. Den viser tallet eller feltet for koden
+    // (1.22.0). Databasen svarer fortsatt «Skriv inn koden», så eldre apper sier det samme som før.
+    if (ui.anonymous && !ui.deletedFamilies.length) resumePairing();
+    else ui.error = claim.data.message || `${ui.email || "Denne kontoen"} har ingen rolle.`;
     render();
     return;
   }
@@ -765,9 +781,12 @@ async function refreshMemberBody() {
     // En feil fra koden eller den nye familien blir stående.
     member = null;
     ui.authView = "denied";
+    // En telefon uten e-post viser tallet den hadde, om appen startet på nytt (1.22.0).
+    if (ui.anonymous) resumePairing();
     render();
     return;
   }
+  if (ui.pairing) setPairing(null);
   if (rows.some((row) => !row.family_id)) throw new Error(OUTDATED_DATABASE);
   const data = pickMembership(rows);
   await loadFamilies(rows);
@@ -965,7 +984,8 @@ function readChildForm(form) {
 document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
-  const openActions = ["login", "login-step", "resend-code", "recheck", "logout", "install", "accept-invite", "decline-invite", "restore-family"];
+  const openActions = ["login", "login-step", "resend-code", "recheck", "logout", "install", "accept-invite", "decline-invite", "restore-family",
+    "start-pairing", "new-pairing", "confirm-pairing", "decline-pairing"];
   if (!state && !openActions.includes(button.dataset.action)) return;
   onAction(button);
 });
@@ -1052,6 +1072,14 @@ async function onAction(button) {
     await recheckInvites();
     return;
   }
+  if (action === "start-pairing" || action === "new-pairing") {
+    await startPairing();
+    return;
+  }
+  if (action === "confirm-pairing" || action === "decline-pairing") {
+    await confirmPairing(action === "confirm-pairing");
+    return;
+  }
   if (action === "share-invite") {
     await shareInvite(button.dataset.email);
     return;
@@ -1116,6 +1144,7 @@ async function onAction(button) {
     ui.reorder = false;
     ui.joinCode = null;
     ui.invite = null;
+    ui.paired = null;
     render();
     return;
   }
@@ -1913,7 +1942,7 @@ async function joinWithCode(raw) {
       else if (!data?.ok) message = data?.message || "Koden virket ikke. Be en voksen om en ny kode.";
       else {
         localStorage.setItem(FAMILY_KEY, data.family_id);
-        Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, error: "" });
+        Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, error: "" });
         ui.notice = data.role === "parent" ? "Du er med i familien som forelder." : "Du er med i familien.";
       }
     }
@@ -1928,6 +1957,193 @@ async function joinWithCode(raw) {
     ui.error = message;
     render();
   }
+}
+
+// Paringstall (1.22.0). Telefonen til barnet logger inn uten e-post og får et tall med seks sifre.
+// En forelder skriver tallet under Mer og velger barnet. Telefonen spør databasen hvert tredje sekund,
+// viser familien og barnet når tallet er skrevet inn, og blir med når noen trykker «Ja» på den.
+function setPairing(pairing) {
+  ui.pairing = pairing;
+  if (pairing?.number) localStorage.setItem(PAIRING_KEY, JSON.stringify({ number: pairing.number, expiresAt: pairing.expiresAt }));
+  else if (!pairing) localStorage.removeItem(PAIRING_KEY);
+  pollPairing();
+}
+
+function resumePairing() {
+  if (ui.pairing) {
+    pollPairing();
+    return;
+  }
+  const saved = readPairing(localStorage.getItem(PAIRING_KEY), Date.now());
+  if (saved) setPairing({ ...saved, until: clockTime(new Date(saved.expiresAt).toISOString()), status: "waiting" });
+}
+
+async function startPairing() {
+  if (ui.busy) return;
+  ui.busy = true;
+  bootstrapping = true;
+  let message = "";
+  render();
+  try {
+    if (!client) client = await createClient(window.KRYSSAV_CONFIG.supabaseUrl.trim(), window.KRYSSAV_CONFIG.supabaseAnonKey.trim());
+    if (!session) {
+      const captcha = await captchaToken();
+      const { data, error } = await client.auth.signInAnonymously({ options: { captchaToken: captcha } });
+      if (error || !data?.session) message = codeLoginError(error, "Fikk ikke laget et tall. Prøv igjen om litt.");
+      else session = data.session;
+    }
+    if (session) {
+      const { data, error } = await client.rpc("start_pairing");
+      if (error) message = missingFunction(error) ? OUTDATED_PAIRING : sentence(error.message);
+      else {
+        const expiresAt = Date.parse(data.expires_at);
+        ui.error = "";
+        setPairing({ number: data.number, expiresAt, until: clockTime(data.expires_at), status: "waiting" });
+      }
+    }
+  } catch {
+    message = "Fikk ikke kontakt med innloggingen. Prøv igjen om litt.";
+  } finally {
+    bootstrapping = false;
+    ui.busy = false;
+  }
+  // Feiler det før telefonen er logget inn, vises feilen i steget for barnet.
+  if (!session) ui.loginStep = "child";
+  if (message) ui.error = message;
+  if (session && ui.authView !== "denied") await queueRefresh();
+  else render();
+  root.querySelector("main.login h1")?.focus({ preventScroll: true });
+}
+
+let pairingTimer = 0;
+function pollPairing() {
+  clearTimeout(pairingTimer);
+  if (!ui.pairing || ui.pairing.status === "expired") return;
+  pairingTimer = setTimeout(checkPairing, PAIRING_POLL_MS);
+}
+
+async function checkPairing() {
+  const pairing = ui.pairing;
+  if (!pairing || !session || !client) return;
+  // Er telefonen med i en familie, eller viser appen noe annet, trengs ikke tallet.
+  if (ui.authView === "app") {
+    setPairing(null);
+    return;
+  }
+  if (document.hidden || ui.busy) {
+    pollPairing();
+    return;
+  }
+  let data = null;
+  try {
+    const result = await client.rpc("pairing_status");
+    if (!result.error) data = result.data;
+  } catch {
+    // Uten nett prøver telefonen igjen om litt.
+  }
+  if (ui.pairing !== pairing) return;
+  if (data) {
+    const before = pairing.status;
+    const shown = `${pairing.familyName}|${pairing.childName}|${pairing.parentName}`;
+    if (data.status === "offered") {
+      Object.assign(pairing, { status: "offered", familyName: data.family_name || "", childName: data.child_name || "", parentName: data.parent_name || "" });
+    } else if (data.status === "waiting") {
+      Object.assign(pairing, { status: "waiting", familyName: "", childName: "", parentName: "" });
+    } else {
+      pairing.status = "expired";
+      localStorage.removeItem(PAIRING_KEY);
+    }
+    // Bare når noe er endret. Da får skjermleseren den nye overskriften, og en gammel beskjed er borte.
+    if (pairing.status !== before || `${pairing.familyName}|${pairing.childName}|${pairing.parentName}` !== shown) {
+      Object.assign(ui, { notice: "", error: "" });
+      render();
+      root.querySelector("main.login h1")?.focus({ preventScroll: true });
+    }
+  }
+  pollPairing();
+}
+
+async function confirmPairing(accept) {
+  if (ui.busy || !ui.pairing || !client) return;
+  ui.busy = true;
+  clearTimeout(pairingTimer);
+  let message = "";
+  let joined = null;
+  try {
+    const { data, error } = await client.rpc("confirm_pairing", { p_accept: accept });
+    if (error) message = missingFunction(error) ? OUTDATED_PAIRING : sentence(error.message);
+    else if (!data?.ok) {
+      message = data?.message || "Tallet virker ikke lenger. Trykk «Nytt tall».";
+      ui.pairing.status = "expired";
+      localStorage.removeItem(PAIRING_KEY);
+    } else if (data.accepted) joined = data.family_id;
+  } catch {
+    message = "Fikk ikke kontakt. Prøv igjen.";
+  } finally {
+    ui.busy = false;
+  }
+  if (message) {
+    ui.error = message;
+    render();
+    pollPairing();
+    return;
+  }
+  if (joined) {
+    setPairing(null);
+    localStorage.setItem(FAMILY_KEY, joined);
+    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, error: "", notice: "Du er med i familien." });
+    await queueRefresh();
+    return;
+  }
+  // «Nei»: tallet er slettet. Telefonen får et nytt, som den riktige voksne kan skrive inn.
+  setPairing(null);
+  await startPairing();
+  ui.notice = "Telefonen ble ikke koblet til. Her er et nytt tall.";
+  render();
+}
+
+// Forelderen skriver tallet fra telefonen til barnet og velger barnet.
+async function offerPairing(form) {
+  if (ui.busy) return;
+  const number = String(form.elements.namedItem("number")?.value || "").replace(/[^0-9]/g, "");
+  const childId = String(form.elements.namedItem("childId")?.value || "");
+  if (number.length !== 6) {
+    ui.error = "Skriv de seks sifrene som står på telefonen til barnet.";
+    render();
+    return;
+  }
+  ui.busy = true;
+  try {
+    const { data, error } = await client.rpc("offer_pairing", { p_family: familyId(), p_number: number, p_child: childId });
+    if (error) ui.error = missingFunction(error) ? OUTDATED_PAIRING : sentence(error.message);
+    else if (!data?.ok) ui.error = data?.message || "Tallet virket ikke. Sjekk tallet på telefonen.";
+    else {
+      Object.assign(ui, { error: "", notice: "", paired: { childName: data.child_name || childById(state, childId)?.name || "barnet", count: ui.codeMembers.length } });
+      watchPairedPhone(ui.paired);
+    }
+  } catch {
+    ui.error = "Fikk ikke kontakt. Prøv igjen.";
+  } finally {
+    ui.busy = false;
+  }
+  render();
+}
+
+// Til telefonen har sagt ja, ser appen etter den i listen hvert fjerde sekund, i høyst fem minutter.
+function watchPairedPhone(paired, tries = 0) {
+  setTimeout(async () => {
+    if (ui.paired !== paired || ui.tab !== "mer" || !session || !client) return;
+    if (!document.hidden) {
+      await loadCodeMembers();
+      if (ui.paired !== paired) return;
+      if (ui.codeMembers.length > paired.count) {
+        Object.assign(ui, { paired: null, notice: `Telefonen til ${paired.childName} er koblet til.` });
+        if (!ui.busy && !typing() && !ui.screen) render();
+        return;
+      }
+    }
+    if (tries < 75) watchPairedPhone(paired, tries + 1);
+  }, 4000);
 }
 
 // Ny familie. Den som oppretter den, blir forelder, og barnet blir det første barnet.
@@ -1945,7 +2161,7 @@ async function createFamily(form) {
       return;
     }
     localStorage.setItem(FAMILY_KEY, data);
-    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, preview: false, error: "" });
+    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, preview: false, error: "" });
     ui.notice = `${name} er opprettet. Legg inn oppgavene til ${child} under Oppgaver.`;
   } finally {
     ui.busy = false;
@@ -1959,7 +2175,7 @@ async function switchFamily(id) {
   if (!family || id === familyId()) return;
   reloads.forget();
   localStorage.setItem(FAMILY_KEY, id);
-  Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, preview: false, reorder: false, expandedId: null, error: "" });
+  Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, preview: false, reorder: false, expandedId: null, error: "" });
   ui.notice = family.name ? `Du ser nå ${family.name}.` : "";
   await queueRefresh();
 }
@@ -2008,7 +2224,7 @@ async function answerInvite(family, accept, name) {
     }
     if (accept) {
       localStorage.setItem(FAMILY_KEY, data?.family_id || family);
-      Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, preview: false });
+      Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, preview: false });
       ui.notice = name ? `Du er med i ${name}.` : "Du er med i familien.";
     } else {
       ui.notice = "Du sa nei takk.";
@@ -2074,7 +2290,7 @@ async function deleteFamily(typed) {
       return;
     }
     localStorage.removeItem(FAMILY_KEY);
-    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, preview: false, error: "" });
+    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, preview: false, error: "" });
     ui.notice = `${name} er slettet. Du kan angre i sju dager.`;
   } finally {
     ui.busy = false;
@@ -2094,7 +2310,7 @@ async function restoreFamily(family, name) {
       return;
     }
     localStorage.setItem(FAMILY_KEY, data?.family_id || family);
-    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, preview: false, error: "" });
+    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, preview: false, error: "" });
     ui.notice = name ? `${name} er hentet tilbake.` : "Familien er hentet tilbake.";
   } finally {
     ui.busy = false;
@@ -2126,6 +2342,10 @@ async function onSubmit(form) {
   }
   if (kind === "join-code") {
     await joinWithCode(form.elements.namedItem("code")?.value);
+    return;
+  }
+  if (kind === "pair-phone") {
+    await offerPairing(form);
     return;
   }
   if (kind === "create-family") {
