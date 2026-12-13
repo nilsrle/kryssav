@@ -1799,22 +1799,57 @@ function weeksTab(vm) {
 
 const STATUS_ITEM = { open: "Åpen", pending: "Venter", approved: "Godkjent", missed: "Ikke gjort", taken: "Tatt" };
 
-// Mer er delt i fire: Familien, Barna, Varsler og Konto og personvern. Emnene for ntfy ligger under «Avansert».
+// Mer er en meny med fire sider fra 1.26.0: Familien, Barna, Varsler og Konto og personvern.
+// Hver side er kort og har høyst én Lagre. ui.morePage sier hvilken side som er åpen. null er menyen.
+// Emnene for ntfy ligger under «Avansert» på Varsler.
+export const MORE_PAGES = ["familien", "barna", "varsler", "konto"];
+
 function settingsTab(vm) {
-  const settings = vm.state.settings;
-  const emails = vm.state.allowedEmails || [];
-  const children = vm.children || [];
+  const page = MORE_PAGES.includes(vm.morePage) ? vm.morePage : null;
+  if (!page) return moreMenu(vm);
+  const body = page === "familien" ? familyPage(vm) : page === "barna" ? childrenPage(vm) : page === "varsler" ? notifyPage(vm) : accountPage(vm);
+  return `
+    <div class="more-page" data-page="${page}">
+      <button class="text-btn" type="button" data-action="more-back">Tilbake til Mer</button>
+      ${body}
+    </div>`;
+}
+
+// Hvem som får varsler: de voksne og barna som har et emne i ntfy.
+function notifiedNames(vm) {
+  return [...adultsOf(vm.state), ...(vm.children || [])].filter((person) => String(person.ntfyTopic || "").trim()).map((person) => person.name);
+}
+
+// Menyen: én rad per side, med det viktigste fra siden under navnet, så forelderen vet hva som står der.
+function moreMenu(vm) {
   const adults = adultsOf(vm.state);
-  const who = (person) => {
-    if (person.role !== "child") return "forelder";
-    return person.childId ? `barn · ${childName(vm.state, person.childId)}` : "barn · ikke koblet til et barn";
-  };
-  const notified = [...adults, ...children].filter((person) => String(person.ntfyTopic || "").trim()).map((person) => person.name);
-  // Når påminnelsen kjørte sist (OPS-03). Bare foreldrene får tidspunktet, og bare med Supabase.
-  const reminderRan = formatMoment(vm.reminderRanAt);
+  const children = vm.children || [];
+  const notified = notifiedNames(vm);
+  const rows = [
+    ["familien", "Familien", `${vm.state.familyName || "Uten navn"} · ${adults.length === 1 ? "1 voksen" : `${adults.length} voksne`}`],
+    ["barna", "Barna", children.length ? listNames(children.map((child) => child.name)) : "Ingen barn ennå"],
+    ["varsler", "Varsler", notified.length ? `På for ${listNames(notified)}` : "Ingen får varsler ennå"],
+    ["konto", "Konto og personvern", vm.mode === "cloud" ? "Kontoer, koder, last ned og slett" : "Prøvemodus. Lagres bare her."],
+  ];
   return `
     ${familySwitcher(vm)}
-    <form class="card stack" data-form="save-settings">
+    <nav class="card more-menu" aria-label="Mer">
+      <h3>Mer</h3>
+      ${rows.map(([id, title, sub]) => `
+        <button class="edit-main" type="button" data-action="more-page" data-page="${id}">
+          <span class="row-text"><span class="edit-title">${e(title)}</span><span class="row-sub${id === "varsler" && !notified.length ? " warn-text" : ""}">${e(sub)}</span></span><span class="chevron" aria-hidden="true">›</span>
+        </button>`).join("")}
+    </nav>
+    ${vm.mode === "cloud" ? `<section class="card stack">${accountLine(vm)}<button class="ghost" type="button" data-action="logout">Logg ut</button></section>` : ""}
+    ${installBlock(vm, true)}
+  `;
+}
+
+function familyPage(vm) {
+  const settings = vm.state.settings;
+  const adults = adultsOf(vm.state);
+  return `
+    <form class="card stack" data-form="save-settings" data-page="familien">
       ${helpTitle("Familien", "familien", vm)}
       ${helpBox("familien", vm, [`Navnet står i barnas uke, for eksempel «${vm.children?.[0]?.name || "Barnet"} er hos ${homeName(vm.state)} denne uken».`, "De voksne betaler ukeslønnen og får varsler. Hvem som betaler for hvert barn, velger du på barnet."])}
       <label class="field"><span>Navn</span><input name="familyName" required maxlength="60" value="${e(vm.state.familyName || "")}" placeholder="For eksempel Mamma og Per"></label>
@@ -1829,10 +1864,16 @@ function settingsTab(vm) {
       <label class="checkline"><input name="autoSubmit" type="checkbox" aria-describedby="auto-submit-help" ${settings.autoSubmit ? "checked" : ""}> Ved ukeslutt: send inn det som er huket av</label>
       <p class="tiny" id="auto-submit-help">Av: Glemmer barnet å trykke Fullfør uke, stenges hele uken og gir 0 kr. På: Det som er huket av, sendes inn på siste dag og venter på godkjenning. Resten gir 0 kr.</p>
       <button class="primary" type="submit">Lagre familien</button>
-    </form>
+    </form>`;
+}
+
+function childrenPage(vm) {
+  const children = vm.children || [];
+  return `
     <section class="card">
       ${helpTitle("Barna", "barna", vm)}
       ${helpBox("barna", vm, ["Hvert barn har egen ukeplan, bonus, betaler og varsel. Barna ser bare sine egne oppgaver og penger."])}
+      ${children.length ? "" : `<p>Ingen barn ennå.</p>`}
       ${children.map((child) => `
         <div class="edit-row">
           <button class="edit-main" type="button" data-action="edit-child" data-id="${e(child.id)}">
@@ -1840,8 +1881,17 @@ function settingsTab(vm) {
           </button>
         </div>`).join("")}
       <button class="ghost" type="button" data-action="new-child">Legg til barn</button>
-    </section>
-    <form class="card stack" data-form="save-settings">
+    </section>`;
+}
+
+function notifyPage(vm) {
+  const settings = vm.state.settings;
+  const adults = adultsOf(vm.state);
+  const notified = notifiedNames(vm);
+  // Når påminnelsen kjørte sist (OPS-03). Bare foreldrene får tidspunktet, og bare med Supabase.
+  const reminderRan = formatMoment(vm.reminderRanAt);
+  return `
+    <form class="card stack" data-form="save-settings" data-page="varsler">
       ${helpTitle("Varsler", "varsler", vm)}
       ${helpBox("varsler", vm, ["Påminnelsen går til barnet og de voksne på valgt dag og på siste dag i barnets uke, når noe ikke er sendt inn. Den teller bare det som ikke er huket av. Er alt huket av, minner den om Fullfør uke. Hvert barn kan få sin egen tid under Barna."])}
       <p class="${notified.length ? "" : "warn"}">${notified.length ? `Varsler er på for ${e(listNames(notified))}.` : "Ingen får varsler ennå. Fyll inn et emne under Avansert."}</p>
@@ -1859,7 +1909,17 @@ function settingsTab(vm) {
       </details>
       <button class="primary" type="submit">Lagre varsler</button>
       <button class="ghost" type="button" data-action="test-notify">Send testvarsel</button>
-    </form>
+    </form>`;
+}
+
+function accountPage(vm) {
+  const emails = vm.state.allowedEmails || [];
+  const children = vm.children || [];
+  const who = (person) => {
+    if (person.role !== "child") return "forelder";
+    return person.childId ? `barn · ${childName(vm.state, person.childId)}` : "barn · ikke koblet til et barn";
+  };
+  return `
     <section class="card">
       ${helpTitle("Konto og personvern", "kontoer", vm)}
       ${helpBox("kontoer", vm, ["Bare kontoene i listen kommer inn. Den du legger inn, får en invitasjon og må si ja når de logger inn.", "En barnekonto må kobles til et barn.", "Har barnet ikke e-post: trykk «Jeg er barn» og «Vis et tall» på telefonen til barnet, og skriv tallet under. Telefonen viser familien og barnet, og blir med når noen trykker «Ja» der. Tallet gjelder i 10 minutter.", "Du kan også lage en kode. En kode for et barn gjelder i 15 minutter, en kode for en voksen i 5. Den kan brukes én gang. Når en voksen kommer inn med kode, får de andre voksne varsel."])}
@@ -1899,6 +1959,7 @@ function settingsTab(vm) {
         ${(vm.codeMembers || []).length ? `
           <h4>Telefoner som logget inn med kode</h4>
           ${vm.codeMembers.map((device) => `<div class="row"><span>${e(childName(vm.state, device.childId) || "Ukjent barn")}<br><span class="tiny">Med siden ${e(formatDate(device.since))}</span></span><button class="tiny-btn" type="button" data-action="remove-code-member" data-user="${e(device.userId)}" data-name="${e(childName(vm.state, device.childId) || "")}">Fjern</button></div>`).join("")}` : ""}` : `<p class="tiny">Kontoene settes opp når Supabase er koblet på.</p>`}
+      <h4>Personvern</h4>
       <p class="tiny">Appen har ingen reklame og ingen analyseverktøy. Dataene lagres i Supabase, i Irland (EU). Varsler går gjennom ntfy.sh. Skriften og Supabase-biblioteket ligger sammen med appen på GitHub Pages. Når sjekken mot roboter er på, ser Cloudflare Turnstile innloggingen.</p>
       ${privacyDetails(vm)}
       <p class="tiny"><a class="tap-link" href="./personvern.html">Les hele personvernerklæringen</a></p>
@@ -1908,7 +1969,6 @@ function settingsTab(vm) {
         <button class="ghost" type="button" data-action="export-data">Alt (JSON)</button>
         <button class="ghost" type="button" data-action="export-payouts">Utbetalinger (CSV)</button>
       </div>
-      ${vm.mode === "cloud" ? `<button class="ghost" type="button" data-action="logout">Logg ut</button>` : ""}
       ${vm.mode === "cloud" ? deleteFamilyBox(vm) : ""}
     </section>
     ${joinOtherFamily(vm)}
@@ -1916,9 +1976,7 @@ function settingsTab(vm) {
       <details class="card advanced join">
         <summary>Opprett en ny familie</summary>
         ${createFamilyForm(false)}
-      </details>` : ""}
-    ${installBlock(vm, true)}
-  `;
+      </details>` : ""}`;
 }
 
 // Sletter hele familien. Navnet må skrives, så ingen gjør det ved et uhell. En forelder kan angre i sju dager.

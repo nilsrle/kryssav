@@ -174,7 +174,7 @@ Ikonene er sjekket i faktisk størrelse med sirkel (Android), avrundet firkant (
 ## Slik justerer du
 
 - **En farge:** endre verdien i `:root` i `css/app.css`. Sjekk kontrasten mot tabellen over. Endrer du petrol, krem eller oransje, endre også konstantene øverst i `js/bird.js` og `theme-color` og manifestet. Logoene og ikonene må da lages på nytt.
-- **Skriften:** legg filene i `fonts/` med et nytt navn, med versjonen i navnet, og bytt `@font-face` i `css/app.css`, `preload` i `index.html`, `ASSETS` i `sw.js` og `--font-sans`. Service workeren gir filene i `fonts/` fra kopien, så en fil med samme navn blir ikke byttet på telefonene. Ta med lisensen. Personvernerklæringen og Mer → Konto og personvern (`settingsTab` i `js/render.js`) sier at skriften ligger sammen med appen. Lastes den fra et annet nettsted, endre begge tekstene.
+- **Skriften:** legg filene i `fonts/` med et nytt navn, med versjonen i navnet, og bytt `@font-face` i `css/app.css`, `preload` i `index.html`, `ASSETS` i `sw.js` og `--font-sans`. Service workeren gir filene i `fonts/` fra kopien, så en fil med samme navn blir ikke byttet på telefonene. Ta med lisensen. Personvernerklæringen og Mer → Konto og personvern (`accountPage` i `js/render.js`) sier at skriften ligger sammen med appen. Lastes den fra et annet nettsted, endre begge tekstene.
 - **Størrelser og avstander:** endre `--text-*`, `--space-*` og `--radius-*`.
 - **Bredden på nettbrett:** `--content-max` for oppgaveradene, og `grid-template-columns` i `.split.two` for venstre kolonne.
 - **Etter en endring:** øk `?v=` i `index.html`, `personvern.html` og `ASSETS` i `sw.js`, og `CACHE` i `sw.js`, kjør `npm test`, og se på Oppgaver hos barnet og forelderen på 390 x 844 og 768 x 1024.

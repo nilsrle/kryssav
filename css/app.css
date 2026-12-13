@@ -752,6 +752,13 @@ details.advanced > * + * { margin-top: var(--space-2); }
 .edit-main .edit-title { flex: 1; }
 .edit-main .chevron { margin-left: 0; }
 .card .edit-main:hover { background: var(--color-surface-muted); }
+/* Mer er en meny med fire sider (1.26.0). Radene ser ut som radene under Oppgaver, med en pil i stedet for blyanten. */
+.more-menu { display: grid; gap: var(--space-2); }
+.more-menu h3 { margin: 0; }
+.more-menu .edit-title { font-weight: var(--weight-bold); }
+.more-menu .row-sub.warn-text { color: var(--color-danger); }
+.more-page > .text-btn { margin-bottom: var(--space-1); }
+.more-page h3:focus { outline: none; }
 /* Summen under oppgavelisten (1.25.0). Ingen ramme, fordi den ikke kan trykkes. Linjen over skiller den fra radene. */
 .chore-total {
   display: flex;

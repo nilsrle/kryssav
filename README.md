@@ -217,7 +217,7 @@ Appen kan ikke opprette Google- eller Supabase-prosjektet for deg.
 2. Opprett et Supabase-prosjekt og kjør `supabase/schema.sql`. Legg inn e-posten din i familielisten, som vist under [Supabase](#supabase).
 3. Lim inn Project URL og den offentlige nøkkelen i `js/config.js`, og push til `main`. Både ny publishable-nøkkel (`sb_publishable_...`) og eldre anon-nøkkel (`eyJ...`) virker. Secret- og service_role-nøkkelen skal aldri ligge der.
 4. Lag en Google OAuth-klient og slå på Google-innlogging i Supabase. Legg inn adressene under.
-5. Installer ntfy, lag et hemmelig emne for hver voksen og hvert barn, og lim dem inn under Mer.
+5. Installer ntfy, lag et hemmelig emne for hver voksen og hvert barn, og lim dem inn under Mer → Varsler og Mer → Barna.
 6. Legg inn `SUPABASE_URL` og `SUPABASE_SERVICE_ROLE_KEY` som hemmeligheter i GitHub, hvis påminnelsen skal gå av seg selv. Sett opp workeren i Cloudflare som starter den. Se [Start påminnelsen fra Cloudflare](#start-påminnelsen-fra-cloudflare).
 7. Valgfritt: slå på innlogging med kode for barn uten e-post, og la andre familier opprette seg selv. Se [Nye familier og koder](#nye-familier-og-koder).
 8. Før andre familier slipper til: slå på sjekken mot roboter. Se [CAPTCHA med Cloudflare Turnstile](#captcha-med-cloudflare-turnstile).
@@ -284,7 +284,7 @@ Etter dette må alle logge inn. Prøvedata fra telefonen blir ikke kopiert over.
 
 ### Nye familier og koder
 
-Fra 1.10.0 kan en forelder lage en kode under Mer → Konto og personvern, for et barn eller en voksen. Koden har 10 tegn, for eksempel `7K3QM-X9P2D`, og kan brukes én gang. En kode for et barn gjelder i 15 minutter. En kode for en voksen gjelder i 5 minutter, fordi den som bruker den, blir forelder og ser alt. Appen spør derfor før den lager en slik kode, og viser den med en advarsel. Når en voksen kommer inn med kode, får de andre voksne varsel. En e-post som står som barn i familien, kan ikke bruke en kode for en voksen. Koden lagres bare som en hash. Den som har logget inn, skriver koden der appen sier «Har du fått en kode?», eller under Mer eller Meg → «Bli med i en annen familie med kode».
+Fra 1.10.0 kan en forelder lage en kode under Mer → Konto og personvern, for et barn eller en voksen. Koden har 10 tegn, for eksempel `7K3QM-X9P2D`, og kan brukes én gang. En kode for et barn gjelder i 15 minutter. En kode for en voksen gjelder i 5 minutter, fordi den som bruker den, blir forelder og ser alt. Appen spør derfor før den lager en slik kode, og viser den med en advarsel. Når en voksen kommer inn med kode, får de andre voksne varsel. En e-post som står som barn i familien, kan ikke bruke en kode for en voksen. Koden lagres bare som en hash. Den som har logget inn, skriver koden der appen sier «Har du fått en kode?», eller under Mer → Konto og personvern eller Meg → Innstillinger → «Bli med i en annen familie med kode».
 
 - En voksen logger inn med e-post eller Google først. E-posten havner i familielisten, og kan fjernes der som før.
 - Et barn med e-post gjør det samme.
@@ -313,7 +313,7 @@ Nye familier er av som standard. Slik lar du alle som logger inn med en bekrefte
 update public.app_settings set open_families = true;
 ```
 
-Kjør det i SQL Editor. Da viser appen «Opprett en ny familie» til den som ikke er med i noen familie, og under Mer. Den som oppretter, blir forelder, og barnet som skrives inn, blir det første barnet. Familien starter uten oppgaver. En konto kan opprette høyst 3 familier, og det kan lages høyst 30 nye familier i timen til sammen. Sett verdien til `false` for å stenge igjen. Familiene som finnes, beholdes. KryssAv har den på fra 13. desember 2026.
+Kjør det i SQL Editor. Da viser appen «Opprett en ny familie» til den som ikke er med i noen familie, og under Mer → Konto og personvern. Den som oppretter, blir forelder, og barnet som skrives inn, blir det første barnet. Familien starter uten oppgaver. En konto kan opprette høyst 3 familier, og det kan lages høyst 30 nye familier i timen til sammen. Sett verdien til `false` for å stenge igjen. Familiene som finnes, beholdes. KryssAv har den på fra 13. desember 2026.
 
 Åpner du for andre familier, slå på CAPTCHA først. Se under.
 
@@ -506,7 +506,7 @@ Hvis beløpet i databasen ikke endrer seg, kjør `docs/diagnose.sql` i Supabase 
 
 - Oppgaver: med flere barn velger du barnet med kortet øverst. Listen viser barnets oppgaver og de felles. Trykk «Endre rekkefølge» for pilene opp og ned, og «Ferdig» når du er ferdig. Trykk på raden for å endre navn, kroner, hvem som gjør den og «ferdig når». Ikon, forklaring, bilde («Velg bilde»), eget område og valggruppe ligger under «Flere valg». «Ganger per uke» i skjemaet sier hvor mange ganger i uken oppgaven skal gjøres. Like kopier står på én rad, og pilene flytter hele raden. Blir det færre ganger, spør appen først. Legg til nederst. Nye oppgaver hører til barnet som er valgt.
 - Hverdagsplikter ligger under oppgavene. Trykk på en plikt for å endre navnet eller hvem den gjelder: ett barn eller alle barna.
-- Mer har fire deler. Familien: familiens navn, de voksne og «Ved ukeslutt: send inn det som er huket av». Barna: startdato, hvem som betaler, påminnelse og emne for hvert barn, og bonusen under «Flere valg». Varsler: hvem som får varsler, standard påminnelse, «Send testvarsel», og de voksnes emner under «Avansert». Konto og personvern: kontoene, innloggingen, hvilke tjenester appen bruker, «Hva appen lagrer», lenken til personvernerklæringen, nedlasting av alt familien har i appen som JSON eller utbetalingene som CSV, og «Slett hele familien» nederst. Barnet ser «Dette vet appen om meg» nederst på Meg.
+- Mer er en meny med fire sider (fra 1.26.0). Hver rad i menyen viser det viktigste fra siden, for eksempel «Mamma og Nils · 2 voksne» eller «Ingen får varsler ennå» i rødt. Trykk på raden for å åpne siden, og «Tilbake til Mer» eller Mer nederst for å komme tilbake. Hver side har høyst én Lagre. «Logg ut», familievelgeren og «Legg appen på Hjem-skjerm» står på menyen. Familien: familiens navn, de voksne og «Ved ukeslutt: send inn det som er huket av». Barna: startdato, hvem som betaler, påminnelse og emne for hvert barn, og bonusen under «Flere valg». Varsler: hvem som får varsler, standard påminnelse, «Send testvarsel», og de voksnes emner under «Avansert». Konto og personvern: kontoene, innloggingen, hvilke tjenester appen bruker, «Hva appen lagrer», lenken til personvernerklæringen, nedlasting av alt familien har i appen som JSON eller utbetalingene som CSV, og «Slett hele familien» nederst, og under siden «Bli med i en annen familie med kode» og «Opprett en ny familie». Barnet ser «Dette vet appen om meg» nederst på Meg.
 - Uker: «Denne uken» står øverst. Under står ukene, og hvem som betaler én bestemt uke.
 
 Trykk på «?» ved en overskrift for å se forklaringen.

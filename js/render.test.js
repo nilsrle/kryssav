@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, materialize, proposeMission, rejectMission, setGoal, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
-import { HISTORY_SHOWN, escapeHtml, inviteMessage, renderApp, renderFramed, resendLabel } from "./render.js";
+import { HISTORY_SHOWN, MORE_PAGES, escapeHtml, inviteMessage, renderApp, renderFramed, resendLabel } from "./render.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -153,7 +153,7 @@ test("«Å betale» har «Kopier beløp» og «Åpne Vipps» og viser hvor lenge
 
 test("foreldrene kan laste ned og se hva appen lagrer, og barnet ser hva appen vet", () => {
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
-  const parent = renderApp(viewModel(state, { tab: "mer", notice: "", error: "", dbWarning: "" }));
+  const parent = renderApp(viewModel(state, { tab: "mer", morePage: "konto", notice: "", error: "", dbWarning: "" }));
   assert.ok(parent.includes('data-action="export-data"'));
   assert.ok(parent.includes('data-action="export-payouts"'));
   assert.ok(parent.includes("Hva appen lagrer"));
@@ -164,7 +164,7 @@ test("foreldrene kan laste ned og se hva appen lagrer, og barnet ser hva appen v
 
 test("foreldrene ser under Varsler når påminnelsen kjørte sist (OPS-03)", () => {
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
-  const quiet = { tab: "mer", notice: "", error: "", dbWarning: "" };
+  const quiet = { tab: "mer", morePage: "varsler", notice: "", error: "", dbWarning: "" };
   const ran = renderApp(viewModel(state, { ...quiet, reminderRanAt: "2026-12-05T13:08:00Z" }));
   assert.ok(ran.includes("Påminnelsen kjørte sist 5. desember kl. 14.08."));
   for (const unknown of [null, "", "tull"]) {
@@ -221,7 +221,7 @@ test("koder, nye familier og bytte av familie viser navn og koder som tekst", ()
   };
   assertSafe(renderApp(viewModel(state, { authView: "login", ...extra })), "innlogging med kode");
   assertSafe(renderApp(viewModel(state, { authView: "denied", ...extra })), "avvist med kode");
-  assertSafe(renderApp(viewModel(state, { tab: "mer", ...extra })), "Mer med koder");
+  for (const morePage of [null, ...MORE_PAGES]) assertSafe(renderApp(viewModel(state, { tab: "mer", morePage, ...extra })), `Mer ${morePage} med koder`);
   assertSafe(renderApp(viewModel(state, { role: "child", tab: "meg", ...extra })), "Meg med familier");
 });
 
@@ -251,6 +251,7 @@ test("barnet logger inn med kode, og foreldrene lager koder og ser telefonene", 
   // Forelderen lager en kode for et barn eller en voksen, og ser telefonene som er med.
   const mer = renderApp(viewModel(state, {
     tab: "mer",
+    morePage: "konto",
     ...quiet,
     codeLogin: true,
     joinCode: { code: "ABCDE-12345", role: "child", label: "Fugl", until: "18:15" },
@@ -263,12 +264,12 @@ test("barnet logger inn med kode, og foreldrene lager koder og ser telefonene", 
   assert.ok(mer.includes("Bli med i en annen familie med kode"));
   assert.ok(!mer.includes('data-form="switch-family"'), "Valget vises bare for den som er med i flere familier");
   assert.ok(!mer.includes("Opprett en ny familie"));
-  assert.ok(renderApp(viewModel(state, { tab: "mer", ...quiet, openFamilies: true })).includes("Opprett en ny familie"));
-  const adultCode = renderApp(viewModel(state, { tab: "mer", ...quiet, joinCode: { code: "ABCDE-12345", role: "parent", label: "en voksen", until: "18:15" } }));
+  assert.ok(renderApp(viewModel(state, { tab: "mer", morePage: "konto", ...quiet, openFamilies: true })).includes("Opprett en ny familie"));
+  const adultCode = renderApp(viewModel(state, { tab: "mer", morePage: "konto", ...quiet, joinCode: { code: "ABCDE-12345", role: "parent", label: "en voksen", until: "18:15" } }));
   assert.ok(adultCode.includes("Den voksne logger inn med e-post eller Google"));
   // SEC-11: en kode for en voksen har en advarsel. En kode for et barn har det ikke.
   assert.ok(adultCode.includes("Den som skriver koden, blir forelder"));
-  const childCode = renderApp(viewModel(state, { tab: "mer", ...quiet, joinCode: { code: "ABCDE-12345", role: "child", label: "Fugl", until: "18:15" } }));
+  const childCode = renderApp(viewModel(state, { tab: "mer", morePage: "konto", ...quiet, joinCode: { code: "ABCDE-12345", role: "child", label: "Fugl", until: "18:15" } }));
   assert.ok(!childCode.includes("Den som skriver koden, blir forelder"));
 
   // Den som er med i flere familier, bytter på Mer eller Meg.
@@ -294,7 +295,7 @@ test("invitasjoner, sletting og innloggingen viser navn som tekst", () => {
   assertSafe(renderApp(viewModel(state, { authView: "denied", deletedFamilies })), "slettet familie uten familie");
   const child = childrenOf(state)[0];
   assertSafe(renderApp(viewModel(state, { tab: "mer", screen: { type: "child", child } })), "slett barnet");
-  assertSafe(renderApp(viewModel(state, { tab: "mer" })), "slett familien");
+  assertSafe(renderApp(viewModel(state, { tab: "mer", morePage: "konto" })), "slett familien");
 });
 
 test("den som er invitert, svarer ja eller nei, og ingen blir med av seg selv", () => {
@@ -327,10 +328,10 @@ test("en forelder sletter et barn eller hele familien, kan angre i sju dager, og
   const newChild = renderApp(viewModel(state, { ...quiet, tab: "mer", children: two, screen: { type: "child", child: null } }));
   assert.ok(!newChild.includes('data-action="delete-child"'), "Et nytt barn har ingenting å slette");
 
-  const mer = renderApp(viewModel(state, { ...quiet, tab: "mer" }));
+  const mer = renderApp(viewModel(state, { ...quiet, tab: "mer", morePage: "konto" }));
   assert.ok(mer.includes('data-form="delete-family"') && mer.includes("Skriv «Familie» for å slette familien"));
   assert.ok(mer.includes('href="./personvern.html"'));
-  assert.ok(!renderApp(viewModel(state, { ...quiet, tab: "mer", mode: "local" })).includes('data-form="delete-family"'), "Prøvemodus har ingen familie i skyen");
+  assert.ok(!renderApp(viewModel(state, { ...quiet, tab: "mer", morePage: "konto", mode: "local" })).includes('data-form="delete-family"'), "Prøvemodus har ingen familie i skyen");
 
   assert.ok(mer.includes("En forelder i familien kan angre i sju dager") && mer.includes(">Slett familien</button>"));
 
@@ -734,7 +735,7 @@ test("Del står på alle andre e-poster, og boksen vises etter Legg til", () => 
     { email: "nils@example.com", role: "parent", displayName: "Nils", childId: null },
     { email: "ola@example.com", role: "parent", displayName: "Ola", childId: null },
   ];
-  const quiet = { tab: "mer", notice: "", error: "", dbWarning: "", email: "Nils@Example.com", appUrl: "https://eksempel.test/kryssav/" };
+  const quiet = { tab: "mer", morePage: "konto", notice: "", error: "", dbWarning: "", email: "Nils@Example.com", appUrl: "https://eksempel.test/kryssav/" };
   const list = renderApp(viewModel(state, quiet));
   assert.ok(list.includes('data-action="share-invite" data-email="ola@example.com"'));
   assert.ok(!list.includes('data-action="share-invite" data-email="nils@example.com"'), "Ikke Del på sin egen e-post");
@@ -764,7 +765,7 @@ test("invitasjonen gjør fritekst til tekst", () => {
   state.allowedEmails.push({ email: "ola@example.com", role: "child", displayName: EVIL, childId: childrenOf(state)[0].id });
   for (const invite of [EVIL, "ola@example.com"]) {
     for (const canShare of [true, false]) {
-      assertSafe(renderApp(viewModel(state, { tab: "mer", invite, canShare, appUrl: `https://eksempel.test/${EVIL}` })), `invitasjon ${canShare}`);
+      assertSafe(renderApp(viewModel(state, { tab: "mer", morePage: "konto", invite, canShare, appUrl: `https://eksempel.test/${EVIL}` })), `invitasjon ${canShare}`);
     }
   }
 });
@@ -806,7 +807,7 @@ test("telefonen til barnet viser tallet og spør om familien stemmer", () => {
 
 test("forelderen skriver tallet og velger barnet under Mer", () => {
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
-  const quiet = { tab: "mer", notice: "", error: "", dbWarning: "", email: "nils@example.com" };
+  const quiet = { tab: "mer", morePage: "konto", notice: "", error: "", dbWarning: "", email: "nils@example.com" };
   const without = renderApp(viewModel(state, quiet));
   assert.ok(!without.includes('data-form="pair-phone"'), "Bare når innlogging uten e-post er slått på");
   const mer = renderApp(viewModel(state, { ...quiet, codeLogin: true }));
@@ -818,7 +819,7 @@ test("forelderen skriver tallet og velger barnet under Mer", () => {
   const paired = renderApp(viewModel(state, { ...quiet, codeLogin: true, paired: { childName: "Mia", count: 0 } }));
   assert.ok(paired.includes("Nå står familien på telefonen til <strong>Mia</strong>. Trykk «Ja, det stemmer» der."));
   const { state: evil } = evilState();
-  assertSafe(renderApp(viewModel(evil, { tab: "mer", codeLogin: true, paired: { childName: EVIL, count: 0 } })), "tall under Mer");
+  assertSafe(renderApp(viewModel(evil, { tab: "mer", morePage: "konto", codeLogin: true, paired: { childName: EVIL, count: 0 } })), "tall under Mer");
 });
 
 // 1.23.0: knappen for å sende inn frister ikke midt i uken og dekker ikke listen.
@@ -1001,6 +1002,52 @@ test("De voksnes meny har ikon over ordet, og tallet på Godkjenn står etter or
   assert.ok(!empty.includes('class="dot badge"'), "Ingen prikk når ingenting venter");
 });
 
+// 1.26.0: Mer er en meny med fire korte sider. Hver side har høyst én Lagre.
+test("Mer er en meny med Familien, Barna, Varsler og Konto og personvern, og hver side har én Lagre (1.26.0)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Mamma og Nils" }, DAY);
+  const quiet = { tab: "mer", notice: "", error: "", dbWarning: "", email: "nils@example.com" };
+  const menu = renderApp(viewModel(state, quiet));
+  const pages = [...menu.matchAll(/data-action="more-page" data-page="([a-z]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(pages, MORE_PAGES);
+  assert.ok(menu.includes("Mamma og Nils · 2 voksne"));
+  assert.ok(menu.includes('<span class="row-sub">Fugl</span>'));
+  // Uten emner er raden for Varsler rød, så forelderen ser at noe mangler.
+  assert.ok(menu.includes('<span class="row-sub warn-text">Ingen får varsler ennå</span>'));
+  assert.ok(menu.includes("Kontoer, koder, last ned og slett"));
+  assert.ok(menu.includes('data-action="logout"') && menu.includes("Innlogget som nils@example.com · Forelder"));
+  for (const form of ["save-settings", "add-email", "make-code", "delete-family"]) assert.ok(!menu.includes(`data-form="${form}"`), `Menyen har ikke ${form}`);
+  assert.ok(!menu.includes('data-action="more-back"'), "Menyen har ingen Tilbake");
+  const local = renderApp(viewModel(state, { ...quiet, mode: "local" }));
+  assert.ok(local.includes("Prøvemodus. Lagres bare her.") && !local.includes('data-action="logout"'));
+  state.adults[0].ntfyTopic = "langt-hemmelig-emne";
+  assert.ok(renderApp(viewModel(state, quiet)).includes('<span class="row-sub">På for Nils</span>'));
+
+  const page = (morePage) => renderApp(viewModel(state, { ...quiet, morePage }));
+  for (const morePage of MORE_PAGES) {
+    const html = page(morePage);
+    assert.ok(html.includes(`<div class="more-page" data-page="${morePage}">`));
+    assert.ok(html.includes('<button class="text-btn" type="button" data-action="more-back">Tilbake til Mer</button>'));
+    assert.ok((html.match(/data-form="save-settings"/g) || []).length <= 1, `${morePage} har høyst én Lagre for innstillingene`);
+    assert.ok(!html.includes('data-action="more-page"'), "Siden viser ikke menyen");
+  }
+  const family = page("familien");
+  assert.ok(family.includes('data-form="save-settings" data-page="familien"') && family.includes(">Lagre familien</button>"));
+  assert.ok(family.includes('name="familyName"') && family.includes('name="autoSubmit"') && !family.includes('name="reminderHour"'));
+  const children = page("barna");
+  assert.ok(children.includes('data-action="edit-child" data-id="fugl"') && children.includes('data-action="new-child"'));
+  assert.ok(!children.includes('data-form="save-settings"'));
+  const notify = page("varsler");
+  assert.ok(notify.includes('data-form="save-settings" data-page="varsler"') && notify.includes(">Lagre varsler</button>"));
+  assert.ok(notify.includes('name="reminderHour"') && notify.includes('name="adultTopic-nils"') && !notify.includes('name="familyName"'));
+  assert.ok(notify.includes('data-action="test-notify"'));
+  const account = page("konto");
+  assert.ok(account.includes('data-form="add-email"') && account.includes('data-form="make-code"') && account.includes('data-action="export-data"'));
+  assert.ok(account.includes('data-form="delete-family"') && account.includes("Bli med i en annen familie med kode"));
+  assert.ok(!account.includes('data-action="logout"'), "Logg ut står på menyen");
+  // En ukjent side gir menyen.
+  assert.ok(page("tull").includes('data-action="more-page" data-page="familien"'));
+});
+
 test("Små rettelser for de voksne: kort tekst i feltet, lenken er stor nok, og forhåndsvisningen sier det én gang (1.23.5)", () => {
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
   const quiet = { notice: "", error: "", dbWarning: "" };
@@ -1018,7 +1065,7 @@ test("Små rettelser for de voksne: kort tekst i feltet, lenken er stor nok, og 
   // Navnet på barnet står ikke i feltet, så teksten får plass. Beløpet og knappen står sammen.
   assert.match(chores, /<form class="add-row add-chore" data-form="add-chore">\s*<input name="title" placeholder="Ny oppgave" /);
   assert.match(chores, /<span class="add-tail">\s*<input class="amount-input"[^>]*>\s*<button class="ghost" type="submit">Legg til<\/button>\s*<\/span>/);
-  const more = renderApp(viewModel(state, { ...quiet, role: "parent", tab: "mer" }));
+  const more = renderApp(viewModel(state, { ...quiet, role: "parent", tab: "mer", morePage: "konto" }));
   assert.match(more, /<a class="tap-link" href="\.\/personvern\.html">Les hele personvernerklæringen<\/a>/);
   // Beskjeden øverst sier at ingenting lagres. Meg gjentar det ikke.
   const preview = renderApp(viewModel(state, { ...quiet, role: "parent", preview: true, tab: "meg", notice: "Forhåndsvisning. Ingenting lagres." }));
