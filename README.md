@@ -4,11 +4,11 @@ En enkel, mobil arbeidsliste for barna i familien. Fugl var den første. Barna h
 
 En familie kan ha flere barn. Hvert barn har sin egen ukeplan, sine egne oppgaver, sin egen bonus og sine egne penger. Noen oppgaver kan være felles. Da tar barnet som gjør den først, oppgaven.
 
-Siden er statisk og skal ligge på GitHub Pages:
+Siden er statisk og ligger på GitHub Pages:
 
-https://nilsrle.github.io/kryssav/
+https://kryssav.no/
 
-Appen skal flytte til kryssav.no når domenet er på plass. Den het Fugleappen til og med 1.15.0. Se [Navnet KryssAv](#navnet-kryssav).
+Fra 1.24.2 ligger appen på kryssav.no. Den gamle adressen https://nilsrle.github.io/kryssav/ sender videre dit. Se [Ny adresse](#ny-adresse). Appen het Fugleappen til og med 1.15.0. Se [Navnet KryssAv](#navnet-kryssav).
 
 Før Supabase er koblet på, virker appen i prøvemodus. Da lagres alt bare på den telefonen du bruker.
 
@@ -187,7 +187,9 @@ Det du må gjøre én gang i GitHub:
 3. Under Build and deployment, sett Source til **GitHub Actions**.
 4. Merge pull requesten til `main`.
 5. Vent til oppdraget «Publiser til GitHub Pages» er grønt.
-6. Siden skal da ligge på https://nilsrle.github.io/kryssav/
+6. Siden ligger da på https://nilsrle.github.io/kryssav/. Med et eget domene under Settings → Pages → Custom domain ligger den der i stedet. KryssAv bruker `kryssav.no` fra 1.24.2. Se [Ny adresse](#ny-adresse).
+
+Arbeidsflyten publiserer med GitHub Actions. Da trengs ingen `CNAME`-fil i repoet, og GitHub ser bort fra en som finnes. Domenet står bare i innstillingene.
 
 Første gangen kan GitHub spørre om miljøet `github-pages` skal godkjennes. Godkjenn det.
 
@@ -321,9 +323,9 @@ Fra 1.11.0 kan innloggingen med e-postkode og med kode fra en voksen ha en sjekk
 
 Rekkefølgen er viktig. Lim inn secret key i Supabase før site key er publisert, og stopper Supabase all innlogging med e-post og kode. Feiler Turnstile i nettleseren, sender appen innloggingen uten token. Da virker den så lenge secret key ikke er lagt inn i Supabase, og avvises etterpå.
 
-KryssAv har gjort alle fire stegene: site key for `nilsrle.github.io` ligger i `js/config.js` fra 1.11.0, og secret key er lagt inn i Supabase. En eldre versjon av appen sender ikke token, så e-postkoden og koden fra en voksen virker ikke der før 1.11.0 er publisert. Google-innloggingen virker.
+KryssAv har gjort alle fire stegene: site key ligger i `js/config.js` fra 1.11.0, og secret key er lagt inn i Supabase. Widgeten godtar `kryssav.no`, `www.kryssav.no` og `nilsrle.github.io`. Den siste kan tas bort når ingen bruker den gamle adressen lenger. En eldre versjon av appen sender ikke token, så e-postkoden og koden fra en voksen virker ikke der før 1.11.0 er publisert. Google-innloggingen virker.
 
-1. Cloudflare → Turnstile → Add widget. Legg inn vertsnavnet appen ligger på, for eksempel `nilsrle.github.io`, og `localhost` hvis du tester lokalt. Velg **Managed**.
+1. Cloudflare → Turnstile → Add widget. Legg inn vertsnavnet appen ligger på, for eksempel `kryssav.no`, og `localhost` hvis du tester lokalt. Velg **Managed**.
 2. Kopier **site key** inn i `turnstileSiteKey` i `js/config.js`, og push. Site key er offentlig.
 3. Vent til GitHub Pages har publisert, og sjekk at du fortsatt kan logge inn med e-postkoden.
 4. Supabase → Authentication → Attack Protection. Slå på CAPTCHA, velg **Turnstile by Cloudflare**, og lim inn **secret key**. Secret key skal aldri ligge i repoet.
@@ -353,9 +355,10 @@ Vil du slå det av igjen, gjør det i motsatt rekkefølge: først Supabase, så 
 7. I Supabase: Authentication → Sign In / Providers → Google. Lim inn ID og secret, og slå provideren på.
 8. Authentication → Providers → Email. La e-post være på, og slå på **Confirm email**. Det er engangskoden Fugl og dere bruker fra hjemskjerm-ikonet. Ikke skru av bekreftelse: ellers kan noen registrere seg selv med en adresse som står i familielisten.
 9. Authentication → URL Configuration:
-   - Site URL: `https://nilsrle.github.io/kryssav/`
+   - Site URL: `https://kryssav.no/`
    - Redirect URLs, én per linje:
-     - `https://nilsrle.github.io/kryssav/`
+     - `https://kryssav.no/`
+     - `https://nilsrle.github.io/kryssav/`, til alle har flyttet til kryssav.no
      - `http://127.0.0.1:4173/`
      - `http://localhost:4173/`
 
@@ -363,7 +366,7 @@ Vil du slå det av igjen, gjør det i motsatt rekkefølge: først Supabase, så 
 
 På iPhone:
 
-1. Åpne https://nilsrle.github.io/kryssav/ i Safari.
+1. Åpne https://kryssav.no/ i Safari.
 2. Del → Legg til på Hjem-skjerm.
 3. Åpne ikonet. Trykk **Jeg er voksen**, skriv e-posten og trykk **Send meg en kode**. Skriv koden fra e-posten inn i appen. Ikke trykk på lenken i e-posten hvis den åpner Safari. Lenken virker bare i nettleseren som ba om koden.
 4. Google-knappen kan fortsatt havne i Safari, fordi iPhone holder hjemskjerm-appen og Safari adskilt. Bruk koden fra ikonet.
@@ -538,7 +541,39 @@ Dette må du endre selv:
 
 ## Ny adresse
 
-Repoet het `nilsrle/fugl-arbeidsliste` til og med 1.18.0. Det heter nå `nilsrle/kryssav`, og appen ligger på https://nilsrle.github.io/kryssav/ . Den gamle adressen gir «404» fra GitHub, og den sender ikke videre. I nettleseren blir innloggingen og det som er lagret med, fordi begge adressene ligger under `nilsrle.github.io`. På iPhone har hver app på Hjem-skjerm sin egen lagring, så der må dere logge inn på nytt med koden fra e-posten. Varslene i ntfy virker som før, fordi emnene ikke er knyttet til adressen.
+Fra 1.24.2 ligger appen på https://kryssav.no/ . Før lå den på https://nilsrle.github.io/kryssav/, og til og med 1.18.0 på `https://nilsrle.github.io/fugl-arbeidsliste/`.
+
+### Flyttingen til kryssav.no (1.24.2)
+
+Appen publiseres som før. En merge til `main` starter «Publiser til GitHub Pages», og et par minutter etter ligger den nye versjonen på kryssav.no. Det eneste nye er domenet i innstillingene for Pages og postene i DNS.
+
+Den gamle adressen sender videre til https://kryssav.no/ . Innloggingen flytter ikke med, fordi nettleseren lagrer den per adresse. Alle må logge inn på nytt. Varslene i ntfy og påminnelsen fra Cloudflare virker som før, fordi de ikke er knyttet til adressen. E-posten til hei@kryssav.no virker som før, fordi postene for e-post ikke endres.
+
+Dette gjøres én gang, i denne rekkefølgen. Gjør det en kveld når ingen bruker appen. Fra punkt 4 til sertifikatet er klart, kan appen være utilgjengelig. Det tar vanligvis under en time, men GitHub sier opptil et døgn.
+
+1. **Verifiser domenet hos GitHub.** Kontoen (ikke repoet) → Settings → Pages → Verified domains → Add a domain → `kryssav.no`. GitHub viser en TXT-post. Legg den inn i Cloudflare → kryssav.no → DNS, og trykk Verify. La posten stå. Da kan ingen annen konto ta domenet i bruk.
+2. **Supabase** → Authentication → URL Configuration. Sett Site URL til `https://kryssav.no/`. Under Redirect URLs, legg til `https://kryssav.no/`. La `https://nilsrle.github.io/kryssav/` stå til alle har flyttet. Ellers sender Google-innloggingen og lenken i e-posten til feil sted. Koden i e-posten virker uansett.
+3. **DNS i Cloudflare** → kryssav.no → DNS. Slett de to A-postene som peker til parkeringen hos Netim (`kryssav.no` og `www`). Legg inn disse, alle med «DNS only» (grå sky):
+   - `kryssav.no`, A: `185.199.108.153`, `185.199.109.153`, `185.199.110.153` og `185.199.111.153`
+   - `kryssav.no`, AAAA: `2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153` og `2606:50c0:8003::153`
+   - `www`, CNAME: `nilsrle.github.io`
+
+   Rør ikke MX, SPF, DMARC eller TXT-posten fra GitHub.
+4. **Domenet i repoet.** `nilsrle/kryssav` → Settings → Pages → Custom domain → `kryssav.no` → Save. Vent til GitHub sier at DNS er i orden. Sertifikatet kommer etter noen minutter, av og til senere. Kryss så av for **Enforce HTTPS**. `www.kryssav.no` sender selv videre til `kryssav.no`.
+5. **Google Cloud** → OAuth consent screen (Branding). Sett hjemmesiden til `https://kryssav.no/` og personvernlenken til `https://kryssav.no/personvern.html`. Innloggingen virker også uten, fordi Google sender tilbake til Supabase og ikke til appen.
+6. **Turnstile** godtar allerede `kryssav.no` og `www.kryssav.no`. Ingenting å gjøre.
+7. **Test** på https://kryssav.no/ : e-postkoden, Google, koden for barn, at en endring vises på den andre telefonen, og et varsel. Åpne også https://nilsrle.github.io/kryssav/ i en telefon som har appen fra før, og sjekk at den havner på kryssav.no.
+8. **Hver telefon:** slett ikonet på Hjem-skjerm, åpne https://kryssav.no/ i Safari og legg appen på Hjem-skjerm på nytt. Logg inn, og velg barn eller voksen igjen. Barna trenger en ny kode fra en voksen. Ikonet med den gamle adressen åpner kryssav.no i et nettleservindu, og der er ingen logget inn.
+
+Har en telefon appen fra den gamle adressen, henter service workeren siden fra nettet først og blir sendt videre. Svarer ikke nettet innen 3 sekunder, viser den kopien på den gamle adressen. Den virker, men neste gang med nett havner telefonen på kryssav.no.
+
+Cloudflare-proxyen (oransje sky) er av. Da lager og fornyer GitHub sertifikatet selv, og en ny versjon kommer ut med en gang. Svarhodene fra SEC-09 i [CODE_REVIEW.md](CODE_REVIEW.md) krever proxyen og kommer i en egen versjon. Legg da bare faste hoder i Cloudflare, for eksempel `frame-ancestors`, HSTS og `nosniff`. CSP-en med hashen av importkartet blir i `index.html`, fordi hashen endres i hver versjon.
+
+Når ingen bruker den gamle adressen lenger: slett `https://nilsrle.github.io/kryssav/` fra Redirect URLs i Supabase og `nilsrle.github.io` fra Turnstile.
+
+### Fra fugl-arbeidsliste til kryssav (1.18.1)
+
+Repoet het `nilsrle/fugl-arbeidsliste` til og med 1.18.0. Det heter nå `nilsrle/kryssav`, og appen lå på https://nilsrle.github.io/kryssav/ til 1.24.2. Den gamle adressen gir «404» fra GitHub, og den sender ikke videre. I nettleseren blir innloggingen og det som er lagret med, fordi begge adressene ligger under `nilsrle.github.io`. På iPhone har hver app på Hjem-skjerm sin egen lagring, så der må dere logge inn på nytt med koden fra e-posten. Varslene i ntfy virker som før, fordi emnene ikke er knyttet til adressen.
 
 Dette må du gjøre én gang:
 
@@ -546,8 +581,6 @@ Dette må du gjøre én gang:
 2. Hver telefon: slett ikonet på Hjem-skjerm, åpne https://nilsrle.github.io/kryssav/ og legg appen på Hjem-skjerm på nytt. Logg inn, og velg barn eller voksen igjen. Ikonet med den gamle adressen viser bare «404».
 3. Cloudflare: workeren starter `nilsrle/kryssav` fra 1.18.1. Har du lagt inn `GITHUB_REPO` under Settings → Variables and Secrets, sett den til `nilsrle/kryssav` eller slett den. Lim så inn `worker/remind.js` på nytt, og trykk Deploy. Tokenet trenger ikke endres, fordi GitHub kjenner igjen repoet etter at det har fått nytt navn.
 4. Google Cloud trenger ingen endring. Google sender tilbake til Supabase, ikke til appen.
-
-Når appen flytter til kryssav.no, må punkt 1 og 2 gjøres én gang til.
 
 ## Utseende og logo
 
