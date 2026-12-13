@@ -1,4 +1,6 @@
 import {
+  addDays,
+  diffDays,
   answerOffer,
   approveMission,
   approvePending,
@@ -61,7 +63,7 @@ import {
 } from "./logic.js";
 import { publish } from "./notify.js";
 import { authNeedsReload, changeFromPayload, createReloadQueue } from "./live.js";
-import { ADD_WAYS, MORE_PAGES, inviteMessage, renderApp, renderFramed, resendLabel } from "./render.js";
+import { ADD_WAYS, MORE_PAGES, inviteMessage, planText, renderApp, renderFramed, resendLabel } from "./render.js";
 import { exportFamily, payoutsCsv, stateFromTables } from "./map.js";
 import {
   OUTDATED_DATABASE,
@@ -1010,7 +1012,8 @@ function readChildForm(form) {
     name: value("name"),
     anchorDate: value("anchorDate"),
     cycleDays: value("cycleDays"),
-    stayDays: value("stayDays"),
+    // Skjemaet har første og siste dag fra 1.28.0. stayDays er dagene mellom dem.
+    stayDays: value("anchorDate") && value("lastDate") ? diffDays(value("anchorDate"), value("lastDate")) : "",
     bonusChores: value("bonusChores"),
     bonusAmount: value("bonusAmount"),
     payerMode: value("payerMode"),
@@ -1046,6 +1049,31 @@ document.addEventListener("input", (event) => {
   if (event.inputType && !["insertFromPaste", "insertReplacementText", "insertFromDrop"].includes(event.inputType)) return;
   if (field.value.replace(/\D/g, "").length >= 6) field.form.requestSubmit();
 });
+
+// Ukeplanen i skjemaet for barnet (fra 1.28.0). Flyttes første dag, flytter siste dag med, så uken er like
+// lang. Teksten under sier hvordan uken blir. En plan som ikke går, sperrer Lagre med samme tekst.
+document.addEventListener("input", (event) => {
+  const field = event.target;
+  const form = field.form;
+  if (form?.dataset.form !== "save-child" || !["anchorDate", "lastDate", "cycleDays"].includes(field.name)) return;
+  updatePlan(form, field.name);
+});
+
+function updatePlan(form, moved) {
+  const first = form.querySelector('[name="anchorDate"]');
+  const last = form.querySelector('[name="lastDate"]');
+  const cycle = form.querySelector('[name="cycleDays"]');
+  const note = form.querySelector(".plan-text");
+  if (!first || !last || !cycle || !note) return;
+  const stay = Number(form.dataset.stay);
+  if (moved === "anchorDate" && first.value && Number.isInteger(stay) && stay >= 0) last.value = addDays(first.value, stay);
+  if (first.value && last.value) form.dataset.stay = String(diffDays(first.value, last.value));
+  last.min = first.value;
+  const plan = planText(first.value, last.value, cycle.value, form.dataset.today || today());
+  note.textContent = plan.error || plan.text;
+  note.classList.toggle("warn", !!plan.error);
+  last.setCustomValidity(plan.error);
+}
 
 document.addEventListener("change", async (event) => {
   const target = event.target;
@@ -1196,6 +1224,12 @@ async function onAction(button) {
     ui.morePage = null;
     ui.addWay = null;
     render();
+    // «Betal under Godkjenn» på Penger går rett til «Å betale» (fra 1.28.0).
+    const to = button.dataset.to ? root.querySelector(`#${CSS.escape(button.dataset.to)}`) : null;
+    if (to) {
+      to.scrollIntoView({ block: "start" });
+      to.focus({ preventScroll: true });
+    }
     return;
   }
   if (action === "more-page" || action === "more-back") {
