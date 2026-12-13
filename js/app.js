@@ -111,6 +111,9 @@ const ui = {
   helpOpen: new Set(),
   // «Innstillinger» nederst på barnets Meg er åpen (1.23.0). Huskes, så den står åpen når siden tegnes på nytt.
   settingsOpen: false,
+  // Stedet der neste feil eller beskjed skal stå, i stedet for øverst, for eksempel "reminder" (1.23.1).
+  // Nullstilles ved hvert trykk og hver innsending, så en senere beskjed aldri havner på feil sted.
+  notePlace: null,
   // Listene der forelderen har bedt om å se de eldre ukene og utbetalingene (PERF-10).
   showOlder: new Set(),
   roleLocal: localStorage.getItem("kryssav-rolle") || "child",
@@ -309,6 +312,7 @@ function viewModel() {
     reorder: ui.reorder,
     helpOpen: ui.helpOpen,
     settingsOpen: ui.settingsOpen,
+    notePlace: ui.notePlace,
     showOlder: ui.showOlder,
     authView: ui.authView,
     email: ui.email,
@@ -990,6 +994,7 @@ document.addEventListener("click", (event) => {
   const openActions = ["login", "login-step", "resend-code", "recheck", "logout", "install", "accept-invite", "decline-invite", "restore-family",
     "start-pairing", "new-pairing", "confirm-pairing", "decline-pairing"];
   if (!state && !openActions.includes(button.dataset.action)) return;
+  ui.notePlace = null;
   onAction(button);
 });
 
@@ -997,6 +1002,7 @@ document.addEventListener("submit", (event) => {
   const form = event.target.closest("form[data-form]");
   if (!form) return;
   event.preventDefault();
+  ui.notePlace = null;
   onSubmit(form);
 });
 
@@ -1563,6 +1569,8 @@ async function onAction(button) {
     const clear = action === "clear-reminder";
     const weekday = clear ? null : Number(document.querySelector("#remind-day").value);
     const hour = clear ? null : Number(document.querySelector("#remind-hour").value);
+    // Knappen står nederst under Innstillinger. Beskjeden står ved den, ikke øverst på siden.
+    ui.notePlace = "reminder";
     await commit(async () => {
       if (cloudChild()) {
         const { error } = await client.rpc("set_my_reminder", { weekday, hour, p_child: member?.childId || null });

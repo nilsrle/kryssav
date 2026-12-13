@@ -94,12 +94,13 @@ Oppgaveraden (`choreRow` i `js/render.js`, `.chore` i `css/app.css`) er mønster
 - Knapp som sletter (`.danger`): lys rød med rød tekst.
 - Merkelapper (`.pill`, `.price`): `green` er godkjent, `wait` er lys oransje for det som venter, `coral` er rødt, `grey` er dempet.
 - Kort (`.card`): hvitt, 1 px kant, 16 px hjørner.
-- Beskjeder (`.note`): lys oransje. En feil (`role="alert"`) er lys rød med rød kant til venstre. Det som gikk bra (`.ok`), er lys grønt.
+- Beskjeder (`.note`): lys oransje. En feil (`role="alert"`) er lys rød med rød kant til venstre. Det som gikk bra (`.ok`), er lys grønt. En beskjed står der personen ser den. Svarer den på en knapp langt ned på siden, står den under knappen (`.note.placed`, fra 1.23.1), ikke øverst.
 - Faner (`.dock`): hvit stripe nederst. Den aktive fanen er petrol med hvit tekst. Tellere er oransje med blekk. Barnets faner har et ikon på 24 px over navnet (`.dock.icons`, `.dock-icon`), tegnet med strek i `currentColor`, så det får samme farge som navnet. Navnet står alltid, ikonet er bare hjelp. Hold navnene korte: på en iPhone SE har hver fane 92 px til tekst.
 - Barnets «Send inn»-knapp er lys (`.ghost.submit-early`) og ligger i listen midt i uken. Den blir mørk og fast over fanene først når uken er klar. Bare én ting om gangen skal ligge fast over innholdet.
 - Innstillinger (`details.settings`) samler det barnet sjelden trenger, nederst på Meg. Kortene inni mister ramme og skygge og skilles med en tynn linje. Overskriftene (`summary`) er minst 44 px høye.
 - Felt: hvite, 1,5 px kant i `--color-border-strong`, 44 px høye. Fokus gir petrol kant og fokusramme.
-- Dialog (`.overlay`, `.celebrate`): mørk petrol bak, hvit boks med 20 px hjørner.
+- Dialog (`.overlay`, `.celebrate`): mørk petrol bak, hvit boks med 20 px hjørner. Den mørke bakgrunnen dekker også fanene nederst (`z-index` 7, over `.dock.two` med 6).
+- «?» ved en overskrift (`.help-btn`): rund, 44 × 44 px, lys petrol. Åpen er den petrol med hvit tekst.
 - Paringstallet (`.pair-number`, fra 1.22.0): 2,6 rem, fet, tabelltall og 0,12 em mellom sifrene, i to grupper på tre («048 213»), så det er lett å lese opp. Under står «Venter på en voksen …» dempet (`.pair-wait`). Spørsmålet «Er dette familien din?» har teksten litt større (`.pair-question`), **Ja, det stemmer** som hovedknapp og **Nei** som lys knapp under. Fuglen er glad når familien vises.
 - Boksen etter «Legg til» og etter «Koble til» (`.invite-share`, fra 1.22.0) har stiplet kant som koden for å bli med. **Del invitasjonen** er hovedknappen. **Kopier teksten** og **Send på e-post** er lyse knapper side om side, og hver på sin linje når de ikke får plass. Teksten brytes ikke inne i knappen. «Del» og «Fjern» i kontolisten står sammen til høyre (`.row-actions`).
 - Rollevalg på innloggingen (`.role-btn`, fra 1.21.0): hvitt kort med 2 px kant, 16 px hjørner og minst 76 px høyt. Overskriften er petrol og fet, undertittelen dempet, og en petrol «›» står til høyre. «Jeg er voksen» har petrol kant, «Jeg er barn» vanlig kant. Lys petrol når pekeren er over.
@@ -155,6 +156,7 @@ Ikonene er sjekket i faktisk størrelse med sirkel (Android), avrundet firkant (
 - Tekst har minst 4,5:1 mot bakgrunnen. Store overskrifter har minst 3:1. Kanter på felt og avkrysning har minst 3:1.
 - Fokusrammen er 3 px petrol med 2 px luft, på alt som kan få fokus. Etter at siden er tegnet på nytt, står fokus på samme knapp.
 - Treffområdene er minst 44 px. Avkrysningen er 48 px.
+- Tekst barnet ser, er minst 14 px (0,875 rem), også små merkelapper som «Neste» og ordene under tallene i lommeboken. Får et ord ikke plass, brytes linjen mellom ordene.
 - Med 200 % tekst ruller ingen side sidelengs. Fanene bryter ordene, og ikonene i radene holder seg i boksen sin.
 - I Windows med høy kontrast får haken og den aktive fanen systemfargene (`forced-colors`).
 - `prefers-reduced-motion` slår av hoppet til fuglen og overgangen på avkrysningen.
