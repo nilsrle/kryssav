@@ -1769,7 +1769,7 @@ function missionPlacedText(id) {
 
 function readMissionForm(form) {
   const value = (name) => form.querySelector(`[name="${name}"]`)?.value ?? "";
-  return { title: value("title"), problem: value("problem"), solution: value("solution"), priceKr: value("price") };
+  return { title: value("title"), solution: value("solution"), priceKr: value("price") };
 }
 
 // Supabase-klienten lages først når den trengs, hvis den ikke kunne lages ved oppstart.
@@ -2467,7 +2467,7 @@ async function onSubmit(form) {
       const { title, problem, solution, priceKr } = checked.mission;
       await tell(topics(...adultTopics(state)), {
         title: `Nytt anbud fra ${child.name}`,
-        body: `${title}: ${formatKr(priceKr)}\n\nProblemet: ${problem}\nLøsningen: ${solution}\n\nSvar under Godkjenn.`,
+        body: `${title}: ${formatKr(priceKr)}\n\n${problem ? `Problemet: ${problem}\n` : ""}Løsningen: ${solution}\n\nSvar under Godkjenn.`,
         tags: "bulb",
       });
     });

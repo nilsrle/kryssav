@@ -1,5 +1,22 @@
 # Endringslogg
 
+## 1.25.0 – 2026-12-13
+
+To ønsker fra brukeren: summen barnet får under Oppgaver, og et kortere skjema under Ekstra. Databasen er 1.25.0. Kjør hele `supabase/schema.sql` på nytt i Supabase før appen publiseres.
+
+- **«Når alt er gjort» under Oppgaver.** Under listen ser de voksne hva barnet får i en uke når alt er gjort og godkjent, for eksempel «420 kr» med «Oppgavene 370 kr + bonus 50 kr» under. Brukeren ba om dette.
+  - Summen tar med hver gang av hver oppgave, egne og felles, og så mange fra hver valggruppe som barnet skal velge.
+  - Bonusen er med når uken har nok oppgaver til å nå den. Ellers står det «Uten bonus. Den krever 10 oppgaver, og uken har 6.».
+  - Har oppgavene i en valggruppe ulikt beløp, er summen et spenn, for eksempel «340–350 kr».
+  - Med flere barn står det «Felles oppgaver er med.», fordi et søsken kan ta dem først.
+  - Ekstra oppgaver og hverdagsplikter er ikke med.
+- **«Hva er galt?» er borte fra skjemaet under Ekstra.** Skjemaet har nå tre felt: hva barnet vil fikse, hvordan, og prisen. Brukeren sa at feltet ikke er nødvendig. Hjelpeteksten er endret på samme måte.
+  - Under Godkjenn og i varselet til de voksne står «Problemet» bare når et anbud har det, for eksempel et eldre anbud.
+  - Databasen godtar et anbud uten problem (`missions.problem` kan være tomt, og `propose_mission` krever det ikke). Et eldre anbud beholder teksten.
+  - Er databasen ikke oppdatert, får barnet beskjed om at `schema.sql` må kjøres på nytt, ikke «Skriv hva problemet er».
+- Testene dekker summen, spennet, bonusen, felles oppgaver, skjemaet uten feltet, Godkjenn uten «Problemet» og databasen med og uten problem.
+- Cache `kryssav-v46` og `?v=46`.
+
 ## 1.24.2 – 2026-12-13
 
 KryssAv flytter til https://kryssav.no/ . Koden i appen er uendret. Denne versjonen har stegene og oppdaterer adressen i dokumentasjonen.

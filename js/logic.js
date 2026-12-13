@@ -736,6 +736,40 @@ export function fixedChores(chores) {
     .sort((a, b) => a.position - b.position);
 }
 
+// Det barnet får i en vanlig uke når alt er gjort og godkjent (1.25.0). Vises under Oppgaver hos de voksne.
+// Samme oppgaver som uken får: de faste (egne og felles) og like mange fra hver valggruppe som barnet skal
+// velge. Har oppgavene i en valggruppe ulikt beløp, kommer det an på hva barnet velger, og summen er et
+// spenn (minKr til maxKr). Bonusen er med når uken har nok oppgaver til å nå den. Felles oppgaver er med,
+// selv om et søsken kan ta dem først. Ekstra oppgaver (oppdrag) og hverdagsplikter er ikke med.
+export function weekPotential(state, childId) {
+  const child = childById(state, childId);
+  const chores = choresFor(state, childId);
+  const fixed = fixedChores(chores);
+  const add = (list) => list.reduce((total, chore) => total + (Number(chore.amountKr) || 0), 0);
+  let lowKr = add(fixed);
+  let highKr = lowKr;
+  let count = fixed.length;
+  for (const group of groupsOf(chores)) {
+    const amounts = group.chores.map((chore) => Number(chore.amountKr) || 0).sort((a, b) => a - b);
+    lowKr += amounts.slice(0, group.pick).reduce((total, kr) => total + kr, 0);
+    highKr += amounts.slice(amounts.length - group.pick).reduce((total, kr) => total + kr, 0);
+    count += group.pick;
+  }
+  const need = child?.bonusChores || 0;
+  const amount = child?.bonusAmount || 0;
+  const bonusKr = need > 0 && amount > 0 && count >= need ? amount : 0;
+  return {
+    count,
+    choreMinKr: lowKr,
+    choreMaxKr: highKr,
+    bonusKr,
+    bonusNeed: need > 0 && amount > 0 ? need : 0,
+    minKr: lowKr + bonusKr,
+    maxKr: highKr + bonusKr,
+    shared: fixed.some((chore) => !chore.childId),
+  };
+}
+
 function emptyPeriod(meta) {
   return {
     id: meta.id,
@@ -1999,11 +2033,11 @@ function newMissionId() {
 
 export function validateMission(input = {}) {
   const title = String(input.title || "").trim();
+  // Feltet «Hva er galt?» er borte fra 1.25.0. Tittelen sier det samme. Eldre anbud har fortsatt teksten.
   const problem = String(input.problem || "").trim();
   const solution = String(input.solution || "").trim();
   if (!title) return { ok: false, message: "Skriv hva du vil fikse." };
   if (title.length > 80) return { ok: false, message: "Navnet kan ha 80 tegn." };
-  if (!problem) return { ok: false, message: "Skriv hva problemet er." };
   if (!solution) return { ok: false, message: "Skriv hvordan du vil løse det." };
   if (problem.length > 500 || solution.length > 500) return { ok: false, message: "Problemet og løsningen kan ha 500 tegn hver." };
   const priceKr = parseAmountKr(input.priceKr);

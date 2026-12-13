@@ -60,6 +60,7 @@ import {
   occurrenceOf,
   copyRows,
   catalogRows,
+  weekPotential,
   choreCopies,
   saveChoreRow,
   deleteChoreRow,
@@ -1002,9 +1003,12 @@ function missionTask(state, mission) {
   return state.instances.find((item) => item.missionId === mission.id);
 }
 
-test("et anbud må ha hva, problem, løsning og pris", () => {
+test("et anbud må ha hva, løsning og pris, men ikke problem (1.25.0)", () => {
   assert.equal(validateMission({ ...idea, title: " " }).message, "Skriv hva du vil fikse.");
-  assert.equal(validateMission({ ...idea, problem: "" }).message, "Skriv hva problemet er.");
+  // «Hva er galt?» er borte fra skjemaet. En eldre app sender det fortsatt, og da lagres det.
+  assert.equal(validateMission({ ...idea, problem: "" }).ok, true);
+  assert.equal(validateMission({ title: idea.title, solution: idea.solution, priceKr: idea.priceKr }).mission.problem, "");
+  assert.equal(validateMission({ ...idea, problem: "x".repeat(501) }).ok, false);
   assert.equal(validateMission({ ...idea, solution: "" }).message, "Skriv hvordan du vil løse det.");
   assert.equal(validateMission({ ...idea, priceKr: "mye" }).ok, false);
   assert.equal(validateMission({ ...idea, priceKr: "0" }).ok, false);
@@ -1817,4 +1821,34 @@ test("en rad flyttes med alle kopiene, og barnets åpne uke følger etter", () =
   assert.deepEqual(order().slice(0, 2), ["bad", "gang"]);
   const sort = Object.fromEntries(open().map((item) => [item.choreId, item.sortOrder]));
   assert.ok(sort["klaer-2"] < sort.middag && sort.middag < sort["oppvask-1"]);
+});
+
+test("summen under Oppgaver: det barnet får når alt er gjort, med bonus (1.25.0)", () => {
+  const state = materialize(blankState(), "2026-12-15");
+  // Sju oppgaver: 80 + 70 + 2 × 50 + 2 × 40 + 40 = 370 kr. Bonusen krever 3, og gir 50 kr.
+  assert.deepEqual(weekPotential(state, "fugl"), {
+    count: 7, choreMinKr: 370, choreMaxKr: 370, bonusKr: 50, bonusNeed: 3, minKr: 420, maxKr: 420, shared: false,
+  });
+
+  // En valggruppe der barnet velger én av to: summen er et spenn.
+  const byId = (id) => state.chores.find((chore) => chore.id === id);
+  Object.assign(byId("bad"), { choiceGroup: "Bad eller gang", choicePick: 1 });
+  Object.assign(byId("gang"), { choiceGroup: "Bad eller gang", choicePick: 1 });
+  let total = weekPotential(state, "fugl");
+  assert.equal(total.count, 6);
+  assert.deepEqual([total.choreMinKr, total.choreMaxKr, total.minKr, total.maxKr], [290, 300, 340, 350]);
+
+  // En oppgave som er av, er ikke med. En felles oppgave er med.
+  byId("middag").active = false;
+  state.chores.push({ ...byId("klaer-1"), id: "felles-hund", title: "Lufte hunden", amountKr: 30, childId: null, position: 9 });
+  total = weekPotential(state, "fugl");
+  assert.deepEqual([total.count, total.choreMinKr, total.choreMaxKr, total.shared], [6, 280, 290, true]);
+
+  // For få oppgaver til bonusen: ingen bonus, men kravet står der.
+  state.children[0].bonusChores = 10;
+  total = weekPotential(state, "fugl");
+  assert.deepEqual([total.bonusKr, total.bonusNeed, total.minKr], [0, 10, 280]);
+  // Uten bonus i det hele tatt: ingen krav å vise.
+  state.children[0].bonusAmount = 0;
+  assert.equal(weekPotential(state, "fugl").bonusNeed, 0);
 });

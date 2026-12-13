@@ -80,8 +80,9 @@ set role authenticated;
 select test.login('bbbbbbbb-0000-0000-0000-000000000006');
 select public.child_action('propose_mission', jsonb_build_object(
   'title', 'Hylla', 'problem', 'Hylla henger skjevt.', 'solution', 'Skru den fast.', 'price_kr', 80));
+-- Fra 1.25.0 sender appen ikke «Hva er galt?». En eldre app sender det fortsatt, som Hylla over.
 select public.child_action('propose_mission', jsonb_build_object(
-  'title', 'Gjerdet', 'problem', 'Gjerdet er grått.', 'solution', 'Male det.', 'price_kr', 300));
+  'title', 'Gjerdet', 'solution', 'Male det.', 'price_kr', 300));
 reset role;
 select test.logout();
 select test.ok((select count(*) from test.ntfy where body->>'title' = 'Nytt anbud fra Lea') = 4, 'To anbud varsler to voksne hver');
@@ -89,6 +90,11 @@ select test.ok(
   (select body->>'message' from test.ntfy where body->>'topic' = 'vik-far' and body->>'message' like 'Hylla%')
     = E'Hylla: 80 kr\n\nProblemet: Hylla henger skjevt.\nLøsningen: Skru den fast.\n\nSvar under Godkjenn.',
   'Anbudet står i varselet');
+select test.ok(
+  (select body->>'message' from test.ntfy where body->>'topic' = 'vik-far' and body->>'message' like 'Gjerdet%')
+    = E'Gjerdet: 300 kr\n\nLøsningen: Male det.\n\nSvar under Godkjenn.',
+  'Et anbud uten problem har ingen tom linje for problemet i varselet');
+select test.ok((select problem from public.missions where child_id = 'lea' and title = 'Gjerdet') = '', 'Et anbud uten problem lagres med tom tekst');
 select test.ok((select body->'tags' from test.ntfy limit 1) = '["bulb"]'::jsonb, 'Anbudet har lyspære');
 delete from test.ntfy;
 

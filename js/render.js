@@ -25,6 +25,7 @@ import {
   copyRows,
   catalogRows,
   choreCopies,
+  weekPotential,
   MAX_TIMES,
   instructionImageOf,
   PAY_LATE_DAYS,
@@ -742,7 +743,7 @@ function childMissions(vm) {
       ? `<section class="card">${helpTitle("Foreslå en ekstra oppgave", "oppdrag", vm)}${missionHelp(vm)}<p>Du har ${MAX_OPEN_MISSIONS} forslag som venter på svar. Vent til en voksen har svart før du sender flere.</p></section>`
       : showForm ? `<form class="card stack" data-form="propose-mission">
       ${helpTitle("Foreslå en ekstra oppgave", "oppdrag", vm)}
-      ${first ? `<p class="tiny">Ser du noe hjemme som bør fikses? Si hva som er galt, hvordan du vil fikse det, og hvor mye du vil ha for det.</p>
+      ${first ? `<p class="tiny">Ser du noe hjemme som bør fikses? Si hva du vil fikse, hvordan du vil gjøre det, og hvor mye du vil ha for det.</p>
       <ul class="examples">
         <li><strong>Noe er ødelagt.</strong> En løs knott eller en sykkel med flatt dekk.</li>
         <li><strong>Noe er skittent.</strong> Vinduene, bilen eller grillen.</li>
@@ -750,7 +751,6 @@ function childMissions(vm) {
       </ul>` : ""}
       ${missionHelp(vm)}
       <label class="field"><span>Hva vil du fikse?</span><input name="title" maxlength="80" value="${e(draft.title || "")}" placeholder="Den løse knotten på skapet" ${locked}></label>
-      <label class="field"><span>Hva er galt?</span><textarea name="problem" rows="2" maxlength="500" placeholder="Knotten faller av hver gang noen åpner skapet." ${locked}>${e(draft.problem || "")}</textarea></label>
       <label class="field"><span>Hvordan vil du fikse det?</span><textarea name="solution" rows="2" maxlength="500" placeholder="Skru den fast med skrutrekker." ${locked}>${e(draft.solution || "")}</textarea></label>
       <label class="field"><span>Hvor mange kroner vil du ha?</span><input name="price" inputmode="numeric" value="${e(draft.priceKr || "")}" placeholder="30" ${locked}></label>
       <button class="primary" type="submit" ${locked}>Send forslaget</button>
@@ -774,7 +774,7 @@ function childMissions(vm) {
 
 function missionHelp(vm) {
   return helpBox("oppdrag", vm, [
-    "Skriv hva som er galt, hvordan du vil fikse det og hvor mye du vil ha for det. En voksen sier ja, foreslår en annen pris eller sier nei.",
+    "Skriv hva du vil fikse, hvordan du vil gjøre det og hvor mye du vil ha for det. En voksen sier ja, foreslår en annen pris eller sier nei.",
     `Sier en voksen ja, kommer den ekstra oppgaven i listen din, denne uken eller neste gang du er hos ${homeName(vm.state)}. Du sender den inn sammen med uken, og den teller mot bonusen.`,
     "Du trenger ikke ekstra oppgaver for å få en hel uke. Blir en ekstra oppgave ikke gjort, får du ikke penger for den, men streaken din fortsetter.",
   ]);
@@ -1371,6 +1371,7 @@ function choresTab(vm) {
           </button>
         </div>`;
       }).join("")}
+      ${rows.length ? weekTotal(vm, child, many) : ""}
       <form class="add-row add-chore" data-form="add-chore">
         <input name="title" placeholder="Ny oppgave" maxlength="80" required aria-label="Ny oppgave">
         <span class="add-tail">
@@ -1392,6 +1393,27 @@ function choresTab(vm) {
         <button class="ghost" type="submit">Legg til</button>
       </form>
     </section>`;
+}
+
+// Summen under listen (1.25.0): det barnet får i en uke når alt er gjort og godkjent, med bonusen.
+// Et spenn når valggruppene har ulikt beløp. Ekstra oppgaver og hverdagsplikter er ikke med.
+function krRange(low, high) {
+  return low === high ? formatKr(high) : `${formatKr(low).slice(0, -3)}–${formatKr(high)}`;
+}
+
+function weekTotal(vm, child, many) {
+  const total = weekPotential(vm.state, child.id);
+  const parts = [];
+  if (total.bonusKr) parts.push(`Oppgavene ${krRange(total.choreMinKr, total.choreMaxKr)} + bonus ${formatKr(total.bonusKr)}`);
+  else if (total.bonusNeed) parts.push(`Uten bonus. Den krever ${total.bonusNeed} oppgaver, og uken har ${total.count}.`);
+  if (total.minKr !== total.maxKr) parts.push("Kommer an på hva som velges i valggruppene.");
+  if (many && total.shared) parts.push("Felles oppgaver er med.");
+  const amount = krRange(total.minKr, total.maxKr);
+  return `
+      <div class="chore-total">
+        <span class="row-text"><span class="total-label">Når alt er gjort</span>${parts.length ? `<span class="row-sub">${e(parts.join(" "))}</span>` : ""}</span>
+        <span class="price total">${e(amount)}</span>
+      </div>`;
 }
 
 // Pilene vises bare i «Endre rekkefølge», så listen ellers er rolig.
@@ -1588,7 +1610,7 @@ function offerCards(vm) {
       <form class="card stack mission" data-form="mission-answer" data-id="${id}">
         <div class="row"><h3>${e(mission.title)}</h3><span class="price">${e(formatKr(mission.priceKr))}</span></div>
         <p class="tiny">Anbud fra ${e(name)}${mission.createdAt ? ` · ${e(formatDate(String(mission.createdAt).slice(0, 10)))}` : ""}</p>
-        <p><strong>Problemet:</strong> ${e(mission.problem)}</p>
+        ${mission.problem ? `<p><strong>Problemet:</strong> ${e(mission.problem)}</p>` : ""}
         <p><strong>Løsningen:</strong> ${e(mission.solution)}</p>
         ${answer}
       </form>`;

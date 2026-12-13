@@ -114,4 +114,7 @@ select test.ok((select child_id from public.members where user_id = '12121212-00
   = (select c.id from public.children c join public.families f on f.id = c.family_id where f.name = 'Familien Tall'), 'Telefonen som ble koblet med tall, er fortsatt Mia');
 select test.ok(not has_table_privilege('authenticated', 'public.pairings', 'select'), 'Tallene kan fortsatt ikke leses');
 select test.ok(not has_function_privilege('anon', 'public.start_pairing()', 'execute'), 'anon får fortsatt ikke tall');
-select test.ok((select version from public.schema_version) = '1.22.0', 'Databasen er 1.22.0');
+-- Fra 1.25.0 kan problemet i et anbud være tomt. Et eldre anbud beholder teksten sin.
+select test.ok((select problem from public.missions where child_id = 'lea' and title = 'Hylla') = 'Hylla henger skjevt.', 'Et eldre anbud har fortsatt problemet');
+select test.ok((select problem from public.missions where child_id = 'lea' and title = 'Gjerdet') = '', 'Et anbud uten problem er fortsatt tomt');
+select test.ok((select version from public.schema_version) = '1.25.0', 'Databasen er 1.25.0');

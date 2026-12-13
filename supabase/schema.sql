@@ -169,7 +169,7 @@ create table if not exists public.missions (
   id text primary key,
   child_id text not null references public.children (id),
   title text not null check (char_length(btrim(title)) between 1 and 80),
-  problem text not null check (char_length(btrim(problem)) between 1 and 500),
+  problem text not null default '' check (char_length(btrim(problem)) <= 500),
   solution text not null check (char_length(btrim(solution)) between 1 and 500),
   price_kr int not null check (price_kr between 1 and 10000),
   offer_kr int check (offer_kr between 1 and 10000),
@@ -182,6 +182,10 @@ create table if not exists public.missions (
   decided_at timestamptz
 );
 create index if not exists missions_child on public.missions (child_id, status);
+-- Fra 1.25.0 spør ikke appen «Hva er galt?». Tittelen sier det samme. Eldre anbud beholder teksten.
+alter table public.missions alter column problem set default '';
+alter table public.missions drop constraint if exists missions_problem_check;
+alter table public.missions add constraint missions_problem_check check (char_length(btrim(problem)) <= 500);
 
 -- Oppgaven et godkjent oppdrag ble til. Et oppdrag kommer i én uke, aldri to.
 alter table public.chore_instances add column if not exists mission_id text references public.missions (id);
@@ -2185,9 +2189,6 @@ begin
     if char_length(m_title) > 80 then
       raise exception 'navnet kan ha 80 tegn';
     end if;
-    if m_problem = '' then
-      raise exception 'skriv hva problemet er';
-    end if;
     if m_solution = '' then
       raise exception 'skriv hvordan du vil løse det';
     end if;
@@ -2214,8 +2215,9 @@ begin
     values ('m-' || replace(gen_random_uuid()::text, '-', ''), me, m_title, m_problem, m_solution, m_price);
     select name into n_name from public.children where id = me;
     perform public.notify_adults(me, 'Nytt anbud fra ' || n_name,
-      m_title || ': ' || public.format_kr(m_price) || E'\n\nProblemet: ' || m_problem
-        || E'\nLøsningen: ' || m_solution || E'\n\nSvar under Godkjenn.',
+      m_title || ': ' || public.format_kr(m_price) || E'\n\n'
+        || case when m_problem = '' then '' else 'Problemet: ' || m_problem || E'\n' end
+        || 'Løsningen: ' || m_solution || E'\n\nSvar under Godkjenn.',
       'bulb');
   elsif action = 'withdraw_mission' then
     update public.missions
@@ -3429,6 +3431,6 @@ update public.chore_instances set instruction_image = null where instruction_ima
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 -- notify sier om pg_net finnes, så foreldrene får beskjed hvis varslene fra databasen ikke kan sendes.
 insert into public.schema_version (id, version, notify)
-  values (true, '1.22.0', to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') is not null)
+  values (true, '1.25.0', to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') is not null)
   on conflict (id) do update set version = excluded.version, notify = excluded.notify, updated_at = now();
 

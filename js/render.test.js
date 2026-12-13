@@ -581,6 +581,15 @@ test("fanen heter Ekstra, og inni ser barnet «ekstra oppgave», «forslag» og 
   propose(withBid, "Knotten");
   const approve = renderApp(viewModel(withBid, { notice: "", error: "", dbWarning: "", tab: "godkjenning" }));
   assert.ok(approve.includes("Anbud fra") && approve.includes(">Motbud</button>"));
+
+  // Fra 1.25.0: et anbud uten «Hva er galt?» viser bare løsningen. Et eldre anbud viser begge.
+  const noProblem = fresh();
+  proposeMission(noProblem, "fugl", { title: "Grillen", solution: "Vaske risten.", priceKr: 50 });
+  proposeMission(noProblem, "fugl", { title: "Hylla", problem: "Den henger skjevt.", solution: "Skru den fast.", priceKr: 30 });
+  const answers = renderApp(viewModel(noProblem, { notice: "", error: "", dbWarning: "", tab: "godkjenning" }));
+  const grill = answers.slice(answers.indexOf("<h3>Grillen</h3>"), answers.indexOf("</form>", answers.indexOf("<h3>Grillen</h3>")));
+  assert.ok(!grill.includes("Problemet:") && grill.includes("<strong>Løsningen:</strong> Vaske risten."));
+  assert.ok(answers.includes("<strong>Problemet:</strong> Den henger skjevt."));
 });
 
 test("Ekstra: svarene og forslagene først, skjemaet bak «Foreslå noe nytt» (1.23.3)", () => {
@@ -610,8 +619,11 @@ test("Ekstra: svarene og forslagene først, skjemaet bak «Foreslå noe nytt» (
   assert.ok(form(opened) && !button(opened));
   assert.ok(!opened.includes('class="examples"'), "Eksemplene vises bare før det første forslaget");
   assert.ok(opened.includes('data-action="close-mission-form">Avbryt</button>'));
-  assert.equal((opened.match(/<textarea name="(problem|solution)" rows="2"/g) || []).length, 2);
-  assert.ok(opened.includes("Hva er galt?") && opened.includes("Hvordan vil du fikse det?"), "Begge feltene er med");
+  // Fra 1.25.0 er «Hva er galt?» borte. Tittelen sier det samme.
+  assert.equal((opened.match(/<textarea name="solution" rows="2"/g) || []).length, 1);
+  assert.ok(!opened.includes("Hva er galt?") && !opened.includes('name="problem"'), "Feltet for problemet er borte");
+  assert.ok(opened.includes("Hva vil du fikse?") && opened.includes("Hvordan vil du fikse det?") && opened.includes("Hvor mange kroner vil du ha?"));
+  assert.ok(!opened.includes("hva som er galt"), "Hjelpeteksten spør ikke om hva som er galt");
 
   // Noe som ikke kom frem, holder skjemaet åpent med teksten i.
   const draft = renderApp(viewModel(state, { ...quiet, tab: "oppdrag", missionDraft: { title: "Grillen", problem: "", solution: "", priceKr: "" } }));
@@ -993,6 +1005,16 @@ test("Små rettelser for de voksne: kort tekst i feltet, lenken er stor nok, og 
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
   const quiet = { notice: "", error: "", dbWarning: "" };
   const chores = renderApp(viewModel(state, { ...quiet, role: "parent", tab: "oppgaver" }));
+  // 1.25.0: summen under listen, før feltet for ny oppgave.
+  assert.match(chores, /<div class="chore-total">\s*<span class="row-text"><span class="total-label">Når alt er gjort<\/span><span class="row-sub">Oppgavene 370\s?kr \+ bonus 50\s?kr<\/span><\/span>\s*<span class="price total">420\s?kr<\/span>/);
+  assert.ok(chores.indexOf('class="chore-total"') < chores.indexOf('data-form="add-chore"'));
+  assert.ok(chores.indexOf('class="chore-total"') > chores.lastIndexOf('data-action="edit-chore"'));
+  // Et spenn når valggruppen har ulikt beløp.
+  const choice = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  for (const id of ["bad", "gang"]) Object.assign(choice.chores.find((chore) => chore.id === id), { choiceGroup: "Bad eller gang", choicePick: 1 });
+  const range = renderApp(viewModel(choice, { ...quiet, role: "parent", tab: "oppgaver" }));
+  assert.match(range, /<span class="price total">340–350\s?kr<\/span>/);
+  assert.ok(range.includes("Oppgavene 290–300") && range.includes("Kommer an på hva som velges i valggruppene."));
   // Navnet på barnet står ikke i feltet, så teksten får plass. Beløpet og knappen står sammen.
   assert.match(chores, /<form class="add-row add-chore" data-form="add-chore">\s*<input name="title" placeholder="Ny oppgave" /);
   assert.match(chores, /<span class="add-tail">\s*<input class="amount-input"[^>]*>\s*<button class="ghost" type="submit">Legg til<\/button>\s*<\/span>/);

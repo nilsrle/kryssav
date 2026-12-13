@@ -372,16 +372,17 @@ async function applyPlan(client, table, diff, key = "id", familyId = null) {
 }
 
 // Svarer databasen at children-tabellen eller en ny kolonne mangler, er ikke schema.sql kjørt etter oppdateringen.
+// «skriv hva problemet er» kommer fra en database før 1.25.0, som krever feltet appen ikke har lenger.
 export function outdatedDatabase(error) {
   const text = [error?.code, error?.message, error?.details, error?.hint].filter(Boolean).join(" ");
-  return /42P01|42703|PGRST202|PGRST204|PGRST205|schema cache|does not exist|children|child_id|missions|mission_id|families|family_id|family_role|adults/i.test(text);
+  return /42P01|42703|PGRST202|PGRST204|PGRST205|schema cache|does not exist|children|child_id|missions|mission_id|families|family_id|family_role|adults|hva problemet er/i.test(text);
 }
 
 export const OUTDATED_DATABASE = "Databasen er ikke oppdatert til denne versjonen av appen. Kjør hele supabase/schema.sql på nytt i Supabase → SQL Editor.";
 
 // Versjonen av supabase/schema.sql som denne versjonen av appen trenger. Den samme står nederst i
 // schema.sql. js/storage.test.js sjekker at de er like.
-export const DB_VERSION = "1.22.0";
+export const DB_VERSION = "1.25.0";
 
 // Versjonen i databasen, om den kan sende varsler (notify, fra 1.9.0) og når påminnelsen kjørte sist
 // (reminderRanAt, fra 1.14.0). version "" betyr at tabellen mangler (eldre enn 1.7.0), og null at den

@@ -752,6 +752,22 @@ details.advanced > * + * { margin-top: var(--space-2); }
 .edit-main .edit-title { flex: 1; }
 .edit-main .chevron { margin-left: 0; }
 .card .edit-main:hover { background: var(--color-surface-muted); }
+/* Summen under oppgavelisten (1.25.0). Ingen ramme, fordi den ikke kan trykkes. Linjen over skiller den fra radene. */
+.chore-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 2px 0 14px;
+  padding: 12px var(--space-3) 2px;
+  border-top: 2px solid var(--color-border);
+}
+/* Beløpet står rett under beløpene i radene: kant (1 px), blyanten (24 px) og mellomrommet før den. */
+.chore-total { padding-right: calc(var(--space-3) + 1px + 24px + var(--space-2)); }
+@media (max-width: 359px) { .chore-total { padding-right: calc(var(--space-3) + 1px); } }
+.chore-total .row-text { display: grid; gap: 2px; min-width: 0; }
+.chore-total .total-label { font-weight: var(--weight-bold); }
+.price.total { background: var(--color-done-bg); color: var(--color-primary); font-size: var(--text-md); }
 .invites { border: 2px solid var(--color-accent); }
 .invites h2 { margin: 0; font-size: var(--text-lg); }
 .invite p { margin: 0 0 var(--space-2); }
