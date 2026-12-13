@@ -57,6 +57,7 @@ Ikke endre disse uten å oppdatere tester, `docs/regler.md`, README og CHANGELOG
 - `remove_code_member(p_family, p_user)` lar en forelder fjerne en telefon som logget inn med kode. Appen viser dem under Konto og personvern (`loadCodeMembers`).
 - Innlogging med kode på innloggingssiden vises bare med `codeLogin: true` i `js/config.js`, og krever Anonymous Sign-Ins i Supabase → Authentication. `joinWithCode` logger inn uten e-post (`signInAnonymously`) hvis ingen er logget inn, og kaller `redeem_code`. Feiler koden, er telefonen fortsatt logget inn og kan prøve igjen. En telefon som logget inn med kode, får spørsmål før den logger ut, fordi den trenger en ny kode for å komme inn igjen.
 - E-postkoden setter `ui.busy`, så flere trykk sender én e-post, og hvert kall får sitt eget token fra Turnstile (`captchaQueue`, CODE-03). En feil gir `sendCodeError` eller `verifyCodeError` fra `js/storage.js`: hva brukeren kan gjøre, aldri svaret fra Supabase (OPS-04).
+- Innloggingssiden ber om koden fra e-posten (`verifyOtp`). E-postmalene «Magic Link» og «Confirm signup» i Supabase må derfor vise `{{ .Token }}`. Standardmalene har bare lenken. Teksten står under «E-postmalene» i README. Lenken (`emailRedirectTo`, fra 1.20.3) virker bare i nettleseren som ba om koden.
 - Ved utlogging og `SIGNED_OUT` fjerner `forgetSignedIn` `kryssav-familie`, `kryssav-barn` og `kryssav-sett-utbetaling` fra `localStorage` (CODE-04). Prøvedataene og `kryssav-rolle` blir stående.
 
 ## Invitasjoner, sletting og personvern (1.11.0)

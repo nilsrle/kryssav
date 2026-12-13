@@ -365,6 +365,30 @@ E-postadressen må stå i familielisten, og den må være bekreftet. Første gan
 
 Øverst på innloggingssiden står det kort hva appen er, for den som lander der uten å vite det. Nederst er en lenke til personvernerklæringen.
 
+### E-postmalene
+
+Appen ber om koden fra e-posten. Standardmalene i Supabase er på engelsk og har bare en lenke, så de må byttes ut. For KryssAv ble det gjort 13. desember 2026. Endrer du malene i Supabase, endre teksten her også.
+
+Supabase → Authentication → Emails → Templates. Lim inn i HTML-feltet, ikke i den visuelle redigeringen.
+
+1. **Magic Link**, som brukes ved vanlig innlogging. Emne: `Koden din til KryssAv: {{ .Token }}`
+2. **Confirm signup**, som brukes første gang en e-postadresse logger inn. Emne: `Velkommen til KryssAv! Koden din er {{ .Token }}`. Innholdet er det samme, men overskriften er «Velkommen! Her er koden din».
+
+```html
+<div style="font-family: Arial, sans-serif; background: #FAF8F2; padding: 24px; color: #172E2D;">
+  <h2 style="margin: 0 0 12px;">Hei! Her er koden din</h2>
+  <p style="font-size: 17px; margin: 0 0 16px;">Skriv denne koden i KryssAv:</p>
+  <p style="font-size: 36px; font-weight: bold; letter-spacing: 6px; text-align: center; background: #FFFFFF; border: 2px solid #073F3C; border-radius: 12px; padding: 16px; margin: 0 0 16px;">{{ .Token }}</p>
+  <p style="font-size: 17px; margin: 0 0 16px;">Koden virker bare én gang og bare en kort stund. Ikke gi den til noen andre.</p>
+  <p style="font-size: 14px; color: #4D615F; margin: 24px 0 0;">Bruker du KryssAv i nettleseren på denne maskinen, kan du heller <a href="{{ .ConfirmationURL }}" style="color: #073F3C;">trykke her for å logge inn</a>. Ba du ikke om en kode, kan du se bort fra denne e-posten.</p>
+</div>
+```
+
+- `{{ .Token }}` er koden, og `{{ .ConfirmationURL }}` er lenken. Begge er den samme engangsnøkkelen, så den som brukes først, gjelder.
+- Koden står i emnet, så den vises i varselet på telefonen uten at barnet må åpne e-posten.
+- Lenken virker bare i nettleseren som ba om koden. På iPhone åpner den Safari og ikke appen på Hjem-skjerm. Derfor står den liten nederst, for voksne på PC.
+- Fargene er petrol, krem og blekk fra [designprofilen](docs/designprofil.md). En e-post kan ikke bruke `css/app.css`, så fargene står i `style=""`. CSP-en i appen gjelder ikke e-post.
+
 ### E-post fra kryssav.no
 
 Fra 1.20.1 er hei@kryssav.no appens adresse. Innloggingskodene sendes derfra, og personvernerklæringen ber folk skrive dit. Postkassen ligger hos Netim, og DNS for kryssav.no ligger i Cloudflare.
