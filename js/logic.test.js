@@ -57,6 +57,12 @@ import {
   materialize,
   nextPeriodStart,
   occurrenceLabel,
+  occurrenceOf,
+  copyRows,
+  moveRow,
+  stepMoves,
+  reorderInstances,
+  instanceSort,
   periodForDate,
   periodIsEmpty,
   periodQualifies,
@@ -529,6 +535,72 @@ test("samme oppgave to ganger er to egne rader", () => {
   assert.equal(folding.length, 3);
   const labels = folding.map((item) => occurrenceLabel(item, folding, state.chores)).sort();
   assert.deepEqual(labels, ["Brett klær (1/3)", "Brett klær (2/3)", "Brett klær (3/3)"]);
+});
+
+test("like kopier står på én rad hos barnet, og hver kopi er sin egen oppgave (1.23.4)", () => {
+  const state = materialize(blankState(), "2026-12-15");
+  const open = () => state.instances.filter((item) => item.periodId === "fugl_2026-12-11" && item.status === "open").sort(instanceSort);
+  const titles = (rows) => rows.map((row) => `${row[0].title} ×${row.length}`);
+  // Standardlisten: sju oppgaver, fem rader.
+  const rows = copyRows(open(), state);
+  assert.equal(open().length, 7);
+  assert.equal(rows.length, 5);
+  assert.deepEqual(titles(rows).filter((title) => title.endsWith("×2")).sort(), ["Brett klær ×2", "Ta ut av oppvaskmaskin ×2"]);
+  const dishes = rows.find((row) => row[0].title === "Ta ut av oppvaskmaskin");
+  assert.deepEqual(dishes.map((item) => occurrenceOf(item, open(), state.chores)), [{ index: 1, count: 2 }, { index: 2, count: 2 }]);
+  assert.deepEqual(occurrenceOf(rows.find((row) => row.length === 1)[0], open(), state.chores), { index: 1, count: 1 });
+
+  // Huket av eller ikke spiller ingen rolle. Ulikt beløp, punkter, forklaring eller beskjed gir to rader.
+  toggleInstance(state, dishes[0].id);
+  assert.equal(copyRows(open(), state).length, 5, "En kopi som er huket av, står på samme rad");
+  for (const change of [{ amountKr: 60 }, { doneCriteria: ["Alt er tatt ut"] }, { instructions: "Annerledes" }, { reviewNote: "Gjør det om" }, { shared: true }]) {
+    const copy = state.instances.find((item) => item.id === dishes[1].id);
+    const before = { amountKr: copy.amountKr, doneCriteria: copy.doneCriteria, instructions: copy.instructions, reviewNote: copy.reviewNote, shared: copy.shared };
+    Object.assign(copy, change);
+    assert.equal(copyRows(open(), state).length, 6, `Ulik ${Object.keys(change)[0]} gir egen rad`);
+    Object.assign(copy, before);
+  }
+  // Et eget oppdrag, et eget område og et valg står alltid alene.
+  for (const alone of [{ missionId: "m-1" }, { egetOmrade: true }, { choiceGroup: "Velg en" }]) {
+    const copy = state.instances.find((item) => item.id === dishes[1].id);
+    Object.assign(copy, alone);
+    assert.equal(copyRows(open(), state).length, 6);
+    for (const key of Object.keys(alone)) delete copy[key];
+  }
+  // Ulik status er ulike lister og ulike rader.
+  assert.equal(copyRows(state.instances.filter((item) => item.periodId === "fugl_2026-12-11"), state).length, 5);
+  state.instances.find((item) => item.id === dishes[1].id).status = "missed";
+  assert.equal(copyRows(state.instances.filter((item) => item.periodId === "fugl_2026-12-11"), state).length, 6);
+});
+
+test("en rad med kopier flyttes samlet, ett steg om gangen (1.23.4)", () => {
+  assert.deepEqual(stepMoves(["a", "b", "c"], ["a", "b", "c"]), []);
+  assert.deepEqual(stepMoves(["a", "b", "c"], ["b", "c", "a"]), [{ id: "b", direction: -1 }, { id: "c", direction: -1 }]);
+  const row = (...ids) => ids.map((id) => ({ id }));
+  const rows = [row("a"), row("b1", "b2"), row("c")];
+  assert.deepEqual(moveRow(rows, "b2", -1), ["b1", "b2", "a", "c"]);
+  assert.deepEqual(moveRow(rows, "b1", 1), ["a", "c", "b1", "b2"]);
+  assert.equal(moveRow(rows, "a", -1), null, "Øverst kan ikke flyttes opp");
+  assert.equal(moveRow(rows, "c", 1), null);
+  assert.deepEqual(moveRow([row("a"), row("b1", "b2"), row("c1", "c2")], "c1", -1), ["a", "c1", "c2", "b1", "b2"]);
+
+  // Med ekte oppgaver: oppvaskmaskinen flyttes opp forbi raden over, og begge kopiene følger med.
+  const state = materialize(blankState(), "2026-12-15");
+  const open = () => state.instances.filter((item) => item.periodId === "fugl_2026-12-11" && item.status === "open").sort(instanceSort);
+  const before = copyRows(open(), state);
+  const at = before.findIndex((r) => r[0].title === "Ta ut av oppvaskmaskin");
+  assert.ok(at > 0);
+  const target = moveRow(before, before[at][1].id, -1);
+  for (const step of stepMoves(open().map((item) => item.id), target)) reorderInstances(state, "fugl_2026-12-11", step.id, step.direction);
+  assert.deepEqual(open().map((item) => item.id), target);
+  const after = copyRows(open(), state);
+  assert.equal(after[at - 1][0].title, "Ta ut av oppvaskmaskin");
+  assert.equal(after[at - 1].length, 2);
+  assert.equal(after[at][0].id, before[at - 1][0].id, "Raden som stod over, står nå under");
+
+  // Kopier som stod hver for seg fra før, havner sammen.
+  const split = [row("b1"), row("a"), row("b2")];
+  assert.deepEqual(stepMoves(["b1", "a", "b2"], moveRow([[split[0][0], split[2][0]], split[1]], "a", -1)), [{ id: "a", direction: -1 }]);
 });
 
 test("innsendt uke fryser kravene, og streak venter på godkjenning", () => {

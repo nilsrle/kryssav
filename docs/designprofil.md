@@ -79,11 +79,14 @@ Oppgaveraden (`choreRow` i `js/render.js`, `.chore` i `css/app.css`) er mønster
 
 - Til venstre avkrysningen, en egen knapp på 48 x 48 px (`.check`, `data-action="toggle"`). Boksen er 28 px med 2 px petrol kant.
 - Til høyre for den resten av raden, en egen knapp når raden har punkter, forklaring eller bilde (`.row-main`, `data-action="expand"`). Den har ikonet, navnet, en linje under med beløpet først, og en liten pil i en lys sirkel.
+- Navnet brytes mellom ord, ikke midt i («oppvaskma-skin»). Hver del av linjen under, som «50 kr per gang» og «0 av 2 ganger», holdes samlet, så linjen brytes ved «·». Under 360 px er ikonet 32 px, så «oppvaskmaskin» står på én linje på en iPhone SE.
+- Samme oppgave flere ganger (fra 1.23.4): én rad med én boks per gang over hverandre til venstre (`.checks`). Raden blir lys grønn først når alle gangene er huket av.
+- Punktene i en åpnet oppgave har en boks til venstre i samme stil som avkrysningen (28 px, 2 px petrol kant, hvit hake på petrol), og hele linjen er knappen. «1 av 2 punkter» står under navnet bare når barnet har begynt.
 - Huket av: raden får klassen `checked` og lys grønn bakgrunn, og boksen får hvit hake på petrol.
-- Innsendt og godkjent: samme hake, men ikke som knapp (`.check.is-static`, `aria-hidden`). Merkelappen «Venter» eller «Godkjent» sier det med ord.
-- Ikke gjort: grå rad og merkelappen «Ikke gjort».
+- Innsendt og godkjent: samme hake, men ikke som knapp (`.check.is-static`, `aria-hidden`). Merkelappen «Venter» eller «Godkjent» sier det med ord. Fra 1.23.4 står merkelappen først på linjen under navnet, like stor som «Neste», så navnet får hele bredden.
+- Ikke gjort: grå rad og en hvit merkelapp «Ikke gjort» under navnet.
 - Neste: den første oppgaven i listen som ikke er huket av, får en liten oransje merkelapp «Neste». Ikke når uken er sendt inn, og ikke mens rekkefølgen endres.
-- Skjermlesere: avkrysningen har `aria-pressed` og navnet «Ferdig: {oppgave}» eller «Ikke ferdig: {oppgave}». Detaljknappen har `aria-expanded`.
+- Skjermlesere: avkrysningen har `aria-pressed` og navnet «Ferdig: {oppgave}» eller «Ikke ferdig: {oppgave}», og på en rad med kopier «Ikke ferdig: {oppgave}, 1. gang». Punktene har `aria-pressed`. Detaljknappen har `aria-expanded`.
 - Hverdagsplikter bruker samme rad. En plikt som er gjort, har klassen `done`.
 
 ## Andre komponenter
@@ -99,6 +102,7 @@ Oppgaveraden (`choreRow` i `js/render.js`, `.chore` i `css/app.css`) er mønster
 - Barnets «Send inn»-knapp er lys (`.ghost.submit-early`) og ligger i listen midt i uken. Den blir mørk og fast over fanene først når uken er klar. Bare én ting om gangen skal ligge fast over innholdet.
 - Barnets lommebok (`.child-wallet`): «Til gode» stort til venstre, reiret (116 px) til høyre, og «Se mer» under. Bare ett tall om penger synes før barnet ber om mer.
 - Barnets uke (`.week-line`) er én dempet linje under hilsenen. Fremdriften har kroner til venstre og antall til høyre på samme linje.
+- Et skjema barnet bruker sjelden, ligger bak en hovedknapp som sier hva den gjør, for eksempel «Foreslå noe nytt» under Ekstra (`.new-mission`, fra 1.23.3). Det barnet skal se eller svare på, står over knappen. Åpent skjema har «Avbryt» som tekstknapp under hovedknappen.
 - Innstillinger (`details.settings`) samler det barnet sjelden trenger, nederst på Meg. Kortene inni mister ramme og skygge og skilles med en tynn linje. Overskriftene (`summary`) er minst 44 px høye.
 - Felt: hvite, 1,5 px kant i `--color-border-strong`, 44 px høye. Fokus gir petrol kant og fokusramme.
 - Dialog (`.overlay`, `.celebrate`): mørk petrol bak, hvit boks med 20 px hjørner. Den mørke bakgrunnen dekker også fanene nederst (`z-index` 7, over `.dock.two` med 6).

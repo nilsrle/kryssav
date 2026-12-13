@@ -261,7 +261,8 @@ h3 { font-size: var(--text-lg); }
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.check .box {
+/* Boksen på raden og i punktene i en åpnet oppgave (fra 1.23.4) ser like ut. */
+.check .box, .criteria .box {
   width: 28px;
   height: 28px;
   display: grid;
@@ -272,12 +273,12 @@ h3 { font-size: var(--text-lg); }
   transition: background-color 0.12s ease;
 }
 .check:not(:disabled):hover .box { background: var(--color-primary-soft); }
-.check[aria-pressed="true"] .box, .check.is-static .box {
+.check[aria-pressed="true"] .box, .check.is-static .box, .criteria .on .box {
   background: var(--color-primary);
   border-color: var(--color-primary);
 }
 /* Hvit hake på petrol. */
-.check[aria-pressed="true"] .box::after, .check.is-static .box::after {
+.check[aria-pressed="true"] .box::after, .check.is-static .box::after, .criteria .on .box::after {
   content: "";
   width: 7px;
   height: 13px;
@@ -286,6 +287,8 @@ h3 { font-size: var(--text-lg); }
   transform: translateY(-2px) rotate(45deg);
 }
 .check.is-static { width: 36px; }
+/* Like kopier på én rad (fra 1.23.4): én boks per gang, over hverandre, så navnet får hele bredden. */
+.checks { flex: none; display: flex; flex-direction: column; align-self: center; }
 .check:disabled { cursor: default; }
 .check:disabled .box { opacity: 0.75; }
 .chore-body, .duty-body { flex: 1; min-width: 0; }
@@ -305,7 +308,7 @@ h3 { font-size: var(--text-lg); }
   min-height: var(--tap);
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   border: 0;
   border-radius: var(--radius-md);
   background: none;
@@ -331,9 +334,21 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
 .chore.checked .chore-icon, .chore.pending .chore-icon, .chore.approved .chore-icon { background: rgba(255, 255, 255, 0.7); }
 .chore-icon.small { width: 30px; height: 30px; font-size: 17px; border-radius: var(--radius-sm); }
 .row-text { display: flex; flex-direction: column; min-width: 0; }
-.row-title { font-weight: var(--weight-bold); font-size: var(--text-lg); line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
+/* Navnet brytes mellom ord, ikke midt i («oppvaskma-skin»). Et ord som ikke får plass på en linje, deles likevel (fra 1.23.4). */
+.row-title { font-weight: var(--weight-bold); font-size: var(--text-lg); line-height: 1.25; overflow-wrap: break-word; hyphens: manual; }
 .row-sub { color: var(--color-text-muted); font-size: var(--text-xs); font-weight: var(--weight-medium); margin-top: 2px; }
 .row-kr { color: var(--color-text); font-weight: var(--weight-bold); }
+.row-kr, .row-sub .part { white-space: nowrap; }
+/* «Venter», «Godkjent» og «Ikke gjort» står først under navnet, like store som «Neste» (fra 1.23.4). */
+.row-sub .pill { margin-right: 6px; padding: 0 8px; line-height: 1.5; }
+/* På de minste telefonene (320 px) får navnet litt mer plass, så «oppvaskmaskin» står på én linje. */
+@media (max-width: 359px) {
+  .chore-icon { width: 32px; height: 32px; font-size: 18px; }
+  /* Mens rekkefølgen endres, tar pilene plassen til ikonet. */
+  .row-item:has(.moves) .chore-icon { display: none; }
+}
+/* Ikke gjort: merkelappen er hvit, så den synes mot den grå raden. */
+.chore.missed .row-sub .pill { background: var(--color-surface); }
 /* «Neste»: den første oppgaven som ikke er huket av. Liten oransje merkelapp. */
 .next-tag {
   display: inline-block;
@@ -441,6 +456,9 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
 .criteria { display: flex; flex-direction: column; gap: 6px; margin-top: var(--space-2); }
 .criteria button {
   min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  gap: 10px;
   text-align: left;
   border: 1px solid var(--color-border);
   background: var(--color-surface);
@@ -449,6 +467,8 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
   font-weight: var(--weight-medium);
 }
 .criteria button.on { background: var(--color-done-bg); border-color: var(--color-done-border); font-weight: var(--weight-bold); }
+.criteria .box { flex: none; }
+.criteria-turn { margin: 0; color: var(--color-text-muted); font-size: var(--text-xs); font-weight: var(--weight-bold); }
 .howto {
   margin-top: var(--space-2);
   background: var(--color-surface-muted);
@@ -579,7 +599,7 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
 .app.child-tabs:has(.primary.above-dock .btn-note) { padding-bottom: calc(220px + env(safe-area-inset-bottom)); }
 .app { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
 /* Barnet leser større: hjelpetekst og undertekst er minst 16 px på barnets sider. */
-.app.child-tabs :is(.tiny, .muted, .help-box p, .row-sub, .wallet-label) { font-size: var(--text-md); }
+.app.child-tabs :is(.tiny, .muted, .help-box p, .row-sub, .wallet-label, .criteria-turn) { font-size: var(--text-md); }
 .help { margin: var(--space-2) var(--space-1) 0; }
 
 /* Fanene nederst. Den aktive fanen er petrol med hvit tekst. */
@@ -632,6 +652,8 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
 .mission h3 { margin: 0; }
 .examples { margin: 0; padding-left: 18px; display: grid; gap: var(--space-1); }
 .mission p { margin: 0; }
+/* «Foreslå noe nytt» over forslagene, under svarene som venter (fra 1.23.3). */
+.new-mission { width: 100%; margin: 0 0 var(--space-4); }
 /* Tellere på fanene: en liten oransje prikk med mørk tekst. */
 .dot {
   display: inline-block;
@@ -1068,7 +1090,7 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 
 /* Høy kontrast i Windows: haken og den valgte fanen får systemfargene. */
 @media (forced-colors: active) {
-  .check[aria-pressed="true"] .box, .check.is-static .box, .week-item.done .mini-box { background: Highlight; border-color: Highlight; }
-  .check[aria-pressed="true"] .box::after, .check.is-static .box::after, .week-item.done .mini-box::after { border-color: HighlightText; }
+  .check[aria-pressed="true"] .box, .check.is-static .box, .criteria .on .box, .week-item.done .mini-box { background: Highlight; border-color: Highlight; }
+  .check[aria-pressed="true"] .box::after, .check.is-static .box::after, .criteria .on .box::after, .week-item.done .mini-box::after { border-color: HighlightText; }
   .dock button.on { outline: 2px solid Highlight; }
 }

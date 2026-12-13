@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, materialize, proposeMission, rejectMission, setGoal, submitWeek, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
+import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, materialize, proposeMission, rejectMission, setGoal, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
 import { HISTORY_SHOWN, escapeHtml, inviteMessage, renderApp, renderFramed, resendLabel } from "./render.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
@@ -583,6 +583,47 @@ test("fanen heter Ekstra, og inni ser barnet «ekstra oppgave», «forslag» og 
   assert.ok(approve.includes("Anbud fra") && approve.includes("Send motbud"));
 });
 
+test("Ekstra: svarene og forslagene først, skjemaet bak «Foreslå noe nytt» (1.23.3)", () => {
+  const fresh = () => materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const quiet = { role: "child", notice: "", error: "", dbWarning: "", missionDraft: null, missionFormOpen: false };
+  const form = (html) => html.includes('data-form="propose-mission"');
+  const button = (html) => html.includes('data-action="open-mission-form"');
+
+  // Før det første forslaget: skjemaet med eksemplene, uten Avbryt og uten knappen.
+  const empty = renderApp(viewModel(fresh(), { ...quiet, tab: "oppdrag" }));
+  assert.ok(form(empty) && !button(empty));
+  assert.ok(empty.includes('class="examples"') && !empty.includes('data-action="close-mission-form"'));
+
+  // Med forslag: knappen står der skjemaet var, og forslagene står over og under den.
+  const state = fresh();
+  const asked = proposeMission(state, "fugl", { title: "Bilen", problem: "Den er skitten", solution: "Vaske den", priceKr: 50 }).mission;
+  assert.equal(counterMission(state, asked.id, "40", "Bare utsiden.").ok, true);
+  proposeMission(state, "fugl", { title: "Hylla", problem: "Den er løs", solution: "Skru den fast", priceKr: 30 });
+  const closed = renderApp(viewModel(state, { ...quiet, tab: "oppdrag" }));
+  assert.ok(button(closed) && !form(closed), "Skjemaet er lukket");
+  assert.match(closed, /<button class="primary new-mission" type="button" data-action="open-mission-form">Foreslå noe nytt<\/button>/);
+  assert.ok(closed.indexOf("En voksen vil gi deg") < closed.indexOf("Foreslå noe nytt"), "Svaret fra en voksen står over knappen");
+  assert.ok(closed.indexOf("Foreslå noe nytt") < closed.indexOf("Dine ekstra oppgaver"));
+
+  // Åpnet: skjemaet uten eksemplene, med to linjer per tekstfelt og Avbryt.
+  const opened = renderApp(viewModel(state, { ...quiet, tab: "oppdrag", missionFormOpen: true }));
+  assert.ok(form(opened) && !button(opened));
+  assert.ok(!opened.includes('class="examples"'), "Eksemplene vises bare før det første forslaget");
+  assert.ok(opened.includes('data-action="close-mission-form">Avbryt</button>'));
+  assert.equal((opened.match(/<textarea name="(problem|solution)" rows="2"/g) || []).length, 2);
+  assert.ok(opened.includes("Hva er galt?") && opened.includes("Hvordan vil du fikse det?"), "Begge feltene er med");
+
+  // Noe som ikke kom frem, holder skjemaet åpent med teksten i.
+  const draft = renderApp(viewModel(state, { ...quiet, tab: "oppdrag", missionDraft: { title: "Grillen", problem: "", solution: "", priceKr: "" } }));
+  assert.ok(form(draft) && draft.includes('value="Grillen"'));
+
+  // Fem som venter: beskjeden, ikke knappen og ikke skjemaet.
+  const full = fresh();
+  for (const n of [1, 2, 3, 4, 5]) proposeMission(full, "fugl", { title: `Jobb ${n}`, problem: "Løs", solution: "Fast", priceKr: 10 });
+  const fullTab = renderApp(viewModel(full, { ...quiet, tab: "oppdrag", missionFormOpen: true }));
+  assert.ok(fullTab.includes("Du har 5 forslag som venter på svar.") && !form(fullTab) && !button(fullTab));
+});
+
 // PERF-07 (1.20.0): bildet ligger bare på oppgaven i katalogen. Uken har ingen kopi, men viser bildet derfra.
 test("uken viser bildet fra katalogen, og en gammel kopi bare når oppgaven er borte", () => {
   const PICTURE = "data:image/jpeg;base64,QUJD";
@@ -841,6 +882,63 @@ test("Oppgaver: uken på én linje, og «Endre rekkefølge» under oppgavene (1.
   assert.ok(button > rows.at(-1).index, "«Endre rekkefølge» står etter oppgavene");
   assert.match(html({ families: [{ id: "f-1" }, { id: "f-2" }] }), /<p class="week-line">Hos [^<]+ · siste dag [^<]+<\/p>/, "Med flere familier står hjemmet med");
   assert.match(html({ today: period.end }), /<p class="week-line">Siste dag i dag<\/p>/);
+});
+
+test("Oppgaver: like kopier på én rad med én boks per gang, og «punkter» først når barnet har begynt (1.23.4)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const period = Object.values(state.periods).find((item) => item.start <= DAY && item.end >= DAY);
+  const week = () => state.instances.filter((item) => item.periodId === period.id);
+  const html = (overrides = {}) => renderApp(viewModel(state, { role: "child", notice: "", error: "", dbWarning: "", ...overrides }));
+  const rowOf = (page, title) => {
+    const at = page.indexOf(`<span class="row-title">${title}</span>`);
+    return page.slice(page.lastIndexOf("<article", at), page.indexOf("</article>", at));
+  };
+  const dishes = week().filter((item) => item.title === "Ta ut av oppvaskmaskin").sort(instanceSort);
+
+  const one = html();
+  assert.equal((one.match(/<article class="chore/g) || []).length, 5, "Sju oppgaver på fem rader");
+  assert.ok(!one.includes("(1/2)") && !one.includes("(2/2)"), "Barnet ser ikke (1/2)");
+  assert.ok(!one.includes("punkter"), "«0 av 2 punkter» står ikke før barnet har begynt");
+  const row = rowOf(one, "Ta ut av oppvaskmaskin");
+  assert.match(row, /class="chore row-item open copies /);
+  assert.equal((row.match(/data-action="toggle"/g) || []).length, 2, "Én boks per gang");
+  assert.ok(row.includes('<span class="checks">'));
+  assert.ok(row.includes('<strong class="row-kr">50 kr per gang</strong> · <span class="part">0 av 2 ganger</span>'));
+  assert.ok(row.includes('aria-label="Ikke ferdig: Ta ut av oppvaskmaskin, 1. gang"') && row.includes('aria-label="Ikke ferdig: Ta ut av oppvaskmaskin, 2. gang"'));
+  assert.ok(row.includes(`data-id="${dishes[0].id}"`) && row.includes(`data-id="${dishes[1].id}"`), "Hver boks er sin egen oppgave");
+
+  // Én gang er gjort: raden er ikke ferdig, og punktene i den åpnede raden gjelder 2. gang.
+  toggleInstance(state, dishes[0].id);
+  const half = rowOf(html({ expandedId: dishes[0].id }), "Ta ut av oppvaskmaskin");
+  assert.ok(half.includes("1 av 2 ganger") && !half.includes(" checked "), "Raden er hvit til begge er gjort");
+  assert.ok(half.includes('<p class="criteria-turn">2. gang</p>'));
+  assert.match(half, new RegExp(`data-action="criterion" data-id="${dishes[1].id}"[^>]*aria-pressed="false"[^>]*><span class="box" aria-hidden="true"></span><span>Alt er tatt ut</span>`), "Punktet har en tom boks");
+  toggleCriterion(state, dishes[1].id, "Alt er tatt ut");
+  const started = rowOf(html({ expandedId: dishes[0].id }), "Ta ut av oppvaskmaskin");
+  assert.ok(started.includes("1 av 2 punkter"), "Punktene vises når barnet har begynt");
+  assert.match(started, /class="on"[^>]*aria-pressed="true"[^>]*><span class="box" aria-hidden="true"><\/span><span>Alt er tatt ut<\/span>/);
+  assert.ok(!started.includes("✓"), "Haken er i boksen, ikke i teksten");
+  toggleCriterion(state, dishes[1].id, "Bestikk i skuffen");
+  const both = rowOf(html(), "Ta ut av oppvaskmaskin");
+  assert.ok(both.includes("2 av 2 ganger") && both.includes(" checked ") && !both.includes("punkter"));
+
+  // «Endre rekkefølge»: pilene flytter hele raden, uten bokser.
+  const moving = rowOf(html({ reorder: true }), "Ta ut av oppvaskmaskin");
+  assert.equal((moving.match(/data-action="up"/g) || []).length, 1);
+  assert.ok(!moving.includes('data-action="toggle"'));
+
+  // En kopi med et annet beløp står alene, med «2. gang av 2» under navnet.
+  dishes[1].amountKr = 60;
+  const apart = html();
+  assert.equal((apart.match(/<article class="chore/g) || []).length, 6);
+  assert.ok(apart.includes('<strong class="row-kr">60 kr</strong> · <span class="part">2. gang av 2</span>'));
+  dishes[1].amountKr = 50;
+
+  // Sendt inn: samme rad under Venter, med to haker til å se på.
+  assert.equal(submitWeek(state, period.id, DAY).ok, true);
+  const sent = rowOf(html(), "Ta ut av oppvaskmaskin");
+  assert.ok(sent.includes("Venter") && sent.includes("2 ganger"));
+  assert.equal((sent.match(/class="check is-static"/g) || []).length, 2);
 });
 
 test("Meg: lommeboken viser «Til gode» og reiret, og resten bak «Se mer» (1.23.2)", () => {
