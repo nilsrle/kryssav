@@ -1,5 +1,25 @@
 # Endringslogg
 
+## 1.23.2 – 2026-12-13
+
+Kortere vei til første oppgave, og færre tall om penger for barnet. Databasen er uendret (1.22.0).
+
+- **Oppgaver:**
+  - Uken står på én linje under hilsenen, for eksempel «Siste dag lørdag, om 6 dager». Før stod «Du er hos Mamma og Nils denne uken» og datoene over to–fire linjer.
+  - Er barnet med i flere familier, står hjemmet foran: «Hos Mamma og Nils · siste dag lørdag, om 6 dager». Er barnet ikke hos hjemmet, står banneret som før.
+  - «150 av 370 kr» og «2 av 7 gjort» står på samme linje.
+  - «Endre rekkefølge» står under oppgavene, ikke ved kronebeløpet.
+  - Første oppgave starter 166 px fra toppen på en iPhone SE, mot 270 px før.
+- **Meg:**
+  - Lommeboken viser «Til gode» stort, med reiret ved siden av, og «80 kr venter på godkjenning.» når noe venter.
+  - Utbetalt hittil, tjent denne uken, i måneden og totalt, og hva reiret betyr, ligger bak **Se mer**. Knappen blir «Se mindre» når den er åpen, og står åpen når siden tegnes på nytt.
+  - Reiret har ikke lenger sitt eget kort.
+  - Meg er 894 px høy på en iPhone 13, mot 1 178 px i 1.23.0.
+- Forelderen ser hele lommeboken under Penger som før.
+- Stolpen for fremdriften har ikke lenger en tom glipe over seg.
+- Testene dekker linjen for uken, plasseringen av «Endre rekkefølge» og barnets lommebok.
+- Cache `kryssav-v40` og `?v=40`.
+
 ## 1.23.1 – 2026-12-13
 
 Små rettelser fra designgjennomgangen av barnets visning. Databasen er uendret (1.22.0).

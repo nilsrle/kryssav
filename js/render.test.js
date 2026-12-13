@@ -826,3 +826,45 @@ test("Beskjeden etter «Lagre påminnelse» står ved knappen nederst, ikke øve
   assert.ok(top.indexOf("Du er med i familien.") < top.indexOf("Til gode"), "Uten sted står beskjeden øverst som før");
   assert.ok(!top.includes("placed"));
 });
+
+test("Oppgaver: uken på én linje, og «Endre rekkefølge» under oppgavene (1.23.2)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const period = Object.values(state.periods).find((item) => item.start <= DAY && item.end >= DAY);
+  const html = (overrides = {}) => renderApp(viewModel(state, { role: "child", notice: "", error: "", dbWarning: "", ...overrides }));
+  const one = html();
+  assert.match(one, /<p class="week-line">Siste dag [^<]+<\/p>/, "Siste dag står på én linje");
+  assert.ok(!one.includes("denne uken</strong>"), "«Du er hos … denne uken» står ikke over listen");
+  const progress = one.slice(one.indexOf('<section class="progress">'), one.indexOf("</section>", one.indexOf('<section class="progress">')));
+  assert.ok(!progress.includes("reorder"), "«Endre rekkefølge» står ikke ved fremdriften");
+  const rows = [...one.matchAll(/<article class="chore/g)];
+  const button = one.indexOf('data-action="reorder"');
+  assert.ok(button > rows.at(-1).index, "«Endre rekkefølge» står etter oppgavene");
+  assert.match(html({ families: [{ id: "f-1" }, { id: "f-2" }] }), /<p class="week-line">Hos [^<]+ · siste dag [^<]+<\/p>/, "Med flere familier står hjemmet med");
+  assert.match(html({ today: period.end }), /<p class="week-line">Siste dag i dag<\/p>/);
+});
+
+test("Meg: lommeboken viser «Til gode» og reiret, og resten bak «Se mer» (1.23.2)", () => {
+  const { state, week } = (() => {
+    const s = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+    const p = Object.values(s.periods).find((item) => item.start <= DAY && item.end >= DAY);
+    return { state: s, week: s.instances.filter((item) => item.periodId === p.id && item.status === "open") };
+  })();
+  const meg = (overrides = {}) => renderApp(viewModel(state, { role: "child", notice: "", error: "", dbWarning: "", tab: "meg", ...overrides }));
+  const closed = meg();
+  const wallet = closed.slice(closed.indexOf('<section class="card wallet child-wallet">'), closed.indexOf("</section>", closed.indexOf("child-wallet")));
+  assert.match(wallet, /<h3>Til gode<\/h3>/);
+  assert.match(wallet, /<svg class="nest"/, "Reiret står i lommeboken");
+  assert.ok(!closed.includes("nest-card"), "Reiret har ikke et eget kort");
+  assert.match(wallet, /aria-expanded="false" aria-controls="help-lommebok">Se mer<\/button>/);
+  assert.match(wallet, /id="help-lommebok" hidden>[\s\S]*Tjent[\s\S]*Reiret fylles/, "Tjent og reiret står bak «Se mer»");
+  assert.ok(!wallet.includes("venter på godkjenning"), "Ingenting venter");
+  const open = meg({ helpOpen: new Set(["lommebok"]) });
+  assert.match(open, /aria-expanded="true" aria-controls="help-lommebok">Se mindre<\/button>/);
+  assert.match(open, /id="help-lommebok" >/, "Åpen når den er åpnet");
+  toggleInstance(state, week[0].id);
+  submitWeek(state, week[0].periodId);
+  assert.match(meg(), /\d+ kr venter på godkjenning\./, "Det som venter, står synlig");
+  const parent = renderApp(viewModel(state, { role: "parent", notice: "", error: "", dbWarning: "", tab: "penger" }));
+  assert.match(parent, /<p class="wallet-label">Tjent<\/p>/, "Forelderen ser lommeboken som før");
+  assert.ok(!parent.includes("help-lommebok"));
+});
