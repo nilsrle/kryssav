@@ -373,6 +373,9 @@ function render() {
   }
 }
 
+// Står øverst så lenge en forelder ser barnets side.
+const PREVIEW_NOTICE = "Forhåndsvisning. Ingenting lagres.";
+
 // Hele appen tegnes på nytt ved hver handling. Fokuset settes tilbake på samme knapp eller felt,
 // så den som bruker tastatur, bryter eller skjermleser, ikke havner øverst på siden igjen.
 const FOCUS_KEYS = ["action", "id", "tab", "child", "period", "criterion", "role", "email", "position", "field", "accept", "step"];
@@ -1159,6 +1162,9 @@ async function onAction(button) {
   }
   if (action === "tab") {
     ui.tab = button.dataset.tab;
+    // En beskjed hører til siden den kom på, og blir ikke med til neste fane (1.23.5).
+    // I forhåndsvisningen står det fortsatt at ingenting lagres.
+    ui.notice = ui.preview ? PREVIEW_NOTICE : "";
     ui.screen = null;
     ui.reorder = false;
     ui.joinCode = null;
@@ -1171,7 +1177,7 @@ async function onAction(button) {
   }
   if (action === "preview") {
     ui.preview = !ui.preview;
-    ui.notice = ui.preview ? "Forhåndsvisning. Ingenting lagres." : "";
+    ui.notice = ui.preview ? PREVIEW_NOTICE : "";
     render();
     return;
   }

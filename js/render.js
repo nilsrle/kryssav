@@ -631,13 +631,17 @@ function childWeekLine(vm) {
   return `<p class="week-line">${e(many ? `Hos ${homeName(state)} · ${when.charAt(0).toLowerCase()}${when.slice(1)}` : when)}</p>`;
 }
 
-// Ikonene i barnets meny (fra 1.23.0). Ikon over ordet, så fanene skilles uten å lese. Tegnet med
-// currentColor, så de følger fargen på fanen. Fanen «oppdrag» heter Ekstra for barnet.
+// Ikonene i menyene: barnets fra 1.23.0, de voksnes fra 1.23.5. Ikon over ordet, så fanene skilles
+// uten å lese. Tegnet med currentColor, så de følger fargen på fanen. Fanen «oppdrag» heter Ekstra for barnet.
 const svgIcon = (paths) => `<svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 const DOCK_ICONS = {
   oppgaver: svgIcon(`<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 10l2.5 2.5L16 7"/><path d="M8 17h8"/>`),
   ekstra: svgIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>`),
   meg: svgIcon(`<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>`),
+  godkjenn: svgIcon(`<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>`),
+  penger: svgIcon(`<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/>`),
+  uker: svgIcon(`<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>`),
+  mer: svgIcon(`<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>`),
 };
 
 function childView(vm) {
@@ -801,7 +805,7 @@ function childMine(vm) {
   ].filter(Boolean).map((line) => `<p class="tiny">${e(line)}</p>`).join("");
   return `
     ${childHeader(vm, false)}
-    ${vm.preview ? `<button class="text-btn" type="button" data-action="preview">Tilbake til forelder</button><div class="note">Forhåndsvisning. Ingenting lagres.</div>` : ""}
+    ${vm.preview ? `<button class="text-btn" type="button" data-action="preview">Tilbake til forelder</button>` : ""}
     <section class="mascot">
       ${birdMarkup(bird.current.id, "calm", true)}
       <div>
@@ -1243,12 +1247,12 @@ function parentView(vm) {
     </div>` : perChild ? childCards(vm, many) : ""}
     <div class="split-main">${tab(vm)}</div>
     </main>
-    <nav class="dock" aria-label="Sider">
-      ${dockButton("oppgaver", "Oppgaver", vm.tab)}
-      ${dockButton("godkjenning", `Godkjenn${pending ? ` <span class="dot">${pending}</span>` : ""}`, vm.tab, true)}
-      ${dockButton("penger", "Penger", vm.tab)}
-      ${dockButton("uker", "Uker", vm.tab)}
-      ${dockButton("mer", "Mer", vm.tab)}
+    <nav class="dock icons five" aria-label="Sider">
+      ${dockButton("oppgaver", `${DOCK_ICONS.oppgaver}<span>Oppgaver</span>`, vm.tab, true)}
+      ${dockButton("godkjenning", `${DOCK_ICONS.godkjenn}<span>Godkjenn</span>${pending ? ` <span class="dot badge">${pending}</span>` : ""}`, vm.tab, true)}
+      ${dockButton("penger", `${DOCK_ICONS.penger}<span>Penger</span>`, vm.tab, true)}
+      ${dockButton("uker", `${DOCK_ICONS.uker}<span>Uker</span>`, vm.tab, true)}
+      ${dockButton("mer", `${DOCK_ICONS.mer}<span>Mer</span>`, vm.tab, true)}
     </nav>`;
 }
 
@@ -1352,10 +1356,12 @@ function choresTab(vm) {
           </button>
         </div>`;
       }).join("")}
-      <form class="add-row" data-form="add-chore">
-        <input name="title" placeholder="Ny oppgave for ${e(child.name)}" maxlength="80" required aria-label="Ny oppgave">
-        <input class="amount-input" name="amount" inputmode="numeric" value="40" aria-label="Kroner">
-        <button class="ghost" type="submit">Legg til</button>
+      <form class="add-row add-chore" data-form="add-chore">
+        <input name="title" placeholder="Ny oppgave" maxlength="80" required aria-label="Ny oppgave">
+        <span class="add-tail">
+          <input class="amount-input" name="amount" inputmode="numeric" value="40" aria-label="Kroner">
+          <button class="ghost" type="submit">Legg til</button>
+        </span>
       </form>
     </section>
     <section class="card">
@@ -1821,7 +1827,7 @@ function settingsTab(vm) {
           ${vm.codeMembers.map((device) => `<div class="row"><span>${e(childName(vm.state, device.childId) || "Ukjent barn")}<br><span class="tiny">Med siden ${e(formatDate(device.since))}</span></span><button class="tiny-btn" type="button" data-action="remove-code-member" data-user="${e(device.userId)}" data-name="${e(childName(vm.state, device.childId) || "")}">Fjern</button></div>`).join("")}` : ""}` : `<p class="tiny">Kontoene settes opp når Supabase er koblet på.</p>`}
       <p class="tiny">Appen har ingen reklame og ingen analyseverktøy. Dataene lagres i Supabase, i Irland (EU). Varsler går gjennom ntfy.sh. Skriften og Supabase-biblioteket ligger sammen med appen på GitHub Pages. Når sjekken mot roboter er på, ser Cloudflare Turnstile innloggingen.</p>
       ${privacyDetails(vm)}
-      <p class="tiny"><a href="./personvern.html">Les hele personvernerklæringen</a></p>
+      <p class="tiny"><a class="tap-link" href="./personvern.html">Les hele personvernerklæringen</a></p>
       <h4>Last ned</h4>
       <p class="tiny">Alt familien har i appen, som du kan ta vare på eller ta med deg. Filen har navn, e-poster og beløp, så legg den et trygt sted.</p>
       <div class="pay-actions">

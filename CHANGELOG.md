@@ -1,5 +1,20 @@
 # Endringslogg
 
+## 1.23.5 – 2026-12-13
+
+Små rettelser fra designgjennomgangen av de voksnes sider (punkt 4, 5, 10, 12 og 13). Databasen er uendret (1.22.0).
+
+- **Fanene nederst har ikoner.** Oppgaver, Godkjenn, Penger, Uker og Mer har et ikon over ordet, som barnets faner. Ordene deles ikke lenger, heller ikke på en iPhone SE («Oppga-ver» og «God-kjenn» før). Der er ordene 12 px, ellers 13 px. Tallet på Godkjenn står som et merke på ikonet. Skjermleseren sier fortsatt «Godkjenn 2». Med 200 % tekst brytes ordene som før.
+- **Fanene står fast nederst.** Før fulgte de innholdet og stod midt på skjermen når siden var kort, for eksempel under Godkjenn når ingenting venter. Nå står de nederst på alle sidene, som hos barnet. Et felt eller en knapp som får fokus, rulles fri av fanene.
+- **Beskjeden blir ikke med til neste fane.** «Godkjent. Nils betaler 250 kr.» stod øverst på Penger, Uker og Mer. Nå fjernes den når du bytter fane. I forhåndsvisningen av barnets side står «Forhåndsvisning. Ingenting lagres.» fortsatt øverst. Meg sier det ikke en gang til.
+- **Liten tekst er 14 px.** Undertekst (`--text-xs`) var 13 px, for eksempel «Forelder», linjene i barnekortene, statusene i uken, linjene under oppgavene på Godkjenn, utbetalingene og personvernteksten. Forklaringene bak «?», «Tjent» og takken var 13,8 px. Barnets sider er som før (16 px).
+- **Større trykkflater.** Disse er nå minst 44 px høye: «Legg appen på Hjem-skjerm» (23 px før), «Hva appen lagrer» og ukene under Uker (35 px), «Send tilbake», «Avansert» og «Flere valg» (41–43 px), og lenken «Les hele personvernerklæringen» (17 px).
+- **Ny oppgave.** Feltet heter «Ny oppgave», ikke «Ny oppgave for Fugl», så teksten får plass. Når det er trangt, får navnet hele linjen, og beløpet og «Legg til» står sammen under. På en iPhone SE var feltet 27 px bredt.
+- **«Endre rekkefølge» står på én linje.** Forklaringen ved siden av brytes i stedet.
+- **Lange ord i oppgavelisten.** «oppvaskmaskin» ble kuttet på en iPhone SE. Under 360 px bredde er blyanten borte, og ordet står helt. Hele raden er fortsatt knappen.
+- Testene dekker fanene med ikoner, tallet på Godkjenn, feltet for ny oppgave, lenken og forhåndsvisningen.
+- Cache `kryssav-v43` og `?v=43`.
+
 ## 1.23.4 – 2026-12-13
 
 Radene i barnets oppgaveliste er enklere å lese. Databasen er uendret (1.22.0).
