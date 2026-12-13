@@ -1398,9 +1398,13 @@ function choresTab(vm) {
           ${vm.reorder ? moveButtons("duty", duty.id, duty.title) : ""}
           <button class="edit-main" type="button" data-action="edit-duty" data-id="${e(duty.id)}" aria-label="Endre ${e(duty.title)}"><span>${e(duty.title)}</span>${many && !duty.childId ? `<span class="pill">Alle barna</span>` : ""}${vm.reorder ? "" : `<span class="chevron" aria-hidden="true">✎</span>`}</button>
         </div>`).join("")}
-      <form class="add-row" data-form="add-duty">
-        <input name="title" placeholder="Ny hverdagsplikt" maxlength="80" required aria-label="Ny hverdagsplikt">
-        <button class="ghost" type="submit">Legg til</button>
+      ${duties.length ? "" : `<p class="tiny">Ingen hverdagsplikter ennå. Det er små ting uten lønn, som å re opp sengen.</p>`}
+      <form class="field" data-form="add-duty">
+        <label for="new-duty"><span>Ny hverdagsplikt</span></label>
+        <div class="add-row">
+          <input id="new-duty" name="title" placeholder="Re opp sengen" maxlength="80" required>
+          <button class="ghost" type="submit">Legg til</button>
+        </div>
       </form>
     </section>`;
 }
@@ -1932,11 +1936,20 @@ function familyPage(vm) {
       <label class="field"><span>Navn</span><input name="familyName" required maxlength="60" value="${e(vm.state.familyName || "")}" placeholder="For eksempel Mamma og Per"></label>
       <h3>Voksne</h3>
       ${adults.map((adult) => `
-        <div class="adult stack">
-          <label class="field"><span>Navn på den voksne</span><input name="adultName-${e(adult.id)}" required maxlength="40" value="${e(adult.name)}"></label>
-          ${adults.length > 1 ? `<button class="text-btn" type="button" data-action="remove-adult" data-id="${e(adult.id)}">Fjern ${e(adult.name)}</button>` : ""}
+        <div class="adult">
+          <label class="field" for="adult-${e(adult.id)}"><span>Navn på den voksne</span></label>
+          <div class="add-row">
+            <input id="adult-${e(adult.id)}" name="adultName-${e(adult.id)}" required maxlength="40" value="${e(adult.name)}">
+            ${adults.length > 1 ? `<button class="text-btn" type="button" data-action="remove-adult" data-id="${e(adult.id)}" aria-label="Fjern ${e(adult.name)}">Fjern</button>` : ""}
+          </div>
         </div>`).join("")}
-      <label class="field"><span>Ny voksen. Skriv navnet og trykk Lagre.</span><input name="newAdult" maxlength="40" placeholder="Navn" autocomplete="off"></label>
+      <div class="adult">
+        <label class="field" for="new-adult"><span>Ny voksen</span></label>
+        <div class="add-row">
+          <input id="new-adult" name="newAdult" maxlength="40" placeholder="Navn" autocomplete="off">
+          <button class="ghost" type="button" data-action="add-adult">Legg til</button>
+        </div>
+      </div>
       <h3>Ukeslutt</h3>
       <label class="checkline"><input name="autoSubmit" type="checkbox" aria-describedby="auto-submit-help" ${settings.autoSubmit ? "checked" : ""}> Ved ukeslutt: send inn det som er huket av</label>
       <p class="tiny" id="auto-submit-help">Av: Glemmer barnet å trykke Fullfør uke, stenges hele uken og gir 0 kr. På: Det som er huket av, sendes inn på siste dag og venter på godkjenning. Resten gir 0 kr.</p>
@@ -2033,10 +2046,10 @@ function peopleSection(vm) {
   const form = {
     email: `
       <form class="stack" data-form="add-email">
-        <input name="email" type="email" required placeholder="navn@eksempel.no" aria-label="E-post">
-        <input name="displayName" maxlength="${LIMITS.accountNameChars}" placeholder="Navn" aria-label="Navn">
-        <select name="role" aria-label="Rolle"><option value="parent">Forelder</option><option value="child">Barn</option></select>
-        <label class="field"><span>Hvilket barn? Gjelder bare barnekontoer.</span>
+        <label class="field"><span>E-post</span><input name="email" type="email" required autocomplete="off" spellcheck="false" placeholder="navn@eksempel.no"></label>
+        <label class="field"><span>Navn (valgfritt)</span><input name="displayName" maxlength="${LIMITS.accountNameChars}" placeholder="For eksempel Mamma"></label>
+        <label class="field"><span>Rolle</span><select name="role"><option value="parent">Forelder</option><option value="child">Barn</option></select></label>
+        <label class="field child-pick" hidden><span>Hvilket barn?</span>
           <select name="childId">${childOptions}</select>
         </label>
         <button class="ghost" type="submit">Legg til</button>

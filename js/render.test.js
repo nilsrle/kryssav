@@ -1330,3 +1330,32 @@ test("Uker sier hva statusen betyr, med tall, og hvem som betaler står nederst 
   assert.match(weekLine({ payouts }, { id: "p-1" }, items, "delvis"), /^Delvis · 2 godkjent, 1 venter, 1 ikke gjort · 150\s?kr$/);
   assert.equal(weekLine({ payouts: [] }, { id: "p-3" }, [], "tom"), "Ingen oppgaver");
 });
+
+test("Små rettelser: hverdagsplikter, de voksne og e-postskjemaet (1.28.1)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const quiet = { notice: "", error: "", dbWarning: "" };
+  // 14: en tom liste sier hva hverdagsplikter er, og feltet har en synlig etikett.
+  state.duties = [];
+  const empty = renderApp(viewModel(state, { ...quiet, tab: "oppgaver" }));
+  assert.ok(empty.includes("Ingen hverdagsplikter ennå. Det er små ting uten lønn, som å re opp sengen."));
+  assert.ok(empty.includes('<label for="new-duty"><span>Ny hverdagsplikt</span></label>'));
+  assert.match(empty, /<input id="new-duty" name="title" placeholder="Re opp sengen" maxlength="80" required>/);
+  state.duties = [{ id: "d-1", title: "Re opp sengen", childId: null, position: 0 }];
+  assert.ok(!renderApp(viewModel(state, { ...quiet, tab: "oppgaver" })).includes("Ingen hverdagsplikter ennå."));
+  // 15: «Fjern» står ved navnet, og den nye voksne har sin egen knapp, som ikke er en submit-knapp.
+  const family = renderApp(viewModel(state, { ...quiet, tab: "mer", morePage: "familien" }));
+  const form = family.slice(family.indexOf('data-form="save-settings"'), family.indexOf("</form>", family.indexOf('data-form="save-settings"')));
+  assert.match(form, /<input id="adult-nils" name="adultName-nils" required maxlength="40" value="Nils">\s*<button class="text-btn" type="button" data-action="remove-adult" data-id="nils" aria-label="Fjern Nils">Fjern<\/button>/);
+  assert.ok(form.includes('<label class="field" for="new-adult"><span>Ny voksen</span></label>'));
+  assert.match(form, /<input id="new-adult" name="newAdult"[^>]*>\s*<button class="ghost" type="button" data-action="add-adult">Legg til<\/button>/);
+  assert.equal((form.match(/type="submit"/g) || []).length, 1, "Enter i et felt gir «Lagre familien»");
+  assert.ok(!form.includes("Skriv navnet og trykk Lagre"));
+  // 16: e-postskjemaet har etiketter, og «Hvilket barn?» er skjult til rollen er Barn.
+  const account = renderApp(viewModel(state, { ...quiet, tab: "mer", morePage: "konto", addWay: "email" }));
+  const mail = account.slice(account.indexOf('data-form="add-email"'), account.indexOf("</form>", account.indexOf('data-form="add-email"')));
+  assert.ok(mail.includes('<label class="field"><span>E-post</span><input name="email" type="email" required'));
+  assert.ok(mail.includes("<span>Navn (valgfritt)</span>"));
+  assert.ok(mail.includes('<label class="field"><span>Rolle</span><select name="role">'));
+  assert.ok(mail.includes('<label class="field child-pick" hidden><span>Hvilket barn?</span>'));
+  assert.ok(!mail.includes("aria-label="), "Etikettene står synlig, ikke bare for skjermleseren");
+});

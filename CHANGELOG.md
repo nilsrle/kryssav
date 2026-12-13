@@ -1,5 +1,18 @@
 # Endringslogg
 
+## 1.28.1 – 2026-12-13
+
+Punkt 14–16, de siste små punktene i gjennomgangen av voksenvisningen. Brukeren sa ja. Databasen er uendret (1.25.0).
+
+- **Hverdagsplikter.** Er listen tom, står det «Ingen hverdagsplikter ennå. Det er små ting uten lønn, som å re opp sengen.». Feltet har etiketten «Ny hverdagsplikt» over seg.
+- **De voksne under Familien.**
+  - «Fjern» står på linjen med navnet til den voksne, ikke under feltet midt i skjemaet.
+  - «Ny voksen» har sin egen knapp, «Legg til». Den lagrer familien med den nye voksne med en gang. Uten navn sier feltet «Skriv navnet på den nye voksne.», og ingenting lagres.
+  - Enter i et annet felt lagrer familien som før.
+- **E-postskjemaet under Konto og personvern.** Feltene har etikettene «E-post», «Navn (valgfritt)» og «Rolle». «Hvilket barn?» kommer frem bare når rollen er Barn.
+- Testene dekker linjen for en tom liste, etikettene, «Fjern» ved navnet, at «Legg til» ikke er en submit-knapp, og at «Hvilket barn?» er skjult for Forelder.
+- Cache `kryssav-v50` og `?v=50`.
+
 ## 1.28.0 – 2026-12-13
 
 Punkt 6–9 i gjennomgangen av voksenvisningen. Brukeren sa «start med de neste punktene også». Databasen er uendret (1.25.0).
