@@ -21,6 +21,9 @@ import {
   installOffer,
   instanceIcon,
   occurrenceLabel,
+  occurrenceOf,
+  copyRows,
+  instructionImageOf,
   PAY_LATE_DAYS,
   unpaidDays,
   unpaidLabel,
@@ -1003,12 +1006,12 @@ function childLists(vm, current, open, pending, missed, approved) {
     side: weekProgress(vm, open, pending, missed, approved),
     main: `
     ${empty ? `<section class="card empty-card"><p><strong>Ingen oppgaver denne uken</strong></p><p class="tiny">Spør en voksen hvis du savner noe.</p></section>` : ""}
-    ${open.map((item) => choreRow(item, vm, !vm.preview, item === next)).join("")}
+    ${copyRows(open, vm.state).map((row) => choreRow(row, vm, !vm.preview, row.includes(next))).join("")}
     ${reorderButton(vm, open, closed)}
     ${choices}
-    ${pending.length ? `<h2 class="section-title">Venter</h2>${pending.map((item) => choreRow(item, vm, false)).join("")}` : ""}
-    ${approved.length ? `<h2 class="section-title">Godkjent</h2>${approved.map((item) => choreRow(item, vm, false)).join("")}` : ""}
-    ${missed.length ? `<h2 class="section-title">Ikke gjort</h2>${missed.map((item) => choreRow(item, vm, false)).join("")}` : ""}
+    ${pending.length ? `<h2 class="section-title">Venter</h2>${copyRows(pending, vm.state).map((row) => choreRow(row, vm, false)).join("")}` : ""}
+    ${approved.length ? `<h2 class="section-title">Godkjent</h2>${copyRows(approved, vm.state).map((row) => choreRow(row, vm, false)).join("")}` : ""}
+    ${missed.length ? `<h2 class="section-title">Ikke gjort</h2>${copyRows(missed, vm.state).map((row) => choreRow(row, vm, false)).join("")}` : ""}
     ${dutiesBlock(vm)}
     ${closed || vm.preview || !open.length ? "" : submitButton(current, checked, left, sum, vm.today)}
     ${weekHelp(vm)}
@@ -1089,60 +1092,78 @@ function choiceSection(state, period) {
   `).join("");
 }
 
-// Bildet står på oppgaven i katalogen (PERF-07, fra 1.20.0). En uke fra før 1.20.0 kan ha en egen kopi.
-// Den brukes bare når oppgaven er borte fra katalogen og databasen ikke har tømt kopiene ennå.
-function instructionImageOf(item, state) {
-  const chore = item.choreId ? (state.chores || []).find((other) => other.id === item.choreId) : null;
-  return chore ? chore.instructionImage || null : item.instructionImage || null;
-}
-
 // Én rad per oppgave: ikon, navn og beløp. Trykk på raden for punktene og «Slik gjør du det».
-function choreRow(item, vm, interactive, isNext = false) {
+// Fra 1.23.4 er row en liste: like kopier (copyRows) står på én rad med én boks per gang, over hverandre
+// til venstre, så navnet får hele bredden. Hver boks er sin egen oppgave. En kopi som står alene, får
+// «1. gang av 2» under navnet i stedet for «(1/2)» bak det.
+function choreRow(row, vm, interactive, isNext = false) {
+  const item = row[0];
+  const many = row.length > 1;
   const peers = vm.state.instances.filter((other) => other.periodId === item.periodId);
-  const title = occurrenceLabel(item, peers, vm.state.chores);
-  const criteria = item.doneCriteria || [];
+  const turnOf = (copy) => occurrenceOf(copy, peers, vm.state.chores);
+  const nameOf = (copy) => {
+    const { index, count } = turnOf(copy);
+    return count > 1 ? `${item.title}, ${index}. gang` : item.title;
+  };
+  // Punktene gjelder den neste gangen som ikke er huket av, eller den siste når alle er det.
+  const focus = row.find((copy) => !copy.checked) || row[row.length - 1];
+  const criteria = focus.doneCriteria || [];
+  const criteriaDone = focus.criteriaDone || [];
   const open = item.status === "open";
   const image = safeImage(instructionImageOf(item, vm.state));
   const canUnpick = interactive && open && item.choiceGroup && !item.checked;
   const hasMore = (criteria.length && open) || item.instructions || image || canUnpick;
   const reorder = vm.reorder && interactive && open;
-  const expanded = hasMore && !reorder && vm.expandedId === item.id;
+  const expanded = hasMore && !reorder && row.some((copy) => copy.id === vm.expandedId);
   const end = reorder
-    ? `<span class="moves"><button class="tiny-btn" type="button" data-action="up" data-id="${e(item.id)}" aria-label="Flytt opp: ${e(title)}">↑</button><button class="tiny-btn" type="button" data-action="down" data-id="${e(item.id)}" aria-label="Flytt ned: ${e(title)}">↓</button></span>`
-    : item.status === "pending" ? `<span class="pill wait">Venter</span>`
+    ? `<span class="moves"><button class="tiny-btn" type="button" data-action="up" data-id="${e(item.id)}" aria-label="Flytt opp: ${e(item.title)}">↑</button><button class="tiny-btn" type="button" data-action="down" data-id="${e(item.id)}" aria-label="Flytt ned: ${e(item.title)}">↓</button></span>`
+    : "";
+  // Merkelappen står først på linjen under navnet (fra 1.23.4), ikke til høyre, så navnet får hele bredden.
+  const pill = item.status === "pending" ? `<span class="pill wait">Venter</span>`
     : item.status === "approved" ? `<span class="pill green">Godkjent</span>`
     : item.status === "missed" ? `<span class="pill grey">Ikke gjort</span>`
     : "";
   // Beløpet står først på linjen under navnet, så navnet får hele bredden på en smal skjerm.
-  const kr = item.status === "missed" ? "" : formatKr(item.amountKr);
+  const kr = item.status === "missed" ? "" : many ? `${formatKr(item.amountKr)} per gang` : formatKr(item.amountKr);
+  const turn = turnOf(item);
+  const done = row.filter((copy) => copy.checked).length;
+  // «1 av 2 punkter» står først når barnet har begynt, og bare til alle er gjort (fra 1.23.4).
+  const started = open && criteria.length && criteriaDone.length > 0 && criteriaDone.length < criteria.length;
   const sub = [
     item.missionId ? "Din ekstra oppgave" : item.egetOmrade ? "Ditt område" : item.shared ? "Felles" : "",
-    criteria.length && open ? `${item.criteriaDone.length} av ${criteria.length} punkter` : "",
+    many ? (open ? `${done} av ${row.length} ganger` : `${row.length} ganger`) : turn.count > 1 ? `${turn.index}. gang av ${turn.count}` : "",
+    started ? `${criteriaDone.length} av ${criteria.length} punkter` : "",
     item.choiceGroup ? "Valgt av deg" : "",
-  ].filter(Boolean).join(" · ");
+  ].filter(Boolean);
+  // Hver del holdes samlet (fra 1.23.4), så linjen brytes ved «·» og ikke midt i «0 av 2 ganger».
+  const parts = [kr ? `<strong class="row-kr">${e(kr)}</strong>` : "", ...sub.map((part) => `<span class="part">${e(part)}</span>`)].filter(Boolean).join(" · ");
   const label = `<span class="chore-icon" aria-hidden="true">${e(instanceIcon(vm.state, item))}</span>
-      <span class="row-text"><span class="row-title">${e(title)}</span>${sub || kr || isNext ? `<span class="row-sub">${isNext ? `<span class="next-tag">Neste</span>` : ""}${kr ? `<strong class="row-kr">${e(kr)}</strong>` : ""}${kr && sub ? " · " : ""}${e(sub)}</span>` : ""}</span>
+      <span class="row-text"><span class="row-title">${e(item.title)}</span>${parts || isNext || pill ? `<span class="row-sub">${isNext ? `<span class="next-tag">Neste</span>` : ""}${pill}${parts}</span>` : ""}</span>
       ${hasMore && !reorder ? `<span class="chevron" aria-hidden="true">${expanded ? "▴" : "▾"}</span>` : ""}`;
   const main = hasMore && !reorder
     ? `<button class="row-main" type="button" data-action="expand" data-id="${e(item.id)}" aria-expanded="${expanded ? "true" : "false"}">${label}</button>`
     : `<div class="row-main">${label}</div>`;
-  const check = open && !reorder
-    ? `<button class="check" type="button" data-action="toggle" data-id="${e(item.id)}" aria-pressed="${item.checked ? "true" : "false"}" ${interactive ? "" : "disabled"} aria-label="${item.checked ? "Ferdig" : "Ikke ferdig"}: ${e(title)}"><span class="box"></span></button>`
+  const checks = open && !reorder
+    ? row.map((copy) => `<button class="check" type="button" data-action="toggle" data-id="${e(copy.id)}" aria-pressed="${copy.checked ? "true" : "false"}" ${interactive ? "" : "disabled"} aria-label="${copy.checked ? "Ferdig" : "Ikke ferdig"}: ${e(nameOf(copy))}"><span class="box"></span></button>`).join("")
     : "";
   // Innsendt og godkjent får samme hake, bare til å se på. Merkelappen sier det samme med ord.
   const sent = !reorder && (item.status === "pending" || item.status === "approved")
-    ? `<span class="check is-static" aria-hidden="true"><span class="box"></span></span>`
+    ? row.map(() => `<span class="check is-static" aria-hidden="true"><span class="box"></span></span>`).join("")
     : "";
+  const boxes = checks || sent;
+  const allChecked = row.every((copy) => copy.checked);
   return `
-    <article class="chore row-item ${e(item.status)}${open && item.checked ? " checked" : ""} ${check || sent ? "" : "static"} ${expanded ? "expanded" : ""}">
-      ${check}${sent}
+    <article class="chore row-item ${e(item.status)}${open && allChecked ? " checked" : ""}${many ? " copies" : ""} ${boxes ? "" : "static"} ${expanded ? "expanded" : ""}">
+      ${many && boxes ? `<span class="checks">${boxes}</span>` : boxes}
       ${main}
       ${end}
       ${item.reviewNote ? `<p class="warn row-wide">${e(item.reviewNote)}</p>` : ""}
       ${expanded ? `<div class="row-wide row-more">
-        ${criteria.length && open ? `<div class="criteria">${criteria.map((line) => `
-          <button type="button" class="${item.criteriaDone.includes(line) ? "on" : ""}" data-action="criterion" data-id="${e(item.id)}" data-criterion="${encodeURIComponent(line)}" ${interactive ? "" : "disabled"}>${item.criteriaDone.includes(line) ? "✓ " : ""}${e(line)}</button>
-        `).join("")}</div>` : ""}
+        ${criteria.length && open ? `<div class="criteria">${many ? `<p class="criteria-turn">${e(`${turnOf(focus).index}. gang`)}</p>` : ""}${criteria.map((line) => {
+          const on = criteriaDone.includes(line);
+          return `
+          <button type="button" class="${on ? "on" : ""}" data-action="criterion" data-id="${e(focus.id)}" data-criterion="${encodeURIComponent(line)}" aria-pressed="${on ? "true" : "false"}" ${interactive ? "" : "disabled"}><span class="box" aria-hidden="true"></span><span>${e(line)}</span></button>`;
+        }).join("")}</div>` : ""}
         ${item.instructions || image ? `<div class="howto"><strong>Slik gjør du det</strong>${item.instructions ? `<p>${e(item.instructions)}</p>` : ""}${image ? `<img src="${e(image)}" alt="">` : ""}</div>` : ""}
         ${canUnpick ? `<button class="tiny-btn" type="button" data-action="unpick" data-id="${e(item.id)}">Velg bort</button>` : ""}
       </div>` : ""}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, materialize, proposeMission, rejectMission, setGoal, submitWeek, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
+import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, materialize, proposeMission, rejectMission, setGoal, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
 import { HISTORY_SHOWN, escapeHtml, inviteMessage, renderApp, renderFramed, resendLabel } from "./render.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
@@ -882,6 +882,63 @@ test("Oppgaver: uken på én linje, og «Endre rekkefølge» under oppgavene (1.
   assert.ok(button > rows.at(-1).index, "«Endre rekkefølge» står etter oppgavene");
   assert.match(html({ families: [{ id: "f-1" }, { id: "f-2" }] }), /<p class="week-line">Hos [^<]+ · siste dag [^<]+<\/p>/, "Med flere familier står hjemmet med");
   assert.match(html({ today: period.end }), /<p class="week-line">Siste dag i dag<\/p>/);
+});
+
+test("Oppgaver: like kopier på én rad med én boks per gang, og «punkter» først når barnet har begynt (1.23.4)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const period = Object.values(state.periods).find((item) => item.start <= DAY && item.end >= DAY);
+  const week = () => state.instances.filter((item) => item.periodId === period.id);
+  const html = (overrides = {}) => renderApp(viewModel(state, { role: "child", notice: "", error: "", dbWarning: "", ...overrides }));
+  const rowOf = (page, title) => {
+    const at = page.indexOf(`<span class="row-title">${title}</span>`);
+    return page.slice(page.lastIndexOf("<article", at), page.indexOf("</article>", at));
+  };
+  const dishes = week().filter((item) => item.title === "Ta ut av oppvaskmaskin").sort(instanceSort);
+
+  const one = html();
+  assert.equal((one.match(/<article class="chore/g) || []).length, 5, "Sju oppgaver på fem rader");
+  assert.ok(!one.includes("(1/2)") && !one.includes("(2/2)"), "Barnet ser ikke (1/2)");
+  assert.ok(!one.includes("punkter"), "«0 av 2 punkter» står ikke før barnet har begynt");
+  const row = rowOf(one, "Ta ut av oppvaskmaskin");
+  assert.match(row, /class="chore row-item open copies /);
+  assert.equal((row.match(/data-action="toggle"/g) || []).length, 2, "Én boks per gang");
+  assert.ok(row.includes('<span class="checks">'));
+  assert.ok(row.includes('<strong class="row-kr">50 kr per gang</strong> · <span class="part">0 av 2 ganger</span>'));
+  assert.ok(row.includes('aria-label="Ikke ferdig: Ta ut av oppvaskmaskin, 1. gang"') && row.includes('aria-label="Ikke ferdig: Ta ut av oppvaskmaskin, 2. gang"'));
+  assert.ok(row.includes(`data-id="${dishes[0].id}"`) && row.includes(`data-id="${dishes[1].id}"`), "Hver boks er sin egen oppgave");
+
+  // Én gang er gjort: raden er ikke ferdig, og punktene i den åpnede raden gjelder 2. gang.
+  toggleInstance(state, dishes[0].id);
+  const half = rowOf(html({ expandedId: dishes[0].id }), "Ta ut av oppvaskmaskin");
+  assert.ok(half.includes("1 av 2 ganger") && !half.includes(" checked "), "Raden er hvit til begge er gjort");
+  assert.ok(half.includes('<p class="criteria-turn">2. gang</p>'));
+  assert.match(half, new RegExp(`data-action="criterion" data-id="${dishes[1].id}"[^>]*aria-pressed="false"[^>]*><span class="box" aria-hidden="true"></span><span>Alt er tatt ut</span>`), "Punktet har en tom boks");
+  toggleCriterion(state, dishes[1].id, "Alt er tatt ut");
+  const started = rowOf(html({ expandedId: dishes[0].id }), "Ta ut av oppvaskmaskin");
+  assert.ok(started.includes("1 av 2 punkter"), "Punktene vises når barnet har begynt");
+  assert.match(started, /class="on"[^>]*aria-pressed="true"[^>]*><span class="box" aria-hidden="true"><\/span><span>Alt er tatt ut<\/span>/);
+  assert.ok(!started.includes("✓"), "Haken er i boksen, ikke i teksten");
+  toggleCriterion(state, dishes[1].id, "Bestikk i skuffen");
+  const both = rowOf(html(), "Ta ut av oppvaskmaskin");
+  assert.ok(both.includes("2 av 2 ganger") && both.includes(" checked ") && !both.includes("punkter"));
+
+  // «Endre rekkefølge»: pilene flytter hele raden, uten bokser.
+  const moving = rowOf(html({ reorder: true }), "Ta ut av oppvaskmaskin");
+  assert.equal((moving.match(/data-action="up"/g) || []).length, 1);
+  assert.ok(!moving.includes('data-action="toggle"'));
+
+  // En kopi med et annet beløp står alene, med «2. gang av 2» under navnet.
+  dishes[1].amountKr = 60;
+  const apart = html();
+  assert.equal((apart.match(/<article class="chore/g) || []).length, 6);
+  assert.ok(apart.includes('<strong class="row-kr">60 kr</strong> · <span class="part">2. gang av 2</span>'));
+  dishes[1].amountKr = 50;
+
+  // Sendt inn: samme rad under Venter, med to haker til å se på.
+  assert.equal(submitWeek(state, period.id, DAY).ok, true);
+  const sent = rowOf(html(), "Ta ut av oppvaskmaskin");
+  assert.ok(sent.includes("Venter") && sent.includes("2 ganger"));
+  assert.equal((sent.match(/class="check is-static"/g) || []).length, 2);
 });
 
 test("Meg: lommeboken viser «Til gode» og reiret, og resten bak «Se mer» (1.23.2)", () => {

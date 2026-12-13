@@ -18,6 +18,10 @@ import {
   markPaid,
   materialize,
   occurrenceLabel,
+  copyRows,
+  moveRow,
+  stepMoves,
+  instanceSort,
   osloToday,
   payerName,
   periodForDate,
@@ -457,13 +461,16 @@ function sentence(text) {
 }
 
 // Barnet sier hvilket barn det er, fordi samme konto kan være barn i flere familier.
-async function childDo(action, payload = {}) {
+// reload false hopper over omlastingen etter et steg som følges av flere, for eksempel når en rad med
+// kopier flyttes (fra 1.23.4). Siste steg laster inn på nytt. En feil laster alltid inn på nytt.
+async function childDo(action, payload = {}, reload = true) {
   const { error } = await client.rpc("child_action", { action, payload: { ...payload, child_id: member?.childId } });
   if (error) {
     state = await reloadCloud(CHILD_TABLES);
     remember();
     throw new Error(outdatedDatabase(error) ? OUTDATED_DATABASE : sentence(error.message));
   }
+  if (!reload) return;
   state = await reloadCloud(CHILD_TABLES);
   remember();
 }
@@ -1298,12 +1305,29 @@ async function onAction(button) {
     return;
   }
   if (action === "up" || action === "down") {
+    // Fra 1.23.4 flyttes en hel rad, også en rad med like kopier (copyRows). Den nye rekkefølgen blir til
+    // flyttinger ett steg om gangen, slik databasen og reorderInstances flytter.
+    const moved = state.instances.find((item) => item.id === button.dataset.id);
+    if (!moved) return;
+    const open = state.instances.filter((item) => item.periodId === moved.periodId && item.status === "open");
+    const target = moveRow(copyRows(open.slice().sort(instanceSort), state), moved.id, action === "up" ? -1 : 1);
+    if (!target) return;
     if (cloudChild()) {
-      await commit(() => childDo("move", { instance_id: button.dataset.id, direction: action === "up" ? -1 : 1 }));
+      // Databasen sorterer på sort_order og så id.
+      const current = open.slice().sort((a, b) => a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((item) => item.id);
+      const moves = stepMoves(current, target);
+      if (!moves.length) return;
+      await commit(async () => {
+        for (const [index, step] of moves.entries()) {
+          await childDo("move", { instance_id: step.id, direction: step.direction }, index === moves.length - 1);
+        }
+      });
       return;
     }
-    const period = state.instances.find((item) => item.id === button.dataset.id)?.periodId;
-    await commit(() => reorderInstances(state, period, button.dataset.id, action === "up" ? -1 : 1));
+    const moves = stepMoves(open.slice().sort(instanceSort).map((item) => item.id), target);
+    await commit(() => {
+      for (const step of moves) reorderInstances(state, moved.periodId, step.id, step.direction);
+    });
     return;
   }
   if (action === "pick") {

@@ -569,10 +569,12 @@ export function payerName(payer, adults = DEFAULT_ADULTS) {
   return adults.find((adult) => adult.id === payer)?.name || LEGACY_PAYERS[payer] || String(payer || "");
 }
 
-export function occurrenceLabel(item, items, chores = []) {
+// Hvilken gang dette er blant oppgavene med samme navn i uken, for eksempel { index: 1, count: 2 }.
+// Barnet ser «1. gang av 2» (fra 1.23.4). Forelderen ser «(1/2)» fra occurrenceLabel.
+export function occurrenceOf(item, items, chores = []) {
   const key = item.title.trim().toLowerCase();
   const same = items.filter((other) => other.title.trim().toLowerCase() === key);
-  if (same.length < 2) return item.title;
+  if (same.length < 2) return { index: 1, count: 1 };
   const rank = (entry) => {
     if (Number.isFinite(entry.position)) return entry.position;
     const chore = chores.find((candidate) => candidate.id === entry.choreId);
@@ -581,7 +583,77 @@ export function occurrenceLabel(item, items, chores = []) {
   };
   const ordered = same.slice().sort((a, b) => rank(a) - rank(b) || String(a.id).localeCompare(String(b.id)));
   const index = ordered.findIndex((other) => other.id === item.id) + 1;
-  return `${item.title} (${index}/${ordered.length})`;
+  return { index, count: ordered.length };
+}
+
+export function occurrenceLabel(item, items, chores = []) {
+  const { index, count } = occurrenceOf(item, items, chores);
+  return count < 2 ? item.title : `${item.title} (${index}/${count})`;
+}
+
+// Bildet står på oppgaven i katalogen (PERF-07, fra 1.20.0). En uke fra før 1.20.0 kan ha en egen kopi.
+// Den brukes bare når oppgaven er borte fra katalogen og databasen ikke har tømt kopiene ennå.
+export function instructionImageOf(item, state) {
+  const chore = item.choreId ? (state.chores || []).find((other) => other.id === item.choreId) : null;
+  return chore ? chore.instructionImage || null : item.instructionImage || null;
+}
+
+// Like kopier står på én rad hos barnet, med én boks per gang (fra 1.23.4). Hver kopi er fortsatt en egen
+// oppgave som hukes av, godkjennes og betales for seg, så reglene er de samme. Bare kopier som er helt
+// like, slås sammen: samme navn, beløp, punkter, forklaring, bilde, beskjed fra en forelder, felles eller
+// ikke, og samme status. Et eget oppdrag, et eget område og et valg står alltid alene. items står i den
+// rekkefølgen de vises, og raden står der den første kopien står.
+export function copyRows(items, state) {
+  const rows = [];
+  const byKey = new Map();
+  for (const item of items) {
+    const alone = item.missionId || item.egetOmrade || String(item.choiceGroup || "").trim();
+    const key = alone ? null : JSON.stringify([
+      item.title.trim().toLowerCase(),
+      item.amountKr,
+      item.doneCriteria || [],
+      item.instructions || "",
+      instructionImageOf(item, state) || "",
+      item.reviewNote || "",
+      !!item.shared,
+      item.status,
+      item.childId,
+    ]);
+    if (key && byKey.has(key)) {
+      byKey.get(key).push(item);
+      continue;
+    }
+    const row = [item];
+    if (key) byKey.set(key, row);
+    rows.push(row);
+  }
+  return rows;
+}
+
+// Rekkefølgen etter at barnet flytter en hel rad ett steg opp (-1) eller ned (1) (fra 1.23.4). Gir id-ene i
+// den nye rekkefølgen, eller null når raden allerede står øverst eller nederst. Kopiene på en rad blir
+// stående sammen.
+export function moveRow(rows, id, direction) {
+  const index = rows.findIndex((row) => row.some((item) => item.id === id));
+  const swap = index + direction;
+  if (index < 0 || swap < 0 || swap >= rows.length) return null;
+  const order = rows.slice();
+  [order[index], order[swap]] = [order[swap], order[index]];
+  return order.flat().map((item) => item.id);
+}
+
+// Flyttingene, ett steg opp om gangen, som gjør rekkefølgen current om til target. Databasen flytter en
+// oppgave ett steg av gangen (child_action 'move'), og reorderInstances gjør det samme lokalt.
+export function stepMoves(current, target) {
+  const order = current.slice();
+  const moves = [];
+  target.forEach((id, place) => {
+    for (let at = order.indexOf(id); at > place; at -= 1) {
+      [order[at - 1], order[at]] = [order[at], order[at - 1]];
+      moves.push({ id, direction: -1 });
+    }
+  });
+  return moves;
 }
 
 export function groupsOf(chores) {

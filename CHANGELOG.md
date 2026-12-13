@@ -1,5 +1,21 @@
 # Endringslogg
 
+## 1.23.4 – 2026-12-13
+
+Radene i barnets oppgaveliste er enklere å lese. Databasen er uendret (1.22.0).
+
+- **Samme oppgave to ganger er én rad.** «Ta ut av oppvaskmaskin» og «Brett klær» står på én rad hver, med én boks per gang over hverandre og «50 kr per gang · 0 av 2 ganger». Standardlisten har fem rader i stedet for sju. Brukeren valgte denne løsningen (B).
+  - Hver boks er fortsatt sin egen oppgave. Den hukes av, godkjennes og betales for seg, og «2 av 7 gjort» teller hver gang. Reglene er de samme.
+  - Raden blir grønn når alle gangene er huket av. Åpnes raden, gjelder punktene den neste gangen som ikke er gjort, med «2. gang» over.
+  - Bare like kopier slås sammen: samme navn, beløp, punkter, forklaring og status. En kopi som står alene, har «1. gang av 2» under navnet. Barnet ser ikke lenger «(1/2)». Foreldrene ser «(1/2)» som før.
+  - «Endre rekkefølge» flytter hele raden. Kopier som stod hver for seg, havner sammen.
+- **«0 av 2 punkter» er borte.** «1 av 2 punkter» står først når barnet har huket av noen av punktene, men ikke alle.
+- **Punktene har en boks.** Punktene i en åpnet oppgave har en tom boks til venstre, lik boksen på raden, og haken står i boksen.
+- **Navnet deles ikke midt i et ord.** «oppvaskmaskin» står på én linje, også på en iPhone SE: mellomrommene i raden er 2 px mindre, og ikonet er 32 px under 360 px bredde og skjult mens rekkefølgen endres. «0 av 2 ganger» og de andre delene under navnet brytes ikke midt i.
+- **«Venter», «Godkjent» og «Ikke gjort» står under navnet**, ikke til høyre, så navnet får hele bredden. Under Venter og Ikke gjort bruker navnene 1–2 linjer på en iPhone SE, mot 3–4 før.
+- Testene dekker sammenslåingen, flyttingen av en hel rad, punktene og boksene.
+- Cache `kryssav-v42` og `?v=42`.
+
 ## 1.23.3 – 2026-12-13
 
 Fanen Ekstra viser svarene og forslagene først, og skjemaet er kortere. Databasen er uendret (1.22.0).
