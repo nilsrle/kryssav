@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, materialize, proposeMission, rejectMission, setGoal, submitWeek, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
-import { HISTORY_SHOWN, escapeHtml, renderApp, renderFramed, resendLabel } from "./render.js";
+import { HISTORY_SHOWN, escapeHtml, inviteMessage, renderApp, renderFramed, resendLabel } from "./render.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -650,4 +650,63 @@ test("appen i en ramme viser bare en lenke til en egen fane", () => {
   assert.match(html, /Åpne KryssAv i et eget vindu/);
   assert.match(html, /target="_blank" rel="noopener noreferrer"/);
   assert.doesNotMatch(html, /<img|<script|"><|data-action|<form|<button/);
+});
+
+// 1.22.0: KryssAv sender ingen e-post når en adresse legges inn. Forelderen sender invitasjonen selv.
+test("invitasjonen sier hvem, hvilken familie og hva de skal trykke", () => {
+  const url = "https://eksempel.test/kryssav/";
+  const parent = inviteMessage({ familyName: "Berg", email: "ola@example.com", role: "parent", displayName: "Ola", url, codeLogin: true });
+  assert.equal(parent.title, "Invitasjon til KryssAv");
+  assert.match(parent.text, /^Hei, Ola! Du er lagt inn som forelder i «Berg» i KryssAv/);
+  assert.ok(parent.text.includes("trykk «Jeg er voksen» og logg inn med ola@example.com"));
+  assert.ok(parent.text.includes("trykker «Bli med»"));
+  assert.ok(!parent.text.includes(url), "Lenken sendes for seg, så delingsmenyen ikke viser den to ganger");
+  assert.equal(parent.full, `${parent.text}\n\n${url}`);
+
+  const child = inviteMessage({ familyName: "", email: "fugl@example.com", role: "child", displayName: "", url, codeLogin: false });
+  assert.match(child.text, /^Hei! Du er lagt inn i familien vår i KryssAv/);
+  assert.ok(child.text.includes("trykk «Jeg er barn» og så «Logg inn med e-post»"));
+  const phone = inviteMessage({ familyName: "Berg", email: "fugl@example.com", role: "child", displayName: "Fugl", url, codeLogin: true });
+  assert.ok(phone.text.includes("trykk «Jeg er barn» og så «Jeg har egen e-post»"));
+});
+
+test("Del står på alle andre e-poster, og boksen vises etter Legg til", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Berg" }, DAY);
+  state.allowedEmails = [
+    { email: "nils@example.com", role: "parent", displayName: "Nils", childId: null },
+    { email: "ola@example.com", role: "parent", displayName: "Ola", childId: null },
+  ];
+  const quiet = { tab: "mer", notice: "", error: "", dbWarning: "", email: "Nils@Example.com", appUrl: "https://eksempel.test/kryssav/" };
+  const list = renderApp(viewModel(state, quiet));
+  assert.ok(list.includes('data-action="share-invite" data-email="ola@example.com"'));
+  assert.ok(!list.includes('data-action="share-invite" data-email="nils@example.com"'), "Ikke Del på sin egen e-post");
+  assert.ok(!list.includes("invite-share"), "Boksen vises bare rett etter Legg til");
+
+  const phone = renderApp(viewModel(state, { ...quiet, invite: "ola@example.com", canShare: true }));
+  assert.ok(phone.includes("<strong>Ola</strong> er lagt inn som forelder."));
+  assert.ok(phone.includes("KryssAv sender ingen e-post om det."));
+  assert.ok(phone.includes('<button class="primary" type="button" data-action="share-invite" data-email="ola@example.com">Del invitasjonen</button>'));
+  assert.ok(phone.includes('data-action="copy-invite" data-email="ola@example.com"'));
+
+  const desktop = renderApp(viewModel(state, { ...quiet, invite: "ola@example.com", canShare: false }));
+  assert.ok(!desktop.includes(">Del invitasjonen<"), "Uten delingsmeny: bare kopier og e-post");
+  const href = desktop.match(/href="(mailto:[^"]+)"/)[1].replaceAll("&amp;", "&");
+  const mail = new URL(href);
+  assert.equal(decodeURIComponent(mail.pathname), "ola@example.com");
+  const message = inviteMessage({ familyName: "Berg", email: "ola@example.com", role: "parent", displayName: "Ola", url: quiet.appUrl, codeLogin: false });
+  assert.equal(mail.searchParams.get("subject"), message.title);
+  assert.equal(mail.searchParams.get("body"), message.full);
+
+  // En adresse som er fjernet, eller som ikke finnes, gir ingen boks.
+  assert.ok(!renderApp(viewModel(state, { ...quiet, invite: "borte@example.com", canShare: true })).includes("invite-share"));
+});
+
+test("invitasjonen gjør fritekst til tekst", () => {
+  const { state } = evilState();
+  state.allowedEmails.push({ email: "ola@example.com", role: "child", displayName: EVIL, childId: childrenOf(state)[0].id });
+  for (const invite of [EVIL, "ola@example.com"]) {
+    for (const canShare of [true, false]) {
+      assertSafe(renderApp(viewModel(state, { tab: "mer", invite, canShare, appUrl: `https://eksempel.test/${EVIL}` })), `invitasjon ${canShare}`);
+    }
+  }
 });

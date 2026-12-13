@@ -55,7 +55,7 @@ import {
 } from "./logic.js";
 import { publish } from "./notify.js";
 import { authNeedsReload, changeFromPayload, createReloadQueue } from "./live.js";
-import { renderApp, renderFramed, resendLabel } from "./render.js";
+import { inviteMessage, renderApp, renderFramed, resendLabel } from "./render.js";
 import { exportFamily, payoutsCsv, stateFromTables } from "./map.js";
 import {
   OUTDATED_DATABASE,
@@ -131,6 +131,8 @@ const ui = {
   // Koden forelderen nettopp laget, og telefonene som logget inn med kode.
   joinCode: null,
   codeMembers: [],
+  // E-posten forelderen nettopp la inn. Da vises «Del invitasjonen» under skjemaet (1.22.0).
+  invite: null,
   // Familier som har invitert e-posten, men som kontoen ikke har sagt ja til (SEC-06).
   invites: [],
   // Familier kontoen var forelder i, som er slettet de siste sju dagene og kan hentes tilbake (1.12.0).
@@ -310,6 +312,9 @@ function viewModel() {
     families: ui.families,
     familyId: familyId(),
     joinCode: ui.joinCode,
+    invite: ui.invite,
+    canShare: typeof navigator.share === "function",
+    appUrl: mode === "cloud" ? redirectUrl() : "",
     codeMembers: ui.codeMembers,
     invites: ui.invites,
     deletedFamilies: ui.deletedFamilies,
@@ -477,7 +482,7 @@ async function commit(work, after = null, save = null) {
   }
 }
 
-// Lagrer tekst som en fil via en midlertidig lenke.
+// Kopierer tekst til utklippstavlen. Gir false når nettleseren ikke lar appen gjøre det.
 async function copyAmount(amount) {
   try {
     await navigator.clipboard.writeText(String(amount));
@@ -485,6 +490,52 @@ async function copyAmount(amount) {
   } catch {
     return false;
   }
+}
+
+// Invitasjonen til en e-post i familielisten (inviteMessage i render.js), med adressen appen ligger på.
+function invitation(email) {
+  const wanted = String(email || "").toLowerCase();
+  const person = (state?.allowedEmails || []).find((item) => item.email.toLowerCase() === wanted);
+  if (!person) return null;
+  return inviteMessage({
+    familyName: state.familyName,
+    email: person.email,
+    role: person.role,
+    displayName: person.displayName,
+    url: redirectUrl(),
+    codeLogin: window.KRYSSAV_CONFIG?.codeLogin === true,
+  });
+}
+
+// «Del» åpner delingsmenyen på telefonen. Nettleseren krever at den åpnes rett etter trykket, så ingenting
+// ventes på før navigator.share. Uten delingsmeny vises boksen med «Kopier teksten» og «Send på e-post».
+async function shareInvite(email) {
+  const message = invitation(email);
+  if (!message) return;
+  if (typeof navigator.share === "function") {
+    try {
+      await navigator.share({ title: message.title, text: message.text, url: message.url });
+      return;
+    } catch (error) {
+      // Lukket menyen: ingenting å gjøre. Annen feil: vis boksen under.
+      if (error?.name === "AbortError") return;
+    }
+  }
+  ui.invite = String(email).toLowerCase();
+  render();
+  root.querySelector(".invite-share")?.scrollIntoView({ block: "nearest" });
+}
+
+async function copyInvite(button, email) {
+  const message = invitation(email);
+  if (!message) return;
+  const copied = await copyAmount(message.full);
+  if (copied) {
+    button.textContent = "Kopiert";
+    return;
+  }
+  ui.error = "Fikk ikke kopiert teksten. Bruk «Send på e-post», eller skriv den av.";
+  render();
 }
 
 // Åpner Vipps-appen. Forlater ikke siden telefonen innen litt over to sekunder, åpnet Vipps seg ikke,
@@ -663,7 +714,7 @@ async function refreshMemberBody() {
     state = null;
     baseline = null;
     cloudTables = null;
-    Object.assign(ui, { anonymous: false, openFamilies: false, settingsUser: null, families: [], joinCode: null, codeMembers: [], invites: [], deletedFamilies: [] });
+    Object.assign(ui, { anonymous: false, openFamilies: false, settingsUser: null, families: [], joinCode: null, invite: null, codeMembers: [], invites: [], deletedFamilies: [] });
     ui.authView = "login";
     render();
     return;
@@ -1001,6 +1052,14 @@ async function onAction(button) {
     await recheckInvites();
     return;
   }
+  if (action === "share-invite") {
+    await shareInvite(button.dataset.email);
+    return;
+  }
+  if (action === "copy-invite") {
+    await copyInvite(button, button.dataset.email);
+    return;
+  }
   if (action === "logout") {
     // En telefon som logget inn med kode, har ingen e-post å logge inn med igjen.
     if (ui.anonymous && !confirm("Du logget inn med kode. Logger du ut, trenger du en ny kode fra en voksen for å komme inn igjen. Vil du logge ut?")) return;
@@ -1056,6 +1115,7 @@ async function onAction(button) {
     ui.screen = null;
     ui.reorder = false;
     ui.joinCode = null;
+    ui.invite = null;
     render();
     return;
   }
@@ -1853,7 +1913,7 @@ async function joinWithCode(raw) {
       else if (!data?.ok) message = data?.message || "Koden virket ikke. Be en voksen om en ny kode.";
       else {
         localStorage.setItem(FAMILY_KEY, data.family_id);
-        Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, error: "" });
+        Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, error: "" });
         ui.notice = data.role === "parent" ? "Du er med i familien som forelder." : "Du er med i familien.";
       }
     }
@@ -1885,7 +1945,7 @@ async function createFamily(form) {
       return;
     }
     localStorage.setItem(FAMILY_KEY, data);
-    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, preview: false, error: "" });
+    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, preview: false, error: "" });
     ui.notice = `${name} er opprettet. Legg inn oppgavene til ${child} under Oppgaver.`;
   } finally {
     ui.busy = false;
@@ -1899,7 +1959,7 @@ async function switchFamily(id) {
   if (!family || id === familyId()) return;
   reloads.forget();
   localStorage.setItem(FAMILY_KEY, id);
-  Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, preview: false, reorder: false, expandedId: null, error: "" });
+  Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, preview: false, reorder: false, expandedId: null, error: "" });
   ui.notice = family.name ? `Du ser nå ${family.name}.` : "";
   await queueRefresh();
 }
@@ -1948,7 +2008,7 @@ async function answerInvite(family, accept, name) {
     }
     if (accept) {
       localStorage.setItem(FAMILY_KEY, data?.family_id || family);
-      Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, preview: false });
+      Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, preview: false });
       ui.notice = name ? `Du er med i ${name}.` : "Du er med i familien.";
     } else {
       ui.notice = "Du sa nei takk.";
@@ -2014,7 +2074,7 @@ async function deleteFamily(typed) {
       return;
     }
     localStorage.removeItem(FAMILY_KEY);
-    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, preview: false, error: "" });
+    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, preview: false, error: "" });
     ui.notice = `${name} er slettet. Du kan angre i sju dager.`;
   } finally {
     ui.busy = false;
@@ -2034,7 +2094,7 @@ async function restoreFamily(family, name) {
       return;
     }
     localStorage.setItem(FAMILY_KEY, data?.family_id || family);
-    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, preview: false, error: "" });
+    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, preview: false, error: "" });
     ui.notice = name ? `${name} er hentet tilbake.` : "Familien er hentet tilbake.";
   } finally {
     ui.busy = false;
@@ -2203,6 +2263,7 @@ async function onSubmit(form) {
     return;
   }
   if (kind === "add-email") {
+    let added = null;
     await commit(() => {
       const email = form.email.value.trim().toLowerCase();
       if (!email.includes("@")) {
@@ -2230,7 +2291,11 @@ async function onSubmit(form) {
       }
       state.allowedEmails = state.allowedEmails.filter((item) => item.email !== email);
       state.allowedEmails.push({ email, role, displayName, childId });
+      added = email;
+    }, () => {
+      ui.invite = added;
     });
+    if (added && ui.invite === added) root.querySelector(".invite-share")?.scrollIntoView({ block: "nearest" });
     return;
   }
   if (kind === "approve") {

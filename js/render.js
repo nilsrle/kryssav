@@ -352,6 +352,52 @@ function joinOtherFamily(vm) {
     </details>`;
 }
 
+function sameEmail(a, b) {
+  return !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
+}
+
+// Invitasjonen en forelder sender selv, på SMS, Messenger eller e-post (1.22.0). KryssAv sender ingen
+// e-post når en adresse legges inn, så uten dette vet ikke den nye at de er invitert. Teksten sier hvilken
+// knapp de skal trykke på forsiden, og hvilken e-post de skal logge inn med.
+export function inviteMessage({ familyName, email, role, displayName, url, codeLogin }) {
+  const hello = displayName ? `Hei, ${displayName}!` : "Hei!";
+  const family = familyName ? `«${familyName}»` : "familien vår";
+  const how = role === "child"
+    ? codeLogin
+      ? "Åpne lenken, trykk «Jeg er barn» og så «Jeg har egen e-post»"
+      : "Åpne lenken, trykk «Jeg er barn» og så «Logg inn med e-post»"
+    : "Åpne lenken, trykk «Jeg er voksen»";
+  const as = role === "child" ? "" : " som forelder";
+  const text = `${hello} Du er lagt inn${as} i ${family} i KryssAv, appen vi bruker for oppgaver hjemme og lommepenger. ${how} og logg inn med ${email}. Da får du invitasjonen og trykker «Bli med».`;
+  return { title: "Invitasjon til KryssAv", text, url, full: `${text}\n\n${url}` };
+}
+
+function inviteFor(vm, email) {
+  const person = (vm.state?.allowedEmails || []).find((item) => sameEmail(item.email, email));
+  if (!person) return null;
+  return inviteMessage({ familyName: vm.state.familyName, email: person.email, role: person.role, displayName: person.displayName, url: vm.appUrl || "", codeLogin: vm.codeLogin });
+}
+
+// Vises rett etter «Legg til». På en telefon åpner «Del invitasjonen» delingsmenyen. Uten den kan teksten
+// kopieres eller sendes på e-post.
+function inviteBox(vm) {
+  if (!vm.invite) return "";
+  const person = (vm.state?.allowedEmails || []).find((item) => sameEmail(item.email, vm.invite));
+  const message = inviteFor(vm, vm.invite);
+  if (!person || !message) return "";
+  const mail = `mailto:${encodeURIComponent(person.email)}?subject=${encodeURIComponent(message.title)}&body=${encodeURIComponent(message.full)}`;
+  return `
+    <div class="invite-share" role="status">
+      <p><strong>${e(person.displayName || person.email)}</strong> er lagt inn${person.role === "child" ? "" : " som forelder"}.</p>
+      <p class="tiny">KryssAv sender ingen e-post om det. Send invitasjonen selv, så de vet at de skal logge inn.</p>
+      ${vm.canShare ? `<button class="primary" type="button" data-action="share-invite" data-email="${e(person.email)}">Del invitasjonen</button>` : ""}
+      <div class="pay-actions">
+        <button class="ghost" type="button" data-action="copy-invite" data-email="${e(person.email)}">Kopier teksten</button>
+        <a class="ghost" href="${e(mail)}">Send på e-post</a>
+      </div>
+    </div>`;
+}
+
 // Koden forelderen nettopp laget. Den vises bare her og kan ikke hentes igjen.
 function joinCodeBox(vm) {
   const code = vm.joinCode;
@@ -1571,9 +1617,9 @@ function settingsTab(vm) {
       ${accountLine(vm)}
       ${vm.mode === "cloud" ? `
         <h4>Kontoer</h4>
-        ${emails.map((person) => `<div class="row"><span>${e(person.displayName || person.email)} · ${e(who(person))}<br><span class="tiny">${e(person.email)}</span></span><button class="tiny-btn" type="button" data-action="delete-email" data-email="${e(person.email)}">Fjern</button></div>`).join("")}
+        ${emails.map((person) => `<div class="row"><span>${e(person.displayName || person.email)} · ${e(who(person))}<br><span class="tiny">${e(person.email)}</span></span><span class="row-actions">${sameEmail(person.email, vm.email) ? "" : `<button class="tiny-btn" type="button" data-action="share-invite" data-email="${e(person.email)}" aria-label="Del invitasjonen til ${e(person.displayName || person.email)}">Del</button>`}<button class="tiny-btn" type="button" data-action="delete-email" data-email="${e(person.email)}">Fjern</button></span></div>`).join("")}
         <form class="stack" data-form="add-email">
-          <input name="email" type="email" required placeholder="navn@gmail.com" aria-label="E-post">
+          <input name="email" type="email" required placeholder="navn@eksempel.no" aria-label="E-post">
           <input name="displayName" maxlength="${LIMITS.accountNameChars}" placeholder="Navn" aria-label="Navn">
           <select name="role" aria-label="Rolle"><option value="parent">Forelder</option><option value="child">Barn</option></select>
           <label class="field"><span>Hvilket barn? Gjelder bare barnekontoer.</span>
@@ -1581,6 +1627,7 @@ function settingsTab(vm) {
           </label>
           <button class="ghost" type="submit">Legg til</button>
         </form>
+        ${inviteBox(vm)}
         <h4>Kode for å bli med</h4>
         <form class="stack" data-form="make-code">
           <label class="field"><span>Hvem er koden for?</span>
