@@ -1,5 +1,19 @@
 # Endringslogg
 
+## 1.24.2 – 2026-12-13
+
+KryssAv flytter til https://kryssav.no/ . Koden i appen er uendret. Denne versjonen har stegene og oppdaterer adressen i dokumentasjonen.
+
+- **Appen ligger på https://kryssav.no/ .** Den gamle adressen https://nilsrle.github.io/kryssav/ sender videre dit. `www.kryssav.no` sender til `kryssav.no`.
+- **Alle må logge inn på nytt, og ikonet på Hjem-skjerm må legges inn på nytt.** Nettleseren lagrer innloggingen per adresse. Barna trenger en ny kode fra en voksen. Varslene, påminnelsen og e-posten til hei@kryssav.no virker som før.
+- **README har stegene under «Ny adresse».** Verifiser domenet hos GitHub, Supabase-adressene, DNS i Cloudflare, domenet under Settings → Pages, Google, test og telefonene.
+- **Uten Cloudflare-proxy.** DNS står som «DNS only», så GitHub lager og fornyer sertifikatet, og en ny versjon kommer ut med en gang. Videreutviklingen er som før: pull request, merge, og GitHub Actions publiserer.
+- **Ingen `CNAME`-fil.** Med publisering fra GitHub Actions lager GitHub ingen, og en som finnes, brukes ikke. Domenet står bare i innstillingene for Pages.
+- Turnstile godtar allerede `kryssav.no` og `www.kryssav.no`. TXT-posten for å verifisere domenet hos GitHub finnes i Cloudflare.
+- `CODE_REVIEW.md` (OPS-08 og SEC-09) har et tillegg: hva som er sjekket, hva som er gjort, og at CSP-en med hashen skal bli i `index.html` når proxyen slås på senere.
+- Testet lokalt: en side med installert service worker følger et svar som sender videre til en ny adresse, både for forsiden og for personvernerklæringen.
+- Ingen endring i databasen eller hurtigbufferen. Databasen er fortsatt 1.22.0, og cachen heter fortsatt `kryssav-v45`.
+
 ## 1.24.1 – 2026-12-13
 
 Godkjenn er enklere når barnet har sendt et anbud (punkt 2 fra designgjennomgangen av de voksnes sider). Databasen er uendret (1.22.0).

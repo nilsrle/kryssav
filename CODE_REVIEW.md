@@ -69,7 +69,7 @@ Sesjonstokenet ligger i `localStorage`. Ett XSS-hull gir derfor full tilgang til
 **Forslag:**
 
 1. **Nå:** CSP som meta-tag, før importkartet. Importkartet er det eneste skriptet i siden og slippes til med en hash. Det ene `style=""` i `js/render.js:1008` flyttes til en klasse, så `style-src 'self'` holder. En test regner ut hashen og feiler når importkartet endres.
-2. **Når appen flytter til kryssav.no:** Cloudflare-proxy foran GitHub Pages og en Response Header Transform Rule med hodene under. Alternativet er Cloudflare Workers Static Assets med en `_headers`-fil, men det krever et Cloudflare-token i GitHub Actions.
+2. **Når appen flytter til kryssav.no:** Cloudflare-proxy foran GitHub Pages og en Response Header Transform Rule med hodene under. Alternativet er Cloudflare Workers Static Assets med en `_headers`-fil, men det krever et Cloudflare-token i GitHub Actions. *Tillegg 1.24.2:* Flyttingen ble gjort uten proxy (OPS-08). Proxyen og hodene kommer i en egen versjon. Legg bare faste hoder i Cloudflare. Står CSP-en med hashen i en regel i Cloudflare, må regelen endres i hver versjon, ellers stopper nettleseren importkartet og appen starter ikke. La CSP-en bli i `index.html`, og legg bare `frame-ancestors 'none'` i hodet.
 
 ```text
 Content-Security-Policy:   <samme som i index.html>; frame-ancestors 'none'
@@ -114,7 +114,7 @@ Et lekket GitHub-token med skrivetilgang kan pushe rett til `main`, og Pages pub
 
 ### OPS-08 · Flyttingen til kryssav.no har flere feller
 
-**Hvor:** `js/config.js`, Supabase Auth, DNS-sonen i Cloudflare, `sw.js:33-52`. Status: Må sjekkes.
+**Hvor:** `js/config.js`, Supabase Auth, DNS-sonen i Cloudflare, `sw.js:33-52`. Status: Sjekket 13.12.2026, se tillegget under listen.
 
 1. **Turnstile** godtar bare `nilsrle.github.io`. På kryssav.no feiler CAPTCHA, og barna kommer ikke inn med kode.
 2. **Supabase Site URL og Redirect URLs** må få de nye adressene. Bruk eksakte adresser, ikke jokertegn som `https://*.github.io/**`. Fra 1.20.3 ber også lenken i e-posten om nøyaktig `https://kryssav.no/` (AUTH-02). Står den ikke under Redirect URLs, sender Supabase til Site URL.
@@ -142,6 +142,19 @@ Et lekket GitHub-token med skrivetilgang kan pushe rett til `main`, og Pages pub
 ```
 
 Dette bør være en egen versjon. Oppdater README, AGENTS.md, `personvern.html` og manifestet i samme endring.
+
+**Tillegg 1.24.2 (13.12.2026), sjekket med lesing i Cloudflare og i GitHubs dokumentasjon:**
+
+- Punkt 1 (Turnstile) er gjort. Widgeten godtar `kryssav.no`, `www.kryssav.no` og `nilsrle.github.io`.
+- TXT-posten for å verifisere domenet hos GitHub finnes i Cloudflare. Det som gjenstår, er å trykke Verify i GitHub.
+- Steg 3 i listen er feil. Med publisering fra GitHub Actions lager GitHub ingen `CNAME`-fil, og en som finnes, brukes ikke. Domenet står bare under Settings → Pages → Custom domain.
+- Steg 4 er utsatt. Flyttingen gjøres med «DNS only». Bak proxyen kan GitHubs sjekk av DNS og fornyelsen av sertifikatet feile, og Cloudflare kan holde på en gammel `sw.js`. Proxyen og svarhodene kommer i en egen versjon, med bare faste hoder (SEC-09).
+- Steg 8 er gjort. DNSSEC er aktiv i Cloudflare.
+- Steg 9 (CAA) er valgfritt og ikke gjort.
+- Postene for e-post (MX, SPF, DMARC) skal stå som de er.
+- `personvern.html` og manifestet trenger ingen endring. Manifestet bruker `./`, og personvernerklæringen nevner GitHub Pages og Cloudflare Turnstile, som fortsatt stemmer.
+- Rekkefølgen, slik den står i README under «Ny adresse»: verifiser domenet, Supabase, DNS, domenet i repoet og Enforce HTTPS, Google, test, telefonene.
+- Punkt 6 (service workeren): navigeringen går til nettet først. Et svar som sender videre, lagres ikke i kopien og gis videre til nettleseren. Svarer ikke nettet innen 3 sekunder, vises kopien på den gamle adressen én gang til. Testet lokalt i Chromium med to adresser.
 
 ---
 
@@ -259,7 +272,7 @@ Fra før. `saveCloud` (`js/storage.js:624`) lagrer tabell for tabell. Feiler ett
 1. **Beskytt `main` (CI-02)** i innstillingene for repoet, og slå på Dependabot alerts. Festede actions og `dependabot.yml` kom i 1.20.2.
 2. **Gjør ferdig SMTP med hei@kryssav.no (OPS-04).** DKIM, test av e-postkoden og grensene i Supabase.
 3. **En liten databaseversjon med SEC-15, SEC-16 og SEC-17.** Hev det globale taket, krev format på ntfy-emner og bilder.
-4. **Flytt til kryssav.no etter sjekklisten i OPS-08**, som egen versjon. Svarhodene fra SEC-09 punkt 2 og `frame-ancestors` kommer med Transform Rule.
+4. **Flytt til kryssav.no etter sjekklisten i OPS-08**, som egen versjon. Fra 1.24.2 står stegene i README under «Ny adresse», med «DNS only». Svarhodene fra SEC-09 punkt 2 og `frame-ancestors` kommer senere med proxy og Transform Rule.
 5. **PRIV-02 rett etter flyttingen**, så de gamle anonyme kontoene ryddes. **PERF-13** før noen legger inn bilder.
 
 ---
@@ -324,5 +337,5 @@ Sjekket i Chromium med appen under `/kryssav/` og Supabase byttet ut med falske 
 
 - Innstillingene i Supabase Auth (rate limits, leverandører, adresser), Turnstile og GitHub er bare delvis sett. Om passordinnlogging er på, er ikke sjekket.
 - Ingen aktive sikkerhetstester mot produksjonen. Det som står om misbruk (SEC-15, SEC-16), er regnet ut fra koden.
-- DNS for kryssav.no venter på navnetjenerne hos Netim. Postene er sett i Cloudflare, ikke slått opp på nettet.
+- DNS for kryssav.no ligger i Cloudflare, og sonen er aktiv (sjekket 13.12.2026). Postene er sett i Cloudflare, ikke slått opp på nettet.
 - Linjenumrene i del 2–4 gjelder commit `3c4ffa9`.
