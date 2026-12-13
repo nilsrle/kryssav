@@ -291,6 +291,7 @@ Funnet kom etter gjennomgangen. En forelder fikk 404 da lenken i e-posten ble å
 | ID | Status | Hva er gjort |
 | --- | --- | --- |
 | AUTH-02 | Rettet | **Lenken i e-posten førte til en side som ikke finnes.** `signInWithOtp` (`js/app.js`) sendte ikke `emailRedirectTo`. Supabase brukte da `Referer`, som mot en annen side bare er domenet (`https://nilsrle.github.io/`), og godtok den fordi vertsnavnet er det samme som i Site URL. Innloggingsloggen i Supabase viste at koden ble godtatt, og at lenken så sendte til roten av domenet. Nå sendes `emailRedirectTo: redirectUrl()`, som Google-innloggingen alltid har gjort. Lenken virker fortsatt bare i nettleseren som ba om koden (PKCE). |
+| AUTH-03 | Rettet i Supabase (1.20.4) | **E-posten hadde ingen kode.** Innloggingssiden ber om koden fra e-posten, men Supabase brukte standardmalene på engelsk med bare en lenke. «Magic Link» og «Confirm signup» viser nå koden på norsk, stort og i emnet, og lenken smått nederst. Teksten står i README under «E-postmalene». |
 
 Sjekket i Chromium med appen under `/kryssav/` og Supabase byttet ut med falske svar: `POST /auth/v1/otp` har `redirect_to=…/kryssav/`, CAPTCHA-token og `code_challenge`, og CSP-en gir ingen brudd.
 

@@ -1,5 +1,12 @@
 # Endringslogg
 
+## 1.20.4 – 2026-12-13
+
+Bare dokumentasjon. Appens filer, cachen (`kryssav-v35`) og databasen (1.20.0) er uendret.
+
+- **E-posten viser koden (AUTH-03).** Innloggingssiden ber om koden fra e-posten, men Supabase sendte standardmalen på engelsk med bare en lenke. Malene «Magic Link» og «Confirm signup» er byttet ut i Supabase. De er på norsk, er lette å forstå for barn og har koden stort og i emnet. Lenken står liten nederst.
+- README har et nytt avsnitt, «E-postmalene», med emne og HTML for begge malene. AGENTS.md, `docs/arkitektur.md` og `CODE_REVIEW.md` sier at malene må vise `{{ .Token }}`.
+
 ## 1.20.3 – 2026-12-13
 
 - **Lenken i e-posten fører til appen (AUTH-02).**
