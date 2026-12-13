@@ -302,6 +302,27 @@ create index if not exists code_attempts_user on public.code_attempts (user_id, 
 create index if not exists code_attempts_at on public.code_attempts (at);
 alter table public.code_attempts enable row level security;
 
+-- Paringstall (fra 1.22.0). Barnets telefon logger inn uten e-post og får et tall med seks sifre
+-- (start_pairing). En forelder skriver tallet under Mer og velger barnet (offer_pairing). Telefonen viser
+-- familien og barnet, og blir med først når noen trykker «Ja» på den (confirm_pairing). Da kan ikke en
+-- fremmed som gjetter et tall, koble telefonen til sin familie uten at det synes. Bare en hash av tallet
+-- lagres, og én rad per telefon. Tallet gjelder i 10 minutter. RLS er på uten regler: bare funksjonene
+-- leser og skriver tabellen.
+create table if not exists public.pairings (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  number_hash text not null unique,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  family_id text references public.families (id) on delete cascade,
+  child_id text references public.children (id) on delete cascade,
+  offered_by uuid,
+  offered_at timestamptz,
+  check ((family_id is null) = (child_id is null))
+);
+create index if not exists pairings_expires on public.pairings (expires_at);
+create index if not exists pairings_family on public.pairings (family_id) where family_id is not null;
+alter table public.pairings enable row level security;
+
 -- Betaleren er en voksen i familien, fast eller etter tur. Før 1.5.0 var det bare Nils og Mamma.
 alter table public.children drop constraint if exists children_payer_mode_check;
 alter table public.children add constraint children_payer_mode_check
@@ -2782,6 +2803,192 @@ begin
 end;
 $$;
 
+-- Paringstall, steg 1: telefonen til barnet får et tall med seks sifre (fra 1.22.0). Bare for en konto
+-- uten bekreftet e-post. Et nytt tall erstatter det forrige. Høyst 5000 tall er i bruk samtidig, så det
+-- alltid er lett å finne et ledig.
+create or replace function public.start_pairing()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  user_email text;
+  confirmed timestamptz;
+  raw bytea;
+  num text;
+  until timestamptz := now() + interval '10 minutes';
+  tries int := 0;
+begin
+  if uid is null then
+    raise exception 'logg inn først';
+  end if;
+  select coalesce(email, ''), email_confirmed_at into user_email, confirmed from auth.users where id = uid;
+  if user_email <> '' and confirmed is not null then
+    raise exception 'en konto med e-post blir med med invitasjonen. Logg inn med e-posten, og trykk «Bli med»';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('fugl-paring|' || uid::text));
+  delete from public.pairings where user_id = uid or expires_at < now();
+  if (select count(*) from public.pairings) >= 5000 then
+    raise exception 'mange kobler til akkurat nå. Prøv igjen om litt';
+  end if;
+  loop
+    -- De fire første bytene i en uuid er tilfeldige.
+    raw := uuid_send(gen_random_uuid());
+    num := lpad(((get_byte(raw, 0)::bigint * 16777216 + get_byte(raw, 1) * 65536
+      + get_byte(raw, 2) * 256 + get_byte(raw, 3)) % 1000000)::text, 6, '0');
+    begin
+      insert into public.pairings (user_id, number_hash, expires_at)
+        values (uid, public.code_hash(num), until);
+      exit;
+    exception when unique_violation then
+      tries := tries + 1;
+      if tries >= 20 then
+        raise exception 'fikk ikke laget et tall. Prøv igjen';
+      end if;
+    end;
+  end loop;
+  return jsonb_build_object('number', num, 'expires_at', until);
+end;
+$$;
+
+-- Hva telefonen venter på: none (ingen tall, eller det er gått ut), waiting (ingen har skrevet det inn)
+-- eller offered (en forelder har skrevet det inn). Med offered følger familien, barnet og forelderen.
+create or replace function public.pairing_status()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  p public.pairings%rowtype;
+  fam_name text;
+begin
+  select * into p from public.pairings where user_id = auth.uid();
+  if p.user_id is null or p.expires_at < now() then
+    return jsonb_build_object('status', 'none');
+  end if;
+  if p.family_id is null then
+    return jsonb_build_object('status', 'waiting', 'expires_at', p.expires_at);
+  end if;
+  select name into fam_name from public.families where id = p.family_id and deleted_at is null;
+  if fam_name is null then
+    return jsonb_build_object('status', 'none');
+  end if;
+  return jsonb_build_object(
+    'status', 'offered',
+    'expires_at', p.expires_at,
+    'family_name', fam_name,
+    'child_name', (select name from public.children where id = p.child_id),
+    'parent_name', (select nullif(btrim(display_name), '') from public.members
+                    where user_id = p.offered_by and family_id = p.family_id)
+  );
+end;
+$$;
+
+-- Paringstall, steg 2: en forelder skriver tallet og velger barnet. Returnerer { ok, message } eller
+-- { ok, child_name } og kaster ikke når tallet er feil, så et feil forsøk blir lagret. Feil forsøk telles
+-- sammen med kodene: høyst 10 per konto i timen og 300 til sammen på ti minutter. Et tall som en annen
+-- familie har skrevet inn, er feil. Samme familie kan skrive det på nytt og velge et annet barn.
+create or replace function public.offer_pairing(p_family text, p_number text, p_child text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  num text := regexp_replace(coalesce(p_number, ''), '[^0-9]', '', 'g');
+  p public.pairings%rowtype;
+  kid_name text;
+  wrong constant text := 'Tallet er feil eller gått ut. Sjekk tallet på telefonen, eller trykk «Nytt tall» der.';
+begin
+  if not public.is_parent(p_family) then
+    raise exception 'bare en forelder kan koble til en telefon';
+  end if;
+  if p_child is null or public.child_family(p_child) is distinct from p_family then
+    raise exception 'velg barnet telefonen er for';
+  end if;
+  if (select count(*) from public.code_attempts where user_id = uid and at > now() - interval '1 hour') >= 10 then
+    return jsonb_build_object('ok', false, 'message', 'For mange feil forsøk. Vent en time, og prøv igjen.');
+  end if;
+  if (select count(*) from public.code_attempts where at > now() - interval '10 minutes') >= 300 then
+    return jsonb_build_object('ok', false, 'message', 'Mange prøver tall akkurat nå. Vent litt, og prøv igjen.');
+  end if;
+  if char_length(num) = 6 then
+    select * into p from public.pairings where number_hash = public.code_hash(num) for update;
+  end if;
+  if p.user_id is null or p.expires_at < now() or (p.family_id is not null and p.family_id <> p_family) then
+    insert into public.code_attempts (user_id) values (uid);
+    delete from public.code_attempts where at < now() - interval '1 day';
+    return jsonb_build_object('ok', false, 'message', wrong);
+  end if;
+  if exists (select 1 from public.members where user_id = p.user_id and family_id = p_family) then
+    return jsonb_build_object('ok', false, 'message', 'Telefonen er allerede med i familien.');
+  end if;
+  if (select count(*) from public.members where family_id = p_family and via = 'code') >= 30 then
+    return jsonb_build_object('ok', false, 'message',
+      'Familien har 30 telefoner som har logget inn med kode. Fjern en under Mer → Konto og personvern først.');
+  end if;
+  select name into kid_name from public.children where id = p_child;
+  update public.pairings
+    set family_id = p_family, child_id = p_child, offered_by = uid, offered_at = now(),
+        expires_at = greatest(expires_at, now() + interval '5 minutes')
+    where user_id = p.user_id;
+  return jsonb_build_object('ok', true, 'child_name', kid_name);
+end;
+$$;
+
+-- Paringstall, steg 3: på telefonen står familien og barnet. «Ja» gjør telefonen til barnet i familien
+-- (via = 'code', som med en kode). «Nei» sletter tallet, og telefonen må få et nytt.
+create or replace function public.confirm_pairing(p_accept boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  p public.pairings%rowtype;
+  user_email text;
+  confirmed timestamptz;
+  kid_name text;
+  gone constant text := 'Tallet er gått ut. Trykk «Nytt tall», og la en voksen skrive det inn på nytt.';
+begin
+  if uid is null then
+    raise exception 'logg inn først';
+  end if;
+  select * into p from public.pairings where user_id = uid for update;
+  if p.user_id is null or p.expires_at < now() or p.family_id is null then
+    return jsonb_build_object('ok', false, 'message', gone);
+  end if;
+  delete from public.pairings where user_id = uid;
+  if not coalesce(p_accept, false) then
+    return jsonb_build_object('ok', true, 'accepted', false);
+  end if;
+  if not exists (select 1 from public.families where id = p.family_id and deleted_at is null) then
+    return jsonb_build_object('ok', false, 'message', gone);
+  end if;
+  select coalesce(email, ''), email_confirmed_at into user_email, confirmed from auth.users where id = uid;
+  if user_email <> '' and confirmed is not null then
+    return jsonb_build_object('ok', false, 'message',
+      'Kontoen har e-post. Be en forelder legge den inn under Mer, og trykk «Bli med».');
+  end if;
+  if not exists (select 1 from public.members where user_id = uid and family_id = p.family_id) then
+    if (select count(*) from public.members where family_id = p.family_id and via = 'code') >= 30 then
+      return jsonb_build_object('ok', false, 'message',
+        'Familien har 30 telefoner som har logget inn med kode. En forelder kan fjerne en under Mer → Konto og personvern.');
+    end if;
+    select name into kid_name from public.children where id = p.child_id;
+    insert into public.members (user_id, family_id, email, role, display_name, child_id, via)
+      values (uid, p.family_id, '', 'child', kid_name, p.child_id, 'code');
+  end if;
+  return jsonb_build_object('ok', true, 'accepted', true, 'family_id', p.family_id);
+end;
+$$;
+
 -- Godta en invitasjon (fra 1.11.0, SEC-06). E-posten må være bekreftet og stå i familielisten.
 create or replace function public.accept_invite(p_family text)
 returns jsonb
@@ -2973,6 +3180,7 @@ begin
     on conflict (user_id, family_id) do nothing;
   delete from public.members where family_id = p_family;
   delete from public.join_codes where family_id = p_family;
+  delete from public.pairings where family_id = p_family;
   perform set_config('fugl.family_deletion', p_family, true);
   update public.families set deleted_at = now(), deleted_by = remover where id = p_family;
   perform set_config('fugl.family_deletion', '', true);
@@ -3146,6 +3354,10 @@ revoke execute on function public.create_family(text, text, text) from public, a
 revoke execute on function public.create_join_code(text, text, text) from public, anon;
 revoke execute on function public.redeem_code(text) from public, anon;
 revoke execute on function public.remove_code_member(text, uuid) from public, anon;
+revoke execute on function public.start_pairing() from public, anon;
+revoke execute on function public.pairing_status() from public, anon;
+revoke execute on function public.offer_pairing(text, text, text) from public, anon;
+revoke execute on function public.confirm_pairing(boolean) from public, anon;
 revoke execute on function public.accept_invite(text) from public, anon;
 revoke execute on function public.decline_invite(text) from public, anon;
 revoke execute on function public.delete_child(text, text) from public, anon;
@@ -3176,6 +3388,10 @@ grant execute on function public.create_family(text, text, text) to authenticate
 grant execute on function public.create_join_code(text, text, text) to authenticated;
 grant execute on function public.redeem_code(text) to authenticated;
 grant execute on function public.remove_code_member(text, uuid) to authenticated;
+grant execute on function public.start_pairing() to authenticated;
+grant execute on function public.pairing_status() to authenticated;
+grant execute on function public.offer_pairing(text, text, text) to authenticated;
+grant execute on function public.confirm_pairing(boolean) to authenticated;
 grant execute on function public.accept_invite(text) to authenticated;
 grant execute on function public.decline_invite(text) to authenticated;
 grant execute on function public.delete_child(text, text) to authenticated;
@@ -3204,7 +3420,7 @@ revoke execute on function public.handle_new_user() from public, anon, authentic
 revoke execute on function public.notify_parent_removed() from public, anon, authenticated;
 revoke execute on function public.sync_allowed_member() from public, anon, authenticated;
 -- Kodene og forsøkene er bare for funksjonene over. Det samme gjelder medlemskapene i slettede familier.
-revoke all on public.join_codes, public.code_attempts, public.deleted_members from anon, authenticated;
+revoke all on public.join_codes, public.code_attempts, public.deleted_members, public.pairings from anon, authenticated;
 
 -- Fra 1.20.0 (PERF-07) ligger bildet bare på oppgaven i katalogen. Appen viser det derfra. Kopiene i ukene
 -- tømmes, så de ikke lastes ned ved hver innlasting. Bare rader som har et bilde, endres.
@@ -3213,6 +3429,6 @@ update public.chore_instances set instruction_image = null where instruction_ima
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 -- notify sier om pg_net finnes, så foreldrene får beskjed hvis varslene fra databasen ikke kan sendes.
 insert into public.schema_version (id, version, notify)
-  values (true, '1.20.0', to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') is not null)
+  values (true, '1.22.0', to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') is not null)
   on conflict (id) do update set version = excluded.version, notify = excluded.notify, updated_at = now();
 
