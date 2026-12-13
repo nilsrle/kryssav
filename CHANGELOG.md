@@ -1,5 +1,25 @@
 # Endringslogg
 
+## 1.21.0 – 2026-12-13
+
+Ny innlogging, i steg. Databasen er uendret (1.20.0).
+
+- **Forsiden spør om du er voksen eller barn.** Før lå e-postfeltet langt ned, og veien for barn lå under bretten på en telefon. Nå har forsiden en mindre logo, én setning og to store valg: **Jeg er voksen** («Logg inn, eller start en ny familie») og **Jeg er barn** («Koble telefonen til familien din»). Begge synes uten å bla på en vanlig telefon. «Hva er KryssAv?» åpner forklaringen. I Safari på iPhone står «Legg appen på Hjem-skjerm» over valgene.
+- **De voksne logger inn uten passord, med eller uten Gmail.** **Fortsett med Google** står øverst. Under «eller med e-post» står feltet og **Send meg en kode**, med teksten «Du trenger ikke passord, og det virker med alle e-postadresser». Eksempelet er `navn@eksempel.no`, ikke en Gmail-adresse. Enter sender koden. Fra hjemskjermen på iPhone står e-posten først, fordi Google der kan åpne Safari. «Ny i KryssAv?» sier at nye voksne logger inn på samme måte og starter en familie etterpå.
+- **Koden fra e-posten har sitt eget steg.** **Sjekk e-posten** viser adressen koden gikk til. Feltet får fokus, og limes koden inn eller fyller telefonen den inn, logger appen inn med en gang. **Send ny kode** er grå med nedtelling i 60 sekunder. «Bruk en annen e-post» går tilbake. Steget sier hvor man ser etter e-posten, og at lenken bare virker i nettleseren den åpnes i. Den gamle beskjeden «Ikke åpne lenken i en annen fane» er borte.
+- **Steget med koden overlever en omstart.** Appen på hjemskjermen starter ofte på nytt når man har vært i e-posten. Telefonen husker derfor e-postadressen og tidspunktet i en time (`kryssav-innlogging`), og fjerner dem ved innlogging og utlogging. Personvernerklæringen sier det.
+- **Barnet** trykker «Jeg er barn» og skriver koden fra en voksen. «Jeg har egen e-post» går til innloggingen for voksne. Koden som lages under Mer, sier nå «trykk «Jeg er barn»» i stedet for «Har du fått en kode av en voksen?».
+- **Velkomst i stedet for «Ikke med ennå».** Den som logger inn uten å være med i en familie, ser **Velkommen til KryssAv** uten feilmelding:
+  - invitasjonene står først;
+  - er nye familier slått på (`open_families`), kommer **Start en ny familie** før **Bli med i en familie**, og med en invitasjon ligger skjemaet lukket;
+  - «Bli med i en familie» sier hvilken e-post en voksen må legge inn, og har **Se etter invitasjon** og «Har du fått en kode?»;
+  - er nye familier av, står det «Det er ikke åpnet for nye familier ennå»;
+  - en telefon som logget inn med kode, ser **Nesten inne** og feltet for koden.
+- Feil og beskjeder står i steget, rett under overskriften. Hvert steg har «‹ Tilbake», og overskriften får fokus når steget byttes.
+- Eieren har bestemt at alle skal kunne starte en familie. Appen viser «Start en ny familie» når `open_families` er på. Bryteren er ikke endret i denne versjonen. Den slås på i SQL Editor, se README.
+- Nye tester for hvert steg, rekkefølgen på iPhone, velkomsten med og uten nye familier, `readPendingLogin` og `resendWait`. Sjekket i Chromium på telefonstørrelse med falsk Supabase og Turnstile: alle stegene, omstart på kodesteget, innlimt kode, ingen sending tast for tast, riktig kode til velkomsten, utlogging tilbake til forsiden og ingen brudd på CSP-en.
+- Cachen heter `kryssav-v36`, og filene har `?v=36`. Hashen for importkartet i CSP-en er ny.
+
 ## 1.20.4 – 2026-12-13
 
 Bare dokumentasjon. Appens filer, cachen (`kryssav-v35`) og databasen (1.20.0) er uendret.

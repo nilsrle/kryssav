@@ -55,7 +55,7 @@ import {
 } from "./logic.js";
 import { publish } from "./notify.js";
 import { authNeedsReload, changeFromPayload, createReloadQueue } from "./live.js";
-import { renderApp, renderFramed } from "./render.js";
+import { renderApp, renderFramed, resendLabel } from "./render.js";
 import { exportFamily, payoutsCsv, stateFromTables } from "./map.js";
 import {
   OUTDATED_DATABASE,
@@ -82,6 +82,8 @@ import {
   reminderWarning,
   schemaInfo,
   redirectUrl,
+  readPendingLogin,
+  resendWait,
   saveCloud,
   saveLocal,
 } from "./storage.js";
@@ -112,8 +114,11 @@ const ui = {
   authView: "loading",
   email: "",
   memberName: "",
-  codeSent: false,
+  // Steget på innloggingen (1.21.0): start, adult, code eller child. pendingEmail og codeSentAt gjelder
+  // koden som er sendt på e-post.
+  loginStep: "start",
   pendingEmail: "",
+  codeSentAt: 0,
   // Det barnet har skrevet i et forslag til oppdrag, så teksten ikke forsvinner hvis sendingen feiler.
   missionDraft: null,
   // Innlogget med kode, uten e-post (Anonymous Sign-Ins i Supabase).
@@ -126,8 +131,6 @@ const ui = {
   // Koden forelderen nettopp laget, og telefonene som logget inn med kode.
   joinCode: null,
   codeMembers: [],
-  // Feltet for koden på innloggingssiden er åpent.
-  codeOpen: false,
   // Familier som har invitert e-posten, men som kontoen ikke har sagt ja til (SEC-06).
   invites: [],
   // Familier kontoen var forelder i, som er slettet de siste sju dagene og kan hentes tilbake (1.12.0).
@@ -143,7 +146,9 @@ const FAMILY_KEY = "kryssav-familie";
 // Det telefonen husker om familien etter en innlogging. Det fjernes ved utlogging, så den neste som logger
 // inn på telefonen, ikke får den forrige familien, det forrige barnet eller hvilke utbetalinger som er sett
 // (CODE-04). Prøvedataene (LOCAL_KEY) og valget i prøvemodus («kryssav-rolle») er ikke familiens og blir stående.
-const SIGNED_IN_KEYS = [FAMILY_KEY, "kryssav-barn", "kryssav-sett-utbetaling"];
+// E-posten det er sendt en kode til (PENDING_KEY), glemmes også, både ved innlogging og utlogging.
+const PENDING_KEY = "kryssav-innlogging";
+const SIGNED_IN_KEYS = [FAMILY_KEY, "kryssav-barn", "kryssav-sett-utbetaling", PENDING_KEY];
 
 function forgetSignedIn() {
   for (const key of SIGNED_IN_KEYS) {
@@ -155,6 +160,41 @@ function forgetSignedIn() {
   }
   ui.childId = null;
   ui.showOlder.clear();
+}
+
+// Koden som er sendt på e-post, så steget med koden er der etter en omstart (se readPendingLogin).
+function rememberPending(email, sentAt) {
+  try {
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ email, sentAt }));
+  } catch {
+    // Nettleseren kan nekte. Da starter innloggingen forfra etter en omstart, som før.
+  }
+}
+
+function forgetPending() {
+  try {
+    localStorage.removeItem(PENDING_KEY);
+  } catch {
+    // Se rememberPending.
+  }
+}
+
+function restorePending() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(PENDING_KEY);
+  } catch {
+    return;
+  }
+  const pending = readPendingLogin(raw, Date.now());
+  if (pending) Object.assign(ui, { loginStep: "code", pendingEmail: pending.email, codeSentAt: pending.sentAt });
+  else if (raw !== null) forgetPending();
+}
+
+// Innloggingen er ferdig, eller avbrutt med «Logg ut». Neste gang starter den på forsiden.
+function resetLogin() {
+  forgetPending();
+  Object.assign(ui, { loginStep: "start", pendingEmail: "", codeSentAt: 0 });
 }
 let session = null;
 let quietUntil = 0;
@@ -259,11 +299,12 @@ function viewModel() {
     authView: ui.authView,
     email: ui.email,
     memberName: ui.memberName,
-    codeSent: ui.codeSent,
+    loginStep: ui.loginStep,
     pendingEmail: ui.pendingEmail,
+    resendIn: resendWait(ui.codeSentAt, Date.now()),
+    busy: ui.busy,
     missionDraft: ui.missionDraft,
     codeLogin: window.KRYSSAV_CONFIG?.codeLogin === true,
-    codeOpen: ui.codeOpen,
     anonymous: ui.anonymous,
     openFamilies: ui.openFamilies,
     families: ui.families,
@@ -294,6 +335,7 @@ function render() {
   const focus = focusKey();
   root.innerHTML = renderApp(viewModel());
   restoreFocus(focus);
+  tickResend();
   if (ui.celebrate) {
     const overlay = root.querySelector(".overlay");
     if (overlay && !overlay.contains(document.activeElement)) overlay.querySelector("[data-action='close-celebrate']")?.focus({ preventScroll: true });
@@ -303,7 +345,7 @@ function render() {
 
 // Hele appen tegnes på nytt ved hver handling. Fokuset settes tilbake på samme knapp eller felt,
 // så den som bruker tastatur, bryter eller skjermleser, ikke havner øverst på siden igjen.
-const FOCUS_KEYS = ["action", "id", "tab", "child", "period", "criterion", "role", "email", "position", "field", "accept"];
+const FOCUS_KEYS = ["action", "id", "tab", "child", "period", "criterion", "role", "email", "position", "field", "accept", "step"];
 function focusKey() {
   const element = document.activeElement;
   if (!element || element === document.body || !root.contains(element)) return null;
@@ -541,6 +583,7 @@ async function boot() {
     return;
   }
   mode = "cloud";
+  restorePending();
   try {
     client = await createClient(window.KRYSSAV_CONFIG.supabaseUrl.trim(), window.KRYSSAV_CONFIG.supabaseAnonKey.trim());
   } catch (error) {
@@ -625,6 +668,8 @@ async function refreshMemberBody() {
     render();
     return;
   }
+  // Innlogget. Koden som ble sendt, trengs ikke lenger.
+  if (ui.loginStep !== "start" || ui.pendingEmail) resetLogin();
   ui.email = session.user.email || "";
   ui.anonymous = session.user.is_anonymous === true;
   await loadAppSettings();
@@ -665,9 +710,10 @@ async function refreshMemberBody() {
   const { data: rows, error } = await client.from("members").select("*").eq("user_id", session.user.id).order("family_id");
   if (error && outdatedDatabase(error)) throw new Error(OUTDATED_DATABASE);
   if (error || !rows?.length) {
+    // Ikke med i noen familie ennå. Velkomsten sier hva man kan gjøre, så her trengs ingen feil (1.21.0).
+    // En feil fra koden eller den nye familien blir stående.
     member = null;
     ui.authView = "denied";
-    ui.error = ui.error || `${ui.email || "Denne kontoen"} har ingen rolle. E-posten må ligge i familielisten som forelder eller barn.`;
     render();
     return;
   }
@@ -868,7 +914,7 @@ function readChildForm(form) {
 document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
-  const openActions = ["login", "logout", "send-code", "verify-code", "install", "accept-invite", "decline-invite", "restore-family"];
+  const openActions = ["login", "login-step", "resend-code", "recheck", "logout", "install", "accept-invite", "decline-invite", "restore-family"];
   if (!state && !openActions.includes(button.dataset.action)) return;
   onAction(button);
 });
@@ -878,6 +924,15 @@ document.addEventListener("submit", (event) => {
   if (!form) return;
   event.preventDefault();
   onSubmit(form);
+});
+
+// Limes koden inn, eller fyller telefonen den inn fra e-posten, logger appen inn med en gang.
+// Skrives koden tast for tast, venter appen på «Logg inn», fordi koden kan ha flere enn seks tegn.
+document.addEventListener("input", (event) => {
+  const field = event.target;
+  if (field.id !== "login-code" || !field.form) return;
+  if (event.inputType && !["insertFromPaste", "insertReplacementText", "insertFromDrop"].includes(event.inputType)) return;
+  if (field.value.replace(/\D/g, "").length >= 6) field.form.requestSubmit();
 });
 
 document.addEventListener("change", async (event) => {
@@ -930,8 +985,20 @@ async function onAction(button) {
     render();
     return;
   }
-  if (action === "login" || action === "send-code" || action === "verify-code") {
-    await signIn(action);
+  if (action === "login") {
+    await googleLogin();
+    return;
+  }
+  if (action === "login-step") {
+    goLoginStep(button.dataset.step);
+    return;
+  }
+  if (action === "resend-code") {
+    await sendCode(ui.pendingEmail);
+    return;
+  }
+  if (action === "recheck") {
+    await recheckInvites();
     return;
   }
   if (action === "logout") {
@@ -939,6 +1006,8 @@ async function onAction(button) {
     if (ui.anonymous && !confirm("Du logget inn med kode. Logger du ut, trenger du en ny kode fra en voksen for å komme inn igjen. Vil du logge ut?")) return;
     ui.preview = false;
     forgetSignedIn();
+    resetLogin();
+    Object.assign(ui, { error: "", notice: "" });
     if (client) await client.auth.signOut();
     return;
   }
@@ -1540,74 +1609,145 @@ function readMissionForm(form) {
   return { title: value("title"), problem: value("problem"), solution: value("solution"), priceKr: value("price") };
 }
 
-async function signIn(action) {
+// Supabase-klienten lages først når den trengs, hvis den ikke kunne lages ved oppstart.
+async function loginClient() {
   try {
-    if (!client) {
-      client = await createClient(window.KRYSSAV_CONFIG.supabaseUrl.trim(), window.KRYSSAV_CONFIG.supabaseAnonKey.trim());
-    }
-  } catch (error) {
+    if (!client) client = await createClient(window.KRYSSAV_CONFIG.supabaseUrl.trim(), window.KRYSSAV_CONFIG.supabaseAnonKey.trim());
+    return true;
+  } catch {
     ui.error = "Fikk ikke kontakt med innloggingen. Prøv igjen om litt.";
     render();
-    return;
+    return false;
   }
-  if (action === "login") {
-    const { error } = await client.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: redirectUrl(), queryParams: { prompt: "select_account" } },
-    });
-    if (error) {
-      ui.error = "Google-innloggingen åpnet ikke. Bruk e-postkoden under.";
-      render();
-    }
-    return;
+}
+
+async function googleLogin() {
+  if (!(await loginClient())) return;
+  const { error } = await client.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: redirectUrl(), queryParams: { prompt: "select_account" } },
+  });
+  if (error) {
+    ui.error = "Google-innloggingen åpnet ikke. Logg inn med e-post i stedet.";
+    render();
   }
-  // To trykk på «Send kode» skal ikke sende to e-poster, og ikke dele ett token fra Turnstile (CODE-03).
+}
+
+// Bytter steg på innloggingen. «Bruk en annen e-post» glemmer koden som er sendt.
+function goLoginStep(step) {
+  if (!["start", "adult", "child"].includes(step)) return;
+  if (ui.loginStep === "code" && step === "adult") {
+    forgetPending();
+    ui.codeSentAt = 0;
+  }
+  Object.assign(ui, { loginStep: step, error: "", notice: "" });
+  render();
+  window.scrollTo(0, 0);
+  if (step !== "start") root.querySelector("main.login h1")?.focus({ preventScroll: true });
+}
+
+// Sender en kode på e-post. Kontoen lages hvis den ikke finnes, så en ny voksen logger inn på samme måte.
+async function sendCode(raw) {
+  // To trykk skal ikke sende to e-poster, og ikke dele ett token fra Turnstile (CODE-03).
   if (ui.busy) return;
-  if (action === "send-code") {
-    const email = document.querySelector("#login-email")?.value.trim() || "";
-    if (!email.includes("@")) {
-      ui.error = "Skriv e-postadressen som er lagt inn i familien.";
-      render();
-      return;
-    }
-    ui.busy = true;
-    ui.pendingEmail = email;
-    ui.error = "";
-    ui.notice = "Sender koden …";
-    render();
-    try {
-      const captcha = await captchaToken();
-      // Uten emailRedirectTo bruker Supabase adressen nettleseren oppgir, og det er bare domenet.
-      // Lenken i e-posten pekte da til https://nilsrle.github.io/ og ga 404 (AUTH-02, 1.20.3).
-      const { error } = await client.auth.signInWithOtp({
-        email,
-        options: { shouldCreateUser: true, captchaToken: captcha, emailRedirectTo: redirectUrl() },
-      });
-      ui.codeSent = !error;
-      ui.error = error ? sendCodeError(error) : "";
-      ui.notice = error ? "" : "Skriv koden fra e-posten her. Ikke åpne lenken i en annen fane.";
-    } catch (error) {
-      ui.notice = "";
-      ui.error = sendCodeError(error);
-    } finally {
-      ui.busy = false;
-    }
+  const email = String(raw || "").trim();
+  if (!email.includes("@")) {
+    ui.error = "Skriv e-postadressen din.";
     render();
     return;
   }
-  const token = document.querySelector("#login-code")?.value.trim() || "";
+  // «Send ny kode» er grå til det har gått et minutt. Supabase ville avvist den uansett.
+  if (ui.loginStep === "code" && email === ui.pendingEmail && resendWait(ui.codeSentAt, Date.now()) > 0) return;
+  if (!(await loginClient())) return;
+  const again = ui.loginStep === "code";
   ui.busy = true;
+  Object.assign(ui, { pendingEmail: email, error: "", notice: "" });
+  render();
+  let sent = false;
   try {
-    const { error } = await client.auth.verifyOtp({ email: ui.pendingEmail, token, type: "email" });
-    if (error) {
-      ui.error = verifyCodeError(error);
-      render();
-    }
+    const captcha = await captchaToken();
+    // Uten emailRedirectTo bruker Supabase adressen nettleseren oppgir, og det er bare domenet.
+    // Lenken i e-posten pekte da til https://nilsrle.github.io/ og ga 404 (AUTH-02, 1.20.3).
+    const { error } = await client.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: true, captchaToken: captcha, emailRedirectTo: redirectUrl() },
+    });
+    sent = !error;
+    if (error) ui.error = sendCodeError(error);
   } catch (error) {
-    ui.error = verifyCodeError(error);
-    render();
+    ui.error = sendCodeError(error);
   } finally {
     ui.busy = false;
+  }
+  if (sent) {
+    Object.assign(ui, { loginStep: "code", codeSentAt: Date.now() });
+    rememberPending(email, ui.codeSentAt);
+    if (again) ui.notice = "Ny kode er sendt. Bruk den nyeste.";
+  }
+  render();
+  if (sent) document.querySelector("#login-code")?.focus({ preventScroll: true });
+}
+
+// Koden fra e-posten. Når den stemmer, melder Supabase innloggingen, og onAuthStateChange laster familien.
+async function verifyCode(form) {
+  if (ui.busy) return;
+  // Koden fra Supabase er bare sifre. Resten tas bort, så «Koden din er 123 456» limt inn virker.
+  const token = String(form.elements.namedItem("token")?.value || "").replace(/\D/g, "");
+  if (!ui.pendingEmail) {
+    goLoginStep("adult");
+    return;
+  }
+  if (!token) {
+    ui.error = "Skriv koden fra e-posten.";
+    render();
+    return;
+  }
+  if (!(await loginClient())) return;
+  ui.busy = true;
+  ui.error = "";
+  const button = form.querySelector("button[type='submit']");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Logger inn …";
+  }
+  try {
+    const { error } = await client.auth.verifyOtp({ email: ui.pendingEmail, token, type: "email" });
+    if (error) ui.error = verifyCodeError(error);
+  } catch (error) {
+    ui.error = verifyCodeError(error);
+  } finally {
+    ui.busy = false;
+  }
+  if (ui.error && ui.authView === "login") {
+    render();
+    document.querySelector("#login-code")?.focus({ preventScroll: true });
+  }
+}
+
+// Teller ned på «Send ny kode» uten å tegne hele siden på nytt, så det som er skrevet, blir stående.
+let resendTimer = null;
+function tickResend() {
+  const button = root.querySelector("[data-action='resend-code']");
+  const wait = button ? resendWait(ui.codeSentAt, Date.now()) : 0;
+  if (button) {
+    button.disabled = wait > 0;
+    button.textContent = resendLabel(wait);
+  }
+  if (wait > 0 && !resendTimer) resendTimer = setInterval(tickResend, 1000);
+  if (wait === 0 && resendTimer) {
+    clearInterval(resendTimer);
+    resendTimer = null;
+  }
+}
+
+// «Se etter invitasjon» på velkomsten. claim_membership henter invitasjonene på nytt.
+async function recheckInvites() {
+  if (ui.busy) return;
+  Object.assign(ui, { error: "", notice: "" });
+  await queueRefresh();
+  if (ui.authView === "denied" && !ui.invites.length && !ui.error) {
+    ui.notice = "Ingen invitasjon ennå. Sjekk at den voksne har skrevet e-posten din riktig.";
+    render();
   }
 }
 
@@ -1688,7 +1828,8 @@ async function solveCaptcha(sitekey) {
 // Feiler koden, er telefonen fortsatt logget inn, og kan prøve igjen uten å lage en ny konto.
 async function joinWithCode(raw) {
   const code = String(raw || "").trim();
-  ui.codeOpen = true;
+  // Feiler koden før telefonen er logget inn, vises feilen i steget for barnet.
+  if (!session) ui.loginStep = "child";
   if (!code) {
     ui.error = "Skriv koden du har fått.";
     render();
@@ -1712,7 +1853,7 @@ async function joinWithCode(raw) {
       else if (!data?.ok) message = data?.message || "Koden virket ikke. Be en voksen om en ny kode.";
       else {
         localStorage.setItem(FAMILY_KEY, data.family_id);
-        Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, codeOpen: false, error: "" });
+        Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, error: "" });
         ui.notice = data.role === "parent" ? "Du er med i familien som forelder." : "Du er med i familien.";
       }
     }
@@ -1915,6 +2056,14 @@ function clockTime(iso) {
 
 async function onSubmit(form) {
   const kind = form.dataset.form;
+  if (kind === "send-code") {
+    await sendCode(form.elements.namedItem("email")?.value);
+    return;
+  }
+  if (kind === "verify-code") {
+    await verifyCode(form);
+    return;
+  }
   if (kind === "join-code") {
     await joinWithCode(form.elements.namedItem("code")?.value);
     return;

@@ -285,14 +285,14 @@ Fra 1.10.0 kan en forelder lage en kode under Mer → Konto og personvern, for e
 
 - En voksen logger inn med e-post eller Google først. E-posten havner i familielisten, og kan fjernes der som før.
 - Et barn med e-post gjør det samme.
-- Et barn uten e-post kan logge inn med koden rett fra innloggingssiden. Det krever to ting:
+- Et barn uten e-post trykker «Jeg er barn» på innloggingssiden og skriver koden der. Det krever to ting:
   1. Slå på **Allow anonymous sign-ins** i Supabase → Authentication → Sign In / Providers.
   2. Sett `codeLogin: true` i `js/config.js`, og push.
 
   Telefonen blir en konto uten e-post i Supabase. Den er med til en forelder trykker «Fjern» under «Telefoner som logget inn med kode». Logger barnet ut, trengs en ny kode. Supabase begrenser hvor mange slike kontoer som kan lages fra samme nettverk (30 i timen som standard, under Authentication → Rate Limits).
 - Den som skriver feil kode 10 ganger i løpet av en time, må vente. Det er også en grense på 300 feil forsøk til sammen på 10 minutter.
 
-Nye familier er av som standard. Slik lar du alle som logger inn med en bekreftet e-post, opprette sin egen familie:
+Nye familier er av som standard. Slik lar du alle som logger inn med en bekreftet e-post, opprette sin egen familie. Fra 1.21.0 er «Start en ny familie» da det første en ny voksen ser etter innlogging:
 
 ```sql
 update public.app_settings set open_families = true;
@@ -326,7 +326,7 @@ Vil du slå det av igjen, gjør det i motsatt rekkefølge: først Supabase, så 
 
 ### Personvern
 
-`personvern.html` er personvernerklæringen. Den lenkes fra innloggingen, «Ikke med ennå», Mer → Konto og personvern og Meg. Endrer appen hva den lagrer, eller hvilke tjenester den bruker, oppdater både den og «Hva appen lagrer» i `js/render.js`. Datoen står øverst.
+`personvern.html` er personvernerklæringen. Den lenkes fra innloggingen, velkomsten, Mer → Konto og personvern og Meg. Endrer appen hva den lagrer, eller hvilke tjenester den bruker, oppdater både den og «Hva appen lagrer» i `js/render.js`. Datoen står øverst.
 
 ## Google-innlogging
 
@@ -352,18 +352,29 @@ På iPhone:
 
 1. Åpne https://nilsrle.github.io/kryssav/ i Safari.
 2. Del → Legg til på Hjem-skjerm.
-3. Åpne ikonet. Trykk **Send kode**, og skriv koden fra e-posten inn i appen. Ikke trykk på lenken i e-posten hvis den åpner Safari. Koden lagres i hjemskjerm-appen. Lenken virker bare i nettleseren som ba om koden.
+3. Åpne ikonet. Trykk **Jeg er voksen**, skriv e-posten og trykk **Send meg en kode**. Skriv koden fra e-posten inn i appen. Ikke trykk på lenken i e-posten hvis den åpner Safari. Lenken virker bare i nettleseren som ba om koden.
 4. Google-knappen kan fortsatt havne i Safari, fordi iPhone holder hjemskjerm-appen og Safari adskilt. Bruk koden fra ikonet.
+
+Appen husker i en time hvilken e-post koden ble sendt til. Starter appen på nytt mens personen leser e-posten, står den fortsatt på steget med koden.
 
 Får noen ikke e-postkoden, sier appen hvorfor. Uten egen e-posttjeneste (SMTP) i Supabase sendes koden bare til medlemmer av Supabase-teamet, og appen ber da om Google-innlogging eller en kode fra en voksen. Se OPS-04 i [CODE_REVIEW.md](CODE_REVIEW.md). KryssAv sender koden fra hei@kryssav.no. Se [E-post fra kryssav.no](#e-post-fra-kryssavno).
 
-Innloggingssiden har e-postkoden øverst. Under en linje med «eller» ligger den store hvite knappen **Logg inn med Google** med Googles G. Åpnes appen fra hjemskjermen på iPhone eller iPad, står det under Google-knappen at Google kan åpne Safari, og at koden fra e-posten er det som virker. På Android, PC og i Safari står det ingen slik forklaring.
+Fra 1.21.0 har innloggingen fire steg:
+
+1. **Forsiden** har logoen, én setning og to store valg: **Jeg er voksen** og **Jeg er barn**. «Hva er KryssAv?» åpner en kort forklaring.
+2. **Jeg er voksen** har den hvite knappen **Fortsett med Google** øverst. Under «eller med e-post» står feltet for e-post og **Send meg en kode**. Det trengs ikke passord, og det virker med alle e-postadresser. Nye og gamle brukere logger inn på samme måte. Åpnes appen fra hjemskjermen på iPhone eller iPad, står e-posten først, og det står under Google-knappen at Google kan åpne Safari.
+3. **Sjekk e-posten** viser adressen koden ble sendt til, og feltet for koden. Limes koden inn eller fylles den inn av telefonen, logger appen inn med en gang. **Send ny kode** er grå i 60 sekunder. «Bruk en annen e-post» går tilbake.
+4. **Jeg er barn** har feltet for koden fra en voksen og «Jeg har egen e-post». Uten `codeLogin` sender steget barnet til e-posten.
+
+Hvert steg har «‹ Tilbake», og feilen står i steget.
+
+Den som logger inn uten å være med i en familie, ser **Velkommen til KryssAv** (før 1.21.0: «Ikke med ennå»). Invitasjonene står først. Er nye familier slått på, kommer så **Start en ny familie**. Har personen en invitasjon, ligger det skjemaet lukket. Under står **Bli med i en familie**. Det sier hvilken e-post en voksen må legge inn, og har **Se etter invitasjon** og «Har du fått en kode?». Er nye familier av, står det at det ikke er åpnet for det ennå. En telefon som logget inn med kode, ser **Nesten inne** og feltet for koden.
 
 Åpnes siden i Safari, viser appen «Legg appen på Hjem-skjerm» på innloggingssiden, under Meg og under Mer. Trykk på den for en kort veiledning. På Android og PC viser Chrome og Edge i stedet knappen **Installer app** når nettleseren tilbyr det. Valget er skjult når appen er åpnet fra hjemskjermen.
 
 E-postadressen må stå i familielisten, og den må være bekreftet. Første gang trykker personen «Bli med» på invitasjonen. En ubekreftet registrering får ikke se oppgavene.
 
-Øverst på innloggingssiden står det kort hva appen er, for den som lander der uten å vite det. Nederst er en lenke til personvernerklæringen.
+Under valgene på forsiden står det kort hva appen er, for den som lander der uten å vite det. Nederst er en lenke til personvernerklæringen.
 
 ### E-postmalene
 

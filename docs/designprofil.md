@@ -98,6 +98,10 @@ Oppgaveraden (`choreRow` i `js/render.js`, `.chore` i `css/app.css`) er mønster
 - Faner (`.dock`): hvit stripe nederst. Den aktive fanen er petrol med hvit tekst. Tellere er oransje med blekk.
 - Felt: hvite, 1,5 px kant i `--color-border-strong`, 44 px høye. Fokus gir petrol kant og fokusramme.
 - Dialog (`.overlay`, `.celebrate`): mørk petrol bak, hvit boks med 20 px hjørner.
+- Rollevalg på innloggingen (`.role-btn`, fra 1.21.0): hvitt kort med 2 px kant, 16 px hjørner og minst 76 px høyt. Overskriften er petrol og fet, undertittelen dempet, og en petrol «›» står til høyre. «Jeg er voksen» har petrol kant, «Jeg er barn» vanlig kant. Lys petrol når pekeren er over.
+- Tilbake på innloggingen (`.login-back`): tekstknapp uten strek, «‹ Tilbake» eller «‹ Bruk en annen e-post», øverst til venstre i steget.
+- «Ny i KryssAv?» (`.new-here`): dempet flate med 12 px hjørner under innloggingen for voksne.
+- Feltet for koden fra e-posten (`#login-code`): stor skrift, sentrert, med luft mellom sifrene.
 - Tomme tilstander: kort tekst i et kort eller rett på bakgrunnen, for eksempel «Ingen oppgaver denne uken».
 - «Denne uken» hos forelderen (`weekOverview`): små rader med en liten boks, navnet og status. Det som gjenstår, står først. Bare til å lese.
 
@@ -115,7 +119,7 @@ Bruk bildefilene, ikke en ny tegning. Begge er petrol med oransje nebb og gjenno
 | Fil | Størrelse | Brukes |
 | --- | --- | --- |
 | `icons/logo-liggende.png` | 557 x 120 | Toppen hos forelderen, 28 px høy på mobil og 34 px på nettbrett. Over overskriften i personvernerklæringen, 32 px |
-| `icons/logo-staende.png` | 480 x 410 | Innloggingen, 180 px bred på mobil og 220 px på nettbrett |
+| `icons/logo-staende.png` | 480 x 410 | Forsiden av innloggingen, 128 px bred (fra 1.21.0, før 180 px på mobil og 220 px på nettbrett) |
 
 - Logoene er bilder, ikke knapper.
 - Logoen hos forelderen har `alt="KryssAv"`, fordi appens navn ikke står noe annet sted der.

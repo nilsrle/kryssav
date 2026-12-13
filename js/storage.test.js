@@ -3,7 +3,7 @@ import test from "node:test";
 import { approveMission, approvePending, blankState as freshState, counterMission, deleteChore, endGoal, materialize, proposeMission, removeAdult, sendBack, setChildReminder, setGoal, submitWeek, toggleDuty, toggleInstance, updateFamily, updateSettings, upsertChild, upsertChore } from "./logic.js";
 import { EXPORT_FORMAT, exportFamily, payoutsCsv, stateFromTables, tablesFromState } from "./map.js";
 import { readFileSync } from "node:fs";
-import { DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, notifyWarning, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH } from "./storage.js";
+import { DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, notifyWarning, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS } from "./storage.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -1041,4 +1041,24 @@ test("saveCloud gir planen, og skrivingen ber bare om kolonnene appen sjekker (P
   assert.deepEqual(selects.find(([table]) => table === "chore_instances"), ["chore_instances", "id"]);
   assert.equal(returnedColumns("periods"), "id");
   assert.equal(returnedColumns("allowed_emails", "email"), "email");
+});
+
+test("innloggingen husker koden som er sendt, i en time, og «Send ny kode» venter et minutt (1.21.0)", () => {
+  const now = Date.UTC(2026, 11, 13, 12, 0, 0);
+  const saved = (value) => JSON.stringify(value);
+  assert.deepEqual(readPendingLogin(saved({ email: " ola@example.com ", sentAt: now - 1000 }), now), { email: "ola@example.com", sentAt: now - 1000 });
+  assert.equal(readPendingLogin(null, now), null);
+  assert.equal(readPendingLogin("{ikke json", now), null);
+  assert.equal(readPendingLogin(saved({ email: "ola", sentAt: now }), now), null, "Ingen @");
+  assert.equal(readPendingLogin(saved({ email: "ola@example.com" }), now), null, "Uten tidspunkt");
+  assert.equal(readPendingLogin(saved({ email: "ola@example.com", sentAt: now - PENDING_LOGIN_MS }), now), null, "En time gammel");
+  assert.equal(readPendingLogin(saved({ email: "ola@example.com", sentAt: now + 60000 }), now), null, "Fra fremtiden");
+  assert.equal(readPendingLogin(saved({ email: `${"a".repeat(320)}@example.com`, sentAt: now }), now), null, "For lang");
+  assert.equal(readPendingLogin(saved([]), now), null);
+
+  assert.equal(resendWait(0, now), 0);
+  assert.equal(resendWait(now, now), 60);
+  assert.equal(resendWait(now - 18500, now), 42);
+  assert.equal(resendWait(now - 60000, now), 0);
+  assert.equal(resendWait(now + 3600000, now), 60, "Klokken er stilt tilbake");
 });

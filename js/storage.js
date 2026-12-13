@@ -722,3 +722,32 @@ export function missingFunction(error) {
 export function redirectUrl() {
   return new URL(".", window.location.href).href;
 }
+
+// Koden fra e-posten gjelder i en time i Supabase. Så lenge husker telefonen e-posten den ble sendt til,
+// så steget med koden er der hvis appen starter på nytt. På iPhone skjer det ofte når appen på
+// hjemskjermen ligger i bakgrunnen mens man leser e-posten (1.21.0).
+export const PENDING_LOGIN_MS = 60 * 60 * 1000;
+// Supabase sender ikke en ny kode til samme adresse før det har gått et minutt.
+export const RESEND_WAIT_MS = 60 * 1000;
+
+// Det som er lagret om koden som er sendt, eller null når det mangler, er ødelagt, er fra fremtiden
+// eller er over en time gammelt.
+export function readPendingLogin(raw, now) {
+  let saved = null;
+  try {
+    saved = JSON.parse(raw || "null");
+  } catch {
+    return null;
+  }
+  const email = typeof saved?.email === "string" ? saved.email.trim() : "";
+  const sentAt = Number(saved?.sentAt);
+  if (!email.includes("@") || email.length > 320 || !Number.isFinite(sentAt)) return null;
+  if (sentAt > now || now - sentAt >= PENDING_LOGIN_MS) return null;
+  return { email, sentAt };
+}
+
+// Hele sekunder til «Send ny kode» kan trykkes igjen.
+export function resendWait(sentAt, now) {
+  if (!sentAt) return 0;
+  return Math.min(RESEND_WAIT_MS / 1000, Math.max(0, Math.ceil((sentAt + RESEND_WAIT_MS - now) / 1000)));
+}
