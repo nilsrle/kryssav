@@ -1,5 +1,16 @@
 # Endringslogg
 
+## 1.23.1 – 2026-12-13
+
+Små rettelser fra designgjennomgangen av barnets visning. Databasen er uendret (1.22.0).
+
+- **Beskjeden står ved knappen.** «Påminnelsen er lagret.» og «Du bruker foreldrenes tid.» står nå under knappen i «Påminn meg», nederst under Innstillinger. En feil står samme sted. Før stod beskjeden øverst på siden, og barnet så den ikke uten å bla opp. Andre beskjeder står øverst som før.
+- **«?» er 44 × 44 px**, ikke 40 × 40, så den er like lett å treffe som resten.
+- **Ingen tekst under 14 px for barnet.** «denne uken», «i desember» og «totalt» i lommeboken og merket «Neste» var 12,5 px og er nå 14 px. Det gjelder også lommeboken under Penger. På en iPhone SE brytes «denne uken» over to linjer, mellom ordene.
+- **«Sendt!» gjør hele skjermen mørkere**, også fanene nederst. Før lå fanene lyse over den mørke bakgrunnen.
+- Testene sjekker at beskjeden står ved knappen, og øverst ellers.
+- Cache `kryssav-v39` og `?v=39`.
+
 ## 1.23.0 – 2026-12-13
 
 Barnets visning er enklere og roligere, etter en designgjennomgang av appen som innlogget barn. Databasen er uendret (1.22.0).

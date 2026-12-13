@@ -811,3 +811,18 @@ test("Meg: fuglen, pengene og sparemålet, og resten under en lukket Innstilling
   }
   assert.ok(meg({ settingsOpen: true }).includes('<details class="card settings" open>'), "Står åpen når den er åpnet");
 });
+
+test("Beskjeden etter «Lagre påminnelse» står ved knappen nederst, ikke øverst på siden (1.23.1)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const meg = (overrides = {}) => renderApp(viewModel(state, { role: "child", notice: "", error: "", dbWarning: "", tab: "meg", settingsOpen: true, ...overrides }));
+  const placed = meg({ notice: "Påminnelsen er lagret.", notePlace: "reminder" });
+  const save = placed.indexOf('data-action="save-reminder"');
+  const note = placed.indexOf('<div class="note ok placed" role="status">Påminnelsen er lagret.</div>');
+  assert.ok(save > 0 && note > save, "Beskjeden står etter knappen, i kortet");
+  assert.equal(placed.split("Påminnelsen er lagret.").length - 1, 1, "Beskjeden står bare ett sted");
+  const failed = meg({ error: "Kunne ikke lagre.", notePlace: "reminder" });
+  assert.ok(failed.indexOf('<div class="note placed" role="alert">Kunne ikke lagre.</div>') > failed.indexOf('data-action="save-reminder"'), "En feil står også ved knappen");
+  const top = meg({ notice: "Du er med i familien." });
+  assert.ok(top.indexOf("Du er med i familien.") < top.indexOf("Til gode"), "Uten sted står beskjeden øverst som før");
+  assert.ok(!top.includes("placed"));
+});

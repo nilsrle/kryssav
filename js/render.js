@@ -582,9 +582,19 @@ function notice(vm) {
       </div>`
     : "";
   const database = vm.dbWarning ? `<div class="local-banner" role="status"><span>${e(vm.dbWarning)}</span></div>` : "";
-  const error = vm.error && vm.authView !== "denied" ? `<div class="note" role="alert">${e(vm.error)}</div>` : "";
-  const ok = vm.notice ? `<div class="note ok" role="status">${e(vm.notice)}</div>` : "";
-  return local + database + error + ok;
+  // Hører beskjeden til et sted lenger ned (vm.notePlace), står den der, ved knappen som ble trykket (1.23.1).
+  return local + database + (vm.notePlace ? "" : notes(vm));
+}
+
+function notes(vm, extra = "") {
+  const error = vm.error && vm.authView !== "denied" ? `<div class="note${extra}" role="alert">${e(vm.error)}</div>` : "";
+  const ok = vm.notice ? `<div class="note ok${extra}" role="status">${e(vm.notice)}</div>` : "";
+  return error + ok;
+}
+
+// Feil og beskjeder for et sted lenger ned på siden, så de synes uten å bla opp.
+function placedNotes(vm, place) {
+  return vm.notePlace === place ? notes(vm, " placed") : "";
 }
 
 function weekBanner(child, today, role, home, state = null) {
@@ -795,7 +805,7 @@ function childMine(vm) {
 // siden tegnes på nytt, for eksempel etter «Lagre påminnelse».
 function childSettings(vm) {
   const inner = [
-    vm.role === "parent" ? "" : reminderCard(vm.state, vm.child),
+    vm.role === "parent" ? "" : reminderCard(vm.state, vm.child, placedNotes(vm, "reminder")),
     familySwitcher(vm),
     joinOtherFamily(vm),
     installBlock(vm, true),
@@ -1108,7 +1118,7 @@ function dutiesBlock(vm) {
   `;
 }
 
-function reminderCard(state, child) {
+function reminderCard(state, child, notes = "") {
   const own = child.reminderWeekday != null && child.reminderHour != null;
   const when = effectiveReminder(state.settings, child);
   const options = [0, 1, 2, 3, 4, 5, 6].map((day) => `<option value="${day}" ${day === when.weekday ? "selected" : ""}>${e(weekdayName(day))}</option>`).join("");
@@ -1123,6 +1133,7 @@ function reminderCard(state, child) {
       </div>
       <button class="ghost" type="button" data-action="save-reminder">Lagre påminnelse</button>
       ${own ? `<button class="text-btn" type="button" data-action="clear-reminder">Bruk foreldrenes tid</button>` : ""}
+      ${notes}
     </section>`;
 }
 
