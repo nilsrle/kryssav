@@ -88,7 +88,7 @@ En tilbakesending gjelder bare oppgaver som fortsatt venter. Har en annen foreld
 - Det er ingen pengebonus for uker på rad.
 - Beløp på noe som er sendt inn, godkjent eller stengt, endres ikke om katalogen endres etterpå.
 - Er en godkjent utbetaling ikke markert som betalt dagen etter, får den som skal betale, én påminnelse om den («påminnelse etter 1 dag»). Den kommer på familiens tid for påminnelser. «Å betale» viser da «Ubetalt i 1 dag».
-- Under «Å betale» åpner «Åpne Vipps» Vipps-appen og kopierer beløpet. Mottakeren velges i Vipps. Barnets telefonnummer lagres ikke.
+- Under «Å betale» åpner «Åpne Vipps» Vipps-appen og kopierer beløpet. Mottakeren velges i Vipps. Barnets telefonnummer lagres ikke. Fra 1.24.1 er «Åpne Vipps» hovedknappen der.
 
 ## Sparemål
 

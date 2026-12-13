@@ -676,6 +676,12 @@ html:has(.dock.five) { scroll-padding-bottom: calc(96px + env(safe-area-inset-bo
 .mission h3 { margin: 0; }
 .examples { margin: 0; padding-left: 18px; display: grid; gap: var(--space-1); }
 .mission p { margin: 0; }
+/* Svarene på et anbud (1.24.1): «Godkjenn 60 kr» på en hel linje, Motbud og Avslå ved siden av hverandre
+   under, som «Åpne Vipps» under «Å betale». */
+.answer-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.answer-actions .ghost { flex: 1 1 auto; }
+.answer-actions [data-action="approve-mission"] { flex-basis: 100%; }
+.answer-actions .text-btn { flex: none; }
 /* «Foreslå noe nytt» over forslagene, under svarene som venter (fra 1.23.3). */
 .new-mission { width: 100%; margin: 0 0 var(--space-4); }
 /* Tellere på fanene: en liten oransje prikk med mørk tekst. */
@@ -1044,14 +1050,29 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 .thanks p { margin: 0; font-weight: var(--weight-bold); font-size: 1.05rem; }
 .thanks footer { color: var(--color-text-muted); font-size: var(--text-xs); margin-top: var(--space-1); }
 
-/* Godkjenn: én rad per oppgave, med «Send tilbake» på raden. */
+/* Godkjenn: én rad per oppgave, med «Send tilbake» på raden. Fra 1.24.1 er «Send tilbake» en grå knapp
+   uten pil, så den ikke ser ut som en feilmelding. Knappen som sender, er rød. */
 .approve-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .approve-row { border-top: 1px solid var(--color-border); padding-top: var(--space-2); }
 .approve-row:first-child { border-top: 0; padding-top: 0; }
 .approve-main { display: flex; gap: 10px; align-items: center; }
 .back { margin: var(--space-1) 0 0 40px; }
-.back summary { color: var(--color-danger); font-weight: var(--weight-bold); cursor: pointer; font-size: var(--text-sm); padding: 12px 0; }
-.back[open] summary { margin-bottom: 6px; }
+.back summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  list-style: none;
+}
+.back summary::-webkit-details-marker { display: none; }
+.back summary:hover { background: var(--color-border); }
+.back[open] summary { margin-bottom: 6px; box-shadow: inset 0 0 0 1px var(--color-border); }
 .back .ghost { width: 100%; }
 .preview { width: 100%; max-height: 260px; object-fit: contain; border-radius: var(--radius-md); margin-top: var(--space-2); }
 .is-area .group-fields { display: none; }
@@ -1063,9 +1084,11 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 .adult { border-top: 1px solid var(--color-border); padding-top: var(--space-3); }
 .adult .text-btn { align-self: flex-start; padding: var(--space-1) 0; color: var(--color-text-muted); font-weight: var(--weight-medium); }
 
-/* «Å betale»: kopier beløpet og marker som betalt ved siden av hverandre. */
+/* «Å betale»: «Åpne Vipps» er hovedknappen og har en hel linje (1.24.1). «Kopier beløp» og «Marker som
+   betalt» står ved siden av hverandre under. */
 .pay-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 .pay-actions .ghost, .pay-actions .primary { flex: 1 1 140px; width: auto; }
+.pay-row .pay-actions .primary { flex-basis: 100%; }
 
 /* «Hva appen lagrer» og «Dette vet appen om meg». */
 .privacy summary { font-weight: var(--weight-bold); cursor: pointer; padding: 11px 0; }
