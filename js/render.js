@@ -237,7 +237,7 @@ function codeStep(vm) {
       <p>Vi har sendt en kode til <strong>${e(vm.pendingEmail)}</strong>.</p>
       ${loginNotes(vm)}
       <form class="stack" data-form="verify-code">
-        <label class="field code-field"><span>Koden fra e-posten</span><input id="login-code" name="token" required inputmode="numeric" autocomplete="one-time-code" spellcheck="false" placeholder="123456"></label>
+        <label class="field code-field"><span>Koden fra e-posten</span><input id="login-code" name="token" required inputmode="numeric" autocomplete="one-time-code" spellcheck="false"></label>
         <button class="primary" type="submit">Logg inn</button>
       </form>
       <button class="text-btn resend" type="button" data-action="resend-code" ${wait ? "disabled" : ""}>${resendLabel(wait)}</button>
