@@ -614,6 +614,20 @@ function weekBanner(child, today, role, home, state = null) {
   return `<section class="banner away"><strong>${e(who)} ikke hos ${e(home)} denne uken</strong><p>Neste uke starter ${e(dayLabel(next))}.</p></section>`;
 }
 
+// Barnets uke på én linje (fra 1.23.2): bare siste dag for å sende inn, så listen kommer høyt opp.
+// Barnet ser listen bare når det er hos hjemmet, så hjemmet står bare med når barnet er med i flere
+// familier. Ikke hos hjemmet, eller før første uke: det vanlige banneret.
+function childWeekLine(vm) {
+  const { child, today, state } = vm;
+  const current = periodForDate(today, child);
+  if (!current || !isHere(today, child)) {
+    return weekBanner(child, today, "child", homeName(state), state).replace('class="banner', 'class="banner compact');
+  }
+  const when = state.periods?.[current.id]?.closed ? "Uken er sendt inn" : deadlineText(today, current.end);
+  const many = (vm.families || []).length > 1;
+  return `<p class="week-line">${e(many ? `Hos ${homeName(state)} · ${when.charAt(0).toLowerCase()}${when.slice(1)}` : when)}</p>`;
+}
+
 // Ikonene i barnets meny (fra 1.23.0). Ikon over ordet, så fanene skilles uten å lese. Tegnet med
 // currentColor, så de følger fargen på fanen. Fanen «oppdrag» heter Ekstra for barnet.
 const svgIcon = (paths) => `<svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
@@ -657,7 +671,7 @@ function childTasks(vm) {
       <div class="split-side">
         ${childHeader(vm)}
         ${vm.preview ? `<button class="text-btn" type="button" data-action="preview">Tilbake til forelder</button>` : ""}
-        ${weekBanner(child, today, "child", homeName(state), state).replace('class="banner', 'class="banner compact')}
+        ${childWeekLine(vm)}
         ${period?.feedback ? `<div class="note"><strong>Fra en forelder</strong><p>${e(period.feedback)}</p></div>` : ""}
         ${lists ? lists.side : ""}
       </div>
@@ -789,11 +803,7 @@ function childMine(vm) {
         ${bonusBlock(bonus, 0)}
       </div>
     </section>
-    ${walletCard(wallet, "Til gode")}
-    <section class="card nest-card">
-      ${nestMarkup(coinCount(wallet.earned))}
-      <p class="tiny">${wallet.earned ? `Reiret fylles med en mynt for hver 100 kr du har tjent. Du har tjent ${e(formatKr(wallet.earned))} til sammen.` : "Reiret fylles med mynter når du tjener penger. Den første kommer når en uke er godkjent."}</p>
-    </section>
+    ${childWalletCard(wallet, vm)}
     ${goalCard(vm)}
     ${achievedList(vm.state, child?.id)}
     ${childSettings(vm)}
@@ -826,14 +836,42 @@ function walletCard(wallet, title) {
     <section class="card wallet">
       <h3>${e(title)}</h3>
       <p class="wallet-num">${e(formatKr(wallet.owed))}</p>
+      ${walletEarned(wallet)}
+      ${wallet.pendingKr ? `<p class="tiny">Venter på godkjenning: ${e(formatKr(wallet.pendingKr))}</p>` : ""}
+    </section>`;
+}
+
+function walletEarned(wallet) {
+  return `
       <p class="tiny">${wallet.paid ? `Utbetalt hittil ${e(formatKr(wallet.paid))}.` : "Ingenting er utbetalt ennå."}</p>
       <p class="wallet-label">Tjent</p>
       <dl class="wallet-grid">
         <div><dt>${e(wallet.weekLabel)}</dt><dd>${e(formatKr(wallet.weekKr))}</dd></div>
         <div><dt>${e(wallet.monthLabel)}</dt><dd>${e(formatKr(wallet.monthKr))}</dd></div>
         <div><dt>totalt</dt><dd>${e(formatKr(wallet.earned))}</dd></div>
-      </dl>
-      ${wallet.pendingKr ? `<p class="tiny">Venter på godkjenning: ${e(formatKr(wallet.pendingKr))}</p>` : ""}
+      </dl>`;
+}
+
+// Barnets lommebok (fra 1.23.2): ett stort tall, «Til gode», med reiret ved siden av. Det som venter på
+// godkjenning, står synlig, fordi det svarer på om innsendingen kom frem. Utbetalt, tjent og hva reiret
+// betyr ligger bak «Se mer», som åpnes og lukkes som en forklaring bak «?» (ui.helpOpen, id «lommebok»).
+function childWalletCard(wallet, vm) {
+  const open = vm.helpOpen?.has("lommebok");
+  return `
+    <section class="card wallet child-wallet">
+      <div class="wallet-top">
+        <div>
+          <h3>Til gode</h3>
+          <p class="wallet-num">${e(formatKr(wallet.owed))}</p>
+        </div>
+        ${nestMarkup(coinCount(wallet.earned))}
+      </div>
+      ${wallet.pendingKr ? `<p class="tiny">${e(formatKr(wallet.pendingKr))} venter på godkjenning.</p>` : ""}
+      <button class="text-btn wallet-more" type="button" data-action="help" data-id="lommebok" data-open-label="Se mindre" data-closed-label="Se mer" aria-expanded="${open ? "true" : "false"}" aria-controls="help-lommebok">${open ? "Se mindre" : "Se mer"}</button>
+      <div class="wallet-detail" id="help-lommebok" ${open ? "" : "hidden"}>
+        ${walletEarned(wallet)}
+        <p class="tiny">${wallet.earned ? `Reiret fylles med en mynt for hver 100 kr du har tjent. Du har tjent ${e(formatKr(wallet.earned))} til sammen.` : "Reiret fylles med mynter når du tjener penger. Den første kommer når en uke er godkjent."}</p>
+      </div>
     </section>`;
 }
 
@@ -960,6 +998,7 @@ function childLists(vm, current, open, pending, missed, approved) {
     main: `
     ${empty ? `<section class="card empty-card"><p><strong>Ingen oppgaver denne uken</strong></p><p class="tiny">Spør en voksen hvis du savner noe.</p></section>` : ""}
     ${open.map((item) => choreRow(item, vm, !vm.preview, item === next)).join("")}
+    ${reorderButton(vm, open, closed)}
     ${choices}
     ${pending.length ? `<h2 class="section-title">Venter</h2>${pending.map((item) => choreRow(item, vm, false)).join("")}` : ""}
     ${approved.length ? `<h2 class="section-title">Godkjent</h2>${approved.map((item) => choreRow(item, vm, false)).join("")}` : ""}
@@ -969,6 +1008,12 @@ function childLists(vm, current, open, pending, missed, approved) {
     ${weekHelp(vm)}
   `,
   };
+}
+
+// «Endre rekkefølge» brukes sjelden, så den står under oppgavene, ikke ved fremdriften (fra 1.23.2).
+function reorderButton(vm, open, closed) {
+  if (closed || vm.preview || open.length < 2) return "";
+  return `<div class="list-tools"><button class="text-btn" type="button" data-action="reorder" aria-pressed="${vm.reorder ? "true" : "false"}">${vm.reorder ? "Ferdig" : "Endre rekkefølge"}</button></div>`;
 }
 
 // Fremdriften viser kroner først, fordi det er det barnet jobber for.
@@ -1008,12 +1053,11 @@ function weekProgress(vm, open, pending, missed, approved) {
   const done = doneItems.length;
   const doneKr = doneItems.reduce((sum, item) => sum + item.amountKr, 0);
   const totalKr = [...open, ...pending, ...missed, ...approved].reduce((sum, item) => sum + item.amountKr, 0);
-  const canMove = !vm.preview && open.length > 1;
   return `
     <section class="progress">
       <div class="progress-top">
-        <span><strong>${e(formatKr(doneKr).replace(" kr", ""))} av ${e(formatKr(totalKr))}</strong><span class="tiny progress-count">${done} av ${total} gjort</span></span>
-        ${canMove ? `<button class="text-btn" type="button" data-action="reorder" aria-pressed="${vm.reorder ? "true" : "false"}">${vm.reorder ? "Ferdig" : "Endre rekkefølge"}</button>` : ""}
+        <strong>${e(formatKr(doneKr).replace(" kr", ""))} av ${e(formatKr(totalKr))}</strong>
+        <span class="tiny progress-count">${done} av ${total} gjort</span>
       </div>
       <progress max="${totalKr || total}" value="${totalKr ? doneKr : done}" aria-label="${e(formatKr(doneKr))} av ${e(formatKr(totalKr))}, ${done} av ${total} gjort"></progress>
     </section>`;

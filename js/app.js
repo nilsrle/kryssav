@@ -1198,6 +1198,9 @@ async function onAction(button) {
     const box = document.getElementById(`help-${id}`);
     if (box) box.hidden = !open;
     button.setAttribute("aria-expanded", open ? "true" : "false");
+    // «Se mer» blir «Se mindre» når den er åpen (lommeboken på Meg, fra 1.23.2). «?» har ingen tekst å bytte.
+    const label = open ? button.dataset.openLabel : button.dataset.closedLabel;
+    if (label) button.textContent = label;
     return;
   }
   if (action === "show-older") {
