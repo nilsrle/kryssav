@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, materialize, proposeMission, rejectMission, setGoal, submitWeek, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
-import { HISTORY_SHOWN, escapeHtml, renderApp, renderFramed } from "./render.js";
+import { HISTORY_SHOWN, escapeHtml, renderApp, renderFramed, resendLabel } from "./render.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -229,10 +229,12 @@ test("barnet logger inn med kode, og foreldrene lager koder og ser telefonene", 
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
   const quiet = { notice: "", error: "", dbWarning: "", email: "nils@example.com", codeSent: false, pendingEmail: "", missionDraft: null };
 
-  // Innloggingen viser koden bare når config.js har codeLogin: true.
-  assert.ok(!renderApp(viewModel(state, { authView: "login", ...quiet })).includes('data-form="join-code"'));
-  const login = renderApp(viewModel(state, { authView: "login", codeLogin: true, ...quiet }));
-  assert.ok(login.includes("Har du fått en kode av en voksen?") && login.includes('data-form="join-code"'));
+  // Barnets steg viser koden bare når config.js har codeLogin: true. Ellers sendes barnet til e-posten.
+  const noCodes = renderApp(viewModel(state, { authView: "login", loginStep: "child", ...quiet }));
+  assert.ok(!noCodes.includes('data-form="join-code"') && noCodes.includes('data-action="login-step" data-step="adult"'));
+  const login = renderApp(viewModel(state, { authView: "login", loginStep: "child", codeLogin: true, ...quiet }));
+  assert.ok(login.includes("Skriv koden fra en voksen") && login.includes('data-form="join-code"'));
+  assert.ok(login.includes(">Jeg har egen e-post</button>"));
 
   // Den som ikke er med i en familie, kan bruke en kode, og opprette en familie når det er åpnet.
   const denied = renderApp(viewModel(state, { authView: "denied", ...quiet }));
@@ -253,7 +255,7 @@ test("barnet logger inn med kode, og foreldrene lager koder og ser telefonene", 
   }));
   assert.ok(mer.includes('data-form="make-code"') && mer.includes('<option value="parent">En voksen</option>'));
   assert.ok(mer.includes(">ABCDE-12345<") && mer.includes("Gjelder til kl. 18:15"));
-  assert.ok(mer.includes("telefonen til Fugl"));
+  assert.ok(mer.includes("telefonen til Fugl, trykk «Jeg er barn»"));
   assert.ok(mer.includes('data-action="remove-code-member" data-user="u-1"') && mer.includes("Med siden 5. desember 2026"));
   assert.ok(mer.includes("Bli med i en annen familie med kode"));
   assert.ok(!mer.includes('data-form="switch-family"'), "Valget vises bare for den som er med i flere familier");
@@ -342,6 +344,95 @@ test("en forelder sletter et barn eller hele familien, kan angre i sju dager, og
   const login = renderApp(viewModel(state, { ...quiet, authView: "login" }));
   assert.ok(login.includes("Oppgaver hjemme som blir til lommepenger."));
   assert.ok(login.includes('href="./personvern.html"'));
+});
+
+// Innloggingen i steg (1.21.0): forsiden, de voksne, koden fra e-posten og barnet.
+test("innloggingen spør om du er voksen eller barn, og de voksne logger inn uten passord", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const quiet = { notice: "", error: "", dbWarning: "", email: "", pendingEmail: "", missionDraft: null, codeLogin: true, resendIn: 0, busy: false };
+  const android = { standalone: false, canPrompt: false, apple: false };
+  const iphoneApp = { standalone: true, canPrompt: false, apple: true };
+
+  const start = renderApp(viewModel(state, { ...quiet, authView: "login", install: android }));
+  assert.ok(start.includes('data-action="login-step" data-step="adult"><strong>Jeg er voksen</strong>'));
+  assert.ok(start.includes('data-action="login-step" data-step="child"><strong>Jeg er barn</strong>'));
+  assert.ok(start.includes("<summary>Hva er KryssAv?</summary>") && start.includes("Ingen reklame og ingen sporing."));
+  assert.ok(!start.includes('id="login-email"'), "E-posten kommer først etter «Jeg er voksen»");
+  assert.equal(renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "start", install: android })), start);
+
+  const adult = renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "adult", install: android }));
+  assert.ok(adult.indexOf("Fortsett med Google") < adult.indexOf('data-form="send-code"'), "Google øverst");
+  assert.ok(adult.includes("eller med e-post") && adult.includes(">Send meg en kode</button>"));
+  assert.ok(adult.includes('placeholder="navn@eksempel.no"') && !adult.includes("gmail"));
+  assert.ok(adult.includes('type="email" required autocomplete="email"'));
+  assert.ok(adult.includes("Du trenger ikke passord"));
+  assert.ok(adult.includes("<h2>Ny i KryssAv?</h2>"));
+  assert.ok(adult.includes('data-action="login-step" data-step="start"'), "Tilbake til forsiden");
+  assert.ok(!adult.includes("google-hint"));
+  const busy = renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "adult", install: android, busy: true }));
+  assert.ok(busy.includes('type="submit" disabled>Sender …</button>'));
+
+  // Fra hjemskjermen på iPhone kan Google åpne Safari. Da står e-posten først.
+  const ios = renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "adult", install: iphoneApp }));
+  assert.ok(ios.indexOf('data-form="send-code"') < ios.indexOf("Fortsett med Google"));
+  assert.ok(ios.includes("google-hint") && ios.includes("Bruk e-posten."));
+
+  const code = renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "code", pendingEmail: "ola@example.com", resendIn: 42, install: android }));
+  assert.ok(code.includes("<h1 tabindex=\"-1\">Sjekk e-posten</h1>") && code.includes("<strong>ola@example.com</strong>"));
+  assert.ok(code.includes('data-form="verify-code"') && code.includes('autocomplete="one-time-code"') && code.includes('inputmode="numeric"'));
+  assert.ok(code.includes('data-action="resend-code" disabled>Send ny kode om 42 s</button>'));
+  assert.ok(code.includes('data-action="login-step" data-step="adult"') && code.includes("Bruk en annen e-post"));
+  assert.ok(code.includes("søppelposten"));
+  const ready = renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "code", pendingEmail: "ola@example.com", resendIn: 0, install: android }));
+  assert.ok(ready.includes('data-action="resend-code" >Send ny kode</button>'));
+  assert.equal(resendLabel(0), "Send ny kode");
+  assert.equal(resendLabel(9), "Send ny kode om 9 s");
+  // Uten e-post finnes det ingen kode å skrive. Da vises forsiden.
+  assert.ok(renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "code", install: android })).includes("Jeg er voksen"));
+
+  // Feilen står i steget, ikke øverst på siden.
+  const failed = renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "code", pendingEmail: "ola@example.com", error: "Koden stemte ikke.", install: android }));
+  assert.ok(failed.indexOf('<div class="note" role="alert">Koden stemte ikke.</div>') > failed.indexOf("Sjekk e-posten"));
+
+  for (const loginStep of ["start", "adult", "code", "child"]) {
+    assertSafe(renderApp(viewModel(state, { authView: "login", loginStep, codeLogin: true })), `innlogging, ${loginStep}`);
+  }
+});
+
+test("den som ikke er med i en familie, får en velkomst og kan starte en familie når det er åpnet", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const quiet = { notice: "", error: "", dbWarning: "", email: "kim@example.com", pendingEmail: "", missionDraft: null };
+
+  const open = renderApp(viewModel(state, { ...quiet, authView: "denied", openFamilies: true }));
+  assert.ok(open.includes("<h1>Velkommen til KryssAv</h1>") && !open.includes("Ikke med ennå"));
+  assert.ok(open.includes("Innlogget som kim@example.com"));
+  assert.ok(open.includes('<form class="card stack" data-form="create-family">') && open.includes("<h2>Start en ny familie</h2>"));
+  assert.ok(open.indexOf('data-form="create-family"') < open.indexOf("<h2>Bli med i en familie</h2>"), "Ny familie først");
+  assert.ok(open.includes("legge inn <strong>kim@example.com</strong> under Mer → Konto og personvern"));
+  assert.ok(open.includes('data-action="recheck"') && open.includes('data-form="join-code"'));
+  assert.ok(!open.includes("ikke åpnet for nye familier"));
+  assert.ok(!open.includes('role="alert"'), "Ingen feil bare fordi kontoen er ny");
+
+  const closed = renderApp(viewModel(state, { ...quiet, authView: "denied", openFamilies: false }));
+  assert.ok(!closed.includes('data-form="create-family"'));
+  assert.ok(closed.includes("Det er ikke åpnet for nye familier ennå.") && closed.includes('data-action="recheck"'));
+
+  // Med en invitasjon står den først, og en ny familie ligger lukket under.
+  const invites = [{ familyId: "f-2", familyName: "Berg", role: "parent", childName: "" }];
+  const invited = renderApp(viewModel(state, { ...quiet, authView: "denied", openFamilies: true, invites }));
+  assert.ok(invited.indexOf('data-action="accept-invite"') < invited.indexOf("Eller start en ny familie"));
+  assert.ok(invited.includes('<details class="card advanced join"><summary>Eller start en ny familie</summary>'));
+
+  // En telefon som logget inn med kode, har ingen e-post og kan bare bruke en ny kode.
+  const phone = renderApp(viewModel(state, { ...quiet, authView: "denied", openFamilies: true, anonymous: true, email: "" }));
+  assert.ok(phone.includes("<h1>Nesten inne</h1>") && phone.includes('data-form="join-code"'));
+  assert.ok(!phone.includes('data-form="create-family"') && !phone.includes('data-action="recheck"'));
+
+  // En feil fra koden eller den nye familien står i velkomsten.
+  const failed = renderApp(viewModel(state, { ...quiet, authView: "denied", openFamilies: true, error: "Koden virket ikke." }));
+  assert.ok(failed.includes('<div class="note" role="alert">Koden virket ikke.</div>'));
+  assertSafe(renderApp(viewModel(state, { authView: "denied", openFamilies: true, invites })), "velkomst");
+  assertSafe(renderApp(viewModel(state, { authView: "denied", openFamilies: true, anonymous: true })), "velkomst med kode");
 });
 
 // Designprofilen (1.17.0): oppgaveraden er referansen. Se docs/designprofil.md.

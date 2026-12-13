@@ -794,11 +794,6 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 }
 .login .bird { width: 160px; }
 .login h1 { margin-bottom: 6px; }
-.login-intro { margin: 0 0 18px; }
-.login-intro .login-lead { margin: 0 0 var(--space-2); font-weight: var(--weight-bold); font-size: var(--text-lg); }
-.login-intro ul { margin: 0; padding-left: 22px; text-align: left; }
-.login-intro li { margin: var(--space-1) 0; }
-.login-intro .tiny { margin-top: var(--space-2); }
 .login .login-logo { display: block; width: 180px; height: auto; margin: var(--space-1) auto var(--space-4); }
 .login .field { display: block; margin-bottom: 14px; text-align: left; }
 .login .code-field { margin-top: 18px; }
@@ -854,6 +849,67 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 }
 .google-g { width: 24px; height: 24px; flex: none; }
 .login .google-hint { margin-top: 14px; }
+
+/* Innloggingen i steg (1.21.0). Forsiden har en liten logo, én setning og to store valg. */
+.login.login-start .login-logo { width: 128px; margin-bottom: var(--space-3); }
+.login .login-lead { margin: 0 0 var(--space-4); font-weight: var(--weight-bold); font-size: var(--text-xl); line-height: 1.3; }
+.role-choice { display: grid; gap: var(--space-3); margin: var(--space-4) 0 var(--space-2); }
+.role-btn {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 76px;
+  padding: var(--space-3) 44px var(--space-3) var(--space-4);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.role-btn:first-child { border-color: var(--color-primary); }
+.role-btn:hover { background: var(--color-primary-soft); }
+.role-btn strong { font-size: var(--text-lg); color: var(--color-primary); }
+.role-btn span { font-size: var(--text-sm); color: var(--color-text-muted); }
+.role-btn::after {
+  content: "›";
+  position: absolute;
+  right: var(--space-4);
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1.6rem;
+  color: var(--color-primary);
+}
+.login details.about { border-top: 0; text-align: left; }
+.login details.about summary { text-align: center; }
+.login details.about ul { margin: 0; padding-left: 22px; }
+.login details.about li { margin: var(--space-1) 0; }
+/* Stegene etter forsiden står til venstre, med «‹ Tilbake» øverst. */
+.login-step { text-align: left; }
+.login-step h1 { margin: var(--space-2) 0 var(--space-3); font-size: var(--text-2xl); }
+.login h1[tabindex="-1"]:focus { outline: none; }
+.login .login-back { min-height: 40px; padding: var(--space-1) 0; text-decoration: none; }
+.login .note { margin: 0 0 var(--space-3); text-align: left; }
+.login-step .tiny { margin: var(--space-2) 0 0; }
+.login .text-btn:disabled { color: var(--color-text-muted); text-decoration: none; cursor: default; }
+.login .resend { display: block; margin: var(--space-3) auto var(--space-2); }
+.login-step > .text-btn:not(.login-back) { display: block; margin: var(--space-3) auto 0; }
+.login #login-code { font-size: 1.5rem; letter-spacing: 0.25em; text-align: center; font-variant-numeric: tabular-nums; }
+.new-here {
+  margin-top: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-md);
+}
+.new-here h2 { margin: 0 0 var(--space-1); font-size: var(--text-md); }
+.login-step .new-here .tiny { margin: 0; }
+.login-child .bird, .welcome .bird { display: block; width: 120px; margin: 0 auto var(--space-2); }
+.login-child h1 { text-align: center; }
+/* Velkomsten for den som ikke er med i en familie ennå. */
+.welcome-lead { margin: var(--space-3) 0 0; }
+.login .join .advanced { margin-top: var(--space-2); }
 
 /* Dialoger. */
 .overlay {

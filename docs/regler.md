@@ -154,12 +154,12 @@ Påminnelsen til barnet (fra 1.18.0):
 
 Brukeren bestemte at alle som logger inn, kan opprette en familie, og at et barn kan logge inn både med en kode fra en voksen og med e-post eller Google.
 
-- Opprett en ny familie er av til den er slått på i Supabase (`app_settings.open_families`). Da kan alle som logger inn med en bekreftet e-post, opprette en familie. Den som oppretter, blir forelder. Barnet som skrives inn, blir det første barnet, med uke fra i dag hver uke. Den nye familien har ingen oppgaver.
+- Opprett en ny familie er av til den er slått på i Supabase (`app_settings.open_families`). Da kan alle som logger inn med en bekreftet e-post, opprette en familie. Eieren har bestemt at alle skal kunne starte en familie, og den er på fra 13. desember 2026. Når den er på, er «Start en ny familie» det første en ny voksen ser etter innlogging, med mindre en familie har invitert e-posten. Da står invitasjonen først. Den som oppretter, blir forelder. Barnet som skrives inn, blir det første barnet, med uke fra i dag hver uke. Den nye familien har ingen oppgaver.
 - En konto kan opprette høyst 3 familier, og det kan lages høyst 30 nye familier i timen til sammen. Familiens navn kan ha 60 tegn, den voksne og barnet 40.
 - En forelder lager en kode under Mer → Konto og personvern, for et barn eller en voksen. Koden har 10 tegn, gjelder i 15 minutter og kan brukes én gang. Den vises bare der og da.
 - Koden kan skrives med små bokstaver, mellomrom og O i stedet for 0.
 - En voksen må logge inn med e-post eller Google før koden brukes. E-posten havner i familielisten.
-- Et barn kan bruke koden etter å ha logget inn med e-post eller Google, eller uten e-post rett fra innloggingssiden. Uten e-post er telefonen med til en forelder fjerner den under «Telefoner som logget inn med kode». Logger barnet ut, trengs en ny kode. Appen spør først.
+- Et barn kan bruke koden etter å ha logget inn med e-post eller Google, eller uten e-post ved å trykke «Jeg er barn» på innloggingssiden. Uten e-post er telefonen med til en forelder fjerner den under «Telefoner som logget inn med kode». Logger barnet ut, trengs en ny kode. Appen spør først.
 - Den som skriver feil kode 10 ganger i løpet av en time, må vente. En riktig kode virker heller ikke da.
 - Den som er med i flere familier, for eksempel et barn med to hjem, bytter familie under Mer eller Meg. Rollen kan være forskjellig i hver familie.
 
