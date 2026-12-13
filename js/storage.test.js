@@ -222,12 +222,12 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(olderVersion("1.7.0", "1.7.0"), false);
   assert.equal(olderVersion("1.10.0", "1.7.0"), false);
   assert.equal(olderVersion("2.0", "1.7.0"), false);
-  assert.equal(databaseWarning("1.22.0"), "");
-  assert.equal(databaseWarning("1.23.0"), "");
+  assert.equal(databaseWarning("1.25.0"), "");
+  assert.equal(databaseWarning("1.26.0"), "");
   assert.equal(databaseWarning(null), "");
-  // 1.22.0 har paringstall. En database på 1.20.0 eller 1.21.0 må kjøre schema.sql på nytt.
-  assert.match(databaseWarning("1.20.0"), /på versjon 1\.20\.0.*trenger 1\.22\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.22\.0/);
+  // 1.25.0 godtar et anbud uten «Hva er galt?». En database på 1.22.0 må kjøre schema.sql på nytt.
+  assert.match(databaseWarning("1.22.0"), /på versjon 1\.22\.0.*trenger 1\.25\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.25\.0/);
   assert.match(databaseWarning(""), /eldre enn 1\.7\.0/);
 
   const answer = (result) => ({ from: () => ({ select: () => ({ limit: async () => result }) }) });

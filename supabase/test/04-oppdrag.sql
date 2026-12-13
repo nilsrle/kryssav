@@ -26,9 +26,7 @@ select test.ok((public.claim_membership() ->> 'ok')::boolean, 'Kari får rolle')
 select test.throws_with($$select public.child_action('propose_mission', jsonb_build_object(
   'title', ' ', 'problem', 'p', 'solution', 's', 'price_kr', 40))$$,
   'skriv hva du vil fikse', 'Et anbud uten navn');
-select test.throws_with($$select public.child_action('propose_mission', jsonb_build_object(
-  'title', 'Knotten', 'problem', '', 'solution', 's', 'price_kr', 40))$$,
-  'skriv hva problemet er', 'Et anbud uten problem');
+-- Et anbud uten problem er lov fra 1.25.0. Det testes med varselet i 10-varsler-og-grenser.sql.
 select test.throws_with($$select public.child_action('propose_mission', jsonb_build_object(
   'title', 'Knotten', 'problem', 'p', 'solution', '', 'price_kr', 40))$$,
   'skriv hvordan du vil løse det', 'Et anbud uten løsning');

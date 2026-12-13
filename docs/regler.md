@@ -35,7 +35,7 @@ Med brukerens ord: «Det må være mulig for en familie å ha flere barn.» Søs
 
 Med brukerens ord: barna skal selv kunne lage arbeidsoppgaver, «gjenkjenne et problem, finne en løsning på problemet og gi et "anbud" til foreldre for å fikse problemet». Foreldrene må godkjenne oppdraget før det kan settes i gang.
 
-- Barnet skriver hva det vil fikse, hva problemet er, hvordan det skal løses, og en pris i hele kroner.
+- Barnet skriver hva det vil fikse, hvordan det skal løses, og en pris i hele kroner. Brukeren tok bort feltet «Hva er galt?» 13. desember 2026 (fra 1.25.0): «dette er ikke nødvendig». Hva barnet vil fikse, sier hva problemet er. Et eldre anbud beholder teksten, og foreldrene ser den under Godkjenn.
 - Et barn kan ha 5 anbud som venter på svar. Et anbud som venter, kan barnet trekke tilbake.
 - En forelder godkjenner prisen, gir et motbud med en annen pris, eller avslår med en kort beskjed.
 - Et motbud må barnet si ja til før oppdraget settes i gang. Nei takk betyr at anbudet er trukket.
@@ -128,6 +128,7 @@ Appen viser hvem som er innlogget, og om rollen er Forelder eller hvilket barn: 
 - Brukeren valgte 13. desember 2026 at like kopier står på én rad i foreldrenes oppgaveliste, med feltet «Ganger per uke», og at «Denne uken» står øverst under Uker (fra 1.24.0). «Lag en kopi» er borte.
 - Brukeren valgte 13. desember 2026 løsning B for barnet: like kopier står på én rad med én boks per gang, for eksempel «Ta ut av oppvaskmaskin» med to bokser og «50 kr per gang · 0 av 2 ganger» (fra 1.23.4). Hver boks er fortsatt en egen oppgave. Barnet huker av hver gang for seg, og hver gang godkjennes, betales og teller i «2 av 7 gjort» for seg. Reglene for penger, streak og stenging er de samme. Kopiene slås bare sammen når navn, beløp, punkter og forklaring er like. Ellers står de hver for seg med «1. gang av 2». Godkjenner en forelder den ene og ikke den andre, står de på hver sin rad.
 - Når uken er sendt inn, fryses kravene. En ny oppgave etterpå gjelder neste åpne uke, ikke streaken for uken som venter på godkjenning.
+- Med brukerens ord: foreldrevisningen under Oppgaver «må vise totalsummen som barnet får når alt er ferdig» (fra 1.25.0). Under listen står «Når alt er gjort» og beløpet for én uke. Det er de samme oppgavene som uken får: hver gang av hver oppgave, egne og felles, og så mange fra hver valggruppe som barnet skal velge. Bonusen er med når uken har nok oppgaver til å nå den. Har en valggruppe ulike beløp, er summen et spenn, for eksempel «340–350 kr», fordi det kommer an på hva barnet velger. En felles oppgave er med, selv om et søsken kan ta den først. Ekstra oppgaver og hverdagsplikter er ikke med.
 
 ## Hverdagsplikter
 
