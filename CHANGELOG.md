@@ -1,5 +1,28 @@
 # Endringslogg
 
+## 1.28.0 – 2026-12-13
+
+Punkt 6–9 i gjennomgangen av voksenvisningen. Brukeren sa «start med de neste punktene også». Databasen er uendret (1.25.0).
+
+- **Penger sier hvert tall én gang.**
+  - Barnekortet viser ikke «til gode» under Penger, fordi lommeboken rett under viser det.
+  - Under «Tjent» står ikke uken eller måneden når tallet er det samme som totalt. Er alt tjent denne uken, står bare «totalt». Det gjelder også barnets «Se mer».
+  - «Marker som betalt» står bare under Godkjenn → Å betale. En ubetalt utbetaling under Penger har «Betal under Godkjenn», som går rett dit og setter fokus på «Å betale».
+- **Oppgaveskjemaet er kortere.** «Flere valg» er lukket. Linjen under sier hva som er valgt der, for eksempel «Valgt: forklaring og bilde», eller hva som ligger der når ingenting er valgt. «Slett oppgaven» og «Slett plikten» er en liten rød lenke under Lagre, ikke en like stor knapp.
+- **Barneskjemaet ber ingen regne.**
+  - Ukeplanen er «Første dag» og «Siste dag» i en uke barnet er hos dere, og «Hvor ofte kommer en ny uke?»: hver uke, annenhver uke, hver tredje uke eller hver fjerde uke. Har barnet en annen lengde fra før, står den som et eget valg.
+  - Under feltene står hvordan uken blir, for eksempel «Uken går fra fredag til torsdag, 7 dager. Neste uke hos dere starter fredag 25. desember 2026.».
+  - «Neste uke hos dere» regnes fra i dag. Ligger første dag frem i tid, står «Første uke starter …».
+  - Flyttes første dag, flytter siste dag med. Er siste dag før første dag, eller er uken lengre enn tiden mellom to uker, står det med rødt, og Lagre sier ifra.
+  - Barnets emne for ntfy står bak «Varsel på telefonen til …», med «Satt opp» eller «Ikke satt opp» på linjen.
+  - «Flere valg» for bonusen har en linje som sier hva bonusen er, for eksempel «Bonus 50 kr når 3 oppgaver er godkjent», eller «Ingen bonus».
+- **Uker er tydeligere.**
+  - Linjen under datoene sier statusen med tall, for eksempel «Delvis · 2 godkjent, 5 ikke gjort · 150 kr». Beløpet er utbetalingen for uken, med bonus.
+  - «Hvem betaler denne uken?» står nederst i uken, under oppgavene.
+  - Beløpene brytes ikke lenger over to linjer («50 / kr»).
+- Testene dekker lommeboken, «Betal under Godkjenn», «Flere valg» med linjen, slettelenken, barneskjemaet med teksten og feilene, og linjen for ukene.
+- Cache `kryssav-v49` og `?v=49`.
+
 ## 1.27.0 – 2026-12-13
 
 Andre del av punkt 3 i gjennomgangen av voksenvisningen. Brukeren sa «kjør på». Databasen er uendret (1.25.0).

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, materialize, proposeMission, rejectMission, setGoal, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
-import { ADD_WAYS, HISTORY_SHOWN, MORE_PAGES, escapeHtml, inviteMessage, renderApp, renderFramed, resendLabel } from "./render.js";
+import { ADD_WAYS, HISTORY_SHOWN, MORE_PAGES, earnedBoxes, escapeHtml, inviteMessage, moreChoices, planText, renderApp, renderFramed, resendLabel, weekLine } from "./render.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -1234,4 +1234,99 @@ test("Godkjenn: ukene først, så anbudene, «Å betale» og oppdragene, og bare
   const two = renderApp(viewModel(state, { ...quiet, missionReply: { id: bid.id, kind: "reject", offer: "", note: "" } }));
   const start = two.indexOf(`data-form="mission-answer" data-id="${other.id}"`);
   assert.ok(two.slice(start, two.indexOf("</form>", start)).includes('data-action="approve-mission"'));
+});
+
+test("Penger sier hvert tall én gang, og «Marker som betalt» står bare under Godkjenn (1.28.0)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const period = Object.values(state.periods).find((item) => item.start <= DAY && item.end >= DAY);
+  const week = state.instances.filter((item) => item.periodId === period.id);
+  toggleInstance(state, week[0].id);
+  toggleInstance(state, week[1].id);
+  assert.equal(submitWeek(state, period.id, DAY).ok, true);
+  assert.equal(approvePending(state, period.id, DAY, "2026-12-14T18:00:00Z").ok, true);
+  const quiet = { notice: "", error: "", dbWarning: "" };
+  const money = renderApp(viewModel(state, { ...quiet, tab: "penger" }));
+  // Alt er tjent denne uken og i desember. Da står bare «totalt», og barnekortet viser ikke beløpet igjen.
+  assert.ok(money.includes("<dt>totalt</dt>"));
+  assert.ok(!money.includes("<dt>denne uken</dt>") && !money.includes("<dt>i desember</dt>"));
+  assert.ok(!money.includes("kr til gode"), "Barnekortet gjentar ikke lommeboken");
+  assert.ok(renderApp(viewModel(state, { ...quiet, tab: "oppgaver" })).includes("kr til gode"), "Under Oppgaver står beløpet på kortet");
+  assert.ok(!money.includes('data-action="mark-paid"'));
+  assert.match(money, /<button class="text-btn" type="button" data-action="tab" data-tab="godkjenning" data-to="a-betale">Betal under Godkjenn<\/button>/);
+  const approve = renderApp(viewModel(state, { ...quiet, tab: "godkjenning" }));
+  assert.ok(approve.includes('<h2 class="section-title" id="a-betale" tabindex="-1">Å betale</h2>'));
+  assert.ok(approve.includes('data-action="mark-paid"'));
+  // Tall som er ulike, står alle tre.
+  const boxes = earnedBoxes({ weekLabel: "denne uken", weekKr: 50, monthLabel: "i desember", monthKr: 250, earned: 300 });
+  assert.deepEqual(boxes.map(([label]) => label), ["denne uken", "i desember", "totalt"]);
+  assert.deepEqual(earnedBoxes({ weekLabel: "forrige uke", weekKr: 0, monthLabel: "i januar", monthKr: 300, earned: 300 }).map(([label]) => label), ["forrige uke", "totalt"]);
+});
+
+test("«Flere valg» er lukket og sier hva som er valgt, og Slett er en liten lenke (1.28.0)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const quiet = { notice: "", error: "", dbWarning: "" };
+  const chore = { ...state.chores.find((item) => item.id === "bad"), instructions: "Bruk den blå kluten.", choiceGroup: "" };
+  const editor = renderApp(viewModel(state, { ...quiet, screen: { type: "chore", chore } }));
+  assert.ok(editor.includes('<details class="advanced">') && !/<details class="advanced" open/.test(editor));
+  assert.ok(editor.includes('<summary>Flere valg<span class="summary-sub">Valgt: forklaring</span></summary>'));
+  assert.ok(editor.includes('<button class="text-btn delete-link" type="button" data-action="delete-chore"'));
+  assert.ok(!editor.includes("ghost danger"));
+  const fresh = renderApp(viewModel(state, { ...quiet, screen: { type: "chore", chore: null } }));
+  assert.ok(fresh.includes('<span class="summary-sub">Ikon, forklaring, bilde, eget område og valggruppe</span>'));
+  assert.ok(!fresh.includes("delete-chore"));
+  assert.deepEqual(moreChoices({ icon: "🧹", instructions: " ", instructionImage: "javascript:alert(1)", egetOmrade: true, choiceGroup: "Kjøkken" }), ["eget ikon", "eget område"]);
+  assert.deepEqual(moreChoices({ choiceGroup: " Kjøkken " }), ["valggruppe «Kjøkken»"]);
+  const duty = renderApp(viewModel(state, { ...quiet, screen: { type: "duty", duty: { id: "d-1", title: "Re opp sengen", childId: null } } }));
+  assert.ok(duty.includes('<button class="text-btn delete-link" type="button" data-action="delete-duty"') && duty.includes(">Slett plikten</button>"));
+});
+
+test("Barneskjemaet spør om første og siste dag og skriver hvordan uken blir (1.28.0)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const quiet = { notice: "", error: "", dbWarning: "" };
+  const child = childrenOf(state)[0];
+  const editor = renderApp(viewModel(state, { ...quiet, screen: { type: "child", child } }));
+  assert.ok(!editor.includes('name="stayDays"') && !editor.includes("så mange dager etter start"));
+  assert.match(editor, /<input name="anchorDate" type="date" required value="2026-11-27"/);
+  assert.match(editor, /<input name="lastDate" type="date" required min="2026-11-27" value="2026-12-04"/);
+  assert.ok(editor.includes('<option value="14" selected>Annenhver uke</option>'));
+  assert.ok(editor.includes('data-stay="7"'));
+  assert.ok(editor.includes("Uken går fra fredag til fredag, 8 dager. Neste uke hos dere starter fredag 25. desember 2026."), "Neste uke regnes fra i dag");
+  assert.ok(editor.includes('data-today="2026-12-15"'));
+  assert.match(editor, /<summary>Flere valg<span class="summary-sub">Bonus 50\s?kr når 3 oppgaver er godkjent<\/span><\/summary>/);
+  assert.ok(renderApp(viewModel(state, { ...quiet, screen: { type: "child", child: { ...child, bonusAmount: 0 } } })).includes('<span class="summary-sub">Ingen bonus</span>'));
+  // Barnets emne står bak en lukket linje som sier om det er satt opp.
+  assert.match(editor, /<summary>Varsel på telefonen til [^<]+<span class="summary-sub">(Ikke satt opp|Satt opp med et emne i ntfy)<\/span><\/summary>/);
+  // En plan med en annen lengde enn valgene beholdes.
+  const odd = renderApp(viewModel(state, { ...quiet, screen: { type: "child", child: { ...child, cycleDays: 10, stayDays: 3 } } }));
+  assert.ok(odd.includes('<option value="10" selected>Hver 10. dag</option>'));
+  const fresh = renderApp(viewModel(state, { ...quiet, screen: { type: "child", child: null } }));
+  assert.match(fresh, /<input name="lastDate" type="date" required min="2026-12-15" value="2026-12-21"/);
+  assert.ok(fresh.includes('<option value="7" selected>Hver uke</option>'));
+  assert.equal(planText("2026-12-18", "2026-12-25", 7).error, "Uken varer 8 dager, men en ny uke starter etter 7 dager. Velg en tidligere siste dag, eller at uken kommer sjeldnere.");
+  assert.equal(planText("2026-12-18", "2026-12-17", 14).error, "Siste dag kan ikke være før første dag.");
+  assert.equal(planText("2026-12-18", "2026-12-18", 14).text, "Uken er én dag, fredag. Neste uke hos dere starter fredag 1. januar 2027.");
+  assert.deepEqual(planText("", "2026-12-18", 14), { text: "", error: "" });
+  assert.equal(planText("2026-12-18", "2026-12-24", 7, "2026-12-15").text, "Uken går fra fredag til torsdag, 7 dager. Første uke starter fredag 18. desember 2026.");
+  assert.equal(planText("2026-12-04", "2026-12-10", 7, "2026-12-11").text, "Uken går fra fredag til torsdag, 7 dager. Neste uke hos dere starter fredag 18. desember 2026.");
+});
+
+test("Uker sier hva statusen betyr, med tall, og hvem som betaler står nederst (1.28.0)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const period = Object.values(state.periods).find((item) => item.start <= DAY && item.end >= DAY);
+  const week = state.instances.filter((item) => item.periodId === period.id);
+  toggleInstance(state, week[0].id);
+  toggleInstance(state, week[1].id);
+  assert.equal(submitWeek(state, period.id, DAY).ok, true);
+  assert.equal(approvePending(state, period.id, DAY, "2026-12-14T18:00:00Z").ok, true);
+  const quiet = { notice: "", error: "", dbWarning: "" };
+  const html = renderApp(viewModel(state, { ...quiet, tab: "uker" }));
+  const first = html.slice(html.indexOf("<details>", html.indexOf('class="card history"')), html.indexOf("</details>", html.indexOf('class="card history"')));
+  assert.match(first, /<summary><span class="week-range">11\.–18\. desember<\/span><span class="row-sub">Delvis · 2 godkjent, 5 ikke gjort · 150\s?kr<\/span><\/summary>/);
+  assert.ok(first.indexOf('class="status-line"') < first.indexOf('data-action="payer"'), "Hvem som betaler, står under oppgavene");
+  assert.ok(first.includes('<label class="field week-payer">'));
+  assert.match(first, /<span class="status-kr">Godkjent · \d+\s?kr<\/span>/);
+  const items = [{ status: "approved" }, { status: "approved" }, { status: "missed" }, { status: "taken" }, { status: "pending" }];
+  const payouts = [{ periodId: "p-1", amountKr: 150 }, { periodId: "p-2", amountKr: 999 }];
+  assert.match(weekLine({ payouts }, { id: "p-1" }, items, "delvis"), /^Delvis · 2 godkjent, 1 venter, 1 ikke gjort · 150\s?kr$/);
+  assert.equal(weekLine({ payouts: [] }, { id: "p-3" }, [], "tom"), "Ingen oppgaver");
 });

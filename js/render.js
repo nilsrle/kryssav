@@ -1,5 +1,6 @@
 import { birdMarkup, flameMarkup, nestMarkup } from "./bird.js";
 import {
+  addDays,
   birdProgress,
   bonusProgress,
   CHORE_ICONS,
@@ -857,14 +858,22 @@ function walletCard(wallet, title) {
     </section>`;
 }
 
+// «Tjent» viser uken, måneden og totalt. Et tall som er det samme som totalt, sier ikke noe nytt og
+// står ikke (fra 1.28.0). Er alt tjent denne uken, står bare «totalt».
+export function earnedBoxes(wallet) {
+  return [
+    [wallet.weekLabel, wallet.weekKr],
+    [wallet.monthLabel, wallet.monthKr],
+    ["totalt", wallet.earned],
+  ].filter(([label, kr]) => label === "totalt" || kr !== wallet.earned);
+}
+
 function walletEarned(wallet) {
   return `
       <p class="tiny">${wallet.paid ? `Utbetalt hittil ${e(formatKr(wallet.paid))}.` : "Ingenting er utbetalt ennå."}</p>
       <p class="wallet-label">Tjent</p>
       <dl class="wallet-grid">
-        <div><dt>${e(wallet.weekLabel)}</dt><dd>${e(formatKr(wallet.weekKr))}</dd></div>
-        <div><dt>${e(wallet.monthLabel)}</dt><dd>${e(formatKr(wallet.monthKr))}</dd></div>
-        <div><dt>totalt</dt><dd>${e(formatKr(wallet.earned))}</dd></div>
+        ${earnedBoxes(wallet).map(([label, kr]) => `<div><dt>${e(label)}</dt><dd>${e(formatKr(kr))}</dd></div>`).join("")}
       </dl>`;
 }
 
@@ -1276,7 +1285,8 @@ function childCards(vm, many) {
     const done = week.filter((item) => item.checked || item.status === "pending" || item.status === "approved").length;
     const total = week.filter((item) => item.status !== "missed").length;
     const waiting = vm.state.instances.filter((item) => item.childId === child.id && item.status === "pending").length;
-    const owed = walletFor(vm.state, child.id, vm.today).owed;
+    // På Penger står beløpet stort i lommeboken rett under, så kortet viser det ikke (fra 1.28.0).
+    const owed = vm.tab === "penger" ? 0 : walletFor(vm.state, child.id, vm.today).owed;
     const where = current
       ? `Hos ${homeName(vm.state)} · ${period?.closed ? "sendt inn" : deadlineText(vm.today, current.end).replace("Siste dag", "siste dag")}`
       : vm.today < child.anchorDate ? `Første uke starter ${dayLabel(child.anchorDate)}`
@@ -1463,12 +1473,23 @@ function iconField(chore) {
     </fieldset>`;
 }
 
+// Det som er valgt under «Flere valg», med enkle ord. Står i linjen under «Flere valg».
+export function moreChoices(chore) {
+  return [
+    CHORE_ICONS.includes(chore?.icon) ? "eget ikon" : "",
+    String(chore?.instructions || "").trim() ? "forklaring" : "",
+    safeImage(chore?.instructionImage) ? "bilde" : "",
+    chore?.egetOmrade ? "eget område" : "",
+    String(chore?.choiceGroup || "").trim() && !chore?.egetOmrade ? `valggruppe «${chore.choiceGroup.trim()}»` : "",
+  ].filter(Boolean);
+}
+
 function choreEditor(chore, vm) {
   const isNew = !chore?.id;
   const criteria = (chore?.doneCriteria || []).join("\n");
   const who = chore?.id ? chore.childId : chore?.childId ?? vm.child?.id;
-  // Har oppgaven noe av det avanserte, står «Flere valg» åpen, så ingenting er skjult.
-  const advanced = !!(chore?.icon || chore?.instructions || chore?.instructionImage || chore?.egetOmrade || chore?.choiceGroup);
+  // «Flere valg» er lukket. Linjen under sier hva som er valgt der, så ingenting er skjult (fra 1.28.0).
+  const chosen = moreChoices(chore);
   // Skjemaet gjelder alle like kopier på raden (fra 1.24.0).
   const times = chore?.id ? Math.max(1, choreCopies(vm.state, chore.id).length) : 1;
   return `
@@ -1483,8 +1504,8 @@ function choreEditor(chore, vm) {
       <p class="tiny" id="times-hint">Hver gang er en egen boks for barnet og godkjennes for seg. Høyst ${MAX_TIMES}.</p>
       ${whoField("who", "Hvem gjør den?", who, vm, "Felles: den som gjør den først, får den")}
       <label class="field"><span>Ferdig når (ett punkt per linje)</span><textarea name="criteria" rows="4" placeholder="Speil klart">${e(criteria)}</textarea></label>
-      <details class="advanced" ${advanced ? "open" : ""}>
-        <summary>Flere valg: ikon, forklaring, bilde, eget område og valggruppe</summary>
+      <details class="advanced">
+        <summary>Flere valg<span class="summary-sub">${chosen.length ? `Valgt: ${e(listNames(chosen))}` : "Ikon, forklaring, bilde, eget område og valggruppe"}</span></summary>
         ${iconField(chore)}
         <label class="field"><span>Slik gjør du det</span><textarea name="instructions" rows="4" maxlength="${LIMITS.instructionsChars}">${e(chore?.instructions || "")}</textarea></label>
         ${imageField(chore)}
@@ -1496,7 +1517,7 @@ function choreEditor(chore, vm) {
         ${(vm.children || []).length > 1 ? `<p class="tiny">En felles oppgave kan ikke være eget område eller ligge i en valggruppe.</p>` : ""}
       </details>
       <button class="primary" type="submit">Lagre</button>
-      ${isNew ? "" : `<button class="ghost danger" type="button" data-action="delete-chore" data-id="${e(chore.id)}">Slett oppgaven</button>`}
+      ${isNew ? "" : `<button class="text-btn delete-link" type="button" data-action="delete-chore" data-id="${e(chore.id)}">Slett oppgaven</button>`}
     </form>`;
 }
 
@@ -1509,7 +1530,7 @@ function dutyEditor(duty, vm) {
       <label class="field"><span>Navn</span><input name="title" required maxlength="80" value="${e(duty?.title || "")}"></label>
       ${whoField("who", "Hvem gjelder den?", who, vm, "Alle barna")}
       <button class="primary" type="submit">Lagre</button>
-      ${duty?.id ? `<button class="ghost danger" type="button" data-action="delete-duty" data-id="${e(duty.id)}">Slett</button>` : ""}
+      ${duty?.id ? `<button class="text-btn delete-link" type="button" data-action="delete-duty" data-id="${e(duty.id)}">Slett plikten</button>` : ""}
     </form>`;
 }
 
@@ -1523,22 +1544,59 @@ function dayOptions(selected, blank = null) {
   return first + [0, 1, 2, 3, 4, 5, 6].map((day) => `<option value="${day}" ${selected === day ? "selected" : ""}>${e(weekdayName(day))}</option>`).join("");
 }
 
+// Ukeplanen i skjemaet for barnet (fra 1.28.0). Den voksne velger første og siste dag i én uke og hvor
+// ofte en ny uke kommer. Appen regner ut stayDays og skriver hvordan uken blir, så ingen må telle dager.
+// app.js bruker samme tekst når feltene endres, og sperrer Lagre når error ikke er tom.
+export const CYCLE_CHOICES = [[7, "Hver uke"], [14, "Annenhver uke"], [21, "Hver tredje uke"], [28, "Hver fjerde uke"]];
+
+export function planText(first, last, cycleDays, today = first) {
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (!iso.test(first || "") || !iso.test(last || "")) return { text: "", error: "" };
+  const stay = diffDays(first, last);
+  const cycle = Number(cycleDays) || 7;
+  if (stay < 0) return { text: "", error: "Siste dag kan ikke være før første dag." };
+  if (stay >= cycle) {
+    return { text: "", error: `Uken varer ${stay + 1} dager, men en ny uke starter etter ${cycle} dager. Velg en tidligere siste dag, eller at uken kommer sjeldnere.` };
+  }
+  const span = stay === 0
+    ? `Uken er én dag, ${weekdayName(weekdayOf(first))}.`
+    : `Uken går fra ${weekdayName(weekdayOf(first))} til ${weekdayName(weekdayOf(last))}, ${stay + 1} dager.`;
+  // Neste uke regnes fra i dag, så teksten ikke viser en dato som har vært når første dag er tilbake i tid.
+  if (first > today) return { text: `${span} Første uke starter ${dayLabel(first)}.`, error: "" };
+  const next = addDays(first, (Math.floor(diffDays(first, today) / cycle) + 1) * cycle);
+  return { text: `${span} Neste uke hos dere starter ${dayLabel(next)}.`, error: "" };
+}
+
+function cycleOptions(selected) {
+  const choices = CYCLE_CHOICES.some(([days]) => days === selected) ? CYCLE_CHOICES : [...CYCLE_CHOICES, [selected, `Hver ${selected}. dag`]];
+  return choices.map(([days, label]) => `<option value="${days}" ${days === selected ? "selected" : ""}>${e(label)}</option>`).join("");
+}
+
 function childEditor(child, vm) {
   const isNew = !child?.id;
   const name = child?.name || "";
+  const first = child?.anchorDate || vm.today;
+  const stay = child?.stayDays ?? 6;
+  const cycle = child?.cycleDays ?? 7;
+  const plan = planText(first, addDays(first, stay), cycle, vm.today);
+  const topic = String(child?.ntfyTopic || "").trim();
   return `
     <button class="text-btn" type="button" data-action="close-screen">Tilbake</button>
-    <form class="card stack" data-form="save-child" data-id="${e(child?.id || "")}">
+    <form class="card stack" data-form="save-child" data-id="${e(child?.id || "")}" data-stay="${stay}" data-today="${e(vm.today)}">
       <h3>${isNew ? "Nytt barn" : e(name)}</h3>
       <label class="field"><span>Navn</span><input name="name" required maxlength="40" value="${e(name)}"></label>
       ${helpTitle("Ukeplan", "ukeplan", vm)}
-      ${helpBox("ukeplan", vm, ["Hvert barn har sin egen plan. Søsken kan være hos dere i ulike uker.", "Setter du første dag tilbake i tid for å treffe samværet, lages ingen gamle uker."])}
-      <label class="field"><span>Første dag i første uke</span><input name="anchorDate" type="date" required value="${e(child?.anchorDate || vm.today)}"></label>
-      <label class="field"><span>Ny uke hver så mange dager</span><input name="cycleDays" inputmode="numeric" value="${child?.cycleDays ?? 7}"></label>
-      <label class="field"><span>Siste dag er så mange dager etter start (6 = fredag til torsdag)</span><input name="stayDays" inputmode="numeric" value="${child?.stayDays ?? 6}"></label>
+      ${helpBox("ukeplan", vm, ["Hvert barn har sin egen plan. Søsken kan være hos dere i ulike uker.", "Velg en uke barnet er hos dere, gjerne den neste. Setter du første dag tilbake i tid for å treffe samværet, lages ingen gamle uker.", "Kommer barnet fredag og drar fredag uken etter, er begge fredagene med i uken."])}
+      <p class="tiny" id="plan-hint">Velg første og siste dag i en uke ${name ? e(name) : "barnet"} er hos dere.</p>
+      <div class="field-pair">
+        <label class="field"><span>Første dag</span><input name="anchorDate" type="date" required value="${e(first)}" aria-describedby="plan-hint"></label>
+        <label class="field"><span>Siste dag</span><input name="lastDate" type="date" required min="${e(first)}" value="${e(addDays(first, stay))}" aria-describedby="plan-text"></label>
+      </div>
+      <label class="field"><span>Hvor ofte kommer en ny uke?</span><select name="cycleDays" aria-describedby="plan-text">${cycleOptions(cycle)}</select></label>
+      <p class="tiny plan-text${plan.error ? " warn" : ""}" id="plan-text" aria-live="polite">${e(plan.error || plan.text)}</p>
       <h3>Betaling</h3>
       <details class="advanced">
-        <summary>Flere valg: bonus</summary>
+        <summary>Flere valg<span class="summary-sub">${(child?.bonusAmount ?? 50) && (child?.bonusChores ?? 3) ? `Bonus ${e(formatKr(child?.bonusAmount ?? 50))} når ${e(String(child?.bonusChores ?? 3))} oppgaver er godkjent` : "Ingen bonus"}</span></summary>
         <label class="field"><span>Bonus når så mange oppgaver er godkjent i uken</span><input name="bonusChores" inputmode="numeric" value="${child?.bonusChores ?? 3}"></label>
         <label class="field"><span>Bonusbeløp i kroner</span><input name="bonusAmount" inputmode="numeric" value="${child?.bonusAmount ?? 50}"></label>
       </details>
@@ -1555,7 +1613,11 @@ function childEditor(child, vm) {
         </span>
       </label>
       <p class="tiny">Barnet kan også velge sin egen tid under Meg.</p>
-      ${topicField("ntfyTopic", name ? `Emne for ${name}` : "Emne for barnet", child?.ntfyTopic)}
+      <details class="advanced">
+        <summary>Varsel på telefonen til ${name ? e(name) : "barnet"}<span class="summary-sub">${topic ? "Satt opp med et emne i ntfy" : "Ikke satt opp"}</span></summary>
+        <p class="tiny">Påminnelsen kommer som et varsel når barnet abonnerer på emnet i ntfy. Stegene står under Mer → Varsler.</p>
+        ${topicField("ntfyTopic", name ? `Emne for ${name}` : "Emne for barnet", child?.ntfyTopic)}
+      </details>
       <button class="primary" type="submit">${isNew ? "Legg til barnet" : "Lagre"}</button>
     </form>
     ${isNew ? "" : deleteChildCard(child, vm)}`;
@@ -1702,7 +1764,8 @@ function approveRow(item, peers, vm, periodId, over) {
 }
 
 // Det som er godkjent, men ikke betalt: hvem som betaler, og «Marker som betalt». «Åpne Vipps» er
-// hovedknappen og står først (fra 1.24.1). «Kopier beløp» er for nettbanken.
+// hovedknappen og står først (fra 1.24.1). «Kopier beløp» er for nettbanken. Det er bare her en
+// utbetaling markeres som betalt. Penger viser «Betal under Godkjenn», som går hit (fra 1.28.0).
 function toPay(vm) {
   const adults = adultsOf(vm.state);
   const unpaid = vm.state.payouts.filter((payout) => !payout.paid)
@@ -1710,7 +1773,7 @@ function toPay(vm) {
   if (!unpaid.length) return "";
   const many = (vm.children || []).length > 1;
   return `
-    <h2 class="section-title">Å betale</h2>
+    <h2 class="section-title" id="a-betale" tabindex="-1">Å betale</h2>
     ${unpaid.map((payout) => {
       const period = vm.state.periods[payout.periodId];
       const who = many ? `${childName(vm.state, payout.childId)} · ` : "";
@@ -1766,7 +1829,7 @@ function moneyTab(vm) {
           <div class="row"><strong>${e(formatKr(payout.amountKr))}</strong><span class="pill ${payout.paid ? "green" : "wait"}">${payout.paid ? "Betalt" : "Ikke betalt"}</span></div>
           <p class="tiny">${period ? e(formatRange(period.start, period.end)) : ""} · ${e(payerName(payout.payer, adultsOf(vm.state)))} betaler${payout.bonusKr ? ` · inkludert bonus ${e(formatKr(payout.bonusKr))}` : ""}</p>
           <p class="tiny">${(payout.detail || []).map((line) => `${e(line.title)} ${e(formatKr(line.amountKr))}`).join(" · ")}</p>
-          ${payout.paid ? "" : `<button class="ghost" type="button" data-action="mark-paid" data-id="${e(payout.id)}">Marker som betalt</button>`}
+          ${payout.paid ? "" : `<button class="text-btn" type="button" data-action="tab" data-tab="godkjenning" data-to="a-betale">Betal under Godkjenn</button>`}
         </article>`;
     }).join("") || `<p class="help">Ingen utbetalinger ennå.</p>`}
     ${olderButton("payouts", wallet.payouts.length - payouts.length, "Vis eldre utbetalinger")}
@@ -1785,16 +1848,30 @@ function weeksTab(vm) {
     : STATUS_ITEM[item.status] || item.status;
   return `<section class="card history"><h3>${vm.children.length > 1 ? `${e(possessive(child.name))} uker` : "Uker"}</h3>${rows.map(({ period, instances, status }, index) => `
     <details>
-      <summary${showOlder(vm, "weeks") && index === HISTORY_SHOWN ? ` data-older-start="weeks"` : ""}>${e(formatRange(period.start, period.end))} · ${e(STATUS[status] || status)}</summary>
-      <label class="field"><span>Hvem betaler denne uken?</span>
+      <summary${showOlder(vm, "weeks") && index === HISTORY_SHOWN ? ` data-older-start="weeks"` : ""}><span class="week-range">${e(formatRange(period.start, period.end))}</span><span class="row-sub">${e(weekLine(vm.state, period, instances, status))}</span></summary>
+      ${instances.map((item) => `<p class="status-line"><span>${e(occurrenceLabel(item, instances, vm.state.chores))}</span><span class="status-kr">${e(itemStatus(item))} · ${e(formatKr(item.amountKr))}</span></p>`).join("")}
+      <label class="field week-payer"><span>Hvem betaler denne uken?</span>
         <select data-action="payer" data-period="${e(period.id)}">
           <option value="" ${period.payerOverride ? "" : "selected"}>Standard (${e(payerName(payerFor({ ...period, payerOverride: null }, child, adults), adults))})</option>
           ${adults.map((adult) => `<option value="${e(adult.id)}" ${period.payerOverride === adult.id ? "selected" : ""}>${e(adult.name)}</option>`).join("")}
         </select>
       </label>
-      ${instances.map((item) => `<p class="status-line"><span>${e(occurrenceLabel(item, instances, vm.state.chores))}</span><span>${e(itemStatus(item))} · ${e(formatKr(item.amountKr))}</span></p>`).join("")}
     </details>
   `).join("")}${olderButton("weeks", all.length - rows.length, "Vis eldre uker")}</section>`;
+}
+
+// Linjen under datoene for en uke (fra 1.28.0): statusen, og så hva som står i listen under, med tall.
+// «Delvis» blir for eksempel «Delvis · 3 godkjent, 2 ikke gjort · 150 kr». Beløpet er utbetalingen for
+// uken, med bonus, og står bare når uken er godkjent. Oppgaver et søsken tok, telles ikke.
+const WEEK_COUNTS = [["approved", "godkjent", "godkjent"], ["pending", "venter", "venter"], ["missed", "ikke gjort", "ikke gjort"], ["open", "åpen", "åpne"]];
+
+export function weekLine(state, period, instances, status) {
+  const counts = WEEK_COUNTS.map(([key, one, many]) => {
+    const count = instances.filter((item) => item.status === key).length;
+    return count ? `${count} ${count === 1 ? one : many}` : "";
+  }).filter(Boolean);
+  const paid = (state.payouts || []).filter((payout) => payout.periodId === period.id).reduce((sum, payout) => sum + payout.amountKr, 0);
+  return [STATUS[status] || status, counts.join(", "), paid ? formatKr(paid) : ""].filter(Boolean).join(" · ");
 }
 
 const STATUS_ITEM = { open: "Åpen", pending: "Venter", approved: "Godkjent", missed: "Ikke gjort", taken: "Tatt" };
