@@ -1055,6 +1055,7 @@ document.addEventListener("input", (event) => {
 document.addEventListener("input", (event) => {
   const field = event.target;
   const form = field.form;
+  if (field.name === "newAdult") field.setCustomValidity("");
   if (form?.dataset.form !== "save-child" || !["anchorDate", "lastDate", "cycleDays"].includes(field.name)) return;
   updatePlan(form, field.name);
 });
@@ -1079,6 +1080,11 @@ document.addEventListener("change", async (event) => {
   const target = event.target;
   if (target.name === "eget" && target.form) {
     target.form.classList.toggle("is-area", target.checked);
+  }
+  // «Hvilket barn?» står bare når rollen er Barn (fra 1.28.1).
+  if (target.name === "role" && target.form?.dataset.form === "add-email") {
+    const pick = target.form.querySelector(".child-pick");
+    if (pick) pick.hidden = target.value !== "child";
   }
   if (target.type === "file" && target.form?.dataset.form === "save-chore") {
     const file = target.files?.[0];
@@ -1112,6 +1118,20 @@ function showImageButtons(form, hasImage) {
 
 async function onAction(button) {
   const action = button.dataset.action;
+  // «Legg til» ved «Ny voksen» lagrer familien med den nye voksne (fra 1.28.1). Uten navn sier feltet
+  // ifra, og ingenting lagres. Knappen er ikke en submit-knapp, så Enter i et annet felt gir «Lagre familien».
+  if (action === "add-adult") {
+    const form = button.closest("form");
+    const input = form?.querySelector('[name="newAdult"]');
+    if (!input) return;
+    if (!input.value.trim()) {
+      input.setCustomValidity("Skriv navnet på den nye voksne.");
+      input.reportValidity();
+      return;
+    }
+    form.requestSubmit();
+    return;
+  }
   if (action === "install") {
     const prompt = installPrompt;
     if (!prompt) return;
