@@ -604,6 +604,15 @@ function weekBanner(child, today, role, home, state = null) {
   return `<section class="banner away"><strong>${e(who)} ikke hos ${e(home)} denne uken</strong><p>Neste uke starter ${e(dayLabel(next))}.</p></section>`;
 }
 
+// Ikonene i barnets meny (fra 1.23.0). Ikon over ordet, så fanene skilles uten å lese. Tegnet med
+// currentColor, så de følger fargen på fanen. Fanen «oppdrag» heter Ekstra for barnet.
+const svgIcon = (paths) => `<svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+const DOCK_ICONS = {
+  oppgaver: svgIcon(`<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 10l2.5 2.5L16 7"/><path d="M8 17h8"/>`),
+  ekstra: svgIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>`),
+  meg: svgIcon(`<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>`),
+};
+
 function childView(vm) {
   if (!vm.child) {
     return `<main class="login">${birdMarkup("base", "calm")}<h1>Ingen barn ennå</h1><p>En forelder må legge til et barn under Mer → Barna.</p></main>`;
@@ -613,10 +622,10 @@ function childView(vm) {
   const offers = missionsFor(vm.state, vm.child.id).filter((mission) => mission.status === "countered").length;
   return `
     <main>${page}</main>
-    <nav class="dock two three" aria-label="Sider">
-      ${dockButton("oppgaver", "Oppgaver", tab)}
-      ${dockButton("oppdrag", `Oppdrag${offers ? ` <span class="dot">${offers}</span>` : ""}`, tab, true)}
-      ${dockButton("meg", "Meg", tab)}
+    <nav class="dock two three icons" aria-label="Sider">
+      ${dockButton("oppgaver", `${DOCK_ICONS.oppgaver}<span>Oppgaver</span>`, tab, true)}
+      ${dockButton("oppdrag", `${DOCK_ICONS.ekstra}<span>Ekstra${offers ? ` <span class="dot">${offers}</span>` : ""}</span>`, tab, true)}
+      ${dockButton("meg", `${DOCK_ICONS.meg}<span>Meg</span>`, tab, true)}
     </nav>
   `;
 }
@@ -661,8 +670,8 @@ const MISSION_PILL = {
 
 const MISSION_LINE = {
   proposed: "En voksen ser på forslaget ditt.",
-  waiting: "Arbeidsoppgaven kommer i listen din når neste uke hos {home} starter.",
-  open: "Arbeidsoppgaven ligger i listen din under Oppgaver. Huk den av og send den inn med uken.",
+  waiting: "Den kommer i listen din når neste uke hos {home} starter.",
+  open: "Den ligger i listen din under Oppgaver. Huk den av og send den inn med uken.",
   pending: "Sendt inn. Venter på godkjenning.",
   approved: "Godkjent og betalt med uken.",
   missed: "Ble ikke gjort, så det ga ingen penger. Streaken din er ikke brutt.",
@@ -670,8 +679,8 @@ const MISSION_LINE = {
 };
 
 // Barnets egne oppdrag: foreslå et oppdrag, svar på en ny pris, se hva som har skjedd.
-// Fanen heter Oppdrag. Inne i fanen ser barnet ordene «arbeidsoppgave», «forslag» og «ny pris».
-// Foreldrene ser «oppdrag», «anbud» og «motbud».
+// Fra 1.23.0 heter fanen Ekstra for barnet. Inne i fanen ser barnet ordene «ekstra oppgave», «forslag» og
+// «ny pris». Foreldrene ser «oppdrag», «anbud» og «motbud».
 function childMissions(vm) {
   const { state, child } = vm;
   const missions = missionsFor(state, child.id);
@@ -692,9 +701,9 @@ function childMissions(vm) {
         <button class="ghost" type="button" data-action="answer-offer" data-accept="0" data-id="${e(mission.id)}" ${locked}>Nei takk</button>
       </article>`).join("")}
     ${full
-      ? `<section class="card">${helpTitle("Foreslå en arbeidsoppgave", "oppdrag", vm)}${missionHelp(vm)}<p>Du har ${MAX_OPEN_MISSIONS} forslag som venter på svar. Vent til en voksen har svart før du sender flere.</p></section>`
+      ? `<section class="card">${helpTitle("Foreslå en ekstra oppgave", "oppdrag", vm)}${missionHelp(vm)}<p>Du har ${MAX_OPEN_MISSIONS} forslag som venter på svar. Vent til en voksen har svart før du sender flere.</p></section>`
       : `<form class="card stack" data-form="propose-mission">
-      ${helpTitle("Foreslå en arbeidsoppgave", "oppdrag", vm)}
+      ${helpTitle("Foreslå en ekstra oppgave", "oppdrag", vm)}
       <p class="tiny">Ser du noe hjemme som bør fikses? Si hva du vil gjøre, og hvor mye du vil ha for det.</p>
       ${missions.length ? "" : `<ul class="examples">
         <li><strong>Noe er ødelagt.</strong> En løs knott eller en sykkel med flatt dekk.</li>
@@ -708,7 +717,7 @@ function childMissions(vm) {
       <label class="field"><span>Hvor mange kroner vil du ha?</span><input name="price" inputmode="numeric" value="${e(draft.priceKr || "")}" placeholder="30" ${locked}></label>
       <button class="primary" type="submit" ${locked}>Send forslaget</button>
     </form>`}
-    ${rest.length ? `<h2 class="section-title">Arbeidsoppgavene dine</h2>${rest.map((mission) => {
+    ${rest.length ? `<h2 class="section-title">Dine ekstra oppgaver</h2>${rest.map((mission) => {
       const stage = missionStage(state, mission);
       const price = mission.status === "accepted" ? mission.amountKr : mission.priceKr;
       const line = mission.status === "rejected" ? (mission.parentNote || "") : (MISSION_LINE[stage] || "").replace("{home}", homeName(state));
@@ -726,8 +735,8 @@ function childMissions(vm) {
 function missionHelp(vm) {
   return helpBox("oppdrag", vm, [
     "Skriv hva som er galt, hvordan du vil fikse det og hvor mye du vil ha for det. En voksen sier ja, foreslår en annen pris eller sier nei.",
-    `Sier en voksen ja, kommer arbeidsoppgaven som en ekstra oppgave i listen din, denne uken eller neste gang du er hos ${homeName(vm.state)}. Du sender den inn sammen med uken, og den teller mot bonusen.`,
-    "Arbeidsoppgavene er ekstra. Du trenger dem ikke for å få en hel uke. Blir arbeidsoppgaven ikke gjort, får du ikke penger for den, men streaken din fortsetter.",
+    `Sier en voksen ja, kommer den ekstra oppgaven i listen din, denne uken eller neste gang du er hos ${homeName(vm.state)}. Du sender den inn sammen med uken, og den teller mot bonusen.`,
+    "Du trenger ikke ekstra oppgaver for å få en hel uke. Blir en ekstra oppgave ikke gjort, får du ikke penger for den, men streaken din fortsetter.",
   ]);
 }
 
@@ -740,8 +749,6 @@ function childMine(vm) {
   const bird = birdProgress(streak.completedWeeks);
   const bonus = bonusProgress(state, current, child);
   const missed = current ? state.instances.filter((item) => item.periodId === current.id && item.status === "missed") : [];
-  const open = current ? state.instances.filter((item) => item.periodId === current.id && item.status === "open") : [];
-  const unchecked = open.filter((item) => !item.checked);
   const failed = current?.closed && missed.length > 0;
   // Fuglen og neste antrekk først, så lommeboken. Første dag møter barnet et mål, ikke en null.
   const goal = !bird.next ? "Alle antrekkene er låst opp."
@@ -754,6 +761,11 @@ function childMine(vm) {
         <div><p class="muted">${streak.streak === 1 ? "uke" : "uker"} på rad</p><p class="tiny">${streak.completedWeeks === 1 ? "1 hel uke" : `${streak.completedWeeks} hele uker`} totalt</p></div>
       </article>`
     : `<p class="tiny">${streak.completedWeeks === 1 ? "1 hel uke" : `${streak.completedWeeks} hele uker`} totalt. Neste hele uke starter en ny rekke.</p>`;
+  // Det som gjelder streaken denne uken, står ved fuglen (før 1.23.0 i «Slik virker uken» på Meg).
+  const streakNotes = [
+    streak.pendingWouldQualify ? "Streaken oppdateres når uken er godkjent." : "",
+    failed ? "Denne uken ble ikke hel, så streaken starter på nytt." : "",
+  ].filter(Boolean).map((line) => `<p class="tiny">${e(line)}</p>`).join("");
   return `
     ${childHeader(vm, false)}
     ${vm.preview ? `<button class="text-btn" type="button" data-action="preview">Tilbake til forelder</button><div class="note">Forhåndsvisning. Ingenting lagres.</div>` : ""}
@@ -763,6 +775,7 @@ function childMine(vm) {
         ${bird.current.name === "Fuglen" ? "" : `<p class="lede">${e(bird.current.name)}</p>`}
         <p class="tiny">${e(goal)}</p>
         ${run}
+        ${streakNotes}
         ${bonusBlock(bonus, 0)}
       </div>
     </section>
@@ -773,15 +786,28 @@ function childMine(vm) {
     </section>
     ${goalCard(vm)}
     ${achievedList(vm.state, child?.id)}
-    ${weekRules(vm, current, unchecked, failed, streak)}
-    ${vm.role === "parent" ? "" : reminderCard(state, child)}
-    ${aboutMe(vm)}
-    ${installBlock(vm, true)}
-    ${familySwitcher(vm)}
-    ${joinOtherFamily(vm)}
-    ${accountLine(vm)}
-    ${vm.mode === "cloud" && !vm.preview ? `<button class="text-btn" type="button" data-action="logout">Logg ut</button>` : ""}
+    ${childSettings(vm)}
   `;
+}
+
+// Meg er fuglen, pengene og sparemålet. Det barnet sjelden trenger, ligger samlet bak én lukket
+// «Innstillinger» nederst (fra 1.23.0). ui.settingsOpen husker om den er åpen, så den ikke lukkes når
+// siden tegnes på nytt, for eksempel etter «Lagre påminnelse».
+function childSettings(vm) {
+  const inner = [
+    vm.role === "parent" ? "" : reminderCard(vm.state, vm.child),
+    familySwitcher(vm),
+    joinOtherFamily(vm),
+    installBlock(vm, true),
+    aboutMe(vm),
+    accountLine(vm),
+    vm.mode === "cloud" && !vm.preview ? `<button class="text-btn" type="button" data-action="logout">Logg ut</button>` : "",
+  ].join("");
+  return `
+    <details class="card settings"${vm.settingsOpen ? " open" : ""}>
+      <summary data-action="settings">Innstillinger</summary>
+      <div class="settings-body">${inner}</div>
+    </details>`;
 }
 
 // Lommeboken: det store tallet er det som er godkjent og ikke betalt ennå.
@@ -900,28 +926,6 @@ function childHeader(vm, mascot = true) {
   `;
 }
 
-// Det som gjelder denne uken, står synlig. Reglene ligger bak «?».
-function weekRules(vm, current, unchecked, failed, streak) {
-  const here = current && isHere(vm.today, vm.child);
-  const lines = [];
-  if (streak.pendingWouldQualify) lines.push("Streaken oppdateres når uken er godkjent.");
-  if (failed) lines.push("Denne uken ble ikke hel, så streaken starter på nytt.");
-  if (!here) lines.push("Når uken starter, får du en ny liste.");
-  else if (current.closed) lines.push("Uken er sendt inn.");
-  else if (unchecked.length) lines.push(`${unchecked.length} ${unchecked.length === 1 ? "oppgave" : "oppgaver"} er ikke huket av ennå.`);
-  else lines.push("Alt er huket av. Trykk Fullfør uke når du er ferdig.");
-  return `<section class="card">${helpTitle("Slik virker uken", "uke", vm)}
-    ${helpBox("uke", vm, [
-      "En hel uke teller når alt er sendt inn innen siste dag i uken og godkjent.",
-      "Det du har huket av, sendes til en forelder med Fullfør uke. Det som ikke er huket av, blir stengt og gir ingen penger.",
-      vm.state.settings?.autoSubmit
-        ? "Glemmer du å trykke, sendes det du har huket av, inn av seg selv når uken er over. Det som ikke er huket av, gir ingen penger."
-        : "Glemmer du å trykke før uken er over, stenges hele uken. Da gir heller ikke det du har huket av, penger.",
-      "Neste uke starter med en helt ny liste. Ingenting blir med fra forrige uke.",
-    ])}
-    ${lines.map((line) => `<p class="tiny">${e(line)}</p>`).join("")}</section>`;
-}
-
 function bonusBlock(bonus, pendingKr) {
   if (!bonus.need || !bonus.amount) {
     return pendingKr ? `<p class="tiny">Venter på godkjenning: ${e(formatKr(pendingKr))}</p>` : "";
@@ -951,22 +955,40 @@ function childLists(vm, current, open, pending, missed, approved) {
     ${approved.length ? `<h2 class="section-title">Godkjent</h2>${approved.map((item) => choreRow(item, vm, false)).join("")}` : ""}
     ${missed.length ? `<h2 class="section-title">Ikke gjort</h2>${missed.map((item) => choreRow(item, vm, false)).join("")}` : ""}
     ${dutiesBlock(vm)}
-    ${closed || vm.preview || !open.length ? "" : submitButton(current, checked, left, sum)}
+    ${closed || vm.preview || !open.length ? "" : submitButton(current, checked, left, sum, vm.today)}
+    ${weekHelp(vm)}
   `,
   };
 }
 
 // Fremdriften viser kroner først, fordi det er det barnet jobber for.
-// Knappen sier hva som sendes inn, og hva som blir stengt og gir 0 kr.
-function submitButton(current, checked, left, sum) {
-  if (!checked.length) {
-    return `<button class="primary sticky above-dock" type="button" data-action="submit-week" data-period="${e(current.id)}" disabled>Huk av det du har gjort</button>`;
-  }
+// Knappen sier hva som sendes inn, og hva som blir stengt og gir 0 kr. Fra 1.23.0 vises den først når noe
+// er huket av. Midt i uken ligger den nederst i listen som en lys knapp, så den ikke frister til å sende inn
+// for tidlig og ikke dekker listen. Når alt er huket av, eller det er ukens siste dag, står den fast over
+// menyen som hovedknappen.
+function submitButton(current, checked, left, sum, today) {
+  if (!checked.length) return "";
+  const ready = !left || today >= current.end;
   const label = left
     ? `Send inn ${checked.length} av ${checked.length + left} · ${formatKr(sum)}`
     : `Fullfør uke · ${formatKr(sum)}`;
   const note = left ? `<span class="btn-note">${left} ${left === 1 ? "oppgave blir stengt" : "oppgaver blir stengt"} og gir 0 kr</span>` : "";
-  return `<button class="primary sticky above-dock" type="button" data-action="submit-week" data-period="${e(current.id)}">${e(label)}${note}</button>`;
+  const style = ready ? "primary sticky above-dock" : "ghost submit-early";
+  return `<button class="${style}" type="button" data-action="submit-week" data-period="${e(current.id)}">${e(label)}${note}</button>`;
+}
+
+// Reglene for uken står nederst i oppgavelisten, bak «?» (fra 1.23.0 her og ikke på Meg). De forklarer
+// hva som skjer når barnet sender inn, og det gjør barnet her.
+function weekHelp(vm) {
+  return `<section class="card week-help">${helpTitle("Slik virker uken", "uke", vm)}
+    ${helpBox("uke", vm, [
+      "En hel uke teller når alt er sendt inn innen siste dag i uken og godkjent.",
+      "Det du har huket av, sendes til en forelder med Fullfør uke. Det som ikke er huket av, blir stengt og gir ingen penger.",
+      vm.state.settings?.autoSubmit
+        ? "Glemmer du å trykke, sendes det du har huket av, inn av seg selv når uken er over. Det som ikke er huket av, gir ingen penger."
+        : "Glemmer du å trykke før uken er over, stenges hele uken. Da gir heller ikke det du har huket av, penger.",
+      "Neste uke starter med en helt ny liste. Ingenting blir med fra forrige uke.",
+    ])}</section>`;
 }
 
 function weekProgress(vm, open, pending, missed, approved) {
@@ -1034,7 +1056,7 @@ function choreRow(item, vm, interactive, isNext = false) {
   // Beløpet står først på linjen under navnet, så navnet får hele bredden på en smal skjerm.
   const kr = item.status === "missed" ? "" : formatKr(item.amountKr);
   const sub = [
-    item.missionId ? "Din arbeidsoppgave" : item.egetOmrade ? "Ditt område" : item.shared ? "Felles" : "",
+    item.missionId ? "Din ekstra oppgave" : item.egetOmrade ? "Ditt område" : item.shared ? "Felles" : "",
     criteria.length && open ? `${item.criteriaDone.length} av ${criteria.length} punkter` : "",
     item.choiceGroup ? "Valgt av deg" : "",
   ].filter(Boolean).join(" · ");
@@ -1782,11 +1804,11 @@ function aboutMe(vm) {
         <li>Navnet ditt, og e-posten du logger inn med hvis du har en.</li>
         <li>Hvilke uker du er hos ${e(home)}.</li>
         <li>Oppgavene dine, hva du har huket av, og beskjedene du har fått.</li>
-        <li>Arbeidsoppgavene du har foreslått.</li>
+        <li>De ekstra oppgavene du har foreslått.</li>
         <li>Sparemålet ditt, og de du har hatt før.</li>
         <li>Pengene du har tjent, og takken du har fått.</li>
       </ul>
-      <p class="tiny">De voksne i familien kan se alt dette. Søsknene dine kan ikke se oppgavene, pengene, arbeidsoppgavene eller sparemålet ditt. Vil du at noe skal slettes, spør en voksen. <a href="./personvern.html">Personvern</a></p>
+      <p class="tiny">De voksne i familien kan se alt dette. Søsknene dine kan ikke se oppgavene, pengene, de ekstra oppgavene eller sparemålet ditt. Vil du at noe skal slettes, spør en voksen. <a href="./personvern.html">Personvern</a></p>
     </details>`;
 }
 

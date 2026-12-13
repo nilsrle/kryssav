@@ -95,7 +95,9 @@ Oppgaveraden (`choreRow` i `js/render.js`, `.chore` i `css/app.css`) er mønster
 - Merkelapper (`.pill`, `.price`): `green` er godkjent, `wait` er lys oransje for det som venter, `coral` er rødt, `grey` er dempet.
 - Kort (`.card`): hvitt, 1 px kant, 16 px hjørner.
 - Beskjeder (`.note`): lys oransje. En feil (`role="alert"`) er lys rød med rød kant til venstre. Det som gikk bra (`.ok`), er lys grønt.
-- Faner (`.dock`): hvit stripe nederst. Den aktive fanen er petrol med hvit tekst. Tellere er oransje med blekk.
+- Faner (`.dock`): hvit stripe nederst. Den aktive fanen er petrol med hvit tekst. Tellere er oransje med blekk. Barnets faner har et ikon på 24 px over navnet (`.dock.icons`, `.dock-icon`), tegnet med strek i `currentColor`, så det får samme farge som navnet. Navnet står alltid, ikonet er bare hjelp. Hold navnene korte: på en iPhone SE har hver fane 92 px til tekst.
+- Barnets «Send inn»-knapp er lys (`.ghost.submit-early`) og ligger i listen midt i uken. Den blir mørk og fast over fanene først når uken er klar. Bare én ting om gangen skal ligge fast over innholdet.
+- Innstillinger (`details.settings`) samler det barnet sjelden trenger, nederst på Meg. Kortene inni mister ramme og skygge og skilles med en tynn linje. Overskriftene (`summary`) er minst 44 px høye.
 - Felt: hvite, 1,5 px kant i `--color-border-strong`, 44 px høye. Fokus gir petrol kant og fokusramme.
 - Dialog (`.overlay`, `.celebrate`): mørk petrol bak, hvit boks med 20 px hjørner.
 - Paringstallet (`.pair-number`, fra 1.22.0): 2,6 rem, fet, tabelltall og 0,12 em mellom sifrene, i to grupper på tre («048 213»), så det er lett å lese opp. Under står «Venter på en voksen …» dempet (`.pair-wait`). Spørsmålet «Er dette familien din?» har teksten litt større (`.pair-question`), **Ja, det stemmer** som hovedknapp og **Nei** som lys knapp under. Fuglen er glad når familien vises.

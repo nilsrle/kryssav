@@ -528,18 +528,20 @@ test("logoene og fuglen er bilder, ikke knapper, og ingen sier «Du er en fugl!�
   }
 });
 
-test("fanen heter Oppdrag, og inni ser barnet «arbeidsoppgave», «forslag» og «ny pris», ikke «oppdrag», «anbud» og «motbud»", () => {
+test("fanen heter Ekstra, og inni ser barnet «ekstra oppgave», «forslag» og «ny pris», ikke «oppdrag», «anbud» og «motbud» (1.23.0)", () => {
   const fresh = () => materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
   const quiet = { role: "child", notice: "", error: "", dbWarning: "", missionDraft: null };
-  // Bare teksten barnet ser, uten fanene nederst. Fanen heter Oppdrag, og koden sier «oppdrag» (data-tab og help).
-  const visible = (html) => html.replace(/<nav class="dock[\s\S]*?<\/nav>/, " ").replace(/<[^>]*>/g, " ");
+  // Bare teksten barnet ser. Koden sier fortsatt «oppdrag» (data-tab og help), men det står ikke i teksten.
+  // Fra 1.23.0 heter fanen Ekstra, så menyen nederst sjekkes også. «Arbeidsoppgave» er byttet ut.
+  const visible = (html) => html.replace(/<[^>]*>/g, " ");
   const words = { test: (html) => /anbud|motbud|oppdrag/i.test(visible(html)) };
   const propose = (state, title) => proposeMission(state, "fugl", { title, problem: "Den er løs", solution: "Skru den fast", priceKr: 50 }).mission;
 
   // Før det første forslaget: skjemaet med eksemplene.
   const empty = renderApp(viewModel(fresh(), { ...quiet, tab: "oppdrag" }));
-  assert.ok(empty.includes("Foreslå en arbeidsoppgave") && empty.includes("Send forslaget") && empty.includes("Hvor mange kroner vil du ha?"));
-  assert.ok(/data-tab="oppdrag"[^>]*>Oppdrag</.test(empty), "Fanen heter Oppdrag");
+  assert.ok(empty.includes("Foreslå en ekstra oppgave") && empty.includes("Send forslaget") && empty.includes("Hvor mange kroner vil du ha?"));
+  assert.match(empty, /data-tab="oppdrag"[^>]*><svg class="dock-icon"[^>]*aria-hidden="true"[\s\S]*?<\/svg><span>Ekstra<\/span>/, "Fanen heter Ekstra og har et ikon");
+  assert.equal((empty.match(/class="dock-icon"/g) || []).length, 3, "Alle tre fanene har ikon");
   assert.ok(!words.test(empty), "Skjemaet sier ikke anbud");
 
   // Alle utfallene: venter, ny pris, nei, trukket og godkjent.
@@ -556,8 +558,8 @@ test("fanen heter Oppdrag, og inni ser barnet «arbeidsoppgave», «forslag» og
   const tab = renderApp(viewModel(state, { ...quiet, tab: "oppdrag" }));
   assert.ok(tab.includes(">Ny pris<"), "Merket for motbud heter Ny pris");
   assert.ok(tab.includes("En voksen vil gi deg <strong>40 kr</strong>. Vil du gjøre det for 40 kr?"));
-  assert.ok(tab.includes("Arbeidsoppgavene dine") && tab.includes("En voksen ser på forslaget ditt.") && tab.includes("Du trakk tilbake forslaget."));
-  assert.ok(tab.includes("Arbeidsoppgaven ligger i listen din under Oppgaver."));
+  assert.ok(tab.includes("Dine ekstra oppgaver") && tab.includes("En voksen ser på forslaget ditt.") && tab.includes("Du trakk tilbake forslaget."));
+  assert.ok(tab.includes("Den ligger i listen din under Oppgaver."));
   assert.ok(tab.includes("Svar fra en voksen:"));
   assert.ok(!words.test(tab), "Innholdet sier ikke oppdrag, anbud eller motbud");
 
@@ -571,7 +573,7 @@ test("fanen heter Oppdrag, og inni ser barnet «arbeidsoppgave», «forslag» og
   // «Dette vet appen om meg» på Meg, og raden i listen under Oppgaver.
   assert.ok(!words.test(renderApp(viewModel(state, { ...quiet, tab: "meg" }))), "Meg sier ikke oppdrag eller anbud");
   const list = renderApp(viewModel(state, { ...quiet, tab: "oppgaver" }));
-  assert.ok(list.includes("Din arbeidsoppgave"), "Raden er merket Din arbeidsoppgave");
+  assert.ok(list.includes("Din ekstra oppgave"), "Raden er merket Din ekstra oppgave");
   assert.ok(!words.test(list), "Oppgaver sier ikke oppdrag");
 
   // Foreldrene beholder ordene sine under Godkjenn.
@@ -764,4 +766,48 @@ test("forelderen skriver tallet og velger barnet under Mer", () => {
   assert.ok(paired.includes("Nå står familien på telefonen til <strong>Mia</strong>. Trykk «Ja, det stemmer» der."));
   const { state: evil } = evilState();
   assertSafe(renderApp(viewModel(evil, { tab: "mer", codeLogin: true, paired: { childName: EVIL, count: 0 } })), "tall under Mer");
+});
+
+// 1.23.0: knappen for å sende inn frister ikke midt i uken og dekker ikke listen.
+test("Send inn: ingen knapp før noe er huket av, lys knapp i listen midt i uken, fast hovedknapp når uken er klar (1.23.0)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const period = Object.values(state.periods).find((item) => item.start <= DAY && item.end >= DAY);
+  const week = state.instances.filter((item) => item.periodId === period.id && item.status === "open");
+  assert.ok(week.length > 2 && period.end > DAY, "Testen trenger en uke med flere oppgaver som ikke er over");
+  const child = (today) => renderApp(viewModel(state, { role: "child", notice: "", error: "", dbWarning: "", today }));
+  const submit = (html) => html.match(/<button class="([^"]*)" type="button" data-action="submit-week"[^>]*>([\s\S]*?)<\/button>/);
+
+  const none = child(DAY);
+  assert.equal(submit(none), null, "Ingen knapp før noe er huket av");
+  assert.ok(!none.includes("Huk av det du har gjort"), "Den grå knappen er borte");
+  assert.match(none, /class="card week-help"[\s\S]*Slik virker uken/, "Reglene for uken står under Oppgaver");
+
+  toggleInstance(state, week[0].id);
+  const early = submit(child(DAY));
+  assert.ok(early, "Knappen kommer når noe er huket av");
+  assert.equal(early[1], "ghost submit-early", "Midt i uken er knappen lys og ikke fast");
+  assert.match(early[2], new RegExp(`Send inn 1 av ${week.length}`));
+  assert.match(early[2], /blir stengt og gir 0 kr/);
+
+  const last = submit(child(period.end));
+  assert.equal(last[1], "primary sticky above-dock", "Siste dag er den fast over menyen");
+
+  for (const item of week.slice(1)) toggleInstance(state, item.id);
+  const ready = submit(child(DAY));
+  assert.equal(ready[1], "primary sticky above-dock", "Når alt er huket av, er den fast over menyen");
+  assert.match(ready[2], /^Fullfør uke · /);
+});
+
+test("Meg: fuglen, pengene og sparemålet, og resten under en lukket Innstillinger nederst (1.23.0)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const meg = (overrides = {}) => renderApp(viewModel(state, { role: "child", notice: "", error: "", dbWarning: "", tab: "meg", ...overrides }));
+  const closed = meg();
+  assert.ok(!closed.includes("Slik virker uken"), "Reglene for uken står under Oppgaver, ikke på Meg");
+  assert.ok(closed.includes('<details class="card settings">'), "Innstillinger er lukket");
+  const at = closed.indexOf('class="card settings"');
+  for (const part of ["Til gode", "Sparemål"]) assert.ok(closed.indexOf(part) < at, `${part} står over Innstillinger`);
+  for (const part of ["Påminn meg", "Dette vet appen om meg", "Logg ut", "Innlogget som"]) {
+    assert.ok(closed.indexOf(part) > at, `${part} ligger under Innstillinger`);
+  }
+  assert.ok(meg({ settingsOpen: true }).includes('<details class="card settings" open>'), "Står åpen når den er åpnet");
 });

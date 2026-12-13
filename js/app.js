@@ -109,6 +109,8 @@ const ui = {
   reorder: false,
   // Forklaringene bak «?» som er åpne.
   helpOpen: new Set(),
+  // «Innstillinger» nederst på barnets Meg er åpen (1.23.0). Huskes, så den står åpen når siden tegnes på nytt.
+  settingsOpen: false,
   // Listene der forelderen har bedt om å se de eldre ukene og utbetalingene (PERF-10).
   showOlder: new Set(),
   roleLocal: localStorage.getItem("kryssav-rolle") || "child",
@@ -306,6 +308,7 @@ function viewModel() {
     expandedId: ui.expandedId,
     reorder: ui.reorder,
     helpOpen: ui.helpOpen,
+    settingsOpen: ui.settingsOpen,
     showOlder: ui.showOlder,
     authView: ui.authView,
     email: ui.email,
@@ -725,7 +728,7 @@ async function refreshMemberBody() {
     state = null;
     baseline = null;
     cloudTables = null;
-    Object.assign(ui, { anonymous: false, openFamilies: false, settingsUser: null, families: [], joinCode: null, invite: null, paired: null, codeMembers: [], invites: [], deletedFamilies: [] });
+    Object.assign(ui, { anonymous: false, openFamilies: false, settingsUser: null, families: [], joinCode: null, invite: null, paired: null, settingsOpen: false, codeMembers: [], invites: [], deletedFamilies: [] });
     // Uten innlogging finnes ikke telefonen som tallet var for lenger.
     setPairing(null);
     ui.authView = "login";
@@ -1145,6 +1148,7 @@ async function onAction(button) {
     ui.joinCode = null;
     ui.invite = null;
     ui.paired = null;
+    ui.settingsOpen = false;
     render();
     return;
   }
@@ -1172,6 +1176,11 @@ async function onAction(button) {
   if (action === "expand") {
     ui.expandedId = ui.expandedId === button.dataset.id ? null : button.dataset.id;
     render();
+    return;
+  }
+  if (action === "settings") {
+    // Nettleseren åpner og lukker selv. Klikket kommer før det, så den nye tilstanden er det motsatte.
+    ui.settingsOpen = !button.closest("details")?.open;
     return;
   }
   if (action === "help") {
@@ -1461,7 +1470,7 @@ async function onAction(button) {
       if (!changed(approveMission(state, mission.id, today()))) return false;
       ui.notice = `${mission.title} er godkjent. ${mission.instanceId ? "Det ligger i listen denne uken." : "Det kommer i listen neste uke."}`;
     }, () => tell([childById(state, mission.childId)?.ntfyTopic], {
-      title: "Du fikk ja til arbeidsoppgaven",
+      title: "Du fikk ja til den ekstra oppgaven",
       body: `${mission.title}: ${formatKr(mission.amountKr)}. ${mission.instanceId ? "Det ligger i listen din nå." : "Det kommer i listen din neste uke."}`,
       tags: "tada",
     }));
@@ -1480,12 +1489,12 @@ async function onAction(button) {
       ui.notice = counter ? "Motbudet er sendt." : "Svaret er sendt.";
     }, () => tell([childById(state, mission.childId)?.ntfyTopic], counter
       ? {
-        title: "Ny pris på arbeidsoppgaven din",
-        body: `${mission.title}: ${formatKr(mission.offerKr)} i stedet for ${formatKr(mission.priceKr)}.${mission.parentNote ? `\n\n${mission.parentNote}` : ""}\n\nSvar under Oppdrag.`,
+        title: "Ny pris på den ekstra oppgaven din",
+        body: `${mission.title}: ${formatKr(mission.offerKr)} i stedet for ${formatKr(mission.priceKr)}.${mission.parentNote ? `\n\n${mission.parentNote}` : ""}\n\nSvar under Ekstra.`,
         tags: "speech_balloon",
       }
       : {
-        title: "Du fikk nei til arbeidsoppgaven",
+        title: "Du fikk nei til den ekstra oppgaven",
         body: `${mission.title}\n\n${mission.parentNote}`,
         tags: "speech_balloon",
       }));
@@ -1498,7 +1507,7 @@ async function onAction(button) {
       if (!changed(cancelMission(state, mission.id))) return false;
       ui.notice = "Oppdraget er avlyst.";
     }, () => tell([childById(state, mission.childId)?.ntfyTopic], {
-      title: "Arbeidsoppgaven er avlyst",
+      title: "Den ekstra oppgaven er avlyst",
       body: mission.title,
       tags: "speech_balloon",
     }));
@@ -1690,7 +1699,7 @@ function childName(id) {
 
 function missionPlacedText(id) {
   const mission = findMission(id);
-  return mission?.instanceId ? "Arbeidsoppgaven ligger i listen din under Oppgaver." : "Arbeidsoppgaven kommer i listen din neste uke.";
+  return mission?.instanceId ? "Den ekstra oppgaven ligger i listen din under Oppgaver." : "Den ekstra oppgaven kommer i listen din neste uke.";
 }
 
 function readMissionForm(form) {
@@ -1942,7 +1951,7 @@ async function joinWithCode(raw) {
       else if (!data?.ok) message = data?.message || "Koden virket ikke. Be en voksen om en ny kode.";
       else {
         localStorage.setItem(FAMILY_KEY, data.family_id);
-        Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, error: "" });
+        Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, error: "" });
         ui.notice = data.role === "parent" ? "Du er med i familien som forelder." : "Du er med i familien.";
       }
     }
@@ -2161,7 +2170,7 @@ async function createFamily(form) {
       return;
     }
     localStorage.setItem(FAMILY_KEY, data);
-    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, preview: false, error: "" });
+    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, preview: false, error: "" });
     ui.notice = `${name} er opprettet. Legg inn oppgavene til ${child} under Oppgaver.`;
   } finally {
     ui.busy = false;
@@ -2175,7 +2184,7 @@ async function switchFamily(id) {
   if (!family || id === familyId()) return;
   reloads.forget();
   localStorage.setItem(FAMILY_KEY, id);
-  Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, preview: false, reorder: false, expandedId: null, error: "" });
+  Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, preview: false, reorder: false, expandedId: null, error: "" });
   ui.notice = family.name ? `Du ser nå ${family.name}.` : "";
   await queueRefresh();
 }
@@ -2224,7 +2233,7 @@ async function answerInvite(family, accept, name) {
     }
     if (accept) {
       localStorage.setItem(FAMILY_KEY, data?.family_id || family);
-      Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, preview: false });
+      Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, preview: false });
       ui.notice = name ? `Du er med i ${name}.` : "Du er med i familien.";
     } else {
       ui.notice = "Du sa nei takk.";
@@ -2290,7 +2299,7 @@ async function deleteFamily(typed) {
       return;
     }
     localStorage.removeItem(FAMILY_KEY);
-    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, preview: false, error: "" });
+    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, preview: false, error: "" });
     ui.notice = `${name} er slettet. Du kan angre i sju dager.`;
   } finally {
     ui.busy = false;
@@ -2310,7 +2319,7 @@ async function restoreFamily(family, name) {
       return;
     }
     localStorage.setItem(FAMILY_KEY, data?.family_id || family);
-    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, preview: false, error: "" });
+    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, preview: false, error: "" });
     ui.notice = name ? `${name} er hentet tilbake.` : "Familien er hentet tilbake.";
   } finally {
     ui.busy = false;
