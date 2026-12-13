@@ -656,6 +656,60 @@ export function stepMoves(current, target) {
   return moves;
 }
 
+// Hvor mange ganger i uken en oppgave kan stå i katalogen (fra 1.24.0). Hver gang er en egen oppgave.
+export const MAX_TIMES = 7;
+
+// Like kopier står på én rad i katalogen hos forelderen, med «Ganger per uke» (fra 1.24.0). Kopiene er
+// fortsatt egne oppgaver, så hver gang hukes av, godkjennes og betales for seg. Bare kopier som er helt
+// like, slås sammen: samme navn, beløp, punkter, forklaring, bilde, ikon og barn. Et eget område og en
+// oppgave i en valggruppe står alltid alene. Gir null for en oppgave som står alene.
+function copyKey(chore) {
+  if (chore.egetOmrade || String(chore.choiceGroup || "").trim()) return null;
+  return JSON.stringify([
+    String(chore.title || "").trim().toLowerCase(),
+    chore.amountKr,
+    chore.doneCriteria || [],
+    chore.instructions || "",
+    chore.instructionImage || "",
+    chore.icon || "",
+    chore.childId || null,
+    chore.active !== false,
+  ]);
+}
+
+// Radene i katalogen. chores står i den rekkefølgen de vises, og raden står der den første kopien står.
+export function catalogRows(chores) {
+  const rows = [];
+  const byKey = new Map();
+  for (const chore of chores) {
+    const key = copyKey(chore);
+    if (key && byKey.has(key)) {
+      byKey.get(key).push(chore);
+      continue;
+    }
+    const row = [chore];
+    if (key) byKey.set(key, row);
+    rows.push(row);
+  }
+  return rows;
+}
+
+// Kopiene på samme rad som oppgaven, oppgaven selv med, i den rekkefølgen de står.
+export function choreCopies(state, id) {
+  const chore = state.chores.find((item) => item.id === id);
+  if (!chore) return [];
+  const key = copyKey(chore);
+  if (!key) return [chore];
+  return state.chores.filter((item) => copyKey(item) === key).sort((a, b) => a.position - b.position);
+}
+
+export function parseTimes(value) {
+  const text = String(value ?? "").trim();
+  if (!/^\d+$/.test(text)) return null;
+  const number = Number(text);
+  return number >= 1 && number <= MAX_TIMES ? number : null;
+}
+
 export function groupsOf(chores) {
   const map = new Map();
   for (const chore of chores) {
@@ -1435,16 +1489,54 @@ export function deleteChore(state, id) {
   return state;
 }
 
-// Med barnet flyttes oppgaven forbi neste oppgave barnet ser, ikke forbi et søskens oppgave.
+// Lagrer skjemaet på alle kopiene på raden og lager eller tar bort kopier til tallet i «Ganger per uke»
+// stemmer (fra 1.24.0). Nye kopier står rett etter den siste. Skal noen bort, går de som ikke er påbegynt
+// i en åpen uke, først, og den siste før den første. Det som er sendt inn, blir stående. Ingenting endres
+// før alt er sjekket, så en feil lar katalogen være som den var.
+export function saveChoreRow(state, input) {
+  const times = parseTimes(input.times ?? 1);
+  if (times == null) return { ok: false, message: `Skriv hvor mange ganger i uken, et tall fra 1 til ${MAX_TIMES}.` };
+  if (times > 1 && (input.egetOmrade || String(input.choiceGroup || "").trim())) {
+    return { ok: false, message: "En oppgave med eget område eller i en valggruppe kan bare være med én gang i uken." };
+  }
+  const copies = input.id ? choreCopies(state, input.id) : [];
+  const created = Math.max(0, times - Math.max(copies.length, 1)) + (copies.length ? 0 : 1);
+  if (state.chores.length + created > LIMITS.chores) {
+    return { ok: false, message: `Familien kan ha høyst ${LIMITS.chores} oppgaver.` };
+  }
+  const started = (chore) => state.instances.some(
+    (item) => item.choreId === chore.id && stillOpen(item) && (item.checked || (item.criteriaDone || []).length > 0),
+  );
+  const removed = copies.slice().reverse().sort((a, b) => started(a) - started(b)).slice(0, Math.max(0, copies.length - times));
+  const kept = copies.filter((chore) => !removed.includes(chore));
+  const first = upsertChore(state, { ...input, id: kept[0]?.id ?? input.id, position: kept[0]?.position ?? input.position });
+  if (!first.ok) return first;
+  for (const chore of removed) deleteChore(state, chore.id);
+  const saved = [first.chore];
+  for (const chore of kept.slice(1)) saved.push(upsertChore(state, { ...input, id: chore.id, position: chore.position }).chore);
+  while (saved.length < times) saved.push(duplicateChore(state, saved[saved.length - 1].id).chore);
+  return { ok: true, chore: first.chore, chores: saved, removed: removed.map((chore) => chore.id) };
+}
+
+// «Slett oppgaven» sletter alle kopiene på raden (fra 1.24.0). Gir hvor mange som ble slettet.
+export function deleteChoreRow(state, id) {
+  const copies = choreCopies(state, id);
+  for (const chore of copies) deleteChore(state, chore.id);
+  return copies.length;
+}
+
+// Med barnet flyttes oppgaven forbi neste rad barnet ser, ikke forbi et søskens oppgave. Kopiene på en rad
+// i katalogen flyttes sammen og blir stående etter hverandre (fra 1.24.0).
 export function reorderChore(state, id, direction, childId = null) {
+  normalizePositions(state.chores);
   const list = (childId ? choresFor(state, childId) : state.chores).slice().sort((a, b) => a.position - b.position);
-  const index = list.findIndex((item) => item.id === id);
-  const swap = index + direction;
-  if (index < 0 || swap < 0 || swap >= list.length) return state;
-  const current = list[index].position;
-  list[index].position = list[swap].position;
-  list[swap].position = current;
-  if (list[index].position === list[swap].position) list[index].position += direction;
+  const order = moveRow(catalogRows(list), id, direction);
+  if (!order) return state;
+  const slots = list.map((item) => item.position);
+  const byId = new Map(list.map((item) => [item.id, item]));
+  order.forEach((choreId, index) => {
+    byId.get(choreId).position = slots[index];
+  });
   normalizePositions(state.chores);
   for (const chore of state.chores) {
     for (const instance of state.instances) {

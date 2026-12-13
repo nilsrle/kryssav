@@ -485,16 +485,16 @@ test("tom uke gir en tom tilstand hos barnet og forelderen", () => {
   state.chores = [];
   const quiet = { notice: "", error: "", dbWarning: "", missionDraft: null };
   assert.ok(renderApp(viewModel(state, { ...quiet, role: "child" })).includes("<strong>Ingen oppgaver denne uken</strong>"));
-  assert.ok(renderApp(viewModel(state, { ...quiet })).includes('<p class="empty">Ingen oppgaver denne uken.</p>'));
+  assert.ok(renderApp(viewModel(state, { ...quiet, tab: "uker" })).includes('<p class="empty">Ingen oppgaver denne uken.</p>'));
 });
 
-test("forelderen ser «Denne uken» med det som gjenstår først", () => {
+test("forelderen ser «Denne uken» øverst under Uker med det som gjenstår først (1.24.0)", () => {
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
   const period = Object.values(state.periods).find((item) => item.start <= DAY && item.end >= DAY);
   const open = state.instances.filter((item) => item.periodId === period.id && item.status === "open").sort(instanceSort);
   toggleInstance(state, open[0].id);
   const quiet = { notice: "", error: "", dbWarning: "", missionDraft: null };
-  const html = renderApp(viewModel(state, { ...quiet }));
+  const html = renderApp(viewModel(state, { ...quiet, tab: "uker" }));
   assert.ok(html.includes("<h3>Denne uken</h3>"));
   const left = open.length - 1;
   assert.ok(html.includes(`<p class="week-left">${left} oppgaver gjenstår</p>`));
@@ -503,8 +503,8 @@ test("forelderen ser «Denne uken» med det som gjenstår først", () => {
   assert.equal(items.length, open.length);
   assert.ok(items.slice(0, left).every((item) => item.includes('<span class="week-status">Gjenstår</span>')), "Det som gjenstår, står først");
   assert.ok(items[left].startsWith(' done"') && items[left].includes(">Huket av<") && items[left].includes(open[0].title));
-  assert.ok(html.indexOf("Denne uken") < html.indexOf('data-form="add-chore"'), "Oversikten står før katalogen");
-  for (const tab of ["godkjenning", "penger", "uker", "mer"]) {
+  assert.ok(html.indexOf("<h3>Denne uken</h3>") < html.indexOf('<div class="split-main">'), "Oversikten står før ukene");
+  for (const tab of ["oppgaver", "godkjenning", "penger", "mer"]) {
     assert.ok(!renderApp(viewModel(state, { ...quiet, tab })).includes("<h3>Denne uken</h3>"), `Ikke under ${tab}`);
   }
 });
@@ -1002,4 +1002,43 @@ test("Små rettelser for de voksne: kort tekst i feltet, lenken er stor nok, og 
   const preview = renderApp(viewModel(state, { ...quiet, role: "parent", preview: true, tab: "meg", notice: "Forhåndsvisning. Ingenting lagres." }));
   assert.equal((preview.match(/Forhåndsvisning\. Ingenting lagres\./g) || []).length, 1);
   assert.ok(preview.includes(">Tilbake til forelder</button>"));
+});
+
+test("katalogen viser like kopier som én rad med «Ganger per uke» (1.24.0)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const quiet = { notice: "", error: "", dbWarning: "" };
+  const chores = renderApp(viewModel(state, { ...quiet, tab: "oppgaver" }));
+  const rows = chores.split('data-action="edit-chore"').slice(1);
+  assert.equal(rows.length, 5, "Sju oppgaver, fem rader");
+  assert.ok(!chores.includes("(1/2)") && !chores.includes("(2/2)"), "Ingen (1/2) i katalogen");
+  const dishes = rows.find((row) => row.includes(">Ta ut av oppvaskmaskin<"));
+  assert.ok(dishes.includes('data-id="oppvask-1"'));
+  assert.ok(dishes.includes('aria-label="Endre Ta ut av oppvaskmaskin, 2 ganger i uken, 50 kr per gang"'));
+  assert.match(dishes, /<span class="row-sub">2 ganger i uken · 50\s?kr per gang<\/span>/);
+  assert.match(dishes, /<span class="price">100\s?kr<\/span>/, "Prisen er for hele uken");
+  const bath = rows.find((row) => row.includes(">Vask badet oppe<"));
+  assert.ok(!bath.includes("ganger i uken"));
+  assert.match(bath, /<span class="price">80\s?kr<\/span>/);
+  assert.ok(chores.includes("skriver tallet i «Ganger per uke»"));
+  // I «Endre rekkefølge» har hver rad ett par piler, så kopiene flyttes sammen.
+  const moving = renderApp(viewModel(state, { ...quiet, tab: "oppgaver", reorder: true }));
+  assert.equal((moving.match(/data-action="chore-up"/g) || []).length, 5);
+  // Skjemaet gjelder hele raden. «Lag en kopi» er borte.
+  const chore = state.chores.find((item) => item.id === "oppvask-1");
+  const editor = renderApp(viewModel(state, { ...quiet, screen: { type: "chore", chore } }));
+  assert.ok(editor.includes("<span>Kroner per gang</span>"));
+  assert.match(editor, /<span>Ganger per uke<\/span><input name="times" inputmode="numeric" required value="2"/);
+  assert.ok(!editor.includes("Lag en kopi") && !editor.includes("duplicate-chore"));
+  const single = renderApp(viewModel(state, { ...quiet, screen: { type: "chore", chore: state.chores.find((item) => item.id === "bad") } }));
+  assert.match(single, /name="times" inputmode="numeric" required value="1"/);
+  const fresh = renderApp(viewModel(state, { ...quiet, screen: { type: "chore", chore: null } }));
+  assert.match(fresh, /name="times" inputmode="numeric" required value="1"/);
+});
+
+test("to ulike oppgaver med samme navn er to rader med (1/2) og (2/2) i katalogen", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  state.chores.find((item) => item.id === "klaer-2").amountKr = 45;
+  const chores = renderApp(viewModel(state, { notice: "", error: "", dbWarning: "", tab: "oppgaver" }));
+  assert.equal(chores.split('data-action="edit-chore"').length - 1, 6);
+  assert.ok(chores.includes(">Brett klær (1/2)<") && chores.includes(">Brett klær (2/2)<"));
 });
