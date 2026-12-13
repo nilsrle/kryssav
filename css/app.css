@@ -632,6 +632,8 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
 .mission h3 { margin: 0; }
 .examples { margin: 0; padding-left: 18px; display: grid; gap: var(--space-1); }
 .mission p { margin: 0; }
+/* «Foreslå noe nytt» over forslagene, under svarene som venter (fra 1.23.3). */
+.new-mission { width: 100%; margin: 0 0 var(--space-4); }
 /* Tellere på fanene: en liten oransje prikk med mørk tekst. */
 .dot {
   display: inline-block;

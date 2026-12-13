@@ -583,6 +583,47 @@ test("fanen heter Ekstra, og inni ser barnet «ekstra oppgave», «forslag» og 
   assert.ok(approve.includes("Anbud fra") && approve.includes("Send motbud"));
 });
 
+test("Ekstra: svarene og forslagene først, skjemaet bak «Foreslå noe nytt» (1.23.3)", () => {
+  const fresh = () => materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const quiet = { role: "child", notice: "", error: "", dbWarning: "", missionDraft: null, missionFormOpen: false };
+  const form = (html) => html.includes('data-form="propose-mission"');
+  const button = (html) => html.includes('data-action="open-mission-form"');
+
+  // Før det første forslaget: skjemaet med eksemplene, uten Avbryt og uten knappen.
+  const empty = renderApp(viewModel(fresh(), { ...quiet, tab: "oppdrag" }));
+  assert.ok(form(empty) && !button(empty));
+  assert.ok(empty.includes('class="examples"') && !empty.includes('data-action="close-mission-form"'));
+
+  // Med forslag: knappen står der skjemaet var, og forslagene står over og under den.
+  const state = fresh();
+  const asked = proposeMission(state, "fugl", { title: "Bilen", problem: "Den er skitten", solution: "Vaske den", priceKr: 50 }).mission;
+  assert.equal(counterMission(state, asked.id, "40", "Bare utsiden.").ok, true);
+  proposeMission(state, "fugl", { title: "Hylla", problem: "Den er løs", solution: "Skru den fast", priceKr: 30 });
+  const closed = renderApp(viewModel(state, { ...quiet, tab: "oppdrag" }));
+  assert.ok(button(closed) && !form(closed), "Skjemaet er lukket");
+  assert.match(closed, /<button class="primary new-mission" type="button" data-action="open-mission-form">Foreslå noe nytt<\/button>/);
+  assert.ok(closed.indexOf("En voksen vil gi deg") < closed.indexOf("Foreslå noe nytt"), "Svaret fra en voksen står over knappen");
+  assert.ok(closed.indexOf("Foreslå noe nytt") < closed.indexOf("Dine ekstra oppgaver"));
+
+  // Åpnet: skjemaet uten eksemplene, med to linjer per tekstfelt og Avbryt.
+  const opened = renderApp(viewModel(state, { ...quiet, tab: "oppdrag", missionFormOpen: true }));
+  assert.ok(form(opened) && !button(opened));
+  assert.ok(!opened.includes('class="examples"'), "Eksemplene vises bare før det første forslaget");
+  assert.ok(opened.includes('data-action="close-mission-form">Avbryt</button>'));
+  assert.equal((opened.match(/<textarea name="(problem|solution)" rows="2"/g) || []).length, 2);
+  assert.ok(opened.includes("Hva er galt?") && opened.includes("Hvordan vil du fikse det?"), "Begge feltene er med");
+
+  // Noe som ikke kom frem, holder skjemaet åpent med teksten i.
+  const draft = renderApp(viewModel(state, { ...quiet, tab: "oppdrag", missionDraft: { title: "Grillen", problem: "", solution: "", priceKr: "" } }));
+  assert.ok(form(draft) && draft.includes('value="Grillen"'));
+
+  // Fem som venter: beskjeden, ikke knappen og ikke skjemaet.
+  const full = fresh();
+  for (const n of [1, 2, 3, 4, 5]) proposeMission(full, "fugl", { title: `Jobb ${n}`, problem: "Løs", solution: "Fast", priceKr: 10 });
+  const fullTab = renderApp(viewModel(full, { ...quiet, tab: "oppdrag", missionFormOpen: true }));
+  assert.ok(fullTab.includes("Du har 5 forslag som venter på svar.") && !form(fullTab) && !button(fullTab));
+});
+
 // PERF-07 (1.20.0): bildet ligger bare på oppgaven i katalogen. Uken har ingen kopi, men viser bildet derfra.
 test("uken viser bildet fra katalogen, og en gammel kopi bare når oppgaven er borte", () => {
   const PICTURE = "data:image/jpeg;base64,QUJD";

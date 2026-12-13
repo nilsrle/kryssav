@@ -713,6 +713,10 @@ function childMissions(vm) {
   const full = openMissions(state, child.id).length >= MAX_OPEN_MISSIONS;
   const draft = vm.missionDraft || {};
   const locked = vm.preview ? "disabled" : "";
+  // Fra 1.23.3: svarene og forslagene står først. Skjemaet er lukket bak «Foreslå noe nytt», unntatt før
+  // det første forslaget, når det er noe skrevet som ikke kom frem (missionDraft), og når barnet har åpnet det.
+  const first = !missions.length;
+  const showForm = first || vm.missionFormOpen || !!vm.missionDraft;
   return `
     ${childHeader(vm)}
     ${vm.preview ? `<button class="text-btn" type="button" data-action="preview">Tilbake til forelder</button>` : ""}
@@ -726,21 +730,23 @@ function childMissions(vm) {
       </article>`).join("")}
     ${full
       ? `<section class="card">${helpTitle("Foreslå en ekstra oppgave", "oppdrag", vm)}${missionHelp(vm)}<p>Du har ${MAX_OPEN_MISSIONS} forslag som venter på svar. Vent til en voksen har svart før du sender flere.</p></section>`
-      : `<form class="card stack" data-form="propose-mission">
+      : showForm ? `<form class="card stack" data-form="propose-mission">
       ${helpTitle("Foreslå en ekstra oppgave", "oppdrag", vm)}
-      <p class="tiny">Ser du noe hjemme som bør fikses? Si hva du vil gjøre, og hvor mye du vil ha for det.</p>
-      ${missions.length ? "" : `<ul class="examples">
+      ${first ? `<p class="tiny">Ser du noe hjemme som bør fikses? Si hva som er galt, hvordan du vil fikse det, og hvor mye du vil ha for det.</p>
+      <ul class="examples">
         <li><strong>Noe er ødelagt.</strong> En løs knott eller en sykkel med flatt dekk.</li>
         <li><strong>Noe er skittent.</strong> Vinduene, bilen eller grillen.</li>
         <li><strong>Noe kan bli bedre.</strong> Boden, bokhylla eller lekekassa.</li>
-      </ul>`}
+      </ul>` : ""}
       ${missionHelp(vm)}
       <label class="field"><span>Hva vil du fikse?</span><input name="title" maxlength="80" value="${e(draft.title || "")}" placeholder="Den løse knotten på skapet" ${locked}></label>
-      <label class="field"><span>Hva er galt?</span><textarea name="problem" rows="3" maxlength="500" placeholder="Knotten faller av hver gang noen åpner skapet." ${locked}>${e(draft.problem || "")}</textarea></label>
-      <label class="field"><span>Hvordan vil du fikse det?</span><textarea name="solution" rows="3" maxlength="500" placeholder="Skru den fast med skrutrekker." ${locked}>${e(draft.solution || "")}</textarea></label>
+      <label class="field"><span>Hva er galt?</span><textarea name="problem" rows="2" maxlength="500" placeholder="Knotten faller av hver gang noen åpner skapet." ${locked}>${e(draft.problem || "")}</textarea></label>
+      <label class="field"><span>Hvordan vil du fikse det?</span><textarea name="solution" rows="2" maxlength="500" placeholder="Skru den fast med skrutrekker." ${locked}>${e(draft.solution || "")}</textarea></label>
       <label class="field"><span>Hvor mange kroner vil du ha?</span><input name="price" inputmode="numeric" value="${e(draft.priceKr || "")}" placeholder="30" ${locked}></label>
       <button class="primary" type="submit" ${locked}>Send forslaget</button>
-    </form>`}
+      ${first ? "" : `<button class="text-btn" type="button" data-action="close-mission-form">Avbryt</button>`}
+    </form>`
+      : `<button class="primary new-mission" type="button" data-action="open-mission-form">Foreslå noe nytt</button>`}
     ${rest.length ? `<h2 class="section-title">Dine ekstra oppgaver</h2>${rest.map((mission) => {
       const stage = missionStage(state, mission);
       const price = mission.status === "accepted" ? mission.amountKr : mission.priceKr;

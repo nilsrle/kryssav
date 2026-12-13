@@ -99,6 +99,7 @@ Oppgaveraden (`choreRow` i `js/render.js`, `.chore` i `css/app.css`) er mønster
 - Barnets «Send inn»-knapp er lys (`.ghost.submit-early`) og ligger i listen midt i uken. Den blir mørk og fast over fanene først når uken er klar. Bare én ting om gangen skal ligge fast over innholdet.
 - Barnets lommebok (`.child-wallet`): «Til gode» stort til venstre, reiret (116 px) til høyre, og «Se mer» under. Bare ett tall om penger synes før barnet ber om mer.
 - Barnets uke (`.week-line`) er én dempet linje under hilsenen. Fremdriften har kroner til venstre og antall til høyre på samme linje.
+- Et skjema barnet bruker sjelden, ligger bak en hovedknapp som sier hva den gjør, for eksempel «Foreslå noe nytt» under Ekstra (`.new-mission`, fra 1.23.3). Det barnet skal se eller svare på, står over knappen. Åpent skjema har «Avbryt» som tekstknapp under hovedknappen.
 - Innstillinger (`details.settings`) samler det barnet sjelden trenger, nederst på Meg. Kortene inni mister ramme og skygge og skilles med en tynn linje. Overskriftene (`summary`) er minst 44 px høye.
 - Felt: hvite, 1,5 px kant i `--color-border-strong`, 44 px høye. Fokus gir petrol kant og fokusramme.
 - Dialog (`.overlay`, `.celebrate`): mørk petrol bak, hvit boks med 20 px hjørner. Den mørke bakgrunnen dekker også fanene nederst (`z-index` 7, over `.dock.two` med 6).

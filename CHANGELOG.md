@@ -1,5 +1,18 @@
 # Endringslogg
 
+## 1.23.3 – 2026-12-13
+
+Fanen Ekstra viser svarene og forslagene først, og skjemaet er kortere. Databasen er uendret (1.22.0).
+
+- **Forslagene først.** En ny pris å svare på står øverst, så knappen **Foreslå noe nytt**, og så «Dine ekstra oppgaver». Før stod hele skjemaet mellom svarene og forslagene. På en iPhone SE starter listen 258 px fra toppen.
+- **Skjemaet åpnes med knappen.** Fokus går til «Hva vil du fikse?». **Avbryt** lukker skjemaet og glemmer teksten, og fokus går tilbake til knappen. Et forslag som er sendt, og fanebytte, lukker det.
+- **Før det første forslaget** står skjemaet åpent med de tre eksemplene, som før, men uten Avbryt.
+- **Kortere skjema.** «Hva er galt?» og «Hvordan vil du fikse det?» har to linjer, ikke tre. Eksemplene og innledningen står bare før det første forslaget.
+- **Begge feltene er fortsatt påkrevd.** Databasen krever både problemet og løsningen, og regelen er at barnet ser et problem og finner en løsning. Derfor ble ikke «Hvordan vil du fikse det?» valgfritt.
+- Skrev barnet noe som ikke kom frem, eller mangler et felt, står skjemaet åpent med teksten i, som før.
+- Testene dekker knappen, skjemaet som åpnes, Avbryt, eksemplene og fem forslag som venter.
+- Cache `kryssav-v41` og `?v=41`.
+
 ## 1.23.2 – 2026-12-13
 
 Kortere vei til første oppgave, og færre tall om penger for barnet. Databasen er uendret (1.22.0).
