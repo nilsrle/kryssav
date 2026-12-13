@@ -34,7 +34,7 @@ Merkefargene står i `--kv-*`. Komponentene bruker de semantiske tokenene `--col
 | `--color-primary-soft` | `#E2ECE9` | Sekundærknapper, «?», valgt ikon | Petrol tekst 9,8:1 |
 | `--color-accent-soft` | `#FCE9C4` | «Venter», prøvemodus, beskjeder, borte-uker, takken | Blekk 12:1 |
 | `--color-done-bg` | `#E4EFDB` | Fullført oppgave, «Godkjent», det som gikk bra | Blekk 12,1:1, petrol 9,9:1 |
-| `--color-danger` | `#B3261E` | Feil, «Send tilbake», «Ikke gjort» i rødt | 6,5:1 på hvitt |
+| `--color-danger` | `#B3261E` | Feil, knappen som sender en oppgave tilbake, «Ikke gjort» i rødt | 6,5:1 på hvitt |
 | `--color-danger-bg` | `#FBE9E6` | Feilmeldinger | Feilfargen 5,6:1 |
 | `--color-focus` | petrol | Fokusrammen, 3 px med 2 px luft | 11:1 på krem |
 | `--color-check-border` | petrol | Kanten på en åpen avkrysning | 11:1 |
@@ -103,7 +103,8 @@ Oppgaveraden (`choreRow` i `js/render.js`, `.chore` i `css/app.css`) er mønster
 - Barnets lommebok (`.child-wallet`): «Til gode» stort til venstre, reiret (116 px) til høyre, og «Se mer» under. Bare ett tall om penger synes før barnet ber om mer.
 - Barnets uke (`.week-line`) er én dempet linje under hilsenen. Fremdriften har kroner til venstre og antall til høyre på samme linje.
 - Et skjema barnet bruker sjelden, ligger bak en hovedknapp som sier hva den gjør, for eksempel «Foreslå noe nytt» under Ekstra (`.new-mission`, fra 1.23.3). Det barnet skal se eller svare på, står over knappen. Åpent skjema har «Avbryt» som tekstknapp under hovedknappen.
-- Linjer som åpner mer (`summary`), for eksempel «Avansert», «Hva appen lagrer», «Send tilbake» og ukene under Uker, er minst 44 px høye (fra 1.23.5). Det samme er en lenke som står alene på linjen (`a.tap-link`).
+- Linjer som åpner mer (`summary`), for eksempel «Avansert», «Hva appen lagrer», «Send tilbake» og ukene under Uker, er minst 44 px høye (fra 1.23.5). «Send tilbake» er en grå knapp (`--color-surface-muted`) uten pil (fra 1.24.1), så den ikke ser ut som en feil.
+- Én hovedknapp per handling: på Godkjenn er det «Godkjenn N · X kr» for uken og «Åpne Vipps» for hver utbetaling. Et anbud har tre lyse knapper (`.answer-actions`): «Godkjenn 60 kr» på en hel linje, Motbud og Avslå under. Det samme er en lenke som står alene på linjen (`a.tap-link`).
 - Forelderens oppgaverader (`.edit-main`) deler ikke ord. Under 360 px bredde er blyanten borte, så «oppvaskmaskin» får plass. Hele raden er knappen. Feltet for en ny oppgave får hele linjen når det er trangt, og beløpet og «Legg til» står sammen under (`.add-tail`).
 - Innstillinger (`details.settings`) samler det barnet sjelden trenger, nederst på Meg. Kortene inni mister ramme og skygge og skilles med en tynn linje. Overskriftene (`summary`) er minst 44 px høye.
 - Felt: hvite, 1,5 px kant i `--color-border-strong`, 44 px høye. Fokus gir petrol kant og fokusramme.

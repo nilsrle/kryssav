@@ -1,5 +1,19 @@
 # Endringslogg
 
+## 1.24.1 – 2026-12-13
+
+Godkjenn er enklere når barnet har sendt et anbud (punkt 2 fra designgjennomgangen av de voksnes sider). Databasen er uendret (1.22.0).
+
+- **Uken står først.** Rekkefølgen er nå: ukene som venter, anbudene, «Å betale», og til slutt motbud som venter og godkjente oppdrag. Før fylte ett anbud hele første skjerm på en iPhone SE, så uken synes ikke.
+- **Anbudet har tre knapper: Godkjenn, Motbud og Avslå.** «Godkjenn 60 kr» står på en hel linje, og Motbud og Avslå ved siden av hverandre under.
+  - Feltene vises først når du trykker Motbud eller Avslå. Motbud har beløpet og en beskjed som kan stå tom. Avslå har bare beskjeden, som må være med.
+  - Avbryt lukker feltene. Kan svaret ikke sendes, for eksempel uten beløp, blir det du skrev, stående.
+  - Knappene er lyse. «Godkjenn 3 · 250 kr» for uken er hovedknappen.
+- **«Send tilbake» er en grå knapp.** Før var den rød tekst med en pil, og den så ut som en feilmelding. Knappen som sender, er fortsatt rød.
+- **«Åpne Vipps» er hovedknappen under «Å betale».** Den står først på en hel linje. «Kopier beløp» og «Marker som betalt» står under.
+- Testene dekker rekkefølgen, de tre knappene, feltene for Motbud og Avslå og hovedknappene.
+- Cache `kryssav-v45` og `?v=45`.
+
 ## 1.24.0 – 2026-12-13
 
 Oppgaver og Uker hos de voksne er ryddigere (punkt 1 fra designgjennomgangen av de voksnes sider). Databasen er uendret (1.22.0).

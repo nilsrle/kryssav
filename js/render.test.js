@@ -580,7 +580,7 @@ test("fanen heter Ekstra, og inni ser barnet «ekstra oppgave», «forslag» og 
   const withBid = fresh();
   propose(withBid, "Knotten");
   const approve = renderApp(viewModel(withBid, { notice: "", error: "", dbWarning: "", tab: "godkjenning" }));
-  assert.ok(approve.includes("Anbud fra") && approve.includes("Send motbud"));
+  assert.ok(approve.includes("Anbud fra") && approve.includes(">Motbud</button>"));
 });
 
 test("Ekstra: svarene og forslagene først, skjemaet bak «Foreslå noe nytt» (1.23.3)", () => {
@@ -1041,4 +1041,55 @@ test("to ulike oppgaver med samme navn er to rader med (1/2) og (2/2) i kataloge
   const chores = renderApp(viewModel(state, { notice: "", error: "", dbWarning: "", tab: "oppgaver" }));
   assert.equal(chores.split('data-action="edit-chore"').length - 1, 6);
   assert.ok(chores.includes(">Brett klær (1/2)<") && chores.includes(">Brett klær (2/2)<"));
+});
+
+test("Godkjenn: ukene først, så anbudene, «Å betale» og oppdragene, og bare uken og Vipps er hovedknapper (1.24.1)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
+  const period = Object.values(state.periods).find((item) => item.start <= DAY && item.end >= DAY);
+  const week = state.instances.filter((item) => item.periodId === period.id);
+  toggleInstance(state, week[0].id);
+  toggleInstance(state, week[1].id);
+  assert.equal(submitWeek(state, period.id, DAY).ok, true);
+  assert.equal(approvePending(state, period.id, DAY, "2026-12-14T18:00:00Z").ok, true);
+  Object.assign(week[2], { status: "pending", checked: true, submittedOn: DAY });
+  const bid = proposeMission(state, "fugl", { title: "Vaske bilen", problem: "Den er skitten.", solution: "Vaske utsiden.", priceKr: 60 }).mission;
+  const yes = proposeMission(state, "fugl", { title: "Rydde boden", problem: "Rotete.", solution: "Sortere.", priceKr: 40 }).mission;
+  assert.equal(approveMission(state, yes.id, DAY).ok, true);
+  const quiet = { notice: "", error: "", dbWarning: "", tab: "godkjenning" };
+  const html = renderApp(viewModel(state, quiet));
+  const at = (text) => html.indexOf(text);
+  assert.ok(at('data-form="approve"') > -1 && at('data-form="approve"') < at(">Anbud</h2>"), "Uken står før anbudene");
+  assert.ok(at(">Anbud</h2>") < at(">Å betale</h2>") && at(">Å betale</h2>") < at(">Godkjente oppdrag</h3>"));
+  const cardOf = (page) => {
+    const start = page.indexOf(`data-form="mission-answer" data-id="${bid.id}"`);
+    return page.slice(start, page.indexOf("</form>", start));
+  };
+  // Anbudet har tre lyse knapper og ingen felt før forelderen velger.
+  const card = cardOf(html);
+  assert.match(card, /<button class="ghost" type="button" data-action="approve-mission" data-id="[^"]+">Godkjenn 60\s?kr<\/button>/);
+  assert.ok(card.includes('data-action="mission-reply" data-kind="counter"') && card.includes(">Motbud</button>"));
+  assert.ok(card.includes('data-action="mission-reply" data-kind="reject"') && card.includes(">Avslå</button>"));
+  assert.ok(!card.includes('name="offer"') && !card.includes('name="note"') && !card.includes('class="primary"'));
+  // Hovedknappene er «Godkjenn N · X kr» for uken og «Åpne Vipps», som står først under «Å betale».
+  assert.equal((html.match(/class="primary"/g) || []).length, 2);
+  assert.match(html, /<button class="primary" type="submit">Godkjenn 1 · /);
+  assert.match(html, /<button class="primary" type="button" data-action="open-vipps"/);
+  assert.ok(at('data-action="open-vipps"') < at('data-action="copy-amount"') && at('data-action="copy-amount"') < at('data-action="mark-paid"'));
+  assert.match(html, /<details class="back">\s*<summary>Send tilbake<\/summary>/);
+  // Motbud: beløp og beskjed, med det som allerede er skrevet.
+  const counter = cardOf(renderApp(viewModel(state, { ...quiet, missionReply: { id: bid.id, kind: "counter", offer: "40", note: "Bare utsiden." } })));
+  assert.match(counter, /<input name="offer" inputmode="numeric" required value="40"/);
+  assert.ok(counter.includes(">Bare utsiden.</textarea>") && counter.includes("Beskjed til Fugl (valgfritt)"));
+  assert.ok(counter.includes('data-action="counter-mission"') && counter.includes('data-action="mission-reply-cancel"'));
+  assert.ok(!counter.includes('data-action="approve-mission"') && !counter.includes('data-action="reject-mission"'));
+  // Avslå: bare beskjeden, som må være med.
+  const reject = cardOf(renderApp(viewModel(state, { ...quiet, missionReply: { id: bid.id, kind: "reject", offer: "", note: "" } })));
+  assert.match(reject, /<textarea name="note" rows="2" maxlength="500" required><\/textarea>/);
+  assert.ok(reject.includes('<button class="ghost danger" type="button" data-action="reject-mission"') && reject.includes(">Send avslag</button>"));
+  assert.ok(!reject.includes('name="offer"') && !reject.includes('data-action="counter-mission"'));
+  // Et svar som er åpnet for ett anbud, åpner ikke de andre.
+  const other = proposeMission(state, "fugl", { title: "Måke snø", problem: "Mye snø.", solution: "Måke.", priceKr: 30 }).mission;
+  const two = renderApp(viewModel(state, { ...quiet, missionReply: { id: bid.id, kind: "reject", offer: "", note: "" } }));
+  const start = two.indexOf(`data-form="mission-answer" data-id="${other.id}"`);
+  assert.ok(two.slice(start, two.indexOf("</form>", start)).includes('data-action="approve-mission"'));
 });

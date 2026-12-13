@@ -1552,30 +1552,58 @@ function deleteChildCard(child, vm) {
     </details>`;
 }
 
-// Anbud fra barna: godkjenn, gi motbud eller avslå. Under: motbud som venter og godkjente oppdrag.
-function missionAnswers(vm) {
+// Anbud fra barna (fra 1.24.1): tre knapper, Godkjenn, Motbud og Avslå. Feltene vises først når forelderen
+// trykker Motbud eller Avslå (vm.missionReply), så ett anbud ikke fyller skjermen. Knappene er lyse, så de
+// ikke konkurrerer med «Godkjenn N · X kr» for uken.
+function offerCards(vm) {
+  const { state } = vm;
+  const proposed = missionsFor(state).slice().reverse().filter((mission) => mission.status === "proposed");
+  if (!proposed.length) return "";
+  return `
+    <h2 class="section-title">Anbud</h2>
+    ${proposed.map((mission) => {
+      const name = childName(state, mission.childId);
+      const reply = vm.missionReply?.id === mission.id ? vm.missionReply : null;
+      const id = e(mission.id);
+      const answer = reply?.kind === "counter" ? `
+        <label class="field"><span>Motbud i kroner</span><input name="offer" inputmode="numeric" required value="${e(reply.offer || "")}" placeholder="For eksempel ${e(String(Math.max(1, Math.round(mission.priceKr / 2))))}"></label>
+        <label class="field"><span>Beskjed til ${e(name)} (valgfritt)</span><textarea name="note" rows="2" maxlength="500">${e(reply.note || "")}</textarea></label>
+        <div class="answer-actions">
+          <button class="ghost" type="button" data-action="counter-mission" data-id="${id}">Send motbud</button>
+          <button class="text-btn" type="button" data-action="mission-reply-cancel" data-id="${id}">Avbryt</button>
+        </div>`
+        : reply?.kind === "reject" ? `
+        <label class="field"><span>Hvorfor sier du nei? ${e(name)} får beskjeden.</span><textarea name="note" rows="2" maxlength="500" required>${e(reply.note || "")}</textarea></label>
+        <div class="answer-actions">
+          <button class="ghost danger" type="button" data-action="reject-mission" data-id="${id}">Send avslag</button>
+          <button class="text-btn" type="button" data-action="mission-reply-cancel" data-id="${id}">Avbryt</button>
+        </div>`
+        : `
+        <div class="answer-actions">
+          <button class="ghost" type="button" data-action="approve-mission" data-id="${id}">Godkjenn ${e(formatKr(mission.priceKr))}</button>
+          <button class="ghost" type="button" data-action="mission-reply" data-kind="counter" data-id="${id}">Motbud</button>
+          <button class="ghost" type="button" data-action="mission-reply" data-kind="reject" data-id="${id}">Avslå</button>
+        </div>`;
+      return `
+      <form class="card stack mission" data-form="mission-answer" data-id="${id}">
+        <div class="row"><h3>${e(mission.title)}</h3><span class="price">${e(formatKr(mission.priceKr))}</span></div>
+        <p class="tiny">Anbud fra ${e(name)}${mission.createdAt ? ` · ${e(formatDate(String(mission.createdAt).slice(0, 10)))}` : ""}</p>
+        <p><strong>Problemet:</strong> ${e(mission.problem)}</p>
+        <p><strong>Løsningen:</strong> ${e(mission.solution)}</p>
+        ${answer}
+      </form>`;
+    }).join("")}`;
+}
+
+// Motbud som venter på barnet og godkjente oppdrag som kan avlyses. Står nederst, for de krever ingenting nå.
+function missionStatus(vm) {
   const { state } = vm;
   const many = (vm.children || []).length > 1;
   const all = missionsFor(state).slice().reverse();
-  const proposed = all.filter((mission) => mission.status === "proposed");
   const countered = all.filter((mission) => mission.status === "countered");
   const active = all.filter((mission) => ["waiting", "open"].includes(missionStage(state, mission)));
-  if (!proposed.length && !countered.length && !active.length) return "";
   const name = (mission) => childName(state, mission.childId);
   return `
-    ${proposed.length ? `<h2 class="section-title">Anbud</h2>` : ""}
-    ${proposed.map((mission) => `
-      <form class="card stack mission" data-form="mission-answer" data-id="${e(mission.id)}">
-        <div class="row"><h3>${e(mission.title)}</h3><span class="price">${e(formatKr(mission.priceKr))}</span></div>
-        <p class="tiny">Anbud fra ${e(name(mission))}${mission.createdAt ? ` · ${e(formatDate(String(mission.createdAt).slice(0, 10)))}` : ""}</p>
-        <p><strong>Problemet:</strong> ${e(mission.problem)}</p>
-        <p><strong>Løsningen:</strong> ${e(mission.solution)}</p>
-        <button class="primary" type="button" data-action="approve-mission" data-id="${e(mission.id)}">Godkjenn ${e(formatKr(mission.priceKr))}</button>
-        <label class="field"><span>Motbud i kroner</span><input name="offer" inputmode="numeric" placeholder="For eksempel ${e(String(Math.max(1, Math.round(mission.priceKr / 2))))}"></label>
-        <label class="field"><span>Beskjed til ${e(name(mission))}</span><textarea name="note" rows="2" maxlength="500" placeholder="Må være med hvis du avslår."></textarea></label>
-        <button class="ghost" type="button" data-action="counter-mission" data-id="${e(mission.id)}">Send motbud</button>
-        <button class="ghost" type="button" data-action="reject-mission" data-id="${e(mission.id)}">Avslå</button>
-      </form>`).join("")}
     ${countered.length ? `<section class="card"><h3>Motbud som venter på svar</h3>${countered.map((mission) => `
       <p class="status-line"><span>${many ? `${e(name(mission))}: ` : ""}${e(mission.title)}</span><span>${e(formatKr(mission.offerKr))} (ba om ${e(formatKr(mission.priceKr))})</span></p>`).join("")}</section>` : ""}
     ${active.length ? `<section class="card"><h3>Godkjente oppdrag</h3>${active.map((mission) => `
@@ -1585,6 +1613,7 @@ function missionAnswers(vm) {
 }
 
 // Alt som venter, er godkjent som standard. Det som må gjøres på nytt, sendes tilbake på raden.
+// Rekkefølgen fra 1.24.1: ukene som venter, anbudene, «Å betale», og til slutt motbud og godkjente oppdrag.
 function approveTab(vm) {
   const groups = new Map();
   for (const item of vm.state.instances) {
@@ -1592,15 +1621,17 @@ function approveTab(vm) {
     if (!groups.has(item.periodId)) groups.set(item.periodId, []);
     groups.get(item.periodId).push(item);
   }
-  const missions = missionAnswers(vm);
-  const offers = (vm.state.missions || []).some((mission) => mission.status === "proposed");
+  const offers = offerCards(vm);
   const unpaid = toPay(vm);
-  if (!groups.size) {
-    return `${offers || unpaid ? "" : `<section class="card"><h3>Godkjenning</h3><p>Ingenting venter. Så ryddig!</p></section>`}${missions}${unpaid}`;
-  }
+  const weeks = weekApprovals(vm, groups);
+  const empty = weeks || offers || unpaid ? "" : `<section class="card"><h3>Godkjenning</h3><p>Ingenting venter. Så ryddig!</p></section>`;
+  return empty + weeks + offers + unpaid + missionStatus(vm);
+}
+
+function weekApprovals(vm, groups) {
   const many = (vm.children || []).length > 1;
   const adults = adultsOf(vm.state);
-  return missions + [...groups.entries()]
+  return [...groups.entries()]
     .map(([periodId, items]) => ({ periodId, items, period: vm.state.periods[periodId] }))
     .filter((group) => group.period)
     .sort((a, b) => a.period.start.localeCompare(b.period.start))
@@ -1622,7 +1653,7 @@ function approveTab(vm) {
         <button class="primary" type="submit">Godkjenn ${preview.count} · ${e(formatKr(preview.amountKr))}</button>
         <p class="tiny">${preview.bonusKr ? `Med bonus ${e(formatKr(preview.bonusKr))}. ` : ""}${e(payer)} betaler.</p>
       </form>`;
-    }).join("") + unpaid;
+    }).join("");
 }
 
 function approveRow(item, peers, vm, periodId, over) {
@@ -1648,7 +1679,8 @@ function approveRow(item, peers, vm, periodId, over) {
     </li>`;
 }
 
-// Det som er godkjent, men ikke betalt: hvem som betaler, og «Marker som betalt».
+// Det som er godkjent, men ikke betalt: hvem som betaler, og «Marker som betalt». «Åpne Vipps» er
+// hovedknappen og står først (fra 1.24.1). «Kopier beløp» er for nettbanken.
 function toPay(vm) {
   const adults = adultsOf(vm.state);
   const unpaid = vm.state.payouts.filter((payout) => !payout.paid)
@@ -1667,8 +1699,8 @@ function toPay(vm) {
         <div class="row"><strong>${e(payerName(payout.payer, adults))} betaler ${e(formatKr(payout.amountKr))}</strong>${late}</div>
         <p class="tiny">${e(who)}${period ? e(formatRange(period.start, period.end)) : ""}${payout.bonusKr ? ` · med bonus ${e(formatKr(payout.bonusKr))}` : ""}</p>
         <div class="pay-actions">
+          <button class="primary" type="button" data-action="open-vipps" data-amount="${e(payout.amountKr)}" aria-label="Kopier beløpet ${e(formatKr(payout.amountKr))} og åpne Vipps">Åpne Vipps</button>
           <button class="ghost" type="button" data-action="copy-amount" data-amount="${e(payout.amountKr)}" aria-label="Kopier beløpet ${e(formatKr(payout.amountKr))}">Kopier beløp</button>
-          <button class="ghost" type="button" data-action="open-vipps" data-amount="${e(payout.amountKr)}" aria-label="Kopier beløpet ${e(formatKr(payout.amountKr))} og åpne Vipps">Åpne Vipps</button>
           <button class="ghost" type="button" data-action="mark-paid" data-id="${e(payout.id)}">Marker som betalt</button>
         </div>
       </article>`;
