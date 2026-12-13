@@ -11,9 +11,9 @@ import {
   adultTopics,
   adultsOf,
   LIMITS,
-  deleteChore,
+  deleteChoreRow,
+  choreCopies,
   deleteDuty,
-  duplicateChore,
   dutyDone,
   markPaid,
   materialize,
@@ -49,6 +49,8 @@ import {
   updateSettings,
   upsertChild,
   upsertChore,
+  saveChoreRow,
+  parseTimes,
   upsertDuty,
   validateMission,
   withdrawMission,
@@ -973,6 +975,7 @@ function readChoreForm(form) {
     position: form.dataset.position === "" ? undefined : Number(form.dataset.position),
     title: value("title"),
     amountKr: value("amount"),
+    times: form.querySelector('[name="times"]') ? value("times") : 1,
     doneCriteria: value("criteria").split("\n"),
     instructions: value("instructions"),
     instructionImage: form.dataset.image || null,
@@ -1264,11 +1267,14 @@ async function onAction(button) {
   if (action === "edit-chore") {
     ui.screen = { type: "chore", chore: state.chores.find((item) => item.id === button.dataset.id) };
     render();
+    // Skjemaet starter øverst, også når raden sto langt nede i listen (fra 1.24.0).
+    window.scrollTo(0, 0);
     return;
   }
   if (action === "edit-duty") {
     ui.screen = { type: "duty", duty: state.duties.find((item) => item.id === button.dataset.id) };
     render();
+    window.scrollTo(0, 0);
     return;
   }
   if (action === "edit-child") {
@@ -1375,26 +1381,15 @@ async function onAction(button) {
     await commit(() => reorderDuty(state, button.dataset.id, action === "duty-up" ? -1 : 1, activeChild()?.id));
     return;
   }
-  if (action === "duplicate-chore") {
-    const edited = [...(button.form?.elements || [])].some((field) => ["INPUT", "TEXTAREA", "SELECT"].includes(field.tagName) && fieldChanged(field));
-    if (edited && !confirm("Kopien får det som er lagret nå. Endringer du ikke har lagret, blir ikke med. Lage kopien likevel?")) return;
-    let copy = null;
-    await commit(() => {
-      const result = duplicateChore(state, button.dataset.id);
-      if (!changed(result)) return false;
-      copy = result.chore.id;
-      ui.notice = "Kopien er laget. Endre det som skal være annerledes, og trykk Lagre.";
-    }, () => {
-      // Kopien åpnes først når den er lagret, så forelderen kan endre det som skal være annerledes.
-      const chore = state.chores.find((item) => item.id === copy);
-      if (chore) ui.screen = { type: "chore", chore };
-    });
-    return;
-  }
   if (action === "delete-chore") {
-    if (!confirm("Slette oppgaven? Åpne uker mister den. Allerede innsendte uker beholdes.")) return;
+    // «Slett oppgaven» sletter alle like kopier på raden (fra 1.24.0).
+    const count = choreCopies(state, button.dataset.id).length;
+    const question = count > 1
+      ? `Slette oppgaven? Den står ${count} ganger i uken, og alle blir slettet. Åpne uker mister dem. Allerede innsendte uker beholdes.`
+      : "Slette oppgaven? Åpne uker mister den. Allerede innsendte uker beholdes.";
+    if (!confirm(question)) return;
     await commit(() => {
-      deleteChore(state, button.dataset.id);
+      deleteChoreRow(state, button.dataset.id);
       ui.screen = null;
     });
     return;
@@ -2504,12 +2499,23 @@ async function onSubmit(form) {
   }
   if (kind === "save-chore") {
     const input = readChoreForm(form);
+    // Skjemaet gjelder alle like kopier på raden. Blir det færre ganger, spør appen først (fra 1.24.0).
+    const now = input.id ? choreCopies(state, input.id).length : 0;
+    const wanted = parseTimes(input.times);
+    if (wanted != null && now > wanted) {
+      const fewer = now - wanted;
+      const question = `Oppgaven står ${now} ganger i uken nå. Ta bort ${fewer === 1 ? "én gang" : `${fewer} ganger`}? `
+        + `Den åpne uken mister ${fewer === 1 ? "den" : "dem"}, og en gang som ikke er påbegynt, går først. Det som er sendt inn, beholdes.`;
+      if (!confirm(question)) return;
+    }
     const before = state ? structuredClone(state) : null;
     await commit(() => {
-      const result = upsertChore(state, input);
+      const result = saveChoreRow(state, input);
       if (!changed(result)) return false;
-      const missed = missingChoreAmount(before, state, result.chore);
-      if (missed) throw new Error(`Beløpet for ${missed.title} ble ikke med i det som sendes til Supabase.`);
+      for (const chore of result.chores) {
+        const missed = missingChoreAmount(before, state, chore);
+        if (missed) throw new Error(`Beløpet for ${missed.title} ble ikke med i det som sendes til Supabase.`);
+      }
       ui.screen = null;
     });
     return;

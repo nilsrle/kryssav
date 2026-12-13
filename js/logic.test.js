@@ -59,6 +59,12 @@ import {
   occurrenceLabel,
   occurrenceOf,
   copyRows,
+  catalogRows,
+  choreCopies,
+  saveChoreRow,
+  deleteChoreRow,
+  parseTimes,
+  MAX_TIMES,
   moveRow,
   stepMoves,
   reorderInstances,
@@ -1680,4 +1686,135 @@ test("formatKr og osloToday gir det samme når formatet brukes om igjen", () => 
   assert.match(formatKr(1250), /^1\s250 kr$/);
   assert.equal(osloToday(new Date("2026-12-07T23:30:00Z")), "2026-12-08");
   assert.equal(osloToday(new Date("2026-06-30T22:30:00Z")), "2026-07-01");
+});
+
+// Fra 1.24.0: like kopier er én rad i katalogen, med «Ganger per uke».
+function catalogState() {
+  const state = materialize(blankState(), "2026-12-15");
+  const period = Object.values(state.periods).find((entry) => entry.start <= "2026-12-15" && entry.end >= "2026-12-15");
+  const open = () => state.instances.filter((item) => item.periodId === period.id && item.status === "open");
+  const order = () => state.chores.slice().sort((a, b) => a.position - b.position).map((chore) => chore.id);
+  return { state, period, open, order };
+}
+
+function choreInput(state, id, change = {}) {
+  const chore = state.chores.find((item) => item.id === id);
+  return { ...chore, doneCriteria: [...chore.doneCriteria], times: choreCopies(state, id).length, ...change };
+}
+
+test("like kopier står på én rad i katalogen, og eget område og valggruppe står alene (1.24.0)", () => {
+  const { state } = catalogState();
+  const rows = catalogRows(state.chores.slice().sort((a, b) => a.position - b.position));
+  assert.deepEqual(rows.map((row) => `${row[0].id} ×${row.length}`), ["bad ×1", "gang ×1", "oppvask-1 ×2", "klaer-1 ×2", "middag ×1"]);
+  assert.deepEqual(choreCopies(state, "oppvask-2").map((chore) => chore.id), ["oppvask-1", "oppvask-2"]);
+  assert.deepEqual(choreCopies(state, "finnes-ikke"), []);
+  // En kopi med et annet beløp er en egen rad.
+  state.chores.find((chore) => chore.id === "klaer-2").amountKr = 45;
+  assert.equal(choreCopies(state, "klaer-1").length, 1);
+  // Eget område og valggruppe står alltid alene, selv med samme navn.
+  const area = upsertChore(state, { title: "Rydd rommet", amountKr: 30, childId: "fugl", egetOmrade: true }).chore;
+  const twin = duplicateChore(state, area.id).chore;
+  assert.deepEqual(choreCopies(state, area.id).map((chore) => chore.id), [area.id]);
+  assert.equal(catalogRows([area, twin]).length, 2);
+});
+
+test("«Ganger per uke» godtar et helt tall fra 1 til 7", () => {
+  assert.equal(MAX_TIMES, 7);
+  assert.equal(parseTimes("2"), 2);
+  assert.equal(parseTimes(" 7 "), 7);
+  for (const bad of ["0", "8", "1.5", "-1", "to", ""]) assert.equal(parseTimes(bad), null, bad);
+});
+
+test("lagring av en rad endrer alle kopiene og de åpne ukene deres", () => {
+  const { state, open } = catalogState();
+  const result = saveChoreRow(state, choreInput(state, "oppvask-1", { title: "Tøm oppvaskmaskinen", amountKr: "60" }));
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.chores.map((chore) => chore.id), ["oppvask-1", "oppvask-2"]);
+  assert.deepEqual(result.removed, []);
+  for (const id of ["oppvask-1", "oppvask-2"]) {
+    const chore = state.chores.find((item) => item.id === id);
+    assert.equal(chore.title, "Tøm oppvaskmaskinen");
+    assert.equal(chore.amountKr, 60);
+  }
+  const week = open().filter((item) => item.choreId.startsWith("oppvask"));
+  assert.equal(week.length, 2);
+  assert.ok(week.every((item) => item.title === "Tøm oppvaskmaskinen" && item.amountKr === 60));
+  assert.equal(choreCopies(state, "oppvask-1").length, 2);
+});
+
+test("flere ganger lager kopier rett etter den siste, og de kommer med i den åpne uken", () => {
+  const { state, open, order } = catalogState();
+  const result = saveChoreRow(state, choreInput(state, "klaer-1", { times: "3" }));
+  assert.equal(result.ok, true);
+  assert.equal(result.chores.length, 3);
+  const added = result.chores[2].id;
+  assert.deepEqual(order(), ["bad", "gang", "oppvask-1", "oppvask-2", "klaer-1", "klaer-2", added, "middag"]);
+  assert.equal(state.chores.find((chore) => chore.id === added).title, "Brett klær");
+  materialize(state, "2026-12-15");
+  assert.equal(open().filter((item) => item.title === "Brett klær").length, 3);
+  // En helt ny oppgave kan også stå flere ganger med en gang.
+  const fresh = saveChoreRow(state, { title: "Vann blomstene", amountKr: "15", childId: "fugl", times: "2" });
+  assert.equal(fresh.ok, true);
+  assert.equal(choreCopies(state, fresh.chore.id).length, 2);
+});
+
+test("færre ganger tar bort den siste kopien som ikke er påbegynt, og det som er huket av, blir stående", () => {
+  const { state, open } = catalogState();
+  const first = open().find((item) => item.choreId === "oppvask-1");
+  first.criteriaDone = [...first.doneCriteria];
+  first.checked = true;
+  // oppvask-2 er ikke påbegynt, så den går selv om den står sist.
+  let result = saveChoreRow(state, choreInput(state, "oppvask-1", { times: "1" }));
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.removed, ["oppvask-2"]);
+  assert.ok(state.chores.some((chore) => chore.id === "oppvask-1"));
+  assert.ok(open().find((item) => item.choreId === "oppvask-1").checked);
+  assert.equal(open().filter((item) => item.choreId === "oppvask-2").length, 0);
+  // Er den siste påbegynt, går den første.
+  const second = open().find((item) => item.choreId === "klaer-2");
+  second.criteriaDone = [second.doneCriteria[0]];
+  result = saveChoreRow(state, choreInput(state, "klaer-1", { times: "1" }));
+  assert.deepEqual(result.removed, ["klaer-1"]);
+  assert.equal(result.chore.id, "klaer-2");
+  // Er ingen påbegynt, går den siste.
+  saveChoreRow(state, choreInput(state, "middag", { times: "3" }));
+  const copies = choreCopies(state, "middag").map((chore) => chore.id);
+  result = saveChoreRow(state, choreInput(state, "middag", { times: "2" }));
+  assert.deepEqual(result.removed, [copies[2]]);
+});
+
+test("en ugyldig rad endrer ingenting", () => {
+  const { state } = catalogState();
+  const before = structuredClone(state);
+  for (const change of [{ times: "0" }, { times: "8" }, { times: "to" }, { times: "2", egetOmrade: true }, { times: "2", choiceGroup: "Kjøkken" }, { title: "", times: "1" }]) {
+    const result = saveChoreRow(state, choreInput(state, "oppvask-1", change));
+    assert.equal(result.ok, false, JSON.stringify(change));
+    assert.deepEqual(state, before, JSON.stringify(change));
+  }
+  assert.match(saveChoreRow(state, choreInput(state, "bad", { times: "2", egetOmrade: true })).message, /én gang i uken/);
+  while (state.chores.length < LIMITS.chores - 1) state.chores.push({ ...state.chores[0], id: `fyll-${state.chores.length}`, title: `Fyll ${state.chores.length}`, position: state.chores.length });
+  const full = saveChoreRow(state, choreInput(state, "bad", { times: "3" }));
+  assert.equal(full.ok, false);
+  assert.match(full.message, /høyst 200 oppgaver/);
+  assert.equal(state.chores.length, LIMITS.chores - 1);
+});
+
+test("«Slett oppgaven» sletter alle kopiene på raden", () => {
+  const { state, open } = catalogState();
+  assert.equal(deleteChoreRow(state, "oppvask-2"), 2);
+  assert.ok(!state.chores.some((chore) => chore.id.startsWith("oppvask")));
+  assert.equal(open().filter((item) => item.choreId.startsWith("oppvask")).length, 0);
+  assert.equal(deleteChoreRow(state, "finnes-ikke"), 0);
+});
+
+test("en rad flyttes med alle kopiene, og barnets åpne uke følger etter", () => {
+  const { state, open, order } = catalogState();
+  reorderChore(state, "klaer-2", -1, "fugl");
+  assert.deepEqual(order(), ["bad", "gang", "klaer-1", "klaer-2", "oppvask-1", "oppvask-2", "middag"]);
+  reorderChore(state, "middag", -1, "fugl");
+  assert.deepEqual(order(), ["bad", "gang", "klaer-1", "klaer-2", "middag", "oppvask-1", "oppvask-2"]);
+  reorderChore(state, "bad", -1, "fugl");
+  assert.deepEqual(order().slice(0, 2), ["bad", "gang"]);
+  const sort = Object.fromEntries(open().map((item) => [item.choreId, item.sortOrder]));
+  assert.ok(sort["klaer-2"] < sort.middag && sort.middag < sort["oppvask-1"]);
 });

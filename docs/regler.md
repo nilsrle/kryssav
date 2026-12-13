@@ -122,7 +122,10 @@ Appen viser hvem som er innlogget, og om rollen er Forelder eller hvilket barn: 
 - En ny uke bygges når den starter, fra katalogen slik den er da.
 - Slettes en oppgave, forsvinner den fra åpne uker. Det som allerede er sendt inn, blir liggende til en forelder har tatt stilling til det.
 - En forelder kan ikke fjerne sin egen konto eller gjøre den til en barnekonto. En annen forelder må gjøre det, så familien alltid har minst én forelder. Appen spør før en konto fjernes.
-- «Lag en kopi» i oppgaveskjemaet lager en egen kopi. To oppgaver med samme navn vises som (1/2) og (2/2) for foreldrene, og hver kan godkjennes for seg.
+- «Ganger per uke» i oppgaveskjemaet sier hvor mange ganger i uken oppgaven skal gjøres, fra 1 til 7 (fra 1.24.0). Hver gang er en egen oppgave med sin egen boks hos barnet, og hver gang godkjennes og betales for seg. I Oppgaver står like kopier på én rad med «2 ganger i uken · 50 kr per gang». Under Godkjenn, i «Denne uken» og i varsler står de som (1/2) og (2/2).
+- Det som lagres i skjemaet, gjelder alle gangene. Blir det flere ganger, kommer de nye med i den åpne uken. Blir det færre, spør appen først. En gang som ikke er påbegynt, går før en som er påbegynt, og den siste går før den første. Det som er sendt inn, beholdes. «Slett oppgaven» sletter alle gangene.
+- Et eget område eller en oppgave i en valggruppe kan bare være med én gang i uken.
+- Brukeren valgte 13. desember 2026 at like kopier står på én rad i foreldrenes oppgaveliste, med feltet «Ganger per uke», og at «Denne uken» står øverst under Uker (fra 1.24.0). «Lag en kopi» er borte.
 - Brukeren valgte 13. desember 2026 løsning B for barnet: like kopier står på én rad med én boks per gang, for eksempel «Ta ut av oppvaskmaskin» med to bokser og «50 kr per gang · 0 av 2 ganger» (fra 1.23.4). Hver boks er fortsatt en egen oppgave. Barnet huker av hver gang for seg, og hver gang godkjennes, betales og teller i «2 av 7 gjort» for seg. Reglene for penger, streak og stenging er de samme. Kopiene slås bare sammen når navn, beløp, punkter og forklaring er like. Ellers står de hver for seg med «1. gang av 2». Godkjenner en forelder den ene og ikke den andre, står de på hver sin rad.
 - Når uken er sendt inn, fryses kravene. En ny oppgave etterpå gjelder neste åpne uke, ikke streaken for uken som venter på godkjenning.
 

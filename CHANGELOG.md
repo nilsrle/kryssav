@@ -1,5 +1,24 @@
 # Endringslogg
 
+## 1.24.0 – 2026-12-13
+
+Oppgaver og Uker hos de voksne er ryddigere (punkt 1 fra designgjennomgangen av de voksnes sider). Databasen er uendret (1.22.0).
+
+- **«Denne uken» står øverst under Uker.** Under Oppgaver står nå bare listen som kan endres. På nettbrett står «Denne uken» til venstre under Uker. Brukeren valgte dette.
+- **Like kopier er én rad i oppgavelisten.** «Ta ut av oppvaskmaskin» står én gang, med «2 ganger i uken · 50 kr per gang» under navnet. Til høyre står 100 kr, det raden er verdt i uken. Brukeren valgte dette.
+  - Skjemaet har feltet «Ganger per uke» (1 til 7) ved siden av «Kroner per gang». Det du lagrer, gjelder alle gangene.
+  - Et høyere tall lager nye kopier rett etter den siste. De kommer med i den åpne uken.
+  - Et lavere tall tar bort kopier, men appen spør først. En gang som ikke er påbegynt denne uken, går først, og så den siste. Det som er sendt inn, beholdes.
+  - Et eget område eller en oppgave i en valggruppe kan bare være med én gang i uken.
+  - «Lag en kopi» er borte. «Ganger per uke» gjør det samme.
+  - «Slett oppgaven» sletter alle gangene, og appen sier hvor mange det er.
+  - «Endre rekkefølge» flytter hele raden.
+  - Hver gang er fortsatt en egen oppgave. Barnet ser én boks per gang, og hver gang godkjennes og betales for seg. Under Godkjenn, i «Denne uken» og i varsler står «(1/2)» som før.
+  - To ulike oppgaver med samme navn, for eksempel med ulikt beløp, står på hver sin rad med «(1/2)» og «(2/2)», så de kan skilles.
+- **Skjemaet åpner øverst.** Før åpnet det midt i skjemaet når raden stod langt nede i listen.
+- Testene dekker radene, «Ganger per uke», flere og færre ganger, sletting, flytting og «Denne uken» under Uker.
+- Cache `kryssav-v44` og `?v=44`.
+
 ## 1.23.5 – 2026-12-13
 
 Små rettelser fra designgjennomgangen av de voksnes sider (punkt 4, 5, 10, 12 og 13). Databasen er uendret (1.22.0).

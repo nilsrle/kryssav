@@ -23,6 +23,9 @@ import {
   occurrenceLabel,
   occurrenceOf,
   copyRows,
+  catalogRows,
+  choreCopies,
+  MAX_TIMES,
   instructionImageOf,
   PAY_LATE_DAYS,
   unpaidDays,
@@ -1230,6 +1233,7 @@ function parentView(vm) {
   // Godkjenning og Mer gjelder hele familien. De andre fanene viser barnet som er valgt.
   const perChild = vm.tab !== "godkjenning" && vm.tab !== "mer";
   // På nettbrett står barna og ukeoversikten til venstre og fanen til høyre (se .split i app.css).
+  // «Denne uken» står under Uker fra 1.24.0, så Oppgaver bare er listen som kan endres.
   const side = perChild && vm.child;
   return `
     <header class="top app-bar">
@@ -1243,7 +1247,7 @@ function parentView(vm) {
     ${side ? `<div class="split-side">
       ${childCards(vm, many)}
       <button class="text-btn" type="button" data-action="preview">Se ${e(possessive(vm.child.name))} side</button>
-      ${tab === choresTab ? weekOverview(vm) : ""}
+      ${tab === weeksTab ? weekOverview(vm) : ""}
     </div>` : perChild ? childCards(vm, many) : ""}
     <div class="split-main">${tab(vm)}</div>
     </main>
@@ -1291,8 +1295,8 @@ function childCards(vm, many) {
   return many ? `<nav class="kid-cards" aria-label="Velg barn">${cards.join("")}</nav>` : `<section class="kid-cards">${cards.join("")}</section>`;
 }
 
-// «Denne uken» for barnet som er valgt: det som gjenstår først, så det som er gjort.
-// Bare til å lese. Forelderen endrer oppgavene i katalogen under.
+// «Denne uken» for barnet som er valgt: det som gjenstår først, så det som er gjort. Står øverst under Uker.
+// Bare til å lese. Forelderen endrer oppgavene under Oppgaver.
 const WEEK_ORDER = ["left", "checked", "pending", "approved", "missed"];
 const WEEK_STATUS = { left: "Gjenstår", checked: "Huket av", pending: "Venter", approved: "Godkjent", missed: "Ikke gjort" };
 
@@ -1336,23 +1340,34 @@ function choresTab(vm) {
   const many = vm.children.length > 1;
   const chores = choresFor(vm.state, child.id).slice().sort((a, b) => a.position - b.position);
   const duties = dutiesFor(vm.state, child.id).slice().sort((a, b) => a.position - b.position);
+  const rows = catalogRows(chores);
+  const heads = rows.map((row) => row[0]);
   return `
     <section class="card">
       ${helpTitle(many ? `${possessive(child.name)} oppgaver` : "Oppgaver", "oppgaver", vm)}
       ${helpBox("oppgaver", vm, [
         "Trykk på en oppgave for å endre den. Endringer i åpne oppgaver sees med en gang. En innsendt eller stengt uke endres ikke. Neste uke får en ny liste.",
-        "Skal samme oppgave gjøres to ganger, åpner du den og trykker «Lag en kopi». De vises som (1/2) og (2/2).",
+        "Skal samme oppgave gjøres flere ganger i uken, åpner du den og skriver tallet i «Ganger per uke». Barnet får én boks per gang, og hver gang godkjennes for seg.",
         many ? "Felles oppgaver står hos alle barna. Den som huker av først, tar oppgaven, og den forsvinner hos de andre." : "",
       ])}
-      ${chores.length > 1 || duties.length > 1 ? `<div class="progress-top"><p class="tiny">Trykk på en oppgave for å endre den.</p><button class="text-btn" type="button" data-action="reorder" aria-pressed="${vm.reorder ? "true" : "false"}">${vm.reorder ? "Ferdig" : "Endre rekkefølge"}</button></div>` : ""}
-      ${chores.map((chore) => {
-        const title = occurrenceLabel(chore, chores);
-        const tags = [chore.childId ? "" : "Felles", chore.egetOmrade ? "Eget område" : "", chore.choiceGroup ? `Valggruppe ${chore.choiceGroup}, velg ${chore.choicePick}` : ""].filter(Boolean).join(" · ");
+      ${rows.length > 1 || duties.length > 1 ? `<div class="progress-top"><p class="tiny">Trykk på en oppgave for å endre den.</p><button class="text-btn" type="button" data-action="reorder" aria-pressed="${vm.reorder ? "true" : "false"}">${vm.reorder ? "Ferdig" : "Endre rekkefølge"}</button></div>` : ""}
+      ${rows.map((row) => {
+        // Like kopier er én rad (fra 1.24.0). Har to ulike rader samme navn, skilles de med (1/2) og (2/2).
+        const chore = row[0];
+        const times = row.length;
+        const title = occurrenceLabel(chore, heads);
+        const tags = [
+          times > 1 ? `${times} ganger i uken · ${formatKr(chore.amountKr)} per gang` : "",
+          chore.childId ? "" : "Felles",
+          chore.egetOmrade ? "Eget område" : "",
+          chore.choiceGroup ? `Valggruppe ${chore.choiceGroup}, velg ${chore.choicePick}` : "",
+        ].filter(Boolean).join(" · ");
+        const label = times > 1 ? `${title}, ${times} ganger i uken, ${formatKr(chore.amountKr)} per gang` : `${title}, ${formatKr(chore.amountKr)}`;
         return `
         <div class="edit-row">
           ${vm.reorder ? moveButtons("chore", chore.id, title) : ""}
-          <button class="edit-main" type="button" data-action="edit-chore" data-id="${e(chore.id)}" aria-label="Endre ${e(title)}">
-            <span class="edit-title"><span class="chore-icon small" aria-hidden="true">${e(choreIcon(chore))}</span><span class="row-text"><span>${e(title)}</span>${tags ? `<span class="row-sub">${e(tags)}</span>` : ""}</span></span><span class="price">${e(formatKr(chore.amountKr))}</span>${vm.reorder ? "" : `<span class="chevron" aria-hidden="true">✎</span>`}
+          <button class="edit-main" type="button" data-action="edit-chore" data-id="${e(chore.id)}" aria-label="Endre ${e(label)}">
+            <span class="edit-title"><span class="chore-icon small" aria-hidden="true">${e(choreIcon(chore))}</span><span class="row-text"><span>${e(title)}</span>${tags ? `<span class="row-sub">${e(tags)}</span>` : ""}</span></span><span class="price">${e(formatKr(chore.amountKr * times))}</span>${vm.reorder ? "" : `<span class="chevron" aria-hidden="true">✎</span>`}
           </button>
         </div>`;
       }).join("")}
@@ -1432,12 +1447,18 @@ function choreEditor(chore, vm) {
   const who = chore?.id ? chore.childId : chore?.childId ?? vm.child?.id;
   // Har oppgaven noe av det avanserte, står «Flere valg» åpen, så ingenting er skjult.
   const advanced = !!(chore?.icon || chore?.instructions || chore?.instructionImage || chore?.egetOmrade || chore?.choiceGroup);
+  // Skjemaet gjelder alle like kopier på raden (fra 1.24.0).
+  const times = chore?.id ? Math.max(1, choreCopies(vm.state, chore.id).length) : 1;
   return `
     <button class="text-btn" type="button" data-action="close-screen">Tilbake</button>
     <form class="card stack ${chore?.egetOmrade ? "is-area" : ""}" data-form="save-chore" data-id="${e(chore?.id || "")}" data-position="${chore?.position ?? ""}" data-image="${e(chore?.instructionImage || "")}">
       <h3>${isNew ? "Ny oppgave" : "Rediger oppgave"}</h3>
       <label class="field"><span>Navn</span><input name="title" required maxlength="80" value="${e(chore?.title || "")}"></label>
-      <label class="field"><span>Beløp i kroner</span><input name="amount" inputmode="numeric" required value="${chore?.amountKr ?? 40}"></label>
+      <div class="field-pair">
+        <label class="field"><span>Kroner per gang</span><input name="amount" inputmode="numeric" required value="${chore?.amountKr ?? 40}"></label>
+        <label class="field"><span>Ganger per uke</span><input name="times" inputmode="numeric" required value="${times}" aria-describedby="times-hint"></label>
+      </div>
+      <p class="tiny" id="times-hint">Hver gang er en egen boks for barnet og godkjennes for seg. Høyst ${MAX_TIMES}.</p>
       ${whoField("who", "Hvem gjør den?", who, vm, "Felles: den som gjør den først, får den")}
       <label class="field"><span>Ferdig når (ett punkt per linje)</span><textarea name="criteria" rows="4" placeholder="Speil klart">${e(criteria)}</textarea></label>
       <details class="advanced" ${advanced ? "open" : ""}>
@@ -1453,7 +1474,6 @@ function choreEditor(chore, vm) {
         ${(vm.children || []).length > 1 ? `<p class="tiny">En felles oppgave kan ikke være eget område eller ligge i en valggruppe.</p>` : ""}
       </details>
       <button class="primary" type="submit">Lagre</button>
-      ${isNew ? "" : `<button class="ghost" type="button" data-action="duplicate-chore" data-id="${e(chore.id)}">Lag en kopi</button>`}
       ${isNew ? "" : `<button class="ghost danger" type="button" data-action="delete-chore" data-id="${e(chore.id)}">Slett oppgaven</button>`}
     </form>`;
 }

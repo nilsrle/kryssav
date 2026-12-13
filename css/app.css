@@ -713,6 +713,10 @@ html:has(.dock.five) { scroll-padding-bottom: calc(96px + env(safe-area-inset-bo
 ::placeholder { color: #5e6e6b; opacity: 1; } /* 5,4:1 på hvitt */
 .stack { display: grid; gap: var(--space-2); }
 label span, .field span { display: block; font-weight: var(--weight-bold); margin-bottom: var(--space-1); }
+/* Beløp og «Ganger per uke» side om side, og under hverandre når det er trangt eller teksten er stor (1.24.0). */
+.field-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-2); align-items: end; }
+.field-pair .field { margin-bottom: 0; }
+#times-hint { margin-top: calc(-1 * var(--space-1)); }
 .checkline { display: flex; gap: 10px; align-items: center; font-weight: var(--weight-bold); text-align: left; min-height: var(--tap); }
 .checkline input[type="checkbox"] { width: 22px; height: 22px; flex: none; margin: 0; padding: 0; accent-color: var(--color-primary); }
 /* «Flere valg» og «Avansert»: det som trengs sjelden, ligger samlet. */
