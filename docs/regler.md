@@ -43,11 +43,11 @@ Med brukerens ord: barna skal selv kunne lage arbeidsoppgaver, «gjenkjenne et p
 - Oppdraget gir beløpet som ble avtalt, og teller mot bonusen.
 - Et oppdrag gjør ikke uken hel. Blir det ikke gjort, gir det 0 kr, men det bryter ikke rekken. Det flyttes ikke til neste uke.
 - En forelder kan avlyse et godkjent oppdrag til det er sendt inn.
-- Barna skjønner ikke ordet «anbud». Fanen heter Oppdrag, men inne i fanen ser barnet «arbeidsoppgave», «forslag» og «ny pris». Foreldrene ser «oppdrag», «anbud» og «motbud».
+- Barna skjønner ikke ordet «anbud». Brukeren valgte 13. desember 2026 at barnet skal se «ekstra oppgaver». Fanen heter Ekstra, og barnet ser «ekstra oppgave», «forslag» og «ny pris». Foreldrene ser «oppdrag», «anbud» og «motbud».
 
 ## Uken stenges
 
-Fugl trykker **Fullfør uke** når hun vil sende inn. Knappen virker så snart minst én oppgave er huket av. Den krever ikke at alt er gjort. Før det står det «Huk av det du har gjort» på knappen.
+Fugl trykker **Fullfør uke** når hun vil sende inn. Knappen kommer så snart minst én oppgave er huket av. Den krever ikke at alt er gjort. Midt i uken er den lys og ligger nederst i listen. Når alt er huket av, eller det er siste dag i uken, blir den den mørke knappen som ligger fast over fanene.
 
 Da skjer dette:
 
@@ -106,7 +106,7 @@ Valggrupper må være valgt i det antallet foreldrene satte, og de valgte oppgav
 
 ## Hva barnet ser
 
-Startsiden har «Hei» og barnets navn med fuglen, deretter ukesbanneret med siste dag for å sende inn, hva som er tjent og gjort («150 av 370 kr», «2 av 7 gjort») og gjøremålene. Er noe ikke huket av, sier knappen hva som sendes inn og hva som blir stengt: «Send inn 2 av 7 · 150 kr» og «5 oppgaver blir stengt og gir 0 kr». Hver oppgave er én rad med ikon, navn og beløp. Trykk på raden for punktene og «Slik gjør du det». Rekkefølgen endres med «Endre rekkefølge». Fanene Oppgaver, Oppdrag og Meg ligger fast nederst. Under Oppdrag foreslår barnet arbeidsoppgaver og svarer på en ny pris. Fuglen med neste antrekk, uker på rad, lommeboken, reiret, sparemålet, «Det jeg har fått til», «Slik virker uken» og påminnelse ligger under Meg. Før første hele uke står det hvilket antrekk den gir, ikke «0 uker på rad». Det som gjelder uken nå, står synlig. Reglene og andre lange forklaringer ligger bak en «?».
+Startsiden har «Hei» og barnets navn med fuglen, deretter ukesbanneret med siste dag for å sende inn, hva som er tjent og gjort («150 av 370 kr», «2 av 7 gjort») og gjøremålene. Er noe ikke huket av, sier knappen hva som sendes inn og hva som blir stengt: «Send inn 2 av 7 · 150 kr» og «5 oppgaver blir stengt og gir 0 kr». Hver oppgave er én rad med ikon, navn og beløp. Trykk på raden for punktene og «Slik gjør du det». Rekkefølgen endres med «Endre rekkefølge». «Slik virker uken» ligger nederst i listen. Fanene Oppgaver, Ekstra og Meg ligger fast nederst, med ikon og navn. Under Ekstra foreslår barnet ekstra oppgaver og svarer på en ny pris. Fuglen med neste antrekk, uker på rad, lommeboken, reiret, sparemålet og «Det jeg har fått til» ligger under Meg. Påminnelse, «Dette vet appen om meg» og hvem som er innlogget ligger under Innstillinger nederst på Meg, lukket til barnet åpner den. Før første hele uke står det hvilket antrekk den gir, ikke «0 uker på rad». Det som gjelder uken nå, står synlig. Reglene og andre lange forklaringer ligger bak en «?».
 
 Lommeboken viser det barnet har til gode: alt som er godkjent og ikke betalt. Under det står hva barnet har tjent denne uken (eller forrige uke, når barnet ikke er her), i måneden og totalt. Måneden er måneden da en forelder godkjente. Det som venter på godkjenning, står for seg og er ikke med i tallet.
 
@@ -114,7 +114,7 @@ Lommeboken viser det barnet har til gode: alt som er godkjent og ikke betalt. Un
 
 Foreldre kan legge til, gi nytt navn, slette og flytte oppgaver med noen få trykk. Endringen lagres når de trykker Lagre, og bare hvis Supabase bekrefter raden.
 
-Appen viser hvem som er innlogget, og om rollen er Forelder eller hvilket barn: under Meg for barnet og under Mer → Konto og personvern for forelderen. Uten innlogging står en gul stripe øverst: «Prøvemodus · lagres bare her». Da skrives ingenting til Supabase. Et beløp må være et helt tall. «80 kr» leses som 80. «80,5» lagres ikke. Blir lagringen avvist, vises feilen, og beløpet på skjermen går tilbake til det som faktisk er lagret. Den vanlige årsaken er at Google-e-posten ikke ligger i familielisten, at e-posten ikke er bekreftet, eller at rollen ikke er forelder.
+Appen viser hvem som er innlogget, og om rollen er Forelder eller hvilket barn: under Meg → Innstillinger for barnet og under Mer → Konto og personvern for forelderen. Uten innlogging står en gul stripe øverst: «Prøvemodus · lagres bare her». Da skrives ingenting til Supabase. Et beløp må være et helt tall. «80 kr» leses som 80. «80,5» lagres ikke. Blir lagringen avvist, vises feilen, og beløpet på skjermen går tilbake til det som faktisk er lagret. Den vanlige årsaken er at Google-e-posten ikke ligger i familielisten, at e-posten ikke er bekreftet, eller at rollen ikke er forelder.
 
 - Åpen, ikke innsendt oppgave oppdateres med en gang.
 - Innsendt, godkjent eller stengt oppgave beholdes som den var.

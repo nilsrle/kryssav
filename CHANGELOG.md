@@ -1,5 +1,29 @@
 # Endringslogg
 
+## 1.23.0 – 2026-12-13
+
+Barnets visning er enklere og roligere, etter en designgjennomgang av appen som innlogget barn. Databasen er uendret (1.22.0).
+
+- **Send inn-knappen dytter ikke på midt i uken.**
+  - Før noe er huket av, er det ingen knapp. Før 1.23.0 lå en grå knapp med «Huk av det du har gjort» fast nederst.
+  - Midt i uken er knappen lys og ligger nederst i listen, for eksempel «Send inn 2 av 7 · 80 kr» og «5 oppgaver blir stengt og gir 0 kr».
+  - Når alt er huket av, eller det er siste dag i uken, blir den den mørke hovedknappen som ligger fast over fanene. Før 1.23.0 tok knappen og fanene en tredjedel av skjermen på en iPhone SE hele uken.
+  - «Slik virker uken» ligger nå nederst under Oppgaver, ikke på Meg.
+- **Meg viser fuglen, pengene og sparemålet.**
+  - Påminnelsen, familievelgeren, «Legg appen på Hjem-skjerm», «Dette vet appen om meg», hvem som er innlogget og «Logg ut» ligger under **Innstillinger** nederst. Den er lukket til barnet åpner den, og står åpen etter for eksempel «Lagre påminnelse».
+  - Det som gjelder streaken denne uken, står ved fuglen.
+  - Meg er rundt 1 180 px høy på en iPhone 13 med Innstillinger lukket, mot rundt 1 610 px før.
+- **Fanen Oppdrag heter Ekstra for barnet.**
+  - Barnet ser «ekstra oppgave» i stedet for «arbeidsoppgave»: «Foreslå en ekstra oppgave», «Dine ekstra oppgaver», «Din ekstra oppgave» i listen, og i varslene til barnet («Du fikk ja til den ekstra oppgaven»).
+  - «Ekstra oppgaver» får ikke plass i fanen på en iPhone SE (127 px tekst i 92 px), så fanen heter «Ekstra».
+  - Foreldrene ser fortsatt «oppdrag», «anbud» og «motbud».
+- **Barnets faner har ikoner.** Oppgaver, Ekstra og Meg har et enkelt ikon over navnet. Ikonene er skjult for skjermlesere.
+- Testene dekker:
+  - knappen før noe er huket av, midt i uken og når uken er klar;
+  - Meg med Innstillinger lukket og åpen;
+  - navnet på fanen og ordene barnet ser.
+- Cache `kryssav-v38` og `?v=38`.
+
 ## 1.22.0 – 2026-12-13
 
 To nye måter å få folk inn i familien på. Databasen er 1.22.0: kjør hele `supabase/schema.sql` i SQL Editor. Rekkefølgen er fri.

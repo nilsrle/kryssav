@@ -431,6 +431,8 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
 .primary.above-dock { bottom: calc(100px + env(safe-area-inset-bottom)); }
 /* Andre linje på «Send inn»: hva som blir stengt. */
 .btn-note { display: block; font-size: var(--text-sm); font-weight: var(--weight-medium); margin-top: 2px; }
+/* Send inn midt i uken (1.23.0): en lys knapp nederst i listen, ikke fast over menyen. */
+.ghost.submit-early { display: block; width: 100%; margin: var(--space-3) 0; padding: 14px 16px; text-align: center; font-weight: var(--weight-bold); font-size: var(--text-md); }
 .danger { background: var(--color-danger-bg); color: var(--color-danger); }
 .ghost.danger:hover { background: #f6d6d1; }
 
@@ -537,6 +539,12 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
   text-align: left;
 }
 .install.card { background: var(--color-surface); padding: var(--space-4); }
+/* «Innstillinger» nederst på barnets Meg (1.23.0). Kortene inni blir flate deler med en strek mellom. */
+.settings > summary { font-weight: var(--weight-bold); cursor: pointer; padding: 12px 0; margin: -12px 0; }
+.settings[open] > summary { margin-bottom: var(--space-1); }
+.settings-body > :is(.card, details.card) { border: 0; border-top: 1px solid var(--color-border); border-radius: 0; box-shadow: none; margin: 0; padding: var(--space-3) 0; background: transparent; }
+.settings-body > details.card > summary { padding: 12px 0; margin: -12px 0; }
+.settings-body > .account { margin: 0; padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 .install .tiny { margin: 0 0 var(--space-2); }
 .install summary { font-weight: var(--weight-bold); cursor: pointer; }
 .install ol { margin: var(--space-2) 0 0; padding-left: 20px; display: grid; gap: var(--space-1); }
@@ -607,6 +615,9 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
 .dock.two button { font-size: 1.05rem; min-height: 56px; padding: 10px 8px; }
 .dock.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .dock.three button { font-size: var(--text-md); padding: 10px 4px; }
+/* Barnets meny har ikon over ordet (1.23.0). */
+.dock.icons button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 4px; }
+.dock-icon { width: 24px; height: 24px; flex: none; }
 .mission h3 { margin: 0; }
 .examples { margin: 0; padding-left: 18px; display: grid; gap: var(--space-1); }
 .mission p { margin: 0; }
