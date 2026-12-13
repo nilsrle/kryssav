@@ -117,7 +117,7 @@ Et lekket GitHub-token med skrivetilgang kan pushe rett til `main`, og Pages pub
 **Hvor:** `js/config.js`, Supabase Auth, DNS-sonen i Cloudflare, `sw.js:33-52`. Status: Må sjekkes.
 
 1. **Turnstile** godtar bare `nilsrle.github.io`. På kryssav.no feiler CAPTCHA, og barna kommer ikke inn med kode.
-2. **Supabase Site URL og Redirect URLs** må få de nye adressene. Bruk eksakte adresser, ikke jokertegn som `https://*.github.io/**`.
+2. **Supabase Site URL og Redirect URLs** må få de nye adressene. Bruk eksakte adresser, ikke jokertegn som `https://*.github.io/**`. Fra 1.20.3 ber også lenken i e-posten om nøyaktig `https://kryssav.no/` (AUTH-02). Står den ikke under Redirect URLs, sender Supabase til Site URL.
 3. **Domenekapring:** uten verifisert domene hos GitHub kan en annen konto i noen tilfeller ta domenet i bruk, for eksempel hvis Pages er av en periode.
 4. **Netim-parkeringen:** A-postene for `kryssav.no` og `www` peker til Netim og er proxied. De må byttes ut, ikke suppleres.
 5. **Innloggingene flytter ikke med.** `localStorage` hører til `nilsrle.github.io`. Alle må logge inn på nytt, og barna trenger ny kode. De gamle anonyme kontoene blir liggende (PRIV-02).
@@ -283,6 +283,16 @@ Sjekket i Chromium med en lokal server:
 - I en ramme fra en annen adresse ble bare lenken vist.
 
 **Ikke sjekket:** den ekte Turnstile-widgeten, fordi `challenges.cloudflare.com` ikke kan nås herfra. Cloudflare krever `https://challenges.cloudflare.com` i `script-src` og `frame-src`, og CSP-en har det. Prøv innlogging med kode på en telefon etter publisering.
+
+## 7. Rettet i 1.20.3
+
+Funnet kom etter gjennomgangen. En forelder fikk 404 da lenken i e-posten ble åpnet.
+
+| ID | Status | Hva er gjort |
+| --- | --- | --- |
+| AUTH-02 | Rettet | **Lenken i e-posten førte til en side som ikke finnes.** `signInWithOtp` (`js/app.js`) sendte ikke `emailRedirectTo`. Supabase brukte da `Referer`, som mot en annen side bare er domenet (`https://nilsrle.github.io/`), og godtok den fordi vertsnavnet er det samme som i Site URL. Innloggingsloggen i Supabase viste at koden ble godtatt, og at lenken så sendte til roten av domenet. Nå sendes `emailRedirectTo: redirectUrl()`, som Google-innloggingen alltid har gjort. Lenken virker fortsatt bare i nettleseren som ba om koden (PKCE). |
+
+Sjekket i Chromium med appen under `/kryssav/` og Supabase byttet ut med falske svar: `POST /auth/v1/otp` har `redirect_to=…/kryssav/`, CAPTCHA-token og `code_challenge`, og CSP-en gir ingen brudd.
 
 ---
 
