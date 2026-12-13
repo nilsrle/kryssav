@@ -536,7 +536,7 @@ function pairedBox(vm) {
   return `
     <div class="invite-share" role="status">
       <p>Nå står familien på telefonen til <strong>${e(vm.paired.childName || "barnet")}</strong>. Trykk «Ja, det stemmer» der.</p>
-      <p class="tiny">Telefonen kommer i listen under når det er gjort.</p>
+      <p class="tiny">Telefonen kommer under «Hvem er med» når det er gjort.</p>
     </div>`;
 }
 
@@ -1801,7 +1801,7 @@ const STATUS_ITEM = { open: "Åpen", pending: "Venter", approved: "Godkjent", mi
 
 // Mer er en meny med fire sider fra 1.26.0: Familien, Barna, Varsler og Konto og personvern.
 // Hver side er kort og har høyst én Lagre. ui.morePage sier hvilken side som er åpen. null er menyen.
-// Emnene for ntfy ligger under «Avansert» på Varsler.
+// Emnene for ntfy står i steg 2 på Varsler (fra 1.27.0).
 export const MORE_PAGES = ["familien", "barna", "varsler", "konto"];
 
 function settingsTab(vm) {
@@ -1884,6 +1884,8 @@ function childrenPage(vm) {
     </section>`;
 }
 
+// Varsler er en veiledning i tre steg fra 1.27.0, i stedet for emnene under «Avansert».
+// Stegene står alltid åpne, så en ny voksen også finner dem. Beskjeden om testvarselet står ved knappen.
 function notifyPage(vm) {
   const settings = vm.state.settings;
   const adults = adultsOf(vm.state);
@@ -1893,72 +1895,114 @@ function notifyPage(vm) {
   return `
     <form class="card stack" data-form="save-settings" data-page="varsler">
       ${helpTitle("Varsler", "varsler", vm)}
-      ${helpBox("varsler", vm, ["Påminnelsen går til barnet og de voksne på valgt dag og på siste dag i barnets uke, når noe ikke er sendt inn. Den teller bare det som ikke er huket av. Er alt huket av, minner den om Fullfør uke. Hvert barn kan få sin egen tid under Barna."])}
-      <p class="${notified.length ? "" : "warn"}">${notified.length ? `Varsler er på for ${e(listNames(notified))}.` : "Ingen får varsler ennå. Fyll inn et emne under Avansert."}</p>
+      ${helpBox("varsler", vm, ["Påminnelsen går til barnet og de voksne på valgt dag og på siste dag i barnets uke, når noe ikke er sendt inn. Den teller bare det som ikke er huket av. Er alt huket av, minner den om Fullfør uke. Hvert barn kan få sin egen tid under Barna.", "Varslene går gjennom ntfy.sh. Den som har emnet, kan lese varslene. Barna ser ikke emnene til de voksne."])}
+      <p class="${notified.length ? "" : "warn"}">${notified.length ? `Varsler er på for ${e(listNames(notified))}.` : "Ingen får varsler ennå. Følg de tre stegene under."}</p>
       ${reminderRan ? `<p class="tiny">Påminnelsen kjørte sist ${e(reminderRan)}.</p>` : ""}
+      <ol class="steps">
+        <li>
+          <h4>Installer ntfy</h4>
+          <p class="tiny">ntfy er en gratis app som tar imot varslene. Installer den på telefonen til hver som skal få varsler.</p>
+          <a class="tap-link" href="https://ntfy.sh/" target="_blank" rel="noopener noreferrer">Finn ntfy på ntfy.sh</a>
+        </li>
+        <li>
+          <h4>Lag et emne og abonner på det</h4>
+          <p class="tiny">Et emne er som et passord. Trykk Lag og så Kopier. Åpne ntfy, trykk +, lim inn emnet og abonner.</p>
+          ${adults.map((adult) => topicField(`adultTopic-${adult.id}`, `Emne for ${adult.name}`, adult.ntfyTopic)).join("")}
+          <p class="tiny">Barnas emner står på hvert barn under Barna.</p>
+        </li>
+        <li>
+          <h4>Send et testvarsel</h4>
+          <p class="tiny">Appen lagrer emnene først. Varselet går til alle som har et emne. Kommer det ikke, sjekk at emnet i ntfy er helt likt.</p>
+          <button class="ghost" type="button" data-action="test-notify">Send testvarsel</button>
+          ${placedNotes(vm, "notify")}
+        </li>
+      </ol>
       <label class="field"><span>Standard påminnelse</span>
         <span class="add-row">
           <select name="reminderWeekday" aria-label="Dag">${dayOptions(settings.reminderWeekday)}</select>
           <select name="reminderHour" aria-label="Klokkeslett">${hourOptions(settings.reminderHour)}</select>
         </span>
       </label>
-      <details class="advanced">
-        <summary>Avansert: emner i ntfy</summary>
-        <p class="tiny">Lag et langt, hemmelig emne. Den som har emnet, kan lese varslene. Installer ntfy-appen og abonner på emnet. Barnas emner står på hvert barn. Barna ser ikke emnene til de voksne.</p>
-        ${adults.map((adult) => topicField(`adultTopic-${adult.id}`, `Emne for ${adult.name}`, adult.ntfyTopic)).join("")}
-      </details>
       <button class="primary" type="submit">Lagre varsler</button>
-      <button class="ghost" type="button" data-action="test-notify">Send testvarsel</button>
     </form>`;
 }
 
-function accountPage(vm) {
+// «Hvem er med» og «Legg til en person» under Konto og personvern (fra 1.27.0). Alle måter å legge til folk på
+// står ett sted: e-post, tallet på telefonen til et barn (bare med codeLogin) og en kode. ui.addWay velger skjemaet.
+export const ADD_WAYS = ["email", "number", "code"];
+const ADD_WAY_LABELS = { email: "E-post", number: "Tall", code: "Kode" };
+
+function addWays(vm) {
+  return vm.codeLogin ? ADD_WAYS : ADD_WAYS.filter((way) => way !== "number");
+}
+
+function peopleSection(vm) {
   const emails = vm.state.allowedEmails || [];
   const children = vm.children || [];
+  const childOptions = children.map((child) => `<option value="${e(child.id)}">${e(child.name)}</option>`).join("");
   const who = (person) => {
     if (person.role !== "child") return "forelder";
     return person.childId ? `barn · ${childName(vm.state, person.childId)}` : "barn · ikke koblet til et barn";
   };
+  // En voksen som kom inn med kode, har ikke noe barn. Før 1.27.0 sto det «Ukjent barn».
+  const phoneName = (device) => (device.role === "parent" ? "En voksen" : childName(vm.state, device.childId) || "Ukjent barn");
+  const ways = addWays(vm);
+  const way = ways.includes(vm.addWay) ? vm.addWay : "email";
+  const intro = {
+    email: "Personen logger inn med e-post eller Google og svarer ja på invitasjonen. KryssAv sender ingen e-post, så du deler invitasjonen selv etterpå.",
+    number: "For et barn uten e-post. Barnet trykker «Jeg er barn» og «Vis et tall» på sin telefon. Skriv tallet her.",
+    code: "En kode kan brukes én gang. For et barn gjelder den i 15 minutter, for en voksen i 5.",
+  }[way];
+  const form = {
+    email: `
+      <form class="stack" data-form="add-email">
+        <input name="email" type="email" required placeholder="navn@eksempel.no" aria-label="E-post">
+        <input name="displayName" maxlength="${LIMITS.accountNameChars}" placeholder="Navn" aria-label="Navn">
+        <select name="role" aria-label="Rolle"><option value="parent">Forelder</option><option value="child">Barn</option></select>
+        <label class="field"><span>Hvilket barn? Gjelder bare barnekontoer.</span>
+          <select name="childId">${childOptions}</select>
+        </label>
+        <button class="ghost" type="submit">Legg til</button>
+      </form>
+      ${inviteBox(vm)}`,
+    number: `
+      <form class="stack" data-form="pair-phone">
+        <label class="field"><span>Tallet på telefonen</span><input name="number" required inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="123 456"></label>
+        <label class="field"><span>Hvilket barn?</span>
+          <select name="childId">${childOptions}</select>
+        </label>
+        <button class="ghost" type="submit">Koble til</button>
+      </form>
+      ${pairedBox(vm)}`,
+    code: `
+      <form class="stack" data-form="make-code">
+        <label class="field"><span>Hvem er koden for?</span>
+          <select name="who">${childOptions}<option value="parent">En voksen</option></select>
+        </label>
+        <button class="ghost" type="submit">Lag en kode</button>
+      </form>
+      ${joinCodeBox(vm)}`,
+  }[way];
+  return `
+    <h4>Hvem er med</h4>
+    ${emails.map((person) => `<div class="row"><span>${e(person.displayName || person.email)} · ${e(who(person))}<br><span class="tiny">${e(person.email)}</span></span><span class="row-actions">${sameEmail(person.email, vm.email) ? "" : `<button class="tiny-btn" type="button" data-action="share-invite" data-email="${e(person.email)}" aria-label="Del invitasjonen til ${e(person.displayName || person.email)}">Del</button>`}<button class="tiny-btn" type="button" data-action="delete-email" data-email="${e(person.email)}">Fjern</button></span></div>`).join("")}
+    ${(vm.codeMembers || []).map((device) => `<div class="row"><span>${e(phoneName(device))} · med kode eller tall<br><span class="tiny">Med siden ${e(formatDate(device.since))}</span></span><button class="tiny-btn" type="button" data-action="remove-code-member" data-user="${e(device.userId)}" data-name="${e(device.role === "parent" ? "en voksen" : childName(vm.state, device.childId) || "")}">Fjern</button></div>`).join("")}
+    <h4>Legg til en person</h4>
+    <p class="tiny" id="add-person">Hvordan skal personen logge inn?</p>
+    <div class="way-choice" role="group" aria-labelledby="add-person">
+      ${ways.map((item) => `<button class="ghost" type="button" data-action="add-way" data-way="${item}" aria-pressed="${item === way ? "true" : "false"}">${ADD_WAY_LABELS[item]}</button>`).join("")}
+    </div>
+    <p class="tiny${way === "number" ? " pair-help" : ""}">${intro}</p>
+    ${form}`;
+}
+
+function accountPage(vm) {
   return `
     <section class="card">
       ${helpTitle("Konto og personvern", "kontoer", vm)}
-      ${helpBox("kontoer", vm, ["Bare kontoene i listen kommer inn. Den du legger inn, får en invitasjon og må si ja når de logger inn.", "En barnekonto må kobles til et barn.", "Har barnet ikke e-post: trykk «Jeg er barn» og «Vis et tall» på telefonen til barnet, og skriv tallet under. Telefonen viser familien og barnet, og blir med når noen trykker «Ja» der. Tallet gjelder i 10 minutter.", "Du kan også lage en kode. En kode for et barn gjelder i 15 minutter, en kode for en voksen i 5. Den kan brukes én gang. Når en voksen kommer inn med kode, får de andre voksne varsel."])}
+      ${helpBox("kontoer", vm, ["Bare kontoene i listen kommer inn. Den du legger inn, får en invitasjon og må si ja når de logger inn.", "En barnekonto må kobles til et barn.", "Har barnet ikke e-post: trykk «Jeg er barn» og «Vis et tall» på telefonen til barnet. Velg «Tall» under og skriv tallet. Telefonen viser familien og barnet, og blir med når noen trykker «Ja» der. Tallet gjelder i 10 minutter.", "Med kode lager du en kode. En kode for et barn gjelder i 15 minutter, en kode for en voksen i 5. Den kan brukes én gang. Når en voksen kommer inn med kode, får de andre voksne varsel."])}
       ${accountLine(vm)}
-      ${vm.mode === "cloud" ? `
-        <h4>Kontoer</h4>
-        ${emails.map((person) => `<div class="row"><span>${e(person.displayName || person.email)} · ${e(who(person))}<br><span class="tiny">${e(person.email)}</span></span><span class="row-actions">${sameEmail(person.email, vm.email) ? "" : `<button class="tiny-btn" type="button" data-action="share-invite" data-email="${e(person.email)}" aria-label="Del invitasjonen til ${e(person.displayName || person.email)}">Del</button>`}<button class="tiny-btn" type="button" data-action="delete-email" data-email="${e(person.email)}">Fjern</button></span></div>`).join("")}
-        <form class="stack" data-form="add-email">
-          <input name="email" type="email" required placeholder="navn@eksempel.no" aria-label="E-post">
-          <input name="displayName" maxlength="${LIMITS.accountNameChars}" placeholder="Navn" aria-label="Navn">
-          <select name="role" aria-label="Rolle"><option value="parent">Forelder</option><option value="child">Barn</option></select>
-          <label class="field"><span>Hvilket barn? Gjelder bare barnekontoer.</span>
-            <select name="childId">${children.map((child) => `<option value="${e(child.id)}">${e(child.name)}</option>`).join("")}</select>
-          </label>
-          <button class="ghost" type="submit">Legg til</button>
-        </form>
-        ${inviteBox(vm)}
-        ${vm.codeLogin ? `
-        <h4>Koble til telefonen til et barn</h4>
-        <p class="tiny pair-help">Barnet trykker «Jeg er barn» og «Vis et tall» på sin telefon. Skriv tallet her.</p>
-        <form class="stack" data-form="pair-phone">
-          <label class="field"><span>Tallet på telefonen</span><input name="number" required inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="123 456"></label>
-          <label class="field"><span>Hvilket barn?</span>
-            <select name="childId">${children.map((child) => `<option value="${e(child.id)}">${e(child.name)}</option>`).join("")}</select>
-          </label>
-          <button class="ghost" type="submit">Koble til</button>
-        </form>
-        ${pairedBox(vm)}` : ""}
-        <h4>Kode for å bli med</h4>
-        <form class="stack" data-form="make-code">
-          <label class="field"><span>Hvem er koden for?</span>
-            <select name="who">${children.map((child) => `<option value="${e(child.id)}">${e(child.name)}</option>`).join("")}<option value="parent">En voksen</option></select>
-          </label>
-          <button class="ghost" type="submit">Lag en kode</button>
-        </form>
-        ${joinCodeBox(vm)}
-        ${(vm.codeMembers || []).length ? `
-          <h4>Telefoner som logget inn med kode</h4>
-          ${vm.codeMembers.map((device) => `<div class="row"><span>${e(childName(vm.state, device.childId) || "Ukjent barn")}<br><span class="tiny">Med siden ${e(formatDate(device.since))}</span></span><button class="tiny-btn" type="button" data-action="remove-code-member" data-user="${e(device.userId)}" data-name="${e(childName(vm.state, device.childId) || "")}">Fjern</button></div>`).join("")}` : ""}` : `<p class="tiny">Kontoene settes opp når Supabase er koblet på.</p>`}
+      ${vm.mode === "cloud" ? peopleSection(vm) : `<p class="tiny">Kontoene settes opp når Supabase er koblet på.</p>`}
       <h4>Personvern</h4>
       <p class="tiny">Appen har ingen reklame og ingen analyseverktøy. Dataene lagres i Supabase, i Irland (EU). Varsler går gjennom ntfy.sh. Skriften og Supabase-biblioteket ligger sammen med appen på GitHub Pages. Når sjekken mot roboter er på, ser Cloudflare Turnstile innloggingen.</p>
       ${privacyDetails(vm)}
@@ -2038,7 +2082,8 @@ function listNames(names) {
   return `${names.slice(0, -1).join(", ")} og ${names[names.length - 1]}`;
 }
 
+// Feltet for et emne i ntfy med «Lag» og «Kopier» (fra 1.27.0). Linjen under sier om emnet ble kopiert.
 function topicField(name, label, value) {
-  return `<label class="field"><span>${e(label)}</span><span class="add-row"><input name="${e(name)}" value="${e(value || "")}" autocomplete="off"><button class="tiny-btn" type="button" data-action="topic" data-field="${e(name)}">Lag</button></span></label>`;
+  return `<div class="field topic-field"><label><span>${e(label)}</span><input name="${e(name)}" value="${e(value || "")}" autocomplete="off" spellcheck="false"></label><span class="add-row topic-tools"><button class="tiny-btn" type="button" data-action="topic" data-field="${e(name)}">Lag</button><button class="tiny-btn" type="button" data-action="copy-topic" data-field="${e(name)}">Kopier</button></span><span class="tiny topic-note" role="status"></span></div>`;
 }
 

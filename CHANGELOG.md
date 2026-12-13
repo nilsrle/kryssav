@@ -1,5 +1,20 @@
 # Endringslogg
 
+## 1.27.0 – 2026-12-13
+
+Andre del av punkt 3 i gjennomgangen av voksenvisningen. Brukeren sa «kjør på». Databasen er uendret (1.25.0).
+
+- **Varsler er en veiledning i tre steg.** Emnene ligger ikke lenger under «Avansert».
+  1. Installer ntfy, med en lenke til ntfy.sh.
+  2. Lag et emne og abonner på det. Hver voksen har et felt med **Lag** og **Kopier**. Kopier legger emnet på utklippstavlen, så det kan limes inn i ntfy. Står det et emne fra før, spør appen før det lages et nytt, fordi telefonen da må abonnere på nytt.
+  3. Send et testvarsel. Appen lagrer emnene først. Beskjeden står ved knappen, ikke øverst på siden.
+  - Standard påminnelse og «Lagre varsler» står under stegene. Står ingen emner, sier siden «Ingen får varsler ennå. Følg de tre stegene under.».
+  - Barnets emne under Barna har også Lag og Kopier.
+- **Alle måter å legge til folk på står ett sted.** Under Konto og personvern står «Legg til en person» med valgene **E-post**, **Tall** og **Kode**. Bare skjemaet som er valgt, står åpent. «Tall» vises bare når innlogging uten e-post er på. Koden, invitasjonen eller tallet står under skjemaet det kom fra.
+- **«Hvem er med»** viser kontoene med e-post og telefonene som kom inn med kode eller tall, i én liste. En voksen som kom inn med kode, står som «En voksen», ikke «Ukjent barn».
+- Testene dekker de tre stegene, Lag og Kopier, beskjeden ved knappen, de tre valgene, at bare ett skjema står åpent, listen og at fritekst blir tekst i alle valgene.
+- Cache `kryssav-v48` og `?v=48`.
+
 ## 1.26.0 – 2026-12-13
 
 Mer er delt i fire korte sider. Dette er første del av punkt 3 i gjennomgangen av voksenvisningen, og brukeren sa ja til den. Databasen er uendret (1.25.0).

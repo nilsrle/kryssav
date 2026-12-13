@@ -157,6 +157,8 @@ Påminnelsen til barnet (fra 1.18.0):
 - Har familien slått på innsending ved ukeslutt, kommer det ingen påminnelse når alt er huket av. Det sendes inn av seg selv.
 - Kom ikke varselet frem til alle, prøver neste kjøring bare dem som ikke fikk det. Ingen får samme påminnelse to ganger (fra 1.19.0).
 
+Brukeren valgte 13. desember 2026 at oppsettet av varsler er en veiledning i tre steg under Mer → Varsler, ikke emner under «Avansert» (fra 1.27.0): installer ntfy, lag og kopier emnet, send et testvarsel. Det samme valget samlet alle måter å legge til folk på ett sted under Mer → Konto og personvern: e-post, tall og kode. Hvem som kan legge til folk, og hva tallet og koden gir, er det samme som før.
+
 ## Nye familier og koder
 
 Brukeren bestemte at alle som logger inn, kan opprette en familie, og at et barn kan logge inn både med en kode fra en voksen og med e-post eller Google.
@@ -166,7 +168,7 @@ Brukeren bestemte at alle som logger inn, kan opprette en familie, og at et barn
 - En forelder lager en kode under Mer → Konto og personvern, for et barn eller en voksen. Koden har 10 tegn, gjelder i 15 minutter og kan brukes én gang. Den vises bare der og da.
 - Koden kan skrives med små bokstaver, mellomrom og O i stedet for 0.
 - En voksen må logge inn med e-post eller Google før koden brukes. E-posten havner i familielisten.
-- Et barn kan bruke koden etter å ha logget inn med e-post eller Google, eller uten e-post ved å trykke «Jeg er barn» på innloggingssiden. Uten e-post er telefonen med til en forelder fjerner den under «Telefoner som logget inn med kode». Logger barnet ut, trengs en ny kode. Appen spør først.
+- Et barn kan bruke koden etter å ha logget inn med e-post eller Google, eller uten e-post ved å trykke «Jeg er barn» på innloggingssiden. Uten e-post er telefonen med til en forelder fjerner den under «Hvem er med». Logger barnet ut, trengs en ny kode. Appen spør først.
 - Den som skriver feil kode 10 ganger i løpet av en time, må vente. En riktig kode virker heller ikke da.
 - Fra 1.22.0 kan et barn uten e-post få et tall i stedet for en kode. Brukeren valgte dette forslaget 13. desember 2026: barnets telefon viser et tall med seks sifre, og en forelder skriver det inn under Mer og velger barnet.
   - Barnet trykker «Jeg er barn» og «Vis et tall». Tallet har seks sifre og gjelder i 10 minutter. «Nytt tall» gir et nytt.
