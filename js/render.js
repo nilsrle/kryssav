@@ -246,15 +246,20 @@ function codeStep(vm) {
     </main>`;
 }
 
-// Barnet. Uten codeLogin i config.js logger barnet inn med e-post som de voksne.
+// Barnet. Uten codeLogin i config.js logger barnet inn med e-post som de voksne. Med codeLogin får
+// telefonen et tall som en voksen skriver inn (1.22.0). Koden fra en voksen virker fortsatt.
 function childStep(vm) {
   const body = vm.codeLogin
     ? `
-      <h1 tabindex="-1">Skriv koden fra en voksen</h1>
-      <p>Be en voksen i familien om en kode. Den lages under Mer → Konto og personvern.</p>
+      <h1 tabindex="-1">Koble telefonen til familien</h1>
+      <p>Trykk på knappen, så kommer det et tall. En voksen i familien skriver tallet inn på sin telefon.</p>
       ${loginNotes(vm)}
-      ${joinCodeForm("Bli med")}
-      <p class="tiny">Du trenger ingen e-post. Koden virker én gang, i 15 minutter.</p>
+      <button class="primary" type="button" data-action="start-pairing">Vis et tall</button>
+      <p class="tiny">Du trenger ingen e-post.</p>
+      <details class="advanced">
+        <summary>Har du fått en kode?</summary>
+        ${joinCodeForm("Bli med")}
+      </details>
       <button class="text-btn" type="button" data-action="login-step" data-step="adult">Jeg har egen e-post</button>`
     : `
       <h1 tabindex="-1">Logg inn med e-post</h1>
@@ -352,6 +357,52 @@ function joinOtherFamily(vm) {
     </details>`;
 }
 
+function sameEmail(a, b) {
+  return !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
+}
+
+// Invitasjonen en forelder sender selv, på SMS, Messenger eller e-post (1.22.0). KryssAv sender ingen
+// e-post når en adresse legges inn, så uten dette vet ikke den nye at de er invitert. Teksten sier hvilken
+// knapp de skal trykke på forsiden, og hvilken e-post de skal logge inn med.
+export function inviteMessage({ familyName, email, role, displayName, url, codeLogin }) {
+  const hello = displayName ? `Hei, ${displayName}!` : "Hei!";
+  const family = familyName ? `«${familyName}»` : "familien vår";
+  const how = role === "child"
+    ? codeLogin
+      ? "Åpne lenken, trykk «Jeg er barn» og så «Jeg har egen e-post»"
+      : "Åpne lenken, trykk «Jeg er barn» og så «Logg inn med e-post»"
+    : "Åpne lenken, trykk «Jeg er voksen»";
+  const as = role === "child" ? "" : " som forelder";
+  const text = `${hello} Du er lagt inn${as} i ${family} i KryssAv, appen vi bruker for oppgaver hjemme og lommepenger. ${how} og logg inn med ${email}. Da får du invitasjonen og trykker «Bli med».`;
+  return { title: "Invitasjon til KryssAv", text, url, full: `${text}\n\n${url}` };
+}
+
+function inviteFor(vm, email) {
+  const person = (vm.state?.allowedEmails || []).find((item) => sameEmail(item.email, email));
+  if (!person) return null;
+  return inviteMessage({ familyName: vm.state.familyName, email: person.email, role: person.role, displayName: person.displayName, url: vm.appUrl || "", codeLogin: vm.codeLogin });
+}
+
+// Vises rett etter «Legg til». På en telefon åpner «Del invitasjonen» delingsmenyen. Uten den kan teksten
+// kopieres eller sendes på e-post.
+function inviteBox(vm) {
+  if (!vm.invite) return "";
+  const person = (vm.state?.allowedEmails || []).find((item) => sameEmail(item.email, vm.invite));
+  const message = inviteFor(vm, vm.invite);
+  if (!person || !message) return "";
+  const mail = `mailto:${encodeURIComponent(person.email)}?subject=${encodeURIComponent(message.title)}&body=${encodeURIComponent(message.full)}`;
+  return `
+    <div class="invite-share" role="status">
+      <p><strong>${e(person.displayName || person.email)}</strong> er lagt inn${person.role === "child" ? "" : " som forelder"}.</p>
+      <p class="tiny">KryssAv sender ingen e-post om det. Send invitasjonen selv, så de vet at de skal logge inn.</p>
+      ${vm.canShare ? `<button class="primary" type="button" data-action="share-invite" data-email="${e(person.email)}">Del invitasjonen</button>` : ""}
+      <div class="pay-actions">
+        <button class="ghost" type="button" data-action="copy-invite" data-email="${e(person.email)}">Kopier teksten</button>
+        <a class="ghost" href="${e(mail)}">Send på e-post</a>
+      </div>
+    </div>`;
+}
+
 // Koden forelderen nettopp laget. Den vises bare her og kan ikke hentes igjen.
 function joinCodeBox(vm) {
   const code = vm.joinCode;
@@ -359,7 +410,7 @@ function joinCodeBox(vm) {
   const how = code.role === "parent"
     ? "Den voksne logger inn med e-post eller Google og skriver inn koden."
     : vm.codeLogin
-      ? `Åpne KryssAv på telefonen til ${e(code.label)}, trykk «Jeg er barn» og skriv inn koden.`
+      ? `Åpne KryssAv på telefonen til ${e(code.label)}, trykk «Jeg er barn» og «Har du fått en kode?», og skriv inn koden.`
       : `${e(code.label)} logger inn med e-post eller Google og skriver inn koden.`;
   // SEC-11: en kode for en voksen gir full tilgang. Den skal ikke vises der et barn kan se den.
   const warn = code.role === "parent"
@@ -408,28 +459,88 @@ function accountLine(vm) {
 // Fra 1.21.0 er dette en velkomst, ikke en blindvei. Invitasjonene står først. Er det åpnet for nye
 // familier (app_settings.open_families), er «Start en ny familie» hovedveien. Har kontoen en invitasjon,
 // ligger skjemaet lukket under. Uten åpning forklarer siden hvem som kan legge deg inn.
+// Tallet vises i to grupper på tre, så det er lett å lese opp.
+export function pairingDigits(number) {
+  const digits = String(number || "").replace(/[^0-9]/g, "");
+  return digits.length === 6 ? `${digits.slice(0, 3)} ${digits.slice(3)}` : digits;
+}
+
+// Telefonen til et barn uten e-post (1.22.0): tallet, spørsmålet om familien stemmer, eller et nytt tall.
+function phoneView(vm, bottom) {
+  const pairing = vm.codeLogin ? vm.pairing : null;
+  const code = `
+      <details class="advanced">
+        <summary>Har du fått en kode?</summary>
+        ${joinCodeForm("Bli med")}
+      </details>`;
+  let body;
+  if (pairing?.status === "offered") {
+    const who = pairing.parentName ? `<strong>${e(pairing.parentName)}</strong> vil koble` : "En voksen vil koble";
+    body = `
+      <h1 tabindex="-1">Er dette familien din?</h1>
+      <p class="pair-question">${who} telefonen til <strong>${e(pairing.familyName || "familien")}</strong> som <strong>${e(pairing.childName || "barnet")}</strong>.</p>
+      ${loginNotes(vm)}
+      <button class="primary" type="button" data-action="confirm-pairing">Ja, det stemmer</button>
+      <button class="ghost" type="button" data-action="decline-pairing">Nei</button>
+      <p class="tiny">Kjenner du ikke familien eller navnet, trykk «Nei». Da får du et nytt tall.</p>`;
+  } else if (pairing?.status === "waiting") {
+    const digits = pairingDigits(pairing.number);
+    body = `
+      <h1 tabindex="-1">Vis tallet til en voksen</h1>
+      <p class="pair-number" aria-label="Tallet er ${e(digits.replace(/ /g, "").split("").join(" "))}">${e(digits)}</p>
+      <p>En voksen i familien åpner KryssAv og skriver tallet under Mer → Konto og personvern.</p>
+      ${loginNotes(vm)}
+      <p class="tiny pair-wait">Venter på en voksen …${pairing.until ? ` Tallet gjelder til kl. ${e(pairing.until)}.` : ""}</p>
+      <button class="text-btn" type="button" data-action="new-pairing">Nytt tall</button>
+      ${code}`;
+  } else if (pairing) {
+    body = `
+      <h1 tabindex="-1">Tallet virker ikke lenger</h1>
+      <p>Det har gått ut, eller det er brukt. Få et nytt tall, og vis det til en voksen.</p>
+      ${loginNotes(vm)}
+      <button class="primary" type="button" data-action="new-pairing">Nytt tall</button>
+      ${code}`;
+  } else {
+    body = `
+      <h1 tabindex="-1">Nesten inne</h1>
+      <p class="account">Innlogget uten e-post</p>
+      ${loginNotes(vm)}
+      ${vm.codeLogin ? `
+      <p>Få et tall, og vis det til en voksen i familien.</p>
+      <button class="primary" type="button" data-action="new-pairing">Vis et tall</button>
+      ${code}` : `
+      <section class="card stack join">
+        <h2>Skriv koden fra en voksen</h2>
+        <p class="tiny">En voksen i familien lager koden under Mer → Konto og personvern.</p>
+        ${joinCodeForm("Bli med")}
+      </section>`}`;
+  }
+  return `
+    <main class="login welcome phone">
+      ${birdMarkup("base", pairing?.status === "offered" ? "happy" : "calm", true)}
+      ${body}
+      ${bottom}
+    </main>`;
+}
+
+// Forelderen har skrevet inn tallet. Nå må noen trykke «Ja» på telefonen til barnet.
+function pairedBox(vm) {
+  if (!vm.paired) return "";
+  return `
+    <div class="invite-share" role="status">
+      <p>Nå står familien på telefonen til <strong>${e(vm.paired.childName || "barnet")}</strong>. Trykk «Ja, det stemmer» der.</p>
+      <p class="tiny">Telefonen kommer i listen under når det er gjort.</p>
+    </div>`;
+}
+
 function deniedView(vm) {
   const invites = vm.invites || [];
   const deletedOnly = (vm.deletedFamilies || []).length > 0 && !invites.length;
   const bottom = `
       <button class="ghost" data-action="logout" type="button">Logg ut</button>
       <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a></p>`;
-  // En telefon som logget inn med kode, har ingen e-post. Den kan bare bruke en ny kode.
-  if (vm.anonymous) {
-    return `
-    <main class="login welcome">
-      ${birdMarkup("base", "calm", true)}
-      <h1>Nesten inne</h1>
-      <p class="account">Innlogget med kode</p>
-      ${loginNotes(vm)}
-      <section class="card stack join">
-        <h2>Skriv koden fra en voksen</h2>
-        <p class="tiny">En voksen i familien lager koden under Mer → Konto og personvern.</p>
-        ${joinCodeForm("Bli med")}
-      </section>
-      ${bottom}
-    </main>`;
-  }
+  // En telefon uten e-post. Den viser et tall en voksen skriver inn, eller bruker en kode (1.22.0).
+  if (vm.anonymous) return phoneView(vm, bottom);
   const email = vm.email || "";
   const canCreate = !!(vm.openFamilies && email);
   const create = !canCreate
@@ -1567,13 +1678,13 @@ function settingsTab(vm) {
     </form>
     <section class="card">
       ${helpTitle("Konto og personvern", "kontoer", vm)}
-      ${helpBox("kontoer", vm, ["Bare kontoene i listen kommer inn. Den du legger inn, får en invitasjon og må si ja når de logger inn.", "En barnekonto må kobles til et barn.", "Har noen ikke e-post, eller vil du slippe å skrive den, lag en kode. En kode for et barn gjelder i 15 minutter, en kode for en voksen i 5. Den kan brukes én gang. Når en voksen kommer inn med kode, får de andre voksne varsel."])}
+      ${helpBox("kontoer", vm, ["Bare kontoene i listen kommer inn. Den du legger inn, får en invitasjon og må si ja når de logger inn.", "En barnekonto må kobles til et barn.", "Har barnet ikke e-post: trykk «Jeg er barn» og «Vis et tall» på telefonen til barnet, og skriv tallet under. Telefonen viser familien og barnet, og blir med når noen trykker «Ja» der. Tallet gjelder i 10 minutter.", "Du kan også lage en kode. En kode for et barn gjelder i 15 minutter, en kode for en voksen i 5. Den kan brukes én gang. Når en voksen kommer inn med kode, får de andre voksne varsel."])}
       ${accountLine(vm)}
       ${vm.mode === "cloud" ? `
         <h4>Kontoer</h4>
-        ${emails.map((person) => `<div class="row"><span>${e(person.displayName || person.email)} · ${e(who(person))}<br><span class="tiny">${e(person.email)}</span></span><button class="tiny-btn" type="button" data-action="delete-email" data-email="${e(person.email)}">Fjern</button></div>`).join("")}
+        ${emails.map((person) => `<div class="row"><span>${e(person.displayName || person.email)} · ${e(who(person))}<br><span class="tiny">${e(person.email)}</span></span><span class="row-actions">${sameEmail(person.email, vm.email) ? "" : `<button class="tiny-btn" type="button" data-action="share-invite" data-email="${e(person.email)}" aria-label="Del invitasjonen til ${e(person.displayName || person.email)}">Del</button>`}<button class="tiny-btn" type="button" data-action="delete-email" data-email="${e(person.email)}">Fjern</button></span></div>`).join("")}
         <form class="stack" data-form="add-email">
-          <input name="email" type="email" required placeholder="navn@gmail.com" aria-label="E-post">
+          <input name="email" type="email" required placeholder="navn@eksempel.no" aria-label="E-post">
           <input name="displayName" maxlength="${LIMITS.accountNameChars}" placeholder="Navn" aria-label="Navn">
           <select name="role" aria-label="Rolle"><option value="parent">Forelder</option><option value="child">Barn</option></select>
           <label class="field"><span>Hvilket barn? Gjelder bare barnekontoer.</span>
@@ -1581,6 +1692,18 @@ function settingsTab(vm) {
           </label>
           <button class="ghost" type="submit">Legg til</button>
         </form>
+        ${inviteBox(vm)}
+        ${vm.codeLogin ? `
+        <h4>Koble til telefonen til et barn</h4>
+        <p class="tiny pair-help">Barnet trykker «Jeg er barn» og «Vis et tall» på sin telefon. Skriv tallet her.</p>
+        <form class="stack" data-form="pair-phone">
+          <label class="field"><span>Tallet på telefonen</span><input name="number" required inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="123 456"></label>
+          <label class="field"><span>Hvilket barn?</span>
+            <select name="childId">${children.map((child) => `<option value="${e(child.id)}">${e(child.name)}</option>`).join("")}</select>
+          </label>
+          <button class="ghost" type="submit">Koble til</button>
+        </form>
+        ${pairedBox(vm)}` : ""}
         <h4>Kode for å bli med</h4>
         <form class="stack" data-form="make-code">
           <label class="field"><span>Hvem er koden for?</span>
@@ -1637,7 +1760,7 @@ function privacyDetails(vm) {
       <ul>
         <li>Familiens navn og de voksnes navn.</li>
         <li>E-postadressene i familielisten, og hvem som er forelder og barn. Supabase lagrer også e-posten til den som logger inn.</li>
-        <li>For telefoner som logget inn med kode: en konto uten e-post, hvilket barn den er, og når den ble med. Kodene lagres bare som en hash, sammen med hvem som laget og brukte dem, og ryddes bort når de er over et døgn gamle. Det samme gjelder feil forsøk på å bruke en kode.</li>
+        <li>For telefoner som logget inn med kode: en konto uten e-post, hvilket barn den er, og når den ble med. Kodene lagres bare som en hash, sammen med hvem som laget og brukte dem, og ryddes bort når de er over et døgn gamle. Det samme gjelder feil forsøk på å bruke en kode eller et tall. Et tall for å koble til en telefon lagres også bare som en hash, og slettes når telefonen har svart, eller når det har gått ut.</li>
         <li>For hvert barn: navnet, hvilke uker barnet er hos ${e(home)}, bonusen, hvem som betaler, påminnelsen og emnet for varsler.</li>
         <li>Oppgavene og pliktene, med beløp, forklaringer og bilder.</li>
         <li>For hver uke: hva barnet har huket av, når uken ble sendt inn, beskjeder og hva som ble godkjent.</li>

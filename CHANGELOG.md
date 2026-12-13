@@ -1,5 +1,42 @@
 # Endringslogg
 
+## 1.22.0 – 2026-12-13
+
+To nye måter å få folk inn i familien på. Databasen er 1.22.0: kjør hele `supabase/schema.sql` i SQL Editor. Rekkefølgen er fri.
+
+- **Del invitasjonen.** KryssAv sender ingen e-post når en forelder legger inn en adresse under Mer → Konto og personvern. Rett etter «Legg til» kommer det nå en boks:
+  - Den sier «Ola er lagt inn som forelder» og at KryssAv ikke sender e-post.
+  - **Del invitasjonen** åpner delingsmenyen på telefonen (SMS, Messenger, e-post og så videre). Knappen vises bare når telefonen eller nettleseren har en delingsmeny.
+  - **Kopier teksten** kopierer teksten med lenken.
+  - **Send på e-post** åpner e-postappen med emne og tekst.
+  - Teksten sier hvem som er lagt inn, i hvilken familie, hva de skal trykke («Jeg er voksen», eller for et barn «Jeg er barn» og «Jeg har egen e-post»), hvilken e-post de skal logge inn med, og at de trykker «Bli med». Lenken til appen følger med.
+  - Hver e-post i listen har også **Del**, unntatt din egen.
+  - Ingenting lagres.
+- **Koble til telefonen til et barn med et tall.** Barnet trykker **Jeg er barn** og **Vis et tall**. Telefonen logger inn uten e-post og viser et tall med seks sifre, i to grupper («048 213»). Tallet gjelder i 10 minutter.
+  - En forelder skriver tallet under Mer → Konto og personvern → «Koble til telefonen til et barn» og velger barnet.
+  - Telefonen viser «Kari vil koble telefonen til Familien Berg som Mia» med **Ja, det stemmer** og **Nei**. Med ja er telefonen med, og forelderen ser «Telefonen til Mia er koblet til».
+  - Med nei får telefonen et nytt tall, og familien som skrev tallet, får ikke telefonen. Ja-steget er med for barnas sikkerhet. Seks sifre kan gjettes, men en fremmed familie som gjetter riktig, kommer ikke inn uten at noen trykker ja på telefonen.
+  - Telefonen spør hvert tredje sekund om tallet er skrevet inn, og husker tallet om appen starter på nytt (`kryssav-paring`). «Nytt tall» gir et nytt, og et tall som er gått ut, gir «Tallet virker ikke lenger».
+  - Koden fra en voksen virker som før, under «Har du fått en kode?».
+- **Databasen:**
+  - Tabellen `pairings`: én rad per telefon, bare hashen av tallet, RLS uten regler.
+  - Fire funksjoner: `start_pairing`, `pairing_status`, `offer_pairing` og `confirm_pairing`.
+  - Feil tall telles i `code_attempts` sammen med feil koder: 10 per konto i timen og 300 til sammen på 10 minutter.
+  - Bare en konto uten bekreftet e-post får et tall, og bare en forelder kan skrive det inn, for et barn i sin egen familie.
+  - En annen familie kan ikke ta et tall som er skrevet inn. `delete_family` sletter tallene for familien.
+  - Nye databasetester i `supabase/test/16-paringstall.sql`.
+- En telefon uten e-post som ikke er med i en familie, får ikke lenger feilen «Skriv inn koden du har fått av en voksen» på velkomsten. Den viser tallet eller «Vis et tall».
+- Personvernerklæringen og «Hva appen lagrer» sier hva som lagres om tallet, og at en delt invitasjon går gjennom appen forelderen velger.
+- Testene dekker:
+  - teksten i invitasjonen, «Del» og boksen med og uten delingsmeny, og `mailto:`;
+  - skjermene for tallet og skjemaet under Mer, og fritekst som blir tekst;
+  - `readPairing`.
+- Sjekket i Chromium på telefonstørrelse med falsk Supabase og Turnstile:
+  - barnets steg, tallet, omstart, tall som er gått ut, nytt tall, «Nei» med nytt tall, og «Ja» som åpner familien;
+  - hos forelderen: «Legg til» med boksen, «Kopier teksten», «Send på e-post», delingsmenyen, feil tall, riktig tall og listen som viser telefonen;
+  - ingen brudd på CSP-en og ingen feil i konsollen.
+- Cachen heter `kryssav-v37`, og filene har `?v=37`. Hashen for importkartet i CSP-en er ny. `DB_VERSION` er 1.22.0, så foreldre med en eldre database får en gul stripe.
+
 ## 1.21.0 – 2026-12-13
 
 Ny innlogging, i steg. Databasen er uendret (1.20.0).

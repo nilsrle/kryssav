@@ -809,6 +809,31 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
   text-align: center;
 }
 .join-code .tiny { margin: 0; }
+/* «Del invitasjonen» rett etter at en e-post er lagt inn (1.22.0). */
+.invite-share {
+  margin: 10px 0;
+  padding: var(--space-3);
+  border: 2px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+.invite-share p { margin: 0 0 var(--space-2); }
+.invite-share .pay-actions .ghost { white-space: nowrap; text-align: center; }
+.invite-share a.ghost { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.pair-help { margin-bottom: var(--space-2); }
+.row-actions { display: flex; gap: var(--space-1); flex: none; }
+/* Paringstallet på telefonen til barnet (1.22.0). Stort, i to grupper, og lett å lese opp. */
+.pair-number {
+  margin: var(--space-2) 0;
+  font-size: 2.6rem;
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}
+.pair-question { font-size: 1.1rem; }
+.pair-wait { color: var(--color-text-muted); }
+.login.phone > .text-btn { display: block; margin: var(--space-3) auto 0; }
+.login.phone > details.advanced { margin-top: var(--space-3); text-align: left; }
 .code-big {
   margin: 6px 0;
   font-size: 1.7rem;

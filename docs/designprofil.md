@@ -98,6 +98,8 @@ Oppgaveraden (`choreRow` i `js/render.js`, `.chore` i `css/app.css`) er mønster
 - Faner (`.dock`): hvit stripe nederst. Den aktive fanen er petrol med hvit tekst. Tellere er oransje med blekk.
 - Felt: hvite, 1,5 px kant i `--color-border-strong`, 44 px høye. Fokus gir petrol kant og fokusramme.
 - Dialog (`.overlay`, `.celebrate`): mørk petrol bak, hvit boks med 20 px hjørner.
+- Paringstallet (`.pair-number`, fra 1.22.0): 2,6 rem, fet, tabelltall og 0,12 em mellom sifrene, i to grupper på tre («048 213»), så det er lett å lese opp. Under står «Venter på en voksen …» dempet (`.pair-wait`). Spørsmålet «Er dette familien din?» har teksten litt større (`.pair-question`), **Ja, det stemmer** som hovedknapp og **Nei** som lys knapp under. Fuglen er glad når familien vises.
+- Boksen etter «Legg til» og etter «Koble til» (`.invite-share`, fra 1.22.0) har stiplet kant som koden for å bli med. **Del invitasjonen** er hovedknappen. **Kopier teksten** og **Send på e-post** er lyse knapper side om side, og hver på sin linje når de ikke får plass. Teksten brytes ikke inne i knappen. «Del» og «Fjern» i kontolisten står sammen til høyre (`.row-actions`).
 - Rollevalg på innloggingen (`.role-btn`, fra 1.21.0): hvitt kort med 2 px kant, 16 px hjørner og minst 76 px høyt. Overskriften er petrol og fet, undertittelen dempet, og en petrol «›» står til høyre. «Jeg er voksen» har petrol kant, «Jeg er barn» vanlig kant. Lys petrol når pekeren er over.
 - Tilbake på innloggingen (`.login-back`): tekstknapp uten strek, «‹ Tilbake» eller «‹ Bruk en annen e-post», øverst til venstre i steget.
 - «Ny i KryssAv?» (`.new-here`): dempet flate med 12 px hjørner under innloggingen for voksne.

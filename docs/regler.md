@@ -161,6 +161,13 @@ Brukeren bestemte at alle som logger inn, kan opprette en familie, og at et barn
 - En voksen må logge inn med e-post eller Google før koden brukes. E-posten havner i familielisten.
 - Et barn kan bruke koden etter å ha logget inn med e-post eller Google, eller uten e-post ved å trykke «Jeg er barn» på innloggingssiden. Uten e-post er telefonen med til en forelder fjerner den under «Telefoner som logget inn med kode». Logger barnet ut, trengs en ny kode. Appen spør først.
 - Den som skriver feil kode 10 ganger i løpet av en time, må vente. En riktig kode virker heller ikke da.
+- Fra 1.22.0 kan et barn uten e-post få et tall i stedet for en kode. Brukeren valgte dette forslaget 13. desember 2026: barnets telefon viser et tall med seks sifre, og en forelder skriver det inn under Mer og velger barnet.
+  - Barnet trykker «Jeg er barn» og «Vis et tall». Tallet har seks sifre og gjelder i 10 minutter. «Nytt tall» gir et nytt.
+  - En forelder skriver tallet under Mer → Konto og personvern og velger barnet.
+  - Telefonen viser hvem som skrev tallet, familien og barnet. Den er med først når noen trykker «Ja, det stemmer» på den. «Nei» gir et nytt tall. Dette steget er lagt til for barnas sikkerhet: seks sifre kan gjettes, og uten det kunne en fremmed familie koble til telefonen til et barn.
+  - Feil tall teller sammen med feil koder: 10 i timen per konto.
+  - Koden fra en voksen virker fortsatt, under «Har du fått en kode?».
+- KryssAv sender ingen e-post når en forelder legger inn en adresse. Fra 1.22.0 kan forelderen dele invitasjonen selv, rett etter «Legg til» eller med «Del» i listen: på SMS, Messenger, e-post eller det telefonen tilbyr. Brukeren valgte dette forslaget 13. desember 2026. Teksten sier hvem, hvilken familie, hva de skal trykke og hvilken e-post de skal logge inn med. Det er ingen «Del» på din egen e-post.
 - Den som er med i flere familier, for eksempel et barn med to hjem, bytter familie under Mer eller Meg. Rollen kan være forskjellig i hver familie.
 
 ## Invitasjoner og sletting

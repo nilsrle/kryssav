@@ -381,7 +381,7 @@ export const OUTDATED_DATABASE = "Databasen er ikke oppdatert til denne versjone
 
 // Versjonen av supabase/schema.sql som denne versjonen av appen trenger. Den samme står nederst i
 // schema.sql. js/storage.test.js sjekker at de er like.
-export const DB_VERSION = "1.20.0";
+export const DB_VERSION = "1.22.0";
 
 // Versjonen i databasen, om den kan sende varsler (notify, fra 1.9.0) og når påminnelsen kjørte sist
 // (reminderRanAt, fra 1.14.0). version "" betyr at tabellen mangler (eldre enn 1.7.0), og null at den
@@ -667,13 +667,13 @@ export async function sendBackCloud(client, periodId, ids, note) {
 // Funksjonen finnes ikke før schema.sql er kjørt på nytt.
 // Innlogging med kode bruker en konto uten e-post i Supabase (Anonymous Sign-Ins).
 // Er det ikke slått på, eller krever Supabase en CAPTCHA, sier feilen hva som må gjøres.
-export function codeLoginError(error) {
+export function codeLoginError(error, fallback = "Fikk ikke logget inn med koden. Prøv igjen om litt.") {
   const text = [error?.code, error?.message].filter(Boolean).join(" ");
   if (/anonymous/i.test(text) && /disabled/i.test(text)) {
     return "Innlogging med kode er ikke slått på ennå. Logg inn med e-post, eller be en voksen slå på Anonymous Sign-Ins i Supabase.";
   }
   if (/captcha/i.test(text)) return "Sjekken mot roboter (CAPTCHA) gikk ikke gjennom. Prøv igjen.";
-  return "Fikk ikke logget inn med koden. Prøv igjen om litt.";
+  return fallback;
 }
 
 // Hvorfor e-postkoden ikke ble sendt (OPS-04, fra 1.15.0). Før sto det bare «Kunne ikke sende koden.».
@@ -713,6 +713,7 @@ export function verifyCodeError(error) {
 
 // Databasen er eldre enn 1.10.0 og kjenner ikke koder og nye familier.
 export const OUTDATED_CODES = "Databasen kjenner ikke koder og nye familier ennå. En forelder må kjøre supabase/schema.sql på nytt.";
+export const OUTDATED_PAIRING = "Databasen kjenner ikke tall for å koble til telefoner ennå. En forelder må kjøre supabase/schema.sql på nytt.";
 
 export function missingFunction(error) {
   const text = [error?.code, error?.message, error?.details, error?.hint].filter(Boolean).join(" ");
@@ -750,4 +751,23 @@ export function readPendingLogin(raw, now) {
 export function resendWait(sentAt, now) {
   if (!sentAt) return 0;
   return Math.min(RESEND_WAIT_MS / 1000, Math.max(0, Math.ceil((sentAt + RESEND_WAIT_MS - now) / 1000)));
+}
+
+// Paringstall (1.22.0). Telefonen til barnet husker tallet den viser, så det står der om appen starter på
+// nytt. Databasen har bare en hash av tallet. Tallet gjelder i 10 minutter, og telefonen spør hvert
+// tredje sekund om en voksen har skrevet det inn.
+export const PAIRING_KEY = "kryssav-paring";
+export const PAIRING_POLL_MS = 3000;
+const PAIRING_MAX_MS = 20 * 60 * 1000;
+
+// Tallet som er lagret, eller null når det mangler, er ødelagt, har gått ut eller er langt frem i tid.
+export function readPairing(raw, now) {
+  try {
+    const data = JSON.parse(raw || "null");
+    if (!data || typeof data.number !== "string" || !/^[0-9]{6}$/.test(data.number)) return null;
+    if (!Number.isFinite(data.expiresAt) || data.expiresAt <= now || data.expiresAt > now + PAIRING_MAX_MS) return null;
+    return { number: data.number, expiresAt: data.expiresAt };
+  } catch {
+    return null;
+  }
 }

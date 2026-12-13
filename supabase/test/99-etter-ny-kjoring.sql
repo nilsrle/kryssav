@@ -88,8 +88,9 @@ select test.ok((select count(*) from pg_trigger where tgname = 'guard_family_siz
 select test.ok((select open_families from public.app_settings), 'Nye familier er fortsatt slått på der det ble slått på');
 select test.ok((select count(*) from public.families where created_by = 'cccccccc-0000-0000-0000-000000000001') = 3,
   'Familiene husker fortsatt hvem som opprettet dem');
-select test.ok((select array_agg(user_id) from public.members where via = 'code') = array['cccccccc-0000-0000-0000-000000000003'::uuid],
-  'Telefonen som logget inn med kode, er fortsatt med');
+select test.ok((select array_agg(user_id order by user_id) from public.members where via = 'code')
+  = array['12121212-0000-0000-0000-000000000003'::uuid, 'cccccccc-0000-0000-0000-000000000003'::uuid],
+  'Telefonene som logget inn med kode eller tall, er fortsatt med');
 select test.ok((select count(*) from public.join_codes) = 20, 'Kodene er beholdt');
 select test.ok((select count(*) from public.code_attempts) > 0, 'Forsøkene med kode er beholdt');
 select test.ok((select count(*) from pg_index where indexrelid = 'public.members_family_email'::regclass and indpred is not null) = 1,
@@ -107,3 +108,10 @@ select test.ok(not exists (select 1 from public.members where family_id = (selec
 select test.ok(not exists (select 1 from public.chore_instances where family_id = 'f-15' and instruction_image is not null),
   'Kopien av bildet i uken er tømt etter ny kjøring');
 select test.ok((select instruction_image from public.chores where id = 'berg-seng') like 'data:image/%', 'Bildet står fortsatt på oppgaven etter ny kjøring');
+
+-- Paringstall (1.22.0) fra 16-paringstall.sql: telefonen er fortsatt Mia, og tabellen er fortsatt stengt.
+select test.ok((select child_id from public.members where user_id = '12121212-0000-0000-0000-000000000003')
+  = (select c.id from public.children c join public.families f on f.id = c.family_id where f.name = 'Familien Tall'), 'Telefonen som ble koblet med tall, er fortsatt Mia');
+select test.ok(not has_table_privilege('authenticated', 'public.pairings', 'select'), 'Tallene kan fortsatt ikke leses');
+select test.ok(not has_function_privilege('anon', 'public.start_pairing()', 'execute'), 'anon får fortsatt ikke tall');
+select test.ok((select version from public.schema_version) = '1.22.0', 'Databasen er 1.22.0');
