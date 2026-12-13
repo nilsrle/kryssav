@@ -1,5 +1,18 @@
 # Endringslogg
 
+## 1.26.0 – 2026-12-13
+
+Mer er delt i fire korte sider. Dette er første del av punkt 3 i gjennomgangen av voksenvisningen, og brukeren sa ja til den. Databasen er uendret (1.25.0).
+
+- **Mer er en meny.** Den har fire rader: Familien, Barna, Varsler og Konto og personvern. Under hvert navn står det viktigste fra siden, for eksempel «Mamma og Nils · 2 voksne», navnene på barna, «På for Nils» eller «Ingen får varsler ennå» i rødt.
+- **Hver side har høyst én Lagre.** Familien har «Lagre familien», og Varsler har «Lagre varsler». Barna og Konto og personvern har ingen felles Lagre. Beskjeden etter lagring sier hva som er lagret, for eksempel «Familien er lagret.».
+- **Tilbake.** Hver side starter med «Tilbake til Mer». Mer nederst gir også menyen. Etter et barn er lagret eller lukket, står Barna fortsatt åpen.
+- **«Logg ut» står på menyen**, sammen med hvem som er innlogget, familievelgeren og «Legg appen på Hjem-skjerm». «Bli med i en annen familie med kode» og «Opprett en ny familie» står nederst på Konto og personvern.
+- Med tastatur og skjermleser får overskriften på siden fokus, og Tilbake setter fokus på raden man kom fra.
+- Beskjeden til en barnekonto uten barn sier nå «Mer → Konto og personvern», ikke «Mer → Kontoer».
+- Testene dekker menyen, at hver side har høyst én Lagre, hva som står på hver side, prøvemodus og at fritekst blir tekst på alle sidene.
+- Cache `kryssav-v47` og `?v=47`.
+
 ## 1.25.0 – 2026-12-13
 
 To ønsker fra brukeren: summen barnet får under Oppgaver, og et kortere skjema under Ekstra. Databasen er 1.25.0. Kjør hele `supabase/schema.sql` på nytt i Supabase før appen publiseres.
