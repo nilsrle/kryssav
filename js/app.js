@@ -1577,7 +1577,12 @@ async function signIn(action) {
     render();
     try {
       const captcha = await captchaToken();
-      const { error } = await client.auth.signInWithOtp({ email, options: { shouldCreateUser: true, captchaToken: captcha } });
+      // Uten emailRedirectTo bruker Supabase adressen nettleseren oppgir, og det er bare domenet.
+      // Lenken i e-posten pekte da til https://nilsrle.github.io/ og ga 404 (AUTH-02, 1.20.3).
+      const { error } = await client.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: true, captchaToken: captcha, emailRedirectTo: redirectUrl() },
+      });
       ui.codeSent = !error;
       ui.error = error ? sendCodeError(error) : "";
       ui.notice = error ? "" : "Skriv koden fra e-posten her. Ikke åpne lenken i en annen fane.";

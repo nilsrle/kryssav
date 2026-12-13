@@ -1,5 +1,16 @@
 # Endringslogg
 
+## 1.20.3 – 2026-12-13
+
+- **Lenken i e-posten fører til appen (AUTH-02).**
+  - Før førte lenken til https://nilsrle.github.io/ uten `/kryssav/`, og GitHub viste 404.
+  - `signInWithOtp` sa ikke hvor lenken skulle føre. Supabase brukte da adressen nettleseren oppga, og mot en annen side oppgir nettleseren bare domenet. Supabase godtok det fordi domenet er det samme som i Site URL.
+  - Nå sender appen `emailRedirectTo: redirectUrl()`, det vil si adressen appen ligger på, slik Google-innloggingen alltid har gjort. Det gjelder også etter flyttingen til kryssav.no.
+  - Lenken virker bare i samme nettleser som ba om koden. På iPhone åpner den Safari, ikke appen på Hjem-skjerm. Der er koden fra e-posten fortsatt det som virker.
+  - Innloggingen gikk gjennom også før. Det var bare siden lenken sendte til, som manglet.
+- Sjekket i Chromium med appen under `/kryssav/`: «Send kode» ber om lenke til `/kryssav/`, med CAPTCHA-token og PKCE, og uten brudd på CSP-en.
+- Cachen heter `kryssav-v35`, og filene har `?v=35`. Hashen for importkartet i CSP-en er ny. Databasen er uendret (1.20.0).
+
 ## 1.20.2 – 2026-12-12
 
 Ny kodegjennomgang av 1.20.1 med vekt på sikkerhet, drift og kodekvalitet i `CODE_REVIEW.md`. Den forrige (1.19.0, ytelse) ligger i git-historikken (`git show 3c4ffa9:CODE_REVIEW.md`). Ingen funn var kritiske. Denne versjonen retter de to første tiltakene.

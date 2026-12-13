@@ -346,11 +346,13 @@ Vil du slå det av igjen, gjør det i motsatt rekkefølge: først Supabase, så 
      - `http://127.0.0.1:4173/`
      - `http://localhost:4173/`
 
+   Google-innloggingen og, fra 1.20.3, lenken i e-posten sender tilbake til adressen appen ligger på. Den adressen må stå nøyaktig under Redirect URLs. Ellers sender Supabase til Site URL.
+
 På iPhone:
 
 1. Åpne https://nilsrle.github.io/kryssav/ i Safari.
 2. Del → Legg til på Hjem-skjerm.
-3. Åpne ikonet. Trykk **Send kode**, og skriv koden fra e-posten inn i appen. Ikke trykk på lenken i e-posten hvis den åpner Safari. Koden lagres i hjemskjerm-appen.
+3. Åpne ikonet. Trykk **Send kode**, og skriv koden fra e-posten inn i appen. Ikke trykk på lenken i e-posten hvis den åpner Safari. Koden lagres i hjemskjerm-appen. Lenken virker bare i nettleseren som ba om koden.
 4. Google-knappen kan fortsatt havne i Safari, fordi iPhone holder hjemskjerm-appen og Safari adskilt. Bruk koden fra ikonet.
 
 Får noen ikke e-postkoden, sier appen hvorfor. Uten egen e-posttjeneste (SMTP) i Supabase sendes koden bare til medlemmer av Supabase-teamet, og appen ber da om Google-innlogging eller en kode fra en voksen. Se OPS-04 i [CODE_REVIEW.md](CODE_REVIEW.md). KryssAv sender koden fra hei@kryssav.no. Se [E-post fra kryssav.no](#e-post-fra-kryssavno).
