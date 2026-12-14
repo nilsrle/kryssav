@@ -1,5 +1,18 @@
 # Endringslogg
 
+## 1.34.0 – 2026-12-14
+
+Et barn kobles til der barnet står. Brukeren spurte: «Hvorfor kan jeg legge til et barn under barn i mer menyen, men uten adresse, og under kontoer og personvern? Det gir ikke mening», og svarte «Ja, lag det. Sjekk også om dette burde gjøres likt for de voksne». **Bare appen. Databasen er fortsatt 1.33.1, så `schema.sql` trenger ikke kjøres.**
+
+- **Telefonen til barnet.** Mer → Barna → barnet har et nytt kort, «Telefonen til Mia». Det viser e-postene og telefonene som er koblet til barnet, med «Del» og «Fjern», eller «Ingen telefon er koblet til Mia ennå.». Under står «Hvordan skal Mia logge inn?» med **E-post**, **Tall** (bare med `codeLogin`) og **Kode**. Barnet er valgt, så forelderen skriver bare e-posten eller tallet. «Del invitasjonen» kommer rett under. Feil og beskjeder fra kortet står på kortet, ikke øverst på siden.
+- **Rett etter et nytt barn.** Når et nytt barn er lagret, står skjermen åpen og spør øverst: «Skal Emil ha appen på sin egen telefon?», med E-post, Tall, Kode og «Senere». I prøvemodus er det som før.
+- **Konto og personvern.** «Hvem er med» viser fortsatt alle kontoene, også barnas. «Legg til en person» heter nå «Legg til en voksen» og har bare **E-post** og **Kode**. E-postskjemaet har ikke «Rolle» eller «Hvilket barn?», og koden er alltid for en voksen. Linjen «Et barn kobler du til under Barna. Trykk på barnet der.» har knappen «Gå til Barna».
+- **Rollen byttes ikke ved et uhell.** En e-post som er forelder, kan ikke legges inn som barn, og en barnekonto kan ikke legges inn som voksen. Appen sier at kontoen må fjernes først. Før gjorde «Rolle»-valget det uten å spørre.
+- **Tekstene.** Telefonen til barnet sier at tallet skrives under Mer → Barna. Velkomsten ber en voksen legge inn e-posten «i KryssAv». En barnekonto uten barn får beskjed om at en forelder kobler den til under Mer → Barna. En telefon uten e-post får vite at koden lages «i KryssAv, under Mer».
+- **De voksne.** Brukeren ba om en vurdering av om de voksne bør gjøres likt. De voksne under Familien (navn og hvem som betaler) er ikke koblet til kontoene i databasen. Et kort per voksen krever den koblingen, så det er ikke gjort her. Konto og personvern er nå stedet for de voksnes kontoer.
+- **Service worker.** Cache `kryssav-v57` og `?v=57`.
+- Testene: ny test for kortet i `js/render.test.js` (kontoene til barnet, skjulte felt, beskjeder på kortet, spørsmålet etter et nytt barn, prøvemodus og tekst som prøver å bli HTML), og testene for koder, tall og Konto er skrevet om.
+
 ## 1.33.1 – 2026-12-14
 
 Rettelse: en forelder kan legge til et barn igjen. Brukeren sa: «Jeg fikk ikke lagret ett nytt barn i familien min. Hvorfor? Jeg var på foreldre profilen», og svarte «Ja» til rettingen. **Databasen er 1.33.1. Kjør `supabase/schema.sql` før appen publiseres.**

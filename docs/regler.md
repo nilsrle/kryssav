@@ -207,20 +207,28 @@ Påminnelsen om ukelønn som ikke er betalt (P-13, som varsel fra 1.32.0):
 
 Brukeren valgte 13. desember 2026 at oppsettet av varsler skulle være en veiledning i tre steg under Mer → Varsler (1.27.0). Stegene var for ntfy og er borte fra 1.29.0. Det samme valget samlet alle måter å legge til folk på ett sted under Mer → Konto og personvern: e-post, tall og kode. Hvem som kan legge til folk, og hva tallet og koden gir, er det samme som før.
 
+Brukeren spurte 14. desember 2026: «Hvorfor kan jeg legge til et barn under barn i mer menyen, men uten adresse, og under kontoer og personvern? Det gir ikke mening», og svarte «Ja, lag det. Sjekk også om dette burde gjøres likt for de voksne» (1.34.0).
+
+- Et barn kobles til der barnet står: Mer → Barna → barnet, på kortet «Telefonen til …». Kortet viser e-postene og telefonene til barnet, og legger til en ny med e-post, tall eller kode. Barnet er valgt, så forelderen skriver bare e-posten eller tallet.
+- Rett etter at et nytt barn er lagt til, spør appen: «Skal {navn} ha appen på sin egen telefon?». «Senere» lukker skjermen.
+- Under Konto og personvern står fortsatt alle kontoene under «Hvem er med». Der legges bare voksne til, med e-post eller en kode for en voksen.
+- En e-post bytter ikke rolle i appen. En forelder blir ikke barn og et barn blir ikke forelder fordi e-posten skrives på feil sted. Kontoen må fjernes først.
+- De voksne under Familien er navn og hvem som betaler. De er ikke koblet til kontoene, så de har ikke et kort for telefonen. Det krever en endring i databasen og er ikke gjort.
+
 ## Nye familier og koder
 
 Brukeren bestemte at alle som logger inn, kan opprette en familie, og at et barn kan logge inn både med en kode fra en voksen og med e-post eller Google.
 
 - Opprett en ny familie er av til den er slått på i Supabase (`app_settings.open_families`). Da kan alle som logger inn med en bekreftet e-post, opprette en familie. Eieren har bestemt at alle skal kunne starte en familie, og den er på fra 13. desember 2026. Når den er på, er «Start en ny familie» det første en ny voksen ser etter innlogging, med mindre en familie har invitert e-posten. Da står invitasjonen først. Den som oppretter, blir forelder. Barnet som skrives inn, blir det første barnet, med uke fra i dag hver uke. Den nye familien har ingen oppgaver.
 - En konto kan opprette høyst 3 familier, og det kan lages høyst 30 nye familier i timen til sammen. Familiens navn kan ha 60 tegn, den voksne og barnet 40.
-- En forelder lager en kode under Mer → Konto og personvern, for et barn eller en voksen. Koden har 10 tegn, gjelder i 15 minutter og kan brukes én gang. Den vises bare der og da.
+- En forelder lager en kode for et barn under Mer → Barna → barnet, og for en voksen under Mer → Konto og personvern (fra 1.34.0; før begge under Konto og personvern). Koden har 10 tegn, gjelder i 15 minutter og kan brukes én gang. Den vises bare der og da.
 - Koden kan skrives med små bokstaver, mellomrom og O i stedet for 0.
 - En voksen må logge inn med e-post eller Google før koden brukes. E-posten havner i familielisten.
 - Et barn kan bruke koden etter å ha logget inn med e-post eller Google, eller uten e-post ved å trykke «Jeg er barn» på innloggingssiden. Uten e-post er telefonen med til en forelder fjerner den under «Hvem er med». Logger barnet ut, trengs en ny kode. Appen spør først.
 - Den som skriver feil kode 10 ganger i løpet av en time, må vente. En riktig kode virker heller ikke da.
 - Fra 1.22.0 kan et barn uten e-post få et tall i stedet for en kode. Brukeren valgte dette forslaget 13. desember 2026: barnets telefon viser et tall med seks sifre, og en forelder skriver det inn under Mer og velger barnet.
   - Barnet trykker «Jeg er barn» og «Vis et tall». Tallet har seks sifre og gjelder i 10 minutter. «Nytt tall» gir et nytt.
-  - En forelder skriver tallet under Mer → Konto og personvern og velger barnet.
+  - En forelder skriver tallet på kortet «Telefonen til …» under Mer → Barna → barnet (fra 1.34.0). Barnet er valgt allerede.
   - Telefonen viser hvem som skrev tallet, familien og barnet. Den er med først når noen trykker «Ja, det stemmer» på den. «Nei» gir et nytt tall. Dette steget er lagt til for barnas sikkerhet: seks sifre kan gjettes, og uten det kunne en fremmed familie koble til telefonen til et barn.
   - Feil tall teller sammen med feil koder: 10 i timen per konto.
   - Koden fra en voksen virker fortsatt, under «Har du fått en kode?».

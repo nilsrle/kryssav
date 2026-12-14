@@ -516,7 +516,7 @@ function phoneView(vm, bottom) {
     body = `
       <h1 tabindex="-1">Vis tallet til en voksen</h1>
       <p class="pair-number" aria-label="Tallet er ${e(digits.replace(/ /g, "").split("").join(" "))}">${e(digits)}</p>
-      <p>En voksen i familien åpner KryssAv og skriver tallet under Mer → Konto og personvern.</p>
+      <p>En voksen i familien åpner KryssAv og skriver tallet under Mer → Barna.</p>
       ${loginNotes(vm)}
       <p class="tiny pair-wait">Venter på en voksen …${pairing.until ? ` Tallet gjelder til kl. ${e(pairing.until)}.` : ""}</p>
       <button class="text-btn" type="button" data-action="new-pairing">Nytt tall</button>
@@ -539,7 +539,7 @@ function phoneView(vm, bottom) {
       ${code}` : `
       <section class="card stack join">
         <h2>Skriv koden fra en voksen</h2>
-        <p class="tiny">En voksen i familien lager koden under Mer → Konto og personvern.</p>
+        <p class="tiny">En voksen i familien lager koden i KryssAv, under Mer.</p>
         ${joinCodeForm("Bli med")}
       </section>`}`;
   }
@@ -557,7 +557,7 @@ function pairedBox(vm) {
   return `
     <div class="invite-share" role="status">
       <p>Nå står familien på telefonen til <strong>${e(vm.paired.childName || "barnet")}</strong>. Trykk «Ja, det stemmer» der.</p>
-      <p class="tiny">Telefonen kommer under «Hvem er med» når det er gjort.</p>
+      <p class="tiny">Når det er gjort, kommer telefonen i listen over.</p>
     </div>`;
 }
 
@@ -588,7 +588,7 @@ function deniedView(vm) {
       ${create}
       <section class="card stack join">
         <h2>Bli med i en familie</h2>
-        <p class="tiny">Be en voksen i familien legge inn ${email ? `<strong>${e(email)}</strong>` : "e-posten din"} under Mer → Konto og personvern. Da kommer det en invitasjon her.</p>
+        <p class="tiny">Be en voksen i familien legge inn ${email ? `<strong>${e(email)}</strong>` : "e-posten din"} i KryssAv. Da kommer det en invitasjon her.</p>
         <button class="ghost" type="button" data-action="recheck">Se etter invitasjon</button>
         <details class="advanced">
           <summary>Har du fått en kode?</summary>
@@ -1616,8 +1616,11 @@ function childEditor(child, vm) {
   const stay = child?.stayDays ?? 6;
   const cycle = child?.cycleDays ?? 7;
   const plan = planText(first, addDays(first, stay), cycle, vm.today);
+  // Rett etter at barnet er lagt til, står spørsmålet om telefonen øverst, under beskjeden (1.34.0).
+  const fresh = !isNew && vm.screen?.fresh;
   return `
     <button class="text-btn" type="button" data-action="close-screen">Tilbake</button>
+    ${fresh ? childPhoneCard(child, vm) : ""}
     <form class="card stack" data-form="save-child" data-id="${e(child?.id || "")}" data-stay="${stay}" data-today="${e(vm.today)}">
       <h3>${isNew ? "Nytt barn" : e(name)}</h3>
       <label class="field"><span>Navn</span><input name="name" required maxlength="40" value="${e(name)}"></label>
@@ -1651,8 +1654,72 @@ function childEditor(child, vm) {
       <p class="tiny">Barnet kan også velge sin egen tid under Meg.</p>
       <button class="primary" type="submit">${isNew ? "Legg til barnet" : "Lagre"}</button>
     </form>
+    ${isNew || fresh ? "" : childPhoneCard(child, vm)}
     ${isNew ? "" : pauseCard(child, vm)}
     ${isNew ? "" : deleteChildCard(child, vm)}`;
+}
+
+// Telefonen til barnet (1.34.0). Et barn kobles til der barnet står, under Mer → Barna, og ikke under Konto og
+// personvern. Kortet viser kontoene og telefonene som hører til barnet, og legger til en ny med barnet valgt.
+// Skjemaene er de samme som før (add-email, pair-phone og make-code), med barnet i skjulte felt. Rett etter at
+// barnet er lagt til (vm.screen.fresh), spør kortet om barnet skal ha appen på sin egen telefon.
+function childPhoneCard(child, vm) {
+  if (vm.mode !== "cloud") return "";
+  const name = child.name || "barnet";
+  const fresh = !!vm.screen?.fresh;
+  const emails = (vm.state.allowedEmails || []).filter((person) => person.role === "child" && person.childId === child.id);
+  const phones = (vm.codeMembers || []).filter((device) => device.role !== "parent" && device.childId === child.id);
+  const ways = addWays(vm);
+  const way = ways.includes(vm.addWay) ? vm.addWay : null;
+  const intro = {
+    email: `${name} logger inn med sin egen e-post eller Google. KryssAv sender ingen e-post, så du deler invitasjonen selv etterpå.`,
+    number: `Trykk «Jeg er barn» og «Vis et tall» på telefonen til ${name}. Skriv tallet her.`,
+    code: `Koden skrives inn på telefonen til ${name}. Den gjelder i 15 minutter og kan brukes én gang.`,
+  }[way];
+  const form = {
+    email: `
+      <form class="stack" data-form="add-email">
+        <input type="hidden" name="role" value="child">
+        <input type="hidden" name="childId" value="${e(child.id)}">
+        <input type="hidden" name="displayName" value="${e(name.slice(0, LIMITS.accountNameChars))}">
+        <label class="field"><span>E-posten til ${e(name)}</span><input name="email" type="email" required autocomplete="off" spellcheck="false" placeholder="navn@eksempel.no"></label>
+        <button class="ghost" type="submit">Legg til</button>
+      </form>`,
+    number: `
+      <form class="stack" data-form="pair-phone">
+        <input type="hidden" name="childId" value="${e(child.id)}">
+        <label class="field"><span>Tallet på telefonen til ${e(name)}</span><input name="number" required inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="123 456"></label>
+        <button class="ghost" type="submit">Koble til</button>
+      </form>`,
+    code: `
+      <form class="stack" data-form="make-code">
+        <input type="hidden" name="who" value="${e(child.id)}">
+        <button class="ghost" type="submit">Lag en kode for ${e(name)}</button>
+      </form>`,
+  }[way] || "";
+  const box = { email: inviteBox(vm), number: pairedBox(vm), code: joinCodeBox(vm) }[way] || "";
+  return `
+    <section class="card stack child-phone" id="child-phone" data-notes="child-phone">
+      ${helpTitle(fresh ? `Skal ${name} ha appen på sin egen telefon?` : `Telefonen til ${name}`, "barnetelefon", vm)}
+      ${helpBox("barnetelefon", vm, [
+        `Med appen på sin egen telefon huker ${name} av oppgavene selv. ${name} ser bare sine egne oppgaver og penger.`,
+        `E-post: ${name} logger inn med sin egen e-post eller Google, og svarer ja på invitasjonen.`,
+        vm.codeLogin ? `Tall: for et barn uten e-post. Telefonen til ${name} viser et tall, og du skriver det her. Tallet gjelder i 10 minutter.` : "",
+        `Kode: du lager en kode som skrives inn på telefonen til ${name}. Den gjelder i 15 minutter og kan brukes én gang.`,
+      ])}
+      ${emails.map((person) => `<div class="row"><span>Med e-post<br><span class="tiny">${e(person.email)}</span></span><span class="row-actions"><button class="tiny-btn" type="button" data-action="share-invite" data-email="${e(person.email)}" aria-label="Del invitasjonen til ${e(person.email)}">Del</button><button class="tiny-btn" type="button" data-action="delete-email" data-email="${e(person.email)}" aria-label="Fjern ${e(person.email)}">Fjern</button></span></div>`).join("")}
+      ${phones.map((device) => `<div class="row"><span>Med kode eller tall<br><span class="tiny">Med siden ${e(formatDate(device.since))}</span></span><button class="tiny-btn" type="button" data-action="remove-code-member" data-user="${e(device.userId)}" data-name="${e(name)}">Fjern</button></div>`).join("")}
+      ${emails.length || phones.length ? "" : `<p class="tiny">Ingen telefon er koblet til ${e(name)} ennå.</p>`}
+      <p class="tiny" id="child-way">Hvordan skal ${e(name)} logge inn?</p>
+      <div class="way-choice" role="group" aria-labelledby="child-way">
+        ${ways.map((item) => `<button class="ghost" type="button" data-action="add-way" data-way="${item}" aria-pressed="${item === way ? "true" : "false"}">${ADD_WAY_LABELS[item]}</button>`).join("")}
+      </div>
+      ${intro ? `<p class="tiny${way === "number" ? " pair-help" : ""}">${e(intro)}</p>` : ""}
+      ${form}
+      ${placedNotes(vm, "child-phone")}
+      ${box}
+      ${fresh && !way ? `<button class="text-btn" type="button" data-action="close-screen">Senere</button>` : ""}
+    </section>`;
 }
 
 // Pause eller ferieuke for et barn (F-01). Forelderen velger første og siste uke blant ukene barnet er hos
@@ -2011,7 +2078,10 @@ function childrenPage(vm) {
   return `
     <section class="card">
       ${helpTitle("Barna", "barna", vm)}
-      ${helpBox("barna", vm, ["Hvert barn har egen ukeplan, bonus, betaler og påminnelse. Barna ser bare sine egne oppgaver og penger."])}
+      ${helpBox("barna", vm, [
+        "Hvert barn har egen ukeplan, bonus, betaler og påminnelse. Barna ser bare sine egne oppgaver og penger.",
+        vm.mode === "cloud" ? `Trykk på et barn for å koble til telefonen til barnet, med e-post${vm.codeLogin ? ", et tall" : ""} eller en kode.` : "",
+      ])}
       ${children.length ? "" : `<p>Ingen barn ennå.</p>`}
       ${children.map((child) => `
         <div class="edit-row">
@@ -2104,8 +2174,9 @@ function notifyPage(vm) {
     </form>`;
 }
 
-// «Hvem er med» og «Legg til en person» under Konto og personvern (fra 1.27.0). Alle måter å legge til folk på
-// står ett sted: e-post, tallet på telefonen til et barn (bare med codeLogin) og en kode. ui.addWay velger skjemaet.
+// Måtene å legge til en person på (fra 1.27.0): e-post, tallet på telefonen til et barn (bare med codeLogin) og en
+// kode. ui.addWay velger skjemaet. Fra 1.34.0 står et barns måter på kortet «Telefonen til …» under Barna, og en
+// voksens måter under Konto og personvern.
 export const ADD_WAYS = ["email", "number", "code"];
 const ADD_WAY_LABELS = { email: "E-post", number: "Tall", code: "Kode" };
 
@@ -2113,50 +2184,37 @@ function addWays(vm) {
   return vm.codeLogin ? ADD_WAYS : ADD_WAYS.filter((way) => way !== "number");
 }
 
+// En voksen legges til med e-post eller kode. Tallet er bare for et barn (offer_pairing trenger barnet).
+const ACCOUNT_WAYS = ["email", "code"];
+
+// «Hvem er med» viser alle kontoene i familien. Under «Legg til en voksen» legges bare voksne til. Et barn
+// kobles til på kortet «Telefonen til …» under Mer → Barna (fra 1.34.0), så det bare finnes ett sted for det.
 function peopleSection(vm) {
   const emails = vm.state.allowedEmails || [];
-  const children = vm.children || [];
-  const childOptions = children.map((child) => `<option value="${e(child.id)}">${e(child.name)}</option>`).join("");
   const who = (person) => {
     if (person.role !== "child") return "forelder";
     return person.childId ? `barn · ${childName(vm.state, person.childId)}` : "barn · ikke koblet til et barn";
   };
   // En voksen som kom inn med kode, har ikke noe barn. Før 1.27.0 sto det «Ukjent barn».
   const phoneName = (device) => (device.role === "parent" ? "En voksen" : childName(vm.state, device.childId) || "Ukjent barn");
-  const ways = addWays(vm);
-  const way = ways.includes(vm.addWay) ? vm.addWay : "email";
+  const way = vm.addWay === "code" ? "code" : "email";
   const intro = {
-    email: "Personen logger inn med e-post eller Google og svarer ja på invitasjonen. KryssAv sender ingen e-post, så du deler invitasjonen selv etterpå.",
-    number: "For et barn uten e-post. Barnet trykker «Jeg er barn» og «Vis et tall» på sin telefon. Skriv tallet her.",
-    code: "En kode kan brukes én gang. For et barn gjelder den i 15 minutter, for en voksen i 5.",
+    email: "Den voksne logger inn med e-post eller Google og svarer ja på invitasjonen. KryssAv sender ingen e-post, så du deler invitasjonen selv etterpå.",
+    code: "Koden kan brukes én gang og gjelder i 5 minutter. Den som bruker den, blir forelder.",
   }[way];
   const form = {
     email: `
       <form class="stack" data-form="add-email">
+        <input type="hidden" name="role" value="parent">
         <label class="field"><span>E-post</span><input name="email" type="email" required autocomplete="off" spellcheck="false" placeholder="navn@eksempel.no"></label>
         <label class="field"><span>Navn (valgfritt)</span><input name="displayName" maxlength="${LIMITS.accountNameChars}" placeholder="For eksempel Mamma"></label>
-        <label class="field"><span>Rolle</span><select name="role"><option value="parent">Forelder</option><option value="child">Barn</option></select></label>
-        <label class="field child-pick" hidden><span>Hvilket barn?</span>
-          <select name="childId">${childOptions}</select>
-        </label>
         <button class="ghost" type="submit">Legg til</button>
       </form>
       ${inviteBox(vm)}`,
-    number: `
-      <form class="stack" data-form="pair-phone">
-        <label class="field"><span>Tallet på telefonen</span><input name="number" required inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="123 456"></label>
-        <label class="field"><span>Hvilket barn?</span>
-          <select name="childId">${childOptions}</select>
-        </label>
-        <button class="ghost" type="submit">Koble til</button>
-      </form>
-      ${pairedBox(vm)}`,
     code: `
       <form class="stack" data-form="make-code">
-        <label class="field"><span>Hvem er koden for?</span>
-          <select name="who">${childOptions}<option value="parent">En voksen</option></select>
-        </label>
-        <button class="ghost" type="submit">Lag en kode</button>
+        <input type="hidden" name="who" value="parent">
+        <button class="ghost" type="submit">Lag en kode for en voksen</button>
       </form>
       ${joinCodeBox(vm)}`,
   }[way];
@@ -2164,12 +2222,14 @@ function peopleSection(vm) {
     <h4>Hvem er med</h4>
     ${emails.map((person) => `<div class="row"><span>${e(person.displayName || person.email)} · ${e(who(person))}<br><span class="tiny">${e(person.email)}</span></span><span class="row-actions">${sameEmail(person.email, vm.email) ? "" : `<button class="tiny-btn" type="button" data-action="share-invite" data-email="${e(person.email)}" aria-label="Del invitasjonen til ${e(person.displayName || person.email)}">Del</button>`}<button class="tiny-btn" type="button" data-action="delete-email" data-email="${e(person.email)}">Fjern</button></span></div>`).join("")}
     ${(vm.codeMembers || []).map((device) => `<div class="row"><span>${e(phoneName(device))} · med kode eller tall<br><span class="tiny">Med siden ${e(formatDate(device.since))}</span></span><button class="tiny-btn" type="button" data-action="remove-code-member" data-user="${e(device.userId)}" data-name="${e(device.role === "parent" ? "en voksen" : childName(vm.state, device.childId) || "")}">Fjern</button></div>`).join("")}
-    <h4>Legg til en person</h4>
-    <p class="tiny" id="add-person">Hvordan skal personen logge inn?</p>
+    <h4>Legg til en voksen</h4>
+    <p class="tiny">Et barn kobler du til under Barna. Trykk på barnet der.</p>
+    <button class="text-btn" type="button" data-action="more-page" data-page="barna">Gå til Barna</button>
+    <p class="tiny" id="add-person">Hvordan skal den voksne logge inn?</p>
     <div class="way-choice" role="group" aria-labelledby="add-person">
-      ${ways.map((item) => `<button class="ghost" type="button" data-action="add-way" data-way="${item}" aria-pressed="${item === way ? "true" : "false"}">${ADD_WAY_LABELS[item]}</button>`).join("")}
+      ${ACCOUNT_WAYS.map((item) => `<button class="ghost" type="button" data-action="add-way" data-way="${item}" aria-pressed="${item === way ? "true" : "false"}">${ADD_WAY_LABELS[item]}</button>`).join("")}
     </div>
-    <p class="tiny${way === "number" ? " pair-help" : ""}">${intro}</p>
+    <p class="tiny">${intro}</p>
     ${form}`;
 }
 
@@ -2177,7 +2237,7 @@ function accountPage(vm) {
   return `
     <section class="card">
       ${helpTitle("Konto og personvern", "kontoer", vm)}
-      ${helpBox("kontoer", vm, ["Bare kontoene i listen kommer inn. Den du legger inn, får en invitasjon og må si ja når de logger inn.", "En barnekonto må kobles til et barn.", "Har barnet ikke e-post: trykk «Jeg er barn» og «Vis et tall» på telefonen til barnet. Velg «Tall» under og skriv tallet. Telefonen viser familien og barnet, og blir med når noen trykker «Ja» der. Tallet gjelder i 10 minutter.", "Med kode lager du en kode. En kode for et barn gjelder i 15 minutter, en kode for en voksen i 5. Den kan brukes én gang."])}
+      ${helpBox("kontoer", vm, ["Bare kontoene i listen kommer inn. Den du legger inn, får en invitasjon og må si ja når de logger inn.", "Her legger du til en voksen. Et barn kobler du til under Mer → Barna: trykk på barnet, og velg hvordan barnet skal logge inn.", "Med kode lager du en kode for en voksen. Den gjelder i 5 minutter og kan brukes én gang. Den som bruker den, blir forelder."])}
       ${accountLine(vm)}
       ${vm.mode === "cloud" ? peopleSection(vm) : `<p class="tiny">Kontoene settes opp når Supabase er koblet på.</p>`}
       <h4>Personvern</h4>
