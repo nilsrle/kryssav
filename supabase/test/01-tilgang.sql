@@ -46,6 +46,14 @@ select test.throws($$select public.send_back('x', array['y'], 'Gjør det igjen')
 select test.throws('select public.purge_deleted_families()', 'anon kaller purge_deleted_families');
 select test.throws('select public.reminder_ran()', 'anon kaller reminder_ran');
 select test.throws('select count(*) from public.deleted_members', 'anon leser medlemskapene i slettede familier');
+-- Varsler på telefonen (1.30.0). 17-varsler-pa-telefonen.sql sjekker resten.
+select test.throws($$select public.save_push_subscription('https://fcm.googleapis.com/fcm/send/a', 'b', 'c')$$, 'anon lagrer en telefon for varsler');
+select test.throws($$select public.forget_push_subscription('https://fcm.googleapis.com/fcm/send/a')$$, 'anon glemmer en telefon for varsler');
+select test.throws('select public.push_test()', 'anon sender testvarsel');
+select test.throws('select count(*) from public.push_take()', 'anon tømmer køen for varsler');
+select test.throws($$select public.push_forget(array['a'])$$, 'anon sletter telefoner for varsler');
+select test.throws('select count(*) from public.push_subscriptions', 'anon leser telefonene for varsler');
+select test.throws('select count(*) from public.push_outbox', 'anon leser køen for varsler');
 reset role;
 select test.logout();
 

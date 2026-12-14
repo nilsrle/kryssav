@@ -1213,7 +1213,7 @@ function reminderCard(state, child, notes = "") {
   return `
     <section class="card">
       <h3>Påminn meg</h3>
-      <p class="tiny">${own ? "Du har valgt din egen tid." : "Du bruker tiden foreldrene har satt."} Appen sender ingen varsler nå. Tiden du velger, brukes når de kommer.</p>
+      <p class="tiny">${own ? "Du har valgt din egen tid." : "Du bruker tiden foreldrene har satt."} Du får ingen varsler ennå. Tiden du velger, brukes når de kommer.</p>
       <div class="add-row">
         <select id="remind-day" aria-label="Dag">${options}</select>
         <select id="remind-hour" aria-label="Klokkeslett">${hours}</select>
@@ -1896,7 +1896,7 @@ function moreMenu(vm) {
   const rows = [
     ["familien", "Familien", `${vm.state.familyName || "Uten navn"} · ${adults.length === 1 ? "1 voksen" : `${adults.length} voksne`}`],
     ["barna", "Barna", children.length ? listNames(children.map((child) => child.name)) : "Ingen barn ennå"],
-    ["varsler", "Varsler", "Ingen varsler nå"],
+    ["varsler", "Varsler", pushStatusLine(vm.push?.offer || "local")],
     ["konto", "Konto og personvern", vm.mode === "cloud" ? "Kontoer, koder, last ned og slett" : "Prøvemodus. Lagres bare her."],
   ];
   return `
@@ -1961,17 +1961,58 @@ function childrenPage(vm) {
     </section>`;
 }
 
-// Fra 1.29.0 sender appen ingen varsler (ntfy er fjernet). Siden har bare tidene for påminnelsen, som
-// brukes når varsler på telefonen er på plass igjen.
+// Varsler på telefonen (fra 1.30.0). Hver voksen slår på varsler på sin egen telefon. vm.push.offer kommer
+// fra pushOffer i js/logic.js. Barna får ikke varsler ennå, og påminnelsen sendes ikke ennå.
+const PUSH_TEXT = {
+  local: "Varsler på telefonen virker bare når du er logget inn.",
+  setup: "Varsler er ikke satt opp for denne appen ennå. Den som drifter appen, legger inn nøkkelen i js/config.js.",
+  install: "På iPhone og iPad virker varsler bare når KryssAv ligger på Hjem-skjermen. Trykk Del og «Legg til på Hjem-skjerm». Åpne appen derfra og kom tilbake hit.",
+  unsupported: "Denne nettleseren kan ikke vise varsler fra KryssAv. Prøv Chrome, Edge, Firefox eller Safari. På iPhone trengs iOS 16.4 eller nyere.",
+  denied: "Telefonen har sagt nei til varsler fra KryssAv. Slå dem på for KryssAv i innstillingene på telefonen, og kom tilbake hit.",
+  off: "Varsler er av på denne telefonen.",
+  on: "Varsler er på for denne telefonen.",
+};
+
+export function pushStatusLine(offer) {
+  if (offer === "on") return "På for denne telefonen";
+  if (offer === "off") return "Av på denne telefonen";
+  if (offer === "local") return "Bare når du er logget inn";
+  if (offer === "setup") return "Ikke satt opp ennå";
+  return "Ikke på denne telefonen";
+}
+
+function pushSection(vm) {
+  const offer = vm.push?.offer || "local";
+  const busy = vm.busy ? " disabled" : "";
+  const buttons = offer === "off"
+    ? `<button class="primary" type="button" data-action="push-on"${busy}>Slå på varsler på denne telefonen</button>`
+    : offer === "on"
+      ? `<button class="ghost" type="button" data-action="push-test"${busy}>Send testvarsel</button>
+        <button class="text-btn" type="button" data-action="push-off"${busy}>Slå av på denne telefonen</button>`
+      : "";
+  return `
+    <section class="card stack">
+      ${helpTitle("Varsler på telefonen", "varsler", vm)}
+      ${helpBox("varsler", vm, [
+        "Du får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud. Trykker du på varselet, åpnes Godkjenn.",
+        "Varselet sier hvem det gjelder og hva som venter. Apple, Google, Mozilla eller Microsoft leverer det kryptert, så de kan ikke lese det.",
+        "Hver voksen slår på varsler på sin egen telefon. Logger du ut, slås varsler av på telefonen.",
+      ])}
+      <p class="push-state" data-push="${e(offer)}">${e(PUSH_TEXT[offer] || PUSH_TEXT.local)}</p>
+      ${offer === "off" ? `<p class="tiny">Du får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud.</p>` : ""}
+      ${buttons}
+    </section>`;
+}
+
 function notifyPage(vm) {
   const settings = vm.state.settings;
   // Når påminnelsen kjørte sist (OPS-03). Bare foreldrene får tidspunktet, og bare med Supabase.
   const reminderRan = formatMoment(vm.reminderRanAt);
   return `
+    ${pushSection(vm)}
     <form class="card stack" data-form="save-settings" data-page="varsler">
-      ${helpTitle("Varsler", "varsler", vm)}
-      ${helpBox("varsler", vm, ["Når varsler på telefonen er på plass, går påminnelsen til barnet og de voksne på valgt dag og på siste dag i barnets uke, når noe ikke er sendt inn. Den teller bare det som ikke er huket av. Er alt huket av, minner den om Fullfør uke. Hvert barn kan få sin egen tid under Barna."])}
-      <p>Appen sender ingen varsler nå. Tidene under brukes når varsler på telefonen er på plass.</p>
+      <h3>Påminnelse</h3>
+      <p class="tiny">Påminnelsen sendes ikke ennå. Tidene under brukes når den kommer. Hvert barn kan få sin egen tid under Barna.</p>
       ${reminderRan ? `<p class="tiny">Påminnelsen kjørte sist ${e(reminderRan)}.</p>` : ""}
       <label class="field"><span>Standard påminnelse</span>
         <span class="add-row">
@@ -1979,7 +2020,7 @@ function notifyPage(vm) {
           <select name="reminderHour" aria-label="Klokkeslett">${hourOptions(settings.reminderHour)}</select>
         </span>
       </label>
-      <button class="primary" type="submit">Lagre varsler</button>
+      <button class="primary" type="submit">Lagre påminnelsen</button>
     </form>`;
 }
 
@@ -2109,6 +2150,7 @@ function privacyDetails(vm) {
         <li>Anbudene barna har sendt, og svarene.</li>
         <li>Sparemålene barna har laget: navnet, beløpet og når målet ble satt og avsluttet.</li>
         <li>Utbetalingene, med takken og om de er betalt, og når den som betaler, fikk påminnelse.</li>
+        <li>For voksne som har slått på varsler: adressen telefonen får varsler på, og nøklene som krypterer dem. Den slettes når varsler slås av, ved utlogging, og når telefonen ikke tar imot varsler lenger.</li>
       </ul>
       <p class="tiny">Alt ligger i Supabase. Søsken ser ikke hverandres oppgaver, penger, anbud eller sparemål. Kontoer fjernes over. Et barn slettes under Barna, og hele familien nederst her.</p>
     </details>`;

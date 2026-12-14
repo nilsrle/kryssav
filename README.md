@@ -24,7 +24,7 @@ Foreldre ser fanene Oppgaver, Godkjenn, Penger, Uker og Mer, med et ikon over hv
 
 ### Ukene barnet er hos dere
 
-Hvert barn har en ukeplan: første dag, hvor mange dager oppholdet varer, og hvor mange dager det går fra én uke til den neste. Et oppdiktet eksempel: Ola er hos familien Berg annenhver uke, fra fredag til fredag. Første uke er fredag 1. januar 2027 til og med fredag 8. januar. Så er han borte 8.–15. januar, hos Berg 15.–22. januar, borte til 29. januar, og deretter 29. januar–5. februar. Så hopper det 14 dager av gangen. 6. januar 2027 er midt i den første uken, så appen sier «Du er hos Berg denne uken». Listen og fristen hører til den uken. Tiden for påminnelsen er dagen familien har valgt (tirsdag som standard) i en uke barnet er der. Fra 1.29.0 sender appen ingen påminnelse, se [Varsling og påminnelse](#varsling-og-påminnelse).
+Hvert barn har en ukeplan: første dag, hvor mange dager oppholdet varer, og hvor mange dager det går fra én uke til den neste. Et oppdiktet eksempel: Ola er hos familien Berg annenhver uke, fra fredag til fredag. Første uke er fredag 1. januar 2027 til og med fredag 8. januar. Så er han borte 8.–15. januar, hos Berg 15.–22. januar, borte til 29. januar, og deretter 29. januar–5. februar. Så hopper det 14 dager av gangen. 6. januar 2027 er midt i den første uken, så appen sier «Du er hos Berg denne uken». Listen og fristen hører til den uken. Tiden for påminnelsen er dagen familien har valgt (tirsdag som standard) i en uke barnet er der. Fra 1.29.0 sender appen ingen påminnelse. Den kommer i en senere versjon av varsler på telefonen, se [Varsling og påminnelse](#varsling-og-påminnelse).
 
 En uke teller som «her» på ankomstdagen og på avreisedagen. Dagene imellom er barnet et annet sted. Appen sier om barnet er her, og når neste uke starter.
 
@@ -106,7 +106,7 @@ En forelder sender én oppgave tilbake om gangen, med den grå knappen «Send ti
 
 To voksne kan se på den samme uken fra hver sin telefon. Den som lagrer først, bestemmer. Har den andre allerede godkjent eller sendt tilbake, lagres ingenting, appen laster uken på nytt og sier at uken er endret. Barnet får varsel bare når tilbakesendingen er lagret.
 
-Penger skrives først når en forelder godkjenner. Barnet ser det i appen, med takken fra forelderen. Fra 1.29.0 sendes ingen varsler. Foreldre ser ubetalte beløp under Godkjenn og Penger og kan markere dem som betalt.
+Penger skrives først når en forelder godkjenner. Barnet ser det i appen, med takken fra forelderen. Barnet får ikke varsel på telefonen om godkjenningen ennå. Det kommer i neste versjon av varsler, og takken skal aldri stå i et varsel. Foreldre ser ubetalte beløp under Godkjenn og Penger og kan markere dem som betalt.
 
 ### Uker på rad
 
@@ -149,7 +149,7 @@ Når `js/config.js` har Supabase-URL og den offentlige nøkkelen, logger familie
 
 Uten konfigurasjon brukes `localStorage` på telefonen. Da finnes en bryter med hvert barn og Forelder, så alle visningene kan prøves. Den bryteren finnes ikke når innloggingen er på.
 
-Fra 1.29.0 sender appen ingen varsler. ntfy er fjernet, fordi ingen tok det i bruk. Varsler på telefonen uten en egen app (Web Push) kommer senere. Tidene for påminnelsen og reglene for hvem som skal få den, blir stående til da. Påminnelsesjobben kjører fortsatt i GitHub Actions (`scripts/remind.mjs`), og en liten Cloudflare Worker starter den to ganger i timen (`worker/remind.js`). Den stenger uker som er gått ut, selv om ingen har åpnet appen. Har familien valgt det, sendes det som er huket av, inn samtidig. Etter sju dager sletter jobben en slettet familie for godt. Foreldrene ser når den kjørte sist.
+Fra 1.30.0 kan de voksne få varsler på telefonen, uten en egen app (Web Push). Hver voksen slår dem på under Mer → Varsler, på sin egen telefon. De får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud. Databasen legger varselet i en kø, og funksjonen `send-push` hos Supabase krypterer og sender det (`supabase/functions/send-push/`). Barna får ingen varsler ennå, og påminnelsen sendes ikke ennå. Det kommer i neste versjoner. Se [Varsler på telefonen](#varsler-på-telefonen-1300). ntfy ble fjernet i 1.29.0, fordi ingen tok det i bruk. Påminnelsesjobben kjører fortsatt i GitHub Actions (`scripts/remind.mjs`), og en liten Cloudflare Worker starter den to ganger i timen (`worker/remind.js`). Den stenger uker som er gått ut, selv om ingen har åpnet appen. Har familien valgt det, sendes det som er huket av, inn samtidig. Etter sju dager sletter jobben en slettet familie for godt. Foreldrene ser når den kjørte sist.
 
 ## Kjøre lokalt
 
@@ -220,6 +220,7 @@ Appen kan ikke opprette Google- eller Supabase-prosjektet for deg.
 5. Legg inn `SUPABASE_URL` og `SUPABASE_SERVICE_ROLE_KEY` som hemmeligheter i GitHub, så påminnelsesjobben stenger uker som er over, også når ingen åpner appen. Sett opp workeren i Cloudflare som starter den. Se [Start påminnelsen fra Cloudflare](#start-påminnelsen-fra-cloudflare).
 6. Valgfritt: slå på innlogging med kode for barn uten e-post, og la andre familier opprette seg selv. Se [Nye familier og koder](#nye-familier-og-koder).
 7. Før andre familier slipper til: slå på sjekken mot roboter. Se [CAPTCHA med Cloudflare Turnstile](#captcha-med-cloudflare-turnstile).
+8. Valgfritt: varsler på telefonen. Lag nøklene, legg den private i Supabase og den offentlige i `js/config.js`, og legg ut funksjonen `send-push`. Se [Varsler på telefonen](#varsler-på-telefonen-1300).
 
 Publishable-nøkkelen og den eldre anon-nøkkelen er laget for å ligge i nettleseren. Secret-nøkkelen og service_role-nøkkelen skal bare ligge som hemmelighet i GitHub, aldri i `js/config.js`.
 
@@ -253,6 +254,7 @@ Publishable-nøkkelen og den eldre anon-nøkkelen er laget for å ligge i nettle
    Fra versjon 1.20.0 kopieres bildet til en oppgave ikke lenger inn i hver uke, tilgangsreglene sjekker tilgangen én gang per spørring, og `claim_membership` skriver bare når noe er endret. Kjør `schema.sql`. Rekkefølgen er fri. 1.19.0 av appen virker med den nye databasen, men viser ikke bildet i ukene før appen er oppdatert. Med den gamle databasen får foreldrene en gul stripe.
    Fra versjon 1.22.0 kan telefonen til et barn kobles til med et tall med seks sifre (`pairings`, `start_pairing`, `pairing_status`, `offer_pairing`, `confirm_pairing`). Se [Koble til telefonen til et barn med et tall](#koble-til-telefonen-til-et-barn-med-et-tall-1220). Kjør `schema.sql`. Rekkefølgen er fri. 1.21.0 av appen virker med den nye databasen. Med den gamle databasen får foreldrene en gul stripe, og «Vis et tall» og «Koble til» sier at databasen må oppdateres. Koden fra en voksen virker som før.
    Fra versjon 1.9.0 ser barna ikke emnene til de voksne, og databasen sender varslene som starter hos barnet. `schema.sql` slår på utvidelsen pg_net. Kan den ikke det, står det en advarsel i SQL Editor, og foreldrene får en gul stripe. Slå da på pg_net i Supabase → Database → Extensions, og kjør filen på nytt. Barna kan ha sett emnene før, så lag gjerne nye emner for de voksne under Mer → Varsler, steg 2, og abonner på dem i ntfy. Til `schema.sql` er kjørt, varsler barnets telefon som før.
+   Fra versjon 1.30.0 har databasen tabellene for varsler på telefonen (`push_subscriptions` og `push_outbox`) og funksjonene `save_push_subscription`, `forget_push_subscription`, `push_test`, `push_take` og `push_forget`. `child_action` legger et varsel i kø til de voksne når barnet sender inn uken, sender et anbud eller svarer på et motbud, men bare når en voksen i familien har slått på varsler. Kjør `schema.sql` etter at appen er publisert. 1.30.0 av appen virker med databasen 1.29.0, men viser en gul stripe, og «Slå på varsler» sier at databasen ikke er oppdatert. 1.29.0 av appen virker med den nye databasen.
    Fra versjon 1.29.0 er ntfy fjernet. `schema.sql` sletter kolonnene med emner (`ntfy_topic`, `ntfy_nils`, `ntfy_mor`, `ntfy_fugl`), kolonnen `schema_version.notify` og funksjonene som sendte varsler. Ingen familie hadde fylt inn et emne, så ingen data går tapt. Publiser appen **før** du kjører `schema.sql`. 1.29.0 av appen virker med den gamle databasen, men viser en gul stripe til `schema.sql` er kjørt. En eldre app som fortsatt er åpen etter at `schema.sql` er kjørt, kan ikke lagre et nytt barn eller en ny voksen før den er lastet på nytt. pg_net blir stående hvis den er slått på, men brukes ikke.
    ```sql
    -- En ny familie med ett barn og en forelder, laget for hånd. Fra 1.10.0 kan forelderen gjøre dette i appen.
@@ -440,12 +442,53 @@ Postene for e-post i DNS (Cloudflare → kryssav.no → DNS):
 
 ## Varsling og påminnelse
 
-Fra 1.29.0 sender appen ingen varsler. Til og med 1.28.1 gikk varslene gjennom appen ntfy, men ingen tok det i bruk, så det er fjernet. Varsler på telefonen uten en egen app (Web Push, «Slå på varsler») er neste steg.
+Fra 1.30.0 kan de voksne få varsler på telefonen (versjon 1 av varsler). Barna får ingen varsler ennå, og påminnelsen sendes ikke ennå. Til og med 1.28.1 gikk varslene gjennom appen ntfy, men ingen tok det i bruk, så det ble fjernet i 1.29.0.
 
-Det som blir stående til varslene er på plass:
+Det som blir stående til påminnelsen kommer:
 
-1. Standard påminnelse er tirsdag klokken 18, norsk tid, under Mer → Varsler. En forelder kan gi et barn en annen tid under Mer → Barna, og barnet kan velge selv under Meg → Innstillinger. Siden sier «Appen sender ingen varsler nå».
-2. Reglene for hvem som skal få påminnelsen og når, står i `js/logic.js` (`reminderPlan` og `payerReminders`) og i [docs/regler.md](docs/regler.md). De brukes når varslene kommer.
+1. Standard påminnelse er tirsdag klokken 18, norsk tid, under Mer → Varsler. En forelder kan gi et barn en annen tid under Mer → Barna, og barnet kan velge selv under Meg → Innstillinger. Siden sier «Påminnelsen sendes ikke ennå».
+2. Reglene for hvem som skal få påminnelsen og når, står i `js/logic.js` (`reminderPlan` og `payerReminders`) og i [docs/regler.md](docs/regler.md). De brukes når påminnelsen kommer.
+
+### Varsler på telefonen (1.30.0)
+
+Varslene går som Web Push, rett fra Supabase til telefonen, uten en egen app. Apple, Google, Mozilla eller Microsoft leverer dem, etter hvilken telefon og nettleser det er. Innholdet er kryptert, så de kan ikke lese det.
+
+Hvem som får hva i versjon 1:
+
+- De voksne som har slått på varsler, får varsel når et barn sender inn uken («Ola har sendt inn uken», «3 oppgaver venter på godkjenning.»), sender et anbud («Nytt anbud fra Ola») eller svarer på et motbud («Ola sa ja til motbudet»). Trykk på varselet, så åpnes Godkjenn i riktig familie.
+- «Send testvarsel» under Mer → Varsler går bare til telefonene til den som trykker.
+- Barna får ingen varsler ennå. Påminnelsen sendes ikke ennå.
+
+Slik settes det opp, én gang:
+
+1. Lag nøklene på din egen maskin, i mappen med repoet:
+
+   ```bash
+   node scripts/vapid-keys.mjs
+   ```
+
+   Skriptet skriver `VAPID_PUBLIC_KEY=` og `VAPID_PRIVATE_KEY=`. Den private nøkkelen er hemmelig. Den skal bare inn i Supabase, aldri i repoet, i en chat eller i `js/config.js`.
+2. Supabase → Edge Functions → Secrets: legg inn `VAPID_PUBLIC_KEY` og `VAPID_PRIVATE_KEY`. Valgfritt: `VAPID_SUBJECT`, en `mailto:`-adresse tjenestene kan kontakte. Standard er `mailto:hei@kryssav.no`.
+3. Legg ut funksjonen `send-push` med filene i `supabase/functions/send-push/`, uten JWT-sjekk hos Supabase. Funksjonen sjekker selv at den som kaller, er logget inn:
+
+   ```bash
+   supabase functions deploy send-push --no-verify-jwt
+   ```
+
+   Legger du den ut fra Supabase-sidene, slå av «Verify JWT» under funksjonens innstillinger.
+4. Kjør `supabase/schema.sql` (1.30.0) i Supabase → SQL Editor.
+5. Lim inn den offentlige nøkkelen i `vapidPublicKey` i `js/config.js`, og push til `main`. Den offentlige nøkkelen er laget for å ligge i nettleseren.
+6. Hver voksen åpner Mer → Varsler på sin telefon og trykker **Slå på varsler på denne telefonen**, og så **Send testvarsel**. På iPhone og iPad må appen ligge på Hjem-skjermen først (iOS 16.4 eller nyere). Åpne den derfra.
+
+Slik virker det:
+
+- Databasen legger varselet i en kø (`push_outbox`) i samme transaksjon som det barnet gjorde. Det skjer bare når en voksen i familien har slått på varsler.
+- Appen ber funksjonen `send-push` sende køen. Funksjonen tar ingen data fra appen. Den henter køen med service-nøkkelen, krypterer hvert varsel for hver telefon og sender det. Svarer tjenesten at telefonen er borte, sletter den telefonen.
+- Et varsel som ikke er sendt etter et døgn, slettes. Det samme gjør telefonene til en konto som ikke har vært med i noen familie på et døgn.
+- Loggen til funksjonen har bare antall og statuskoder, aldri tekst, navn eller adresser.
+- Bytter du nøkler, slås varsler av på alle telefonene neste gang appen åpnes. Da må hver voksen trykke «Slå på varsler» igjen.
+
+Står det «Testvarselet ble ikke sendt. Funksjonen som sender varsler, svarer ikke ennå.», er funksjonen ikke lagt ut, nøklene mangler i Supabase, eller «Verify JWT» er på. Står det «Tjenesten for varsler tok ikke imot testvarselet», svarte Apple, Google, Mozilla eller Microsoft med en feil, for eksempel fordi nøklene i Supabase ikke er de samme som i `js/config.js`. Se loggen under Edge Functions → send-push. Den har statuskodene.
 
 Påminnelsesjobben kjører fortsatt. Den sender ingenting, men stenger uker som er over, sender inn det som er huket av når familien har valgt det, og sletter familier for godt sju dager etter at de ble slettet. Det skjer også når ingen åpner appen. For at den skal gå:
 
@@ -506,7 +549,7 @@ Hvis beløpet i databasen ikke endrer seg, kjør `docs/diagnose.sql` i Supabase 
 
 - Oppgaver: med flere barn velger du barnet med kortet øverst. Listen viser barnets oppgaver og de felles. Trykk «Endre rekkefølge» for pilene opp og ned, og «Ferdig» når du er ferdig. Trykk på raden for å endre navn, kroner, hvem som gjør den og «ferdig når». Ikon, forklaring, bilde («Velg bilde»), eget område og valggruppe ligger under «Flere valg». Den er lukket, og linjen under sier hva som er valgt der, for eksempel «Valgt: forklaring og bilde» (fra 1.28.0). «Slett oppgaven» er en liten rød lenke under Lagre. «Ganger per uke» i skjemaet sier hvor mange ganger i uken oppgaven skal gjøres. Like kopier står på én rad, og pilene flytter hele raden. Blir det færre ganger, spør appen først. Legg til nederst. Nye oppgaver hører til barnet som er valgt.
 - Hverdagsplikter ligger under oppgavene. Trykk på en plikt for å endre navnet eller hvem den gjelder: ett barn eller alle barna. Skriv en ny under «Ny hverdagsplikt» og trykk «Legg til». Er listen tom, står det hva en hverdagsplikt er (fra 1.28.1).
-- Mer er en meny med fire sider (fra 1.26.0). Hver rad i menyen viser det viktigste fra siden, for eksempel «Mamma og Nils · 2 voksne». Fra 1.29.0 står det «Ingen varsler nå» under Varsler. Trykk på raden for å åpne siden, og «Tilbake til Mer» eller Mer nederst for å komme tilbake. Hver side har høyst én Lagre. «Logg ut», familievelgeren og «Legg appen på Hjem-skjerm» står på menyen. Familien: familiens navn, de voksne og «Ved ukeslutt: send inn det som er huket av». «Fjern» står ved navnet til hver voksen. Skriv navnet under «Ny voksen» og trykk «Legg til» ved feltet. Da lagres familien med den nye voksne (fra 1.28.1). Barna: ukeplan, hvem som betaler og påminnelse for hvert barn, og bonusen under «Flere valg», med en linje som sier hva den er, for eksempel «Bonus 50 kr når 3 oppgaver er godkjent». Ukeplanen er første og siste dag i en uke barnet er hos dere, og hvor ofte en ny uke kommer (hver uke, annenhver uke, hver tredje eller hver fjerde uke). Under står for eksempel «Uken går fra fredag til torsdag, 7 dager. Neste uke hos dere starter fredag 25. desember 2026.» Ingen må telle dager (fra 1.28.0). Varsler: «Appen sender ingen varsler nå», når påminnelsesjobben kjørte sist, og standard påminnelse. Fra 1.29.0 er emnene og testvarselet borte. Konto og personvern: «Hvem er med» (kontoene med e-post og telefonene som kom inn med kode eller tall, i én liste), «Legg til en person» med valgene **E-post**, **Tall** og **Kode** (fra 1.27.0, bare ett skjema står åpent om gangen, og «Tall» bare når `codeLogin` er på). E-postskjemaet har feltene «E-post», «Navn (valgfritt)» og «Rolle», og «Hvilket barn?» kommer frem når rollen er Barn (fra 1.28.1), innloggingen, hvilke tjenester appen bruker, «Hva appen lagrer», lenken til personvernerklæringen, nedlasting av alt familien har i appen som JSON eller utbetalingene som CSV, og «Slett hele familien» nederst, og under siden «Bli med i en annen familie med kode» og «Opprett en ny familie». Barnet ser «Dette vet appen om meg» nederst på Meg.
+- Mer er en meny med fire sider (fra 1.26.0). Hver rad i menyen viser det viktigste fra siden, for eksempel «Mamma og Nils · 2 voksne». Under Varsler står det om varsler er på for denne telefonen, for eksempel «På for denne telefonen» (fra 1.30.0). Trykk på raden for å åpne siden, og «Tilbake til Mer» eller Mer nederst for å komme tilbake. Hver side har høyst én Lagre. «Logg ut», familievelgeren og «Legg appen på Hjem-skjerm» står på menyen. Familien: familiens navn, de voksne og «Ved ukeslutt: send inn det som er huket av». «Fjern» står ved navnet til hver voksen. Skriv navnet under «Ny voksen» og trykk «Legg til» ved feltet. Da lagres familien med den nye voksne (fra 1.28.1). Barna: ukeplan, hvem som betaler og påminnelse for hvert barn, og bonusen under «Flere valg», med en linje som sier hva den er, for eksempel «Bonus 50 kr når 3 oppgaver er godkjent». Ukeplanen er første og siste dag i en uke barnet er hos dere, og hvor ofte en ny uke kommer (hver uke, annenhver uke, hver tredje eller hver fjerde uke). Under står for eksempel «Uken går fra fredag til torsdag, 7 dager. Neste uke hos dere starter fredag 25. desember 2026.» Ingen må telle dager (fra 1.28.0). Varsler: «Slå på varsler på denne telefonen», og når de er på, «Send testvarsel» og «Slå av på denne telefonen» (fra 1.30.0). Under står påminnelsen: når påminnelsesjobben kjørte sist, og standard påminnelse, som ikke sendes ennå. Konto og personvern: «Hvem er med» (kontoene med e-post og telefonene som kom inn med kode eller tall, i én liste), «Legg til en person» med valgene **E-post**, **Tall** og **Kode** (fra 1.27.0, bare ett skjema står åpent om gangen, og «Tall» bare når `codeLogin` er på). E-postskjemaet har feltene «E-post», «Navn (valgfritt)» og «Rolle», og «Hvilket barn?» kommer frem når rollen er Barn (fra 1.28.1), innloggingen, hvilke tjenester appen bruker, «Hva appen lagrer», lenken til personvernerklæringen, nedlasting av alt familien har i appen som JSON eller utbetalingene som CSV, og «Slett hele familien» nederst, og under siden «Bli med i en annen familie med kode» og «Opprett en ny familie». Barnet ser «Dette vet appen om meg» nederst på Meg.
 - Uker: «Denne uken» står øverst. Under står ukene. Linjen under datoene sier statusen med tall, for eksempel «Delvis · 2 godkjent, 5 ikke gjort · 150 kr» (fra 1.28.0). Åpne uken for oppgavene. Hvem som betaler akkurat den uken, står nederst.
 
 Trykk på «?» ved en overskrift for å se forklaringen.

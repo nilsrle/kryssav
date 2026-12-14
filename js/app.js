@@ -58,6 +58,8 @@ import {
   formatKr,
   groupsOf,
   isAppleTouch,
+  pushOffer,
+  vapidKeyBytes,
 } from "./logic.js";
 import { authNeedsReload, changeFromPayload, createReloadQueue } from "./live.js";
 import { ADD_WAYS, MORE_PAGES, inviteMessage, planText, renderApp, renderFramed, resendLabel } from "./render.js";
@@ -128,6 +130,8 @@ const ui = {
   notePlace: null,
   // Listene der forelderen har bedt om å se de eldre ukene og utbetalingene (PERF-10).
   showOlder: new Set(),
+  // Varsler er på for denne telefonen: nettleseren har et abonnement som er lagret for kontoen (1.30.0).
+  pushOn: false,
   roleLocal: localStorage.getItem("kryssav-rolle") || "child",
   // Barnet forelderen ser på, eller barnet som prøves i prøvemodus.
   childId: localStorage.getItem("kryssav-barn") || null,
@@ -357,11 +361,271 @@ function viewModel() {
       canPrompt: !!installPrompt,
       apple: isAppleTouch(navigator.userAgent, navigator.maxTouchPoints || 0),
     },
+    push: {
+      offer: pushOffer({
+        cloud: mode === "cloud",
+        configured: !!pushKey(),
+        supported: pushSupported(),
+        apple: isAppleTouch(navigator.userAgent, navigator.maxTouchPoints || 0),
+        standalone: standalone(),
+        permission: pushPermission(),
+        subscribed: ui.pushOn,
+      }),
+    },
   };
 }
 
 function standalone() {
   return window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+}
+
+// Varsler på telefonen (fra 1.30.0). Se docs/arkitektur.md under «Varsler på telefonen».
+// Den offentlige nøkkelen står i js/config.js. Uten den er varsler ikke satt opp, og appen spør ikke etter dem.
+// Kontoen som slo på varsler på denne telefonen, huskes, så en annen konto ikke arver varslene.
+const PUSH_KEY = "kryssav-varsler";
+const PUSH_WAIT_MS = 5000;
+// Det barnet gjør som gir de voksne et varsel. Databasen legger varselet i kø, og appen ber Supabase sende.
+const PUSH_ACTIONS = new Set(["submit_week", "propose_mission", "answer_offer"]);
+let pushRegistration = null;
+
+function pushKey() {
+  return vapidKeyBytes(window.KRYSSAV_CONFIG?.vapidPublicKey);
+}
+
+function pushSupported() {
+  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+}
+
+function pushPermission() {
+  return "Notification" in window ? Notification.permission : "default";
+}
+
+// Venter høyst PUSH_WAIT_MS. Svarer ikke telefonen, blir svaret fallback.
+function withTimeout(promise, fallback = null) {
+  let timer;
+  const wait = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(fallback), PUSH_WAIT_MS);
+  });
+  return Promise.race([Promise.resolve(promise).catch(() => fallback), wait]).finally(() => clearTimeout(timer));
+}
+
+// Abonnementet telefonen har nå, eller null. getRegistration svarer med en gang, også uten service worker.
+async function localPushSubscription() {
+  if (!pushSupported()) return null;
+  const registration = pushRegistration || await withTimeout(navigator.serviceWorker.getRegistration());
+  if (!registration?.pushManager) return null;
+  return withTimeout(registration.pushManager.getSubscription());
+}
+
+// Nøklene skal være base64url uten = på slutten, slik databasen sjekker dem.
+function base64url(value) {
+  return String(value || "").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function savePushSubscription(subscription) {
+  const json = subscription.toJSON();
+  return client.rpc("save_push_subscription", {
+    p_endpoint: json.endpoint || subscription.endpoint,
+    p_p256dh: base64url(json.keys?.p256dh),
+    p_auth: base64url(json.keys?.auth),
+  });
+}
+
+function sameKey(subscription, key) {
+  const used = subscription.options?.applicationServerKey;
+  if (!used) return true;
+  const bytes = new Uint8Array(used);
+  return bytes.length === key.length && bytes.every((byte, index) => byte === key[index]);
+}
+
+function setPushOn(on) {
+  if (ui.pushOn === on) return;
+  ui.pushOn = on;
+  refreshInstall();
+}
+
+// Ved oppstart: står varsler på for kontoen som er logget inn, lagres abonnementet på nytt. Telefonen kan ha
+// byttet adresse, og databasen glemmer telefonen etter en dag uten familie. Et abonnement fra en annen konto,
+// eller med en gammel nøkkel, slås av. Da må den voksne trykke på knappen igjen.
+async function syncPush() {
+  const key = pushKey();
+  if (mode !== "cloud" || !session || !key || !pushSupported()) return setPushOn(false);
+  const user = session.user.id;
+  const subscription = await localPushSubscription();
+  if (!session || session.user.id !== user) return;
+  if (!subscription) {
+    localStorage.removeItem(PUSH_KEY);
+    return setPushOn(false);
+  }
+  if (localStorage.getItem(PUSH_KEY) !== user || !sameKey(subscription, key)) {
+    // Ny nøkkel for samme konto: databasen glemmer telefonen også. En annen kontos telefon kan bare tjenesten fjerne.
+    if (localStorage.getItem(PUSH_KEY) === user) await withTimeout(client.rpc("forget_push_subscription", { p_endpoint: subscription.endpoint }));
+    await withTimeout(subscription.unsubscribe());
+    localStorage.removeItem(PUSH_KEY);
+    return setPushOn(false);
+  }
+  if (pushPermission() !== "granted") return setPushOn(false);
+  setPushOn(true);
+  try {
+    await savePushSubscription(subscription);
+  } catch {
+    // Neste oppstart prøver igjen.
+  }
+}
+
+function pushError(error) {
+  const name = error?.name || "";
+  if (pushPermission() === "denied") return "";
+  if (name === "NotAllowedError") return "Varsler ble ikke slått på. Trykk på knappen igjen og velg Tillat.";
+  if (name === "AbortError" || name === "NetworkError") return "Fikk ikke kontakt med tjenesten for varsler på telefonen. Prøv igjen om litt.";
+  if (error && missingFunction(error)) return OUTDATED_DATABASE;
+  if (error?.code || error?.details !== undefined) return sentence(error.message);
+  return error?.message ? sentence(error.message) : "Kunne ikke slå på varsler.";
+}
+
+// Slår på varsler på denne telefonen. subscribe kommer før alt annet som venter, fordi Safari bare spør om
+// lov rett etter et trykk. Telefonen spør om lov selv.
+async function enablePush() {
+  const key = pushKey();
+  if (ui.busy || mode !== "cloud" || !session || !key || !pushSupported()) return;
+  ui.busy = true;
+  Object.assign(ui, { error: "", notice: "" });
+  render();
+  let subscription = null;
+  try {
+    const registration = pushRegistration || await withTimeout(navigator.serviceWorker.ready);
+    if (!registration) throw new Error("Appen er ikke klar for varsler ennå. Last inn siden på nytt og prøv igjen.");
+    try {
+      subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    } catch (error) {
+      if (error?.name !== "InvalidStateError") throw error;
+      // Telefonen har et abonnement med en annen nøkkel. Det fjernes, og appen prøver igjen.
+      const old = await registration.pushManager.getSubscription();
+      if (old) await old.unsubscribe();
+      subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    }
+    const { error } = await savePushSubscription(subscription);
+    if (error) throw error;
+    localStorage.setItem(PUSH_KEY, session.user.id);
+    ui.pushOn = true;
+    ui.notice = "Varsler er på for denne telefonen. Trykk «Send testvarsel» for å prøve.";
+  } catch (error) {
+    if (subscription) await withTimeout(subscription.unsubscribe());
+    ui.pushOn = false;
+    ui.error = pushError(error);
+  } finally {
+    ui.busy = false;
+    render();
+  }
+}
+
+// Slår av varsler på denne telefonen: databasen glemmer telefonen, og telefonen sier opp abonnementet.
+// Uten nett sier telefonen likevel opp, og tjenesten for varsler svarer da at adressen er borte.
+async function stopPush(forget) {
+  const subscription = await localPushSubscription();
+  if (subscription && forget && client && session) {
+    try {
+      await withTimeout(client.rpc("forget_push_subscription", { p_endpoint: subscription.endpoint }));
+    } catch {
+      // Sendefunksjonen fjerner adressen når tjenesten for varsler svarer at den er borte.
+    }
+  }
+  if (subscription) await withTimeout(subscription.unsubscribe());
+  localStorage.removeItem(PUSH_KEY);
+  ui.pushOn = false;
+}
+
+async function disablePush() {
+  if (ui.busy) return;
+  ui.busy = true;
+  Object.assign(ui, { error: "", notice: "" });
+  render();
+  try {
+    await stopPush(true);
+    ui.notice = "Varsler er av på denne telefonen.";
+  } finally {
+    ui.busy = false;
+    render();
+  }
+}
+
+async function testPush() {
+  if (ui.busy || !client || !session) return;
+  ui.busy = true;
+  Object.assign(ui, { error: "", notice: "" });
+  render();
+  try {
+    const subscription = await localPushSubscription();
+    if (subscription) {
+      const saved = await savePushSubscription(subscription);
+      if (saved.error) throw saved.error;
+    }
+    const { data, error } = await client.rpc("push_test");
+    if (error) throw error;
+    if (!data) {
+      ui.pushOn = false;
+      ui.error = "Slå på varsler på denne telefonen først.";
+      return;
+    }
+    const result = await kickPush();
+    if (result?.sent) ui.notice = "Testvarselet er sendt. Det kommer om noen sekunder.";
+    else if (result) ui.error = "Tjenesten for varsler tok ikke imot testvarselet. Slå av varsler på denne telefonen og slå dem på igjen.";
+    else ui.error = "Testvarselet ble ikke sendt. Funksjonen som sender varsler, svarer ikke ennå. Prøv igjen om litt.";
+  } catch (error) {
+    ui.error = pushError(error);
+  } finally {
+    ui.busy = false;
+    render();
+  }
+}
+
+// Ber Supabase sende varslene som ligger i kø. Funksjonen tar ingen data fra appen. Den sender bare det
+// databasen har lagt i kø. Feil her stopper ikke det barnet gjorde. Varselet sendes neste gang.
+async function kickPush() {
+  if (!client || !session || !pushKey()) return null;
+  try {
+    const { data, error } = await client.functions.invoke("send-push", { body: {} });
+    return error ? null : data;
+  } catch {
+    return null;
+  }
+}
+
+// Et trykk på et varsel åpner fanen det gjelder, i familien det gjelder. Bare foreldrene får varsler nå.
+const PUSH_TABS = ["oppgaver", "godkjenning", "penger", "uker", "mer"];
+let pushTarget = null;
+
+function readPushTarget() {
+  const params = new URLSearchParams(location.search);
+  const tab = params.get("fane");
+  const family = params.get("familie");
+  if (!params.has("fane") && !params.has("familie")) return;
+  // Samme form som families.id i schema.sql. pickMembership bruker den bare hvis kontoen er med i familien.
+  if (family && /^[a-z0-9][a-z0-9-]{0,39}$/.test(family)) localStorage.setItem(FAMILY_KEY, family);
+  if (PUSH_TABS.includes(tab)) pushTarget = tab;
+  params.delete("fane");
+  params.delete("familie");
+  const rest = params.toString();
+  history.replaceState({}, "", location.pathname + (rest ? `?${rest}` : "") + location.hash);
+}
+
+function applyPushTarget() {
+  if (!pushTarget) return;
+  if (role() === "parent") Object.assign(ui, { tab: pushTarget, screen: null, morePage: null, addWay: null });
+  pushTarget = null;
+}
+
+async function openFromPush(tab, family) {
+  if (mode !== "cloud" || !session || !state) return;
+  const target = PUSH_TABS.includes(tab) ? tab : null;
+  if (family && family !== familyId() && ui.families.some((item) => item.id === family)) {
+    pushTarget = target;
+    await switchFamily(family);
+    return;
+  }
+  if (role() !== "parent" || !target) return;
+  Object.assign(ui, { tab: target, screen: null, morePage: null, addWay: null, notice: "", error: "" });
+  render();
 }
 
 function render() {
@@ -482,6 +746,7 @@ async function childDo(action, payload = {}, reload = true) {
     remember();
     throw new Error(outdatedDatabase(error) ? OUTDATED_DATABASE : sentence(error.message));
   }
+  if (PUSH_ACTIONS.has(action)) kickPush();
   if (!reload) return;
   state = await reloadCloud(CHILD_TABLES);
   remember();
@@ -661,6 +926,7 @@ async function boot() {
     return;
   }
   mode = "cloud";
+  readPushTarget();
   restorePending();
   try {
     client = await createClient(window.KRYSSAV_CONFIG.supabaseUrl.trim(), window.KRYSSAV_CONFIG.supabaseAnonKey.trim());
@@ -676,7 +942,10 @@ async function boot() {
     const before = session?.user?.id || null;
     session = next;
     // Også når innloggingen går ut eller avsluttes et annet sted, ikke bare med «Logg ut».
-    if (event === "SIGNED_OUT") forgetSignedIn();
+    if (event === "SIGNED_OUT") {
+      forgetSignedIn();
+      stopPush(false);
+    }
     // Et nytt token for samme konto bytter bare økten. Familien lastes ikke, så et åpent skjema
     // blir stående (AUTH-01, se js/live.js).
     if (!bootstrapping && authNeedsReload(event, before, next?.user?.id || null)) queueRefresh();
@@ -744,6 +1013,7 @@ async function refreshMemberBody() {
     Object.assign(ui, { anonymous: false, openFamilies: false, settingsUser: null, families: [], joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, codeMembers: [], invites: [], deletedFamilies: [] });
     // Uten innlogging finnes ikke telefonen som tallet var for lenger.
     setPairing(null);
+    ui.pushOn = false;
     ui.authView = "login";
     render();
     return;
@@ -837,6 +1107,8 @@ async function refreshMemberBody() {
     ui.reminderRanAt = null;
     ui.codeMembers = [];
   }
+  applyPushTarget();
+  syncPush();
   await afterLoad();
 }
 
@@ -1157,10 +1429,24 @@ async function onAction(button) {
     // En telefon som logget inn med kode, har ingen e-post å logge inn med igjen.
     if (ui.anonymous && !confirm("Du logget inn med kode. Logger du ut, trenger du en ny kode fra en voksen for å komme inn igjen. Vil du logge ut?")) return;
     ui.preview = false;
+    // Varsler slås av på telefonen før utloggingen, mens databasen fortsatt vet hvem som er logget inn.
+    await stopPush(true);
     forgetSignedIn();
     resetLogin();
     Object.assign(ui, { error: "", notice: "" });
     if (client) await client.auth.signOut();
+    return;
+  }
+  if (action === "push-on") {
+    await enablePush();
+    return;
+  }
+  if (action === "push-off") {
+    await disablePush();
+    return;
+  }
+  if (action === "push-test") {
+    await testPush();
     return;
   }
   if (action === "accept-invite" || action === "decline-invite") {
@@ -1234,6 +1520,7 @@ async function onAction(button) {
     // Som når fanen byttes: beskjeden, koden, invitasjonen og tallet hører til siden de kom på.
     Object.assign(ui, { notice: ui.preview ? PREVIEW_NOTICE : "", joinCode: null, invite: null, paired: null, addWay: null });
     render();
+    if (ui.morePage === "varsler") syncPush();
     if (ui.morePage) {
       // Siden starter øverst, og skjermleseren leser overskriften.
       window.scrollTo(0, 0);
@@ -2525,7 +2812,7 @@ async function onSubmit(form) {
     await commit(() => {
       const result = applySettingsForm(form);
       if (!result) return false;
-      ui.notice = result.added ? "Den nye voksne er lagt til." : form.dataset.page === "varsler" ? "Varslene er lagret." : "Familien er lagret.";
+      ui.notice = result.added ? "Den nye voksne er lagt til." : form.dataset.page === "varsler" ? "Påminnelsen er lagret." : "Familien er lagret.";
     });
     return;
   }
@@ -2662,6 +2949,12 @@ document.addEventListener("visibilitychange", () => {
 });
 
 if ("serviceWorker" in navigator) {
+  // Et trykk på et varsel mens appen er åpen (se sw.js).
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    const data = event.data;
+    if (data?.type !== "kryssav-varsel") return;
+    openFromPush(String(data.tab || ""), String(data.family || ""));
+  });
   let reloading = false;
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
@@ -2672,6 +2965,10 @@ if ("serviceWorker" in navigator) {
   });
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {});
+  });
+  // Klar på forhånd, så «Slå på varsler» kan spørre telefonen med en gang etter trykket.
+  navigator.serviceWorker.ready.then((registration) => {
+    pushRegistration = registration;
   });
 }
 

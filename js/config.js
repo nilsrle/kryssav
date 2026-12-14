@@ -8,9 +8,13 @@
 // turnstileSiteKey er den offentlige site key fra Cloudflare → Turnstile. Tom streng slår CAPTCHA av.
 // Legg den inn og publiser FØR secret key limes inn i Supabase → Authentication → Attack Protection,
 // ellers stopper Supabase all innlogging med e-post og kode. Secret key skal aldri ligge her.
+// vapidPublicKey er den offentlige nøkkelen for varsler på telefonen (1.30.0). Lag nøklene med
+// `node scripts/vapid-keys.mjs`. Den private nøkkelen legges bare i Supabase → Edge Functions → Secrets.
+// Tom streng betyr at varsler ikke er satt opp. Se README under «Varsler på telefonen».
 window.KRYSSAV_CONFIG = {
   supabaseUrl: "https://qjkeohhskmhglyeozoxo.supabase.co",
   supabaseAnonKey: "sb_publishable_UveDfzoDHSjepCYntsyW5w_WRDCAaHd",
   codeLogin: true,
   turnstileSiteKey: "0x4AAAAAAGhD04jTkiWrs0W0",
+  vapidPublicKey: "",
 };

@@ -1,4 +1,4 @@
-const CACHE = "kryssav-v51";
+const CACHE = "kryssav-v52";
 // Appens cacher heter kryssav-v og et tall. Før 1.16.0 het de fugl-v og et tall, og de slettes også.
 // Andre apper på samme adresse (for eksempel andre GitHub Pages-sider på nilsrle.github.io) har
 // sine egne cacher, og dem rører vi ikke (FUGL-05).
@@ -9,15 +9,15 @@ const ASSETS = [
   "./",
   "./index.html",
   "./personvern.html",
-  "./css/app.css?v=51",
-  "./js/config.js?v=51",
-  "./js/app.js?v=51",
-  "./js/logic.js?v=51",
-  "./js/render.js?v=51",
-  "./js/storage.js?v=51",
-  "./js/map.js?v=51",
-  "./js/live.js?v=51",
-  "./js/bird.js?v=51",
+  "./css/app.css?v=52",
+  "./js/config.js?v=52",
+  "./js/app.js?v=52",
+  "./js/logic.js?v=52",
+  "./js/render.js?v=52",
+  "./js/storage.js?v=52",
+  "./js/map.js?v=52",
+  "./js/live.js?v=52",
+  "./js/bird.js?v=52",
   "./fonts/dm-sans-5.3.1-latin.woff2",
   "./fonts/dm-sans-5.3.1-latin-ext.woff2",
   "./vendor/supabase-js-2.120.0.js",
@@ -124,4 +124,42 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   event.respondWith(networkFirst(event));
+});
+
+// Varsler på telefonen (fra 1.30.0). Sendefunksjonen send-push sender { title, body, tab, family }, kryptert.
+// Telefonen viser alltid et varsel når et kommer. Ellers kan Apple og Google stoppe abonnementet.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = {};
+  }
+  const text = (value, max) => (typeof value === "string" ? value.slice(0, max) : "");
+  const title = text(data.title, 120) || "KryssAv";
+  event.waitUntil(self.registration.showNotification(title, {
+    body: text(data.body, 400),
+    icon: "./icons/icon-192.png",
+    lang: "nb",
+    data: { tab: text(data.tab, 40), family: text(data.family, 80) },
+  }));
+});
+
+// Et trykk på varselet åpner appen på riktig fane. Er appen åpen, får den beskjed og kommer fram.
+// Ellers åpnes den med ?fane= og ?familie=, som app.js leser ved oppstart.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  const url = new URL("./", self.registration.scope);
+  if (data.tab) url.searchParams.set("fane", data.tab);
+  if (data.family) url.searchParams.set("familie", data.family);
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const open = windows.find((client) => client.url.startsWith(self.registration.scope));
+    if (open) {
+      open.postMessage({ type: "kryssav-varsel", tab: data.tab || "", family: data.family || "" });
+      return open.focus();
+    }
+    return self.clients.openWindow(url.href);
+  })());
 });
