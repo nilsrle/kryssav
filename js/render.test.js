@@ -276,7 +276,7 @@ test("barnet logger inn med kode, og foreldrene lager koder og ser telefonene", 
   assert.ok(!mer.includes("Opprett en ny familie"));
   assert.ok(renderApp(viewModel(state, { tab: "mer", morePage: "konto", ...quiet, openFamilies: true })).includes("Opprett en ny familie"));
   const adultCode = renderApp(viewModel(state, { tab: "mer", morePage: "familien", inviteAdultId: "nils", addWay: "code", ...quiet, joinCode: { code: "ABCDE-12345", role: "parent", label: "en voksen", until: "18:15" } }));
-  assert.ok(adultCode.includes("Når forelderen har brukt den, kan du koble kodekontoen på foreldreraden."));
+  assert.ok(adultCode.includes("Oppdater kontolisten etterpå, og koble e-postkontoen på foreldreraden."));
   // SEC-11: en kode for en voksen har en advarsel. En kode for et barn har det ikke.
   assert.ok(adultCode.includes("Den som skriver koden, blir forelder"));
   assert.ok(!kid.includes("Den som skriver koden, blir forelder"));

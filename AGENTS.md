@@ -271,7 +271,7 @@ Beløpene i foreldrevisningen hentes fra tre steder. `weekPotential` beregner hv
 
 Under Mer er det tre sider. Familien samler Foreldre, Barn og Felles innstillinger. Behold de direkte barnevelgerne i Oppgaver, Uker og Penger. Konto og personvern beholder personvern, eksport, utmelding/sletting og innmelding med kode. Tilgang til en forelder administreres fra foreldreraden; barns tilgang administreres fra barnets skjerm.
 
-`adults.account_ref` er en valgfri, entydig kontokobling i familien som bare foreldre kan lese. E-post kobles med `email:<adresse>`, kodekonto med `code:<user_id>` etter innmelding. Autorisasjon følger fortsatt `allowed_emails` og `members`. Nye familiers oppretter får en kobling i `create_family`. Ikke koble eksisterende kontoer basert på navn. Vis dem under «Foreldrekontoer uten kobling» til en forelder velger riktig rad. Betalerstatus for inneværende uke bruker `payerFor`, inkludert overstyring for uken.
+`adults.account_ref` er en valgfri, entydig kontokobling i familien som bare foreldre kan lese. E-post kobles med `email:<adresse>`, eldre kodekonto uten e-post med `code:<user_id>`. Foreldrekoder i dag krever bekreftet e-post og oppretter et vanlig e-postmedlemskap. Oppdater kontolisten etter at en kode er brukt. Autorisasjon følger fortsatt `allowed_emails` og `members`. Nye familiers oppretter får en kobling i `create_family`. Ikke koble eksisterende kontoer basert på navn. Vis dem under «Foreldrekontoer uten kobling» til en forelder velger riktig rad. Betalerstatus for inneværende uke bruker `payerFor`, inkludert overstyring for uken.
 
 En ny oppgave må ha et eksplisitt beløp. La feltet stå tomt ved opprettelse og vis lagret beløp ved redigering.
 

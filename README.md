@@ -124,7 +124,7 @@ Under **Uker** viser både ukesammendraget og detaljene hva barnet har huket av 
 
 ### Familien
 
-Under **Mer → Familien** finner du **Foreldre**, **Barn** og **Felles innstillinger**. Foreldreraden viser hvilke barn forelderen betaler for denne uken, og status for en eventuelt koblet appkonto. På raden kan du invitere en forelder eller koble en eksisterende e-post- eller kodekonto. Ved kodeinvitasjon kan kontoen kobles etter at koden er brukt. Kontokobling endrer ingen tilgang. Eksisterende kontoer uten kobling vises på samme side, og kobles ved å velge riktig konto på foreldreraden.
+Under **Mer → Familien** finner du **Foreldre**, **Barn** og **Felles innstillinger**. Foreldreraden viser hvilke barn forelderen betaler for denne uken, og status for en eventuelt koblet appkonto. På raden kan du invitere en forelder eller koble en eksisterende e-post- eller kodekonto. Ved kodeinvitasjon logger forelderen inn med e-post og bruker koden. Oppdater kontolisten etterpå for å koble e-postkontoen. Kontokobling endrer ingen tilgang. Eksisterende kontoer uten kobling vises på samme side, og kobles ved å velge riktig konto på foreldreraden.
 
 Trykk på et barn under **Barn** for å velge betaler, endre ukeplan eller bonus og koble til barnets telefon. Familienavn og ukeslutt ligger under **Felles innstillinger**. Du kan fortsatt velge barn direkte i **Oppgaver**, **Uker** og **Penger**.
 

@@ -2294,11 +2294,12 @@ function parentInvitation(vm, adult) {
           <input type="hidden" name="adultId" value="${e(adult.id)}">
           <label class="field"><span>E-post</span><input name="email" type="email" required autocomplete="off" spellcheck="false"></label>
           <button class="ghost" type="submit">Lag invitasjon</button>
-        </form>${inviteBox(vm)}` : `<p class="tiny">Koden kan brukes én gang og gjelder i fem minutter. Når forelderen har brukt den, kan du koble kodekontoen på foreldreraden.</p>
+        </form>${inviteBox(vm)}` : `<p class="tiny">Koden kan brukes én gang og gjelder i fem minutter. Forelderen logger inn med e-post før koden brukes. Oppdater kontolisten etterpå, og koble e-postkontoen på foreldreraden.</p>
         <form class="stack" data-form="make-code">
           <input type="hidden" name="who" value="parent">
           <button class="ghost" type="submit">Lag foreldrekode</button>
-        </form>${joinCodeBox(vm)}`}
+        </form>${joinCodeBox(vm)}
+        <button class="text-btn" type="button" data-action="refresh-family-accounts">Oppdater kontolisten</button>`}
     </section>`;
 }
 

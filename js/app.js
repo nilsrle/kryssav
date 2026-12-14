@@ -65,7 +65,7 @@ import {
 } from "./logic.js";
 import { authNeedsReload, changeFromPayload, createReloadQueue } from "./live.js";
 import { ADD_WAYS, MORE_PAGES, inviteMessage, planText, renderApp, renderFramed, resendLabel } from "./render.js";
-import { exportFamily, payoutsCsv, stateFromTables } from "./map.js";
+import { emailFromRow, exportFamily, payoutsCsv, stateFromTables } from "./map.js";
 import {
   OUTDATED_DATABASE,
   createClient,
@@ -1206,10 +1206,18 @@ async function loadFamilies(rows) {
 }
 
 // Foreldrenes medlemskap og telefonene som logget inn med kode. Bare foreldrene leser dette.
-async function loadFamilyAccounts() {
+async function loadFamilyAccounts(refreshInvites = false) {
   const id = familyId();
-  const { data, error } = await client.from("members").select("user_id, child_id, role, email, via, created_at").eq("family_id", id).order("created_at");
+  const [{ data, error }, invites] = await Promise.all([
+    client.from("members").select("user_id, child_id, role, email, via, created_at").eq("family_id", id).order("created_at"),
+    refreshInvites ? selectAll(client, "allowed_emails", CLOUD_TABLES.allowed_emails.order, id) : null,
+  ]);
   if (familyId() !== id || member?.role !== "parent") return;
+  if (invites && !invites.error && cloudTables?.family?.id === id && state?.familyId === id) {
+    cloudTables.emails = invites.data;
+    state.allowedEmails = invites.data.map(emailFromRow);
+    if (baseline?.familyId === id) baseline.allowedEmails = structuredClone(state.allowedEmails);
+  }
   ui.parentEmails = error ? null : (data || []).filter((row) => row.role === "parent" && row.email).map((row) => row.email.toLowerCase());
   ui.codeMembers = error ? [] : (data || []).filter((row) => row.via === "code").map((row) => ({
     userId: row.user_id,
@@ -1556,7 +1564,7 @@ async function onAction(button) {
     ui.morePage = action === "more-page" && MORE_PAGES.includes(button.dataset.page) ? button.dataset.page : null;
     // Som når fanen byttes: beskjeden, koden, invitasjonen og tallet hører til siden de kom på.
     Object.assign(ui, { notice: ui.preview ? PREVIEW_NOTICE : "", joinCode: null, invite: null, paired: null, addWay: null, inviteAdultId: null });
-    if (ui.morePage === "familien" && mode === "cloud") await loadFamilyAccounts();
+    if (ui.morePage === "familien" && mode === "cloud") await loadFamilyAccounts(true);
     render();
     if (ui.morePage === "varsler") syncPush();
     if (ui.morePage) {
@@ -1569,6 +1577,13 @@ async function onAction(button) {
       // Tilbake i menyen står fokuset på raden for siden man kom fra.
       root.querySelector(`[data-action="more-page"][data-page="${from}"]`)?.focus();
     }
+    return;
+  }
+  if (action === "refresh-family-accounts") {
+    if (mode !== "cloud" || member?.role !== "parent") return;
+    await loadFamilyAccounts(true);
+    render();
+    root.querySelector('[data-action="refresh-family-accounts"]')?.focus();
     return;
   }
   if (action === "invite-parent") {
