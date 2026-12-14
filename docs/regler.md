@@ -20,7 +20,7 @@ Hvert barn har sin egen ukeplan. Søsken kan være hos Mamma og Nils i ulike uke
 Med brukerens ord: «Det må være mulig for en familie å ha flere barn.» Søsken kan ha forskjellig samvær. «Noen oppgaver kan være for ett barn, mens andre kan være felles.» For felles oppgaver gjelder «én jobb, ett barn».
 
 - Alle barna bruker den samme appen. Foreldrene velger barnet øverst.
-- Hvert barn har eget navn, egen ukeplan, egen bonus, egen betaler, egen påminnelse og eget varslingsemne.
+- Hvert barn har eget navn, egen ukeplan, egen bonus, egen betaler og egen tid for påminnelse.
 - En oppgave er for ett barn eller felles. En hverdagsplikt er for ett barn eller for alle barna.
 - En felles oppgave står hos alle barna som har uke. Barnet som huker den av først, tar den og får pengene. Den forsvinner da fra søsknenes liste.
 - Fjerner barnet haken igjen, kommer oppgaven tilbake hos søsknene, så lenge uken deres ikke er sendt inn eller over.
@@ -87,7 +87,7 @@ En tilbakesending gjelder bare oppgaver som fortsatt venter. Har en annen foreld
 - Bonus gis én gang i uken når antallet godkjente oppgaver når grensen foreldrene har satt. Standard er 50 kr ved 3 oppgaver.
 - Det er ingen pengebonus for uker på rad.
 - Beløp på noe som er sendt inn, godkjent eller stengt, endres ikke om katalogen endres etterpå.
-- Er en godkjent utbetaling ikke markert som betalt dagen etter, får den som skal betale, én påminnelse om den («påminnelse etter 1 dag»). Den kommer på familiens tid for påminnelser. «Å betale» viser da «Ubetalt i 1 dag».
+- Er en godkjent utbetaling ikke markert som betalt dagen etter, viser «Å betale» «Ubetalt i 1 dag». Regelen er at den som skal betale, får én påminnelse om den på familiens tid for påminnelser («påminnelse etter 1 dag»). Fra 1.29.0 sendes den ikke, se under.
 - Under «Å betale» åpner «Åpne Vipps» Vipps-appen og kopierer beløpet. Mottakeren velges i Vipps. Barnets telefonnummer lagres ikke. Fra 1.24.1 er «Åpne Vipps» hovedknappen der.
 
 ## Sparemål
@@ -146,19 +146,21 @@ Appen kan brukes av flere familier i samme database. Derfor har hver familie en 
 
 En oppgave, plikt eller et barn som finnes, kan alltid endres, også når grensen er nådd. Appen sier fra før databasen gjør det.
 
-## Varsler og emner
+## Varsler
 
-Barna ser ikke emnene til de voksne. De får varsler om alle barna, så et barn kunne ellers fulgt med på søsknene sine. Når barnet sender inn uken, sender et anbud eller svarer på et motbud, sender databasen varselet til de voksne. Det en forelder gjør, varsles fra forelderens telefon.
+Brukeren bestemte 13. desember 2026 at ntfy fjernes, fordi ingen tok det i bruk: «ntfy kan fjernes, ingen kommer til å benytte det». Fra 1.29.0 sender appen ingen varsler. Varsler på telefonen uten en egen app (Web Push, «Slå på varsler») er neste steg. Til da står reglene under, og tidene for påminnelsen kan fortsatt velges. Under Mer → Varsler og på barnets Meg står det at appen ikke sender varsler nå.
 
-Påminnelsen til barnet (fra 1.18.0):
+Barna skal ikke se de voksne. Når varslene kommer, skal et barn ikke kunne se hvor de voksne får varsler, så det ikke kan følge med på søsknene sine.
+
+Påminnelsen til barnet (fra 1.18.0, sendes ikke fra 1.29.0):
 
 - Den kommer på valgt ukedag og på siste dag i barnets uke, på valgt klokkeslett, når barnet er hos Mamma og Nils og uken ikke er sendt inn. Er valgt ukedag ikke med i uken, kommer bare den siste. Høyst én påminnelse om dagen.
 - Den teller bare oppgaver som ikke er huket av (LOGIC-02). Er alt huket av, står det «Du har huket av alt. Husk å trykke Fullfør uke.».
 - Siste dag heter varselet «Siste dag i uken».
 - Har familien slått på innsending ved ukeslutt, kommer det ingen påminnelse når alt er huket av. Det sendes inn av seg selv.
-- Kom ikke varselet frem til alle, prøver neste kjøring bare dem som ikke fikk det. Ingen får samme påminnelse to ganger (fra 1.19.0).
+- Kommer ikke varselet frem til alle, prøver neste kjøring bare dem som ikke fikk det. Ingen får samme påminnelse to ganger (fra 1.19.0).
 
-Brukeren valgte 13. desember 2026 at oppsettet av varsler er en veiledning i tre steg under Mer → Varsler, ikke emner under «Avansert» (fra 1.27.0): installer ntfy, lag og kopier emnet, send et testvarsel. Det samme valget samlet alle måter å legge til folk på ett sted under Mer → Konto og personvern: e-post, tall og kode. Hvem som kan legge til folk, og hva tallet og koden gir, er det samme som før.
+Brukeren valgte 13. desember 2026 at oppsettet av varsler skulle være en veiledning i tre steg under Mer → Varsler (1.27.0). Stegene var for ntfy og er borte fra 1.29.0. Det samme valget samlet alle måter å legge til folk på ett sted under Mer → Konto og personvern: e-post, tall og kode. Hvem som kan legge til folk, og hva tallet og koden gir, er det samme som før.
 
 ## Nye familier og koder
 

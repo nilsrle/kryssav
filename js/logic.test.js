@@ -79,7 +79,6 @@ import {
   reorderDuty,
   REMINDER_WINDOW_HOURS,
   reminderPlan,
-  adultTopics,
   homeName,
   payerFor,
   payerModes,
@@ -515,8 +514,6 @@ test("endring av åpen oppgave gjelder nå, stengt beløp står", () => {
 
 test("påminnelse treffer bare midt i uken når noe gjenstår", () => {
   const state = materialize(blankState(), "2026-12-15");
-  assert.equal(reminderPlan(state, "fugl", "2026-12-15", 18, 2).reason, "ingen-emne");
-  state.children[0].ntfyTopic = "fugl-test";
   const plan = reminderPlan(state, "fugl", "2026-12-15", 18, 2);
   assert.equal(plan.send, true);
   assert.equal(plan.openCount, 7);
@@ -632,7 +629,6 @@ test("innsendt uke fryser kravene, og streak venter på godkjenning", () => {
 
 test("påminnelse klokken 23 venter til samme kveld og kommer ikke etter midnatt", () => {
   const state = materialize(blankState(), "2026-12-15");
-  state.children[0].ntfyTopic = "fugl-test";
   state.settings.reminderWeekday = 2;
   state.settings.reminderHour = 23;
   assert.equal(reminderPlan(state, "fugl", "2026-12-15", 0, 2).send, false);
@@ -642,7 +638,6 @@ test("påminnelse klokken 23 venter til samme kveld og kommer ikke etter midnatt
 
 test("påminnelsen tåler at GitHub er sent ute, men sendes bare én gang", () => {
   const state = materialize(blankState(), "2026-12-15");
-  state.children[0].ntfyTopic = "fugl-test";
   assert.equal(reminderPlan(state, "fugl", "2026-12-15", 17, 2).reason, "feil-tid");
   assert.equal(reminderPlan(state, "fugl", "2026-12-15", 18, 2).send, true);
   assert.equal(reminderPlan(state, "fugl", "2026-12-15", 20, 2).send, true);
@@ -655,7 +650,6 @@ test("påminnelsen tåler at GitHub er sent ute, men sendes bare én gang", () =
 
 test("LOGIC-02: påminnelsen teller bare det som ikke er huket av", () => {
   const state = materialize(blankState(), "2026-12-15");
-  state.children[0].ntfyTopic = "fugl-test";
   const week = state.instances.filter((item) => item.periodId === "fugl_2026-12-11");
   for (const item of week.slice(0, 5)) toggleInstance(state, item.id);
   const some = reminderPlan(state, "fugl", "2026-12-15", 18, 2);
@@ -676,7 +670,6 @@ test("LOGIC-02: påminnelsen teller bare det som ikke er huket av", () => {
 
 test("LOGIC-03: påminnelse også på ukens siste dag, med egen tekst", () => {
   const state = materialize(blankState(), "2026-12-18");
-  state.children[0].ntfyTopic = "fugl-test";
   assert.equal(state.periods["fugl_2026-12-11"].end, "2026-12-18");
   const last = reminderPlan(state, "fugl", "2026-12-18", 18, weekdayOf("2026-12-18"));
   assert.equal(last.send, true);
@@ -689,7 +682,7 @@ test("LOGIC-03: påminnelse også på ukens siste dag, med egen tekst", () => {
   assert.equal(reminderPlan(state, "fugl", "2026-12-18", 19, weekdayOf("2026-12-18")).reason, "allerede-sendt");
 
   // Et barn med kort uke, fredag til søndag, og påminnelse tirsdag: før kom det ingen påminnelse.
-  upsertChild(state, { id: "ola", name: "Ola", anchorDate: "2026-12-11", stayDays: 2, ntfyTopic: "ola-test" });
+  upsertChild(state, { id: "ola", name: "Ola", anchorDate: "2026-12-11", stayDays: 2 });
   upsertChore(state, { title: "Rydd rommet", amountKr: 30, childId: "ola" });
   materialize(state, "2026-12-13");
   assert.equal(reminderPlan(state, "ola", "2026-12-13", 18, weekdayOf("2026-12-13")).send, true);
@@ -915,15 +908,14 @@ test("hverdagsplikter hukes av per barn", () => {
   assert.equal(dutyDone(state, "fugl", "2026-12-02", duty.id), false);
 });
 
-test("påminnelse per barn med eget emne og egen logg", () => {
+test("påminnelse per barn med egen logg", () => {
   const state = materialize(family(), "2026-12-01");
-  state.children[0].ntfyTopic = "fugl-emne";
-  state.children[1].ntfyTopic = "ola-emne";
   upsertChore(state, { title: "Rydd rommet", amountKr: 30, childId: "ola" });
   materialize(state, "2026-12-01");
   const ola = reminderPlan(state, "ola", "2026-12-01", 18, 2);
   assert.equal(ola.send, true);
-  assert.deepEqual(ola.topics, ["ola-emne"]);
+  assert.equal(ola.childId, "ola");
+  assert.equal("topics" in ola, false, "ntfy er fjernet fra 1.29.0");
   assert.match(ola.body, /Hei Ola!/);
   assert.equal(ola.openCount, 1);
   markReminded(state, "ola", "2026-12-01");
@@ -963,8 +955,9 @@ test("gamle data på telefonen blir Fugls, og ukene får ny id", () => {
   assert.equal(up.children[0].bonusAmount, 60);
   assert.equal(up.children[0].payerMode, "mor");
   assert.equal(up.children[0].reminderWeekday, 1);
-  assert.equal(up.children[0].ntfyTopic, "f");
-  assert.deepEqual(up.settings, { reminderWeekday: 3, reminderHour: 19, ntfyNils: "n", ntfyMor: "m" });
+  // Emnene for ntfy fra gamle data blir ikke med (fra 1.29.0).
+  assert.equal("ntfyTopic" in up.children[0], false);
+  assert.deepEqual(up.settings, { reminderWeekday: 3, reminderHour: 19 });
   assert.deepEqual(Object.keys(up.periods), ["fugl_2026-11-27"]);
   assert.equal(up.instances[0].periodId, "fugl_2026-11-27");
   assert.equal(up.instances[0].originPeriodId, "fugl_2026-11-27");
@@ -1373,7 +1366,7 @@ test("familien har navn og voksne, og en voksen som har betalt, kan ikke fjernes
   assert.equal(state.familyName, "Hjemme");
   assert.deepEqual(state.adults.map((adult) => adult.name), ["Nils", "Mamma", "Bestemor"]);
   assert.match(state.adults[2].id, /^[a-z0-9][a-z0-9-]{0,39}$/);
-  assert.deepEqual(adultTopics(state), ["emne-m"]);
+  assert.equal(state.adults.some((adult) => "ntfyTopic" in adult), false, "et gammelt emne lagres ikke");
 
   const bestemor = state.adults[2].id;
   const fugl = state.children[0];
@@ -1396,13 +1389,6 @@ test("familien har navn og voksne, og en voksen som har betalt, kan ikke fjernes
   assert.match(removeAdult(state, "mor").message, /minst én voksen/);
 });
 
-test("påminnelsen går til barnet og alle de voksne som har emne", () => {
-  const state = materialize(blankState(), "2026-12-15");
-  state.children[0].ntfyTopic = "fugl-test";
-  state.adults[1].ntfyTopic = "mamma-test";
-  assert.deepEqual(reminderPlan(state, "fugl", "2026-12-15", 18, 2).topics, ["fugl-test", "mamma-test"]);
-});
-
 test("dager uten betaling regnes i norsk tid fra godkjenningen", () => {
   assert.equal(PAY_LATE_DAYS, 1);
   assert.equal(unpaidLabel(1), "Ubetalt i 1 dag");
@@ -1418,8 +1404,6 @@ test("dager uten betaling regnes i norsk tid fra godkjenningen", () => {
 function payState() {
   const state = blankState();
   state.children.push({ ...state.children[0], id: "ola", name: "Ola", position: 1 });
-  state.adults[0].ntfyTopic = "nils-emne";
-  state.adults[1].ntfyTopic = "";
   const payout = (id, childId, payer, amountKr, createdAt, paid = false) =>
     ({ id, childId, payer, amountKr, createdAt, paid, periodId: `${childId}_x`, bonusKr: 0, choreKr: amountKr, detail: [] });
   state.payouts = [
@@ -1441,13 +1425,10 @@ test("den som betaler, får påminnelse dagen etter godkjenningen, på familiens
   const nils = plans.find((plan) => plan.payer === "nils");
   // p-3 er godkjent i dag og p-5 er betalt. Eldste først.
   assert.deepEqual(nils.payoutIds, ["p-2", "p-1"]);
-  assert.deepEqual(nils.topics, ["nils-emne"]);
   assert.equal(nils.title, "Ukelønn som ikke er betalt");
   assert.equal(nils.body, "Ola venter på 90 kr og Fugl på 140 kr. Trykk «Marker som betalt» i appen når du har betalt.");
-  // Mamma har ikke emne. Planen er der, men uten mottaker.
   const mor = plans.find((plan) => plan.payer === "mor");
   assert.deepEqual(mor.payoutIds, ["p-4"]);
-  assert.deepEqual(mor.topics, []);
   assert.equal(mor.body, "Fugl venter på 50 kr. Trykk «Marker som betalt» i appen når du har betalt.");
 });
 

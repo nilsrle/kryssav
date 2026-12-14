@@ -181,19 +181,14 @@ select test.logout();
 select test.ok((select used_at from public.join_codes where code_hash = public.code_hash(public.normalize_code((select verdi from ny where navn = 'forelderkode')))) is null,
   'Koden for en voksen er ikke brukt opp');
 
--- En voksen med e-post blir med som forelder. De voksne som var der, får varsel (SEC-11).
-update public.adults set ntfy_topic = 'kim-emne' where family_id = (select verdi from ny where navn = 'familie');
+-- En voksen med e-post blir med som forelder. Fra 1.29.0 sendes ikke noe varsel om det.
 delete from test.ntfy;
 set role authenticated;
 select test.login('cccccccc-0000-0000-0000-000000000005');
 select test.ok((public.redeem_code((select verdi from ny where navn = 'forelderkode')) ->> 'role') = 'parent', 'Den andre voksne bruker koden');
 reset role;
 select test.logout();
-select test.ok((select count(*) from test.ntfy) = 1, 'Ett varsel når en ny forelder kommer inn med kode');
-select test.ok((select body ->> 'topic' from test.ntfy) = 'kim-emne', 'Varselet går til de voksne som var der');
-select test.ok((select body ->> 'message' from test.ntfy) like 'En ny forelder er med i Familien Ny med en kode fra Kim.%',
-  'Varselet sier hvilken familie og hvem som laget koden');
-select test.ok((select body ->> 'message' not like '%@%' from test.ntfy), 'Varselet har ikke e-posten');
+select test.ok((select count(*) from test.ntfy) = 0, 'Ingen varsel når en ny forelder kommer inn med kode (1.29.0)');
 set role authenticated;
 select test.login('cccccccc-0000-0000-0000-000000000005');
 select test.ok((public.claim_membership() ->> 'ok')::boolean, 'Den andre voksne beholder familien ved neste innlogging');
@@ -221,7 +216,7 @@ select test.logout();
 select test.ok(
   (select role || '|' || child_id from public.allowed_emails where email = 'barn@epost.no') = 'child|' || (select verdi from ny where navn = 'barn'),
   'Barnets e-post står i familielisten med barnet');
-select test.ok((select count(*) from test.ntfy) = 0, 'En kode for et barn gir ikke varsel om ny forelder');
+select test.ok((select count(*) from test.ntfy) = 0, 'En kode for et barn gir ikke noe varsel');
 
 -- SEC-11: et barn som er invitert med e-post og ser en kode for en voksen, blir ikke forelder.
 insert into public.allowed_emails (family_id, email, role, display_name, child_id)

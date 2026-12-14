@@ -63,7 +63,6 @@ select test.ok(not exists (select 1 from public.chore_instances where chore_id =
 
 -- De voksne fra 1.5.0.
 select test.ok((select array_agg(name order by position) from public.adults where family_id = 'f-1') = array['Nils', 'Mamma'], 'De voksne i f-1 er beholdt');
-select test.ok((select ntfy_topic from public.adults where family_id = 'f-1' and id = 'nils') = 'nils-test', 'Emnet Nils satte, er beholdt');
 select test.ok((select count(*) from public.adults where family_id = 'f-2') = 2, 'De voksne i Berg er beholdt');
 
 -- Ukeslutt fra 07-ukeslutt.sql.
@@ -76,11 +75,14 @@ select test.ok((select count(*) from public.goals where family_id <> 'f-6') = 3
   'Sparemålene er beholdt');
 select test.ok((select count(*) from public.pay_reminders) = 1, 'Loggen for betaling er beholdt');
 
--- Varsler og grenser fra 10-varsler-og-grenser.sql.
-select test.ok((select array_agg(ntfy_topic order by position) from public.adults where family_id = 'f-6') = array['vik-mor', 'vik-far', ''],
-  'Emnene til de voksne er beholdt');
-select test.ok((select notify from public.schema_version), 'Databasen kan fortsatt sende varsler');
-select test.ok((select count(*) from pg_constraint where conname like '%\_size\_check' and convalidated) = 9,
+-- Ingen varsler og grenser fra 10-varsler-og-grenser.sql. Fra 1.29.0 har ingen tabell emner for ntfy.
+select test.ok((select array_agg(name order by position) from public.adults where family_id = 'f-6') = array['Mor', 'Far', 'Bestefar'],
+  'De voksne i Vik er beholdt');
+select test.ok(not exists (select 1 from information_schema.columns where table_schema = 'public' and column_name like 'ntfy%'),
+  'Ingen kolonne for ntfy kommer tilbake');
+select test.ok(to_regprocedure('public.send_ntfy(text[], text, text, text)') is null, 'send_ntfy kommer ikke tilbake');
+select test.ok((select count(*) from test.ntfy) = 0, 'Databasen har ikke sendt noe varsel');
+select test.ok((select count(*) from pg_constraint where conname like '%\_size\_check' and convalidated) = 8,
   'Grensene for størrelse er sjekket mot alle radene');
 select test.ok((select count(*) from pg_trigger where tgname = 'guard_family_size') = 5, 'Grensene for antall er på plass');
 
@@ -117,4 +119,4 @@ select test.ok(not has_function_privilege('anon', 'public.start_pairing()', 'exe
 -- Fra 1.25.0 kan problemet i et anbud være tomt. Et eldre anbud beholder teksten sin.
 select test.ok((select problem from public.missions where child_id = 'lea' and title = 'Hylla') = 'Hylla henger skjevt.', 'Et eldre anbud har fortsatt problemet');
 select test.ok((select problem from public.missions where child_id = 'lea' and title = 'Gjerdet') = '', 'Et anbud uten problem er fortsatt tomt');
-select test.ok((select version from public.schema_version) = '1.25.0', 'Databasen er 1.25.0');
+select test.ok((select version from public.schema_version) = '1.29.0', 'Databasen er 1.29.0');

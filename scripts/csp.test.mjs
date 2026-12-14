@@ -32,7 +32,7 @@ test("CSP står før alt den skal gjelde for", () => {
   }
 });
 
-test("CSP-en slipper til Supabase fra config.js, ntfy.sh og Turnstile, og ikke noe mer", () => {
+test("CSP-en slipper til Supabase fra config.js og Turnstile, og ikke noe mer", () => {
   const rules = policy(index);
   const url = read("js/config.js").match(/supabaseUrl:\s*"([^"]*)"/)[1];
   if (url) {
@@ -40,7 +40,7 @@ test("CSP-en slipper til Supabase fra config.js, ntfy.sh og Turnstile, og ikke n
     assert.ok(rules["connect-src"].includes(`https://${host}`), `connect-src mangler https://${host}`);
     assert.ok(rules["connect-src"].includes(`wss://${host}`), `connect-src mangler wss://${host} (sanntid)`);
   }
-  assert.ok(rules["connect-src"].includes("https://ntfy.sh"));
+  assert.ok(!rules["connect-src"].includes("https://ntfy.sh"), "ntfy er fjernet fra 1.29.0");
   assert.ok(rules["script-src"].includes("https://challenges.cloudflare.com"));
   assert.deepEqual(rules["frame-src"], ["https://challenges.cloudflare.com"]);
   assert.deepEqual(rules["default-src"], ["'self'"]);

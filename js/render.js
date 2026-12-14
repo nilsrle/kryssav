@@ -1213,7 +1213,7 @@ function reminderCard(state, child, notes = "") {
   return `
     <section class="card">
       <h3>Påminn meg</h3>
-      <p class="tiny">${own ? "Du har valgt din egen tid." : "Du bruker tiden foreldrene har satt."} Vi sender et vennlig dytt den dagen hvis noe gjenstår, og på siste dag i uken.</p>
+      <p class="tiny">${own ? "Du har valgt din egen tid." : "Du bruker tiden foreldrene har satt."} Appen sender ingen varsler nå. Tiden du velger, brukes når de kommer.</p>
       <div class="add-row">
         <select id="remind-day" aria-label="Dag">${options}</select>
         <select id="remind-hour" aria-label="Klokkeslett">${hours}</select>
@@ -1583,7 +1583,6 @@ function childEditor(child, vm) {
   const stay = child?.stayDays ?? 6;
   const cycle = child?.cycleDays ?? 7;
   const plan = planText(first, addDays(first, stay), cycle, vm.today);
-  const topic = String(child?.ntfyTopic || "").trim();
   return `
     <button class="text-btn" type="button" data-action="close-screen">Tilbake</button>
     <form class="card stack" data-form="save-child" data-id="${e(child?.id || "")}" data-stay="${stay}" data-today="${e(vm.today)}">
@@ -1609,19 +1608,14 @@ function childEditor(child, vm) {
           ${payerModes(adultsOf(vm.state)).map(({ value, label }) => `<option value="${e(value)}" ${child?.payerMode === value ? "selected" : ""}>${e(label)}</option>`).join("")}
         </select>
       </label>
-      <h3>Påminnelse og varsel</h3>
-      <label class="field"><span>Påminnelse</span>
+      <h3>Påminnelse</h3>
+      <label class="field"><span>Dag og tid</span>
         <span class="add-row">
           <select name="reminderWeekday" aria-label="Dag">${dayOptions(child?.reminderWeekday ?? null, "Familiens dag")}</select>
           <select name="reminderHour" aria-label="Klokkeslett">${hourOptions(child?.reminderHour ?? null, "Familiens tid")}</select>
         </span>
       </label>
       <p class="tiny">Barnet kan også velge sin egen tid under Meg.</p>
-      <details class="advanced">
-        <summary>Varsel på telefonen til ${name ? e(name) : "barnet"}<span class="summary-sub">${topic ? "Satt opp med et emne i ntfy" : "Ikke satt opp"}</span></summary>
-        <p class="tiny">Påminnelsen kommer som et varsel når barnet abonnerer på emnet i ntfy. Stegene står under Mer → Varsler.</p>
-        ${topicField("ntfyTopic", name ? `Emne for ${name}` : "Emne for barnet", child?.ntfyTopic)}
-      </details>
       <button class="primary" type="submit">${isNew ? "Legg til barnet" : "Lagre"}</button>
     </form>
     ${isNew ? "" : deleteChildCard(child, vm)}`;
@@ -1882,7 +1876,6 @@ const STATUS_ITEM = { open: "Åpen", pending: "Venter", approved: "Godkjent", mi
 
 // Mer er en meny med fire sider fra 1.26.0: Familien, Barna, Varsler og Konto og personvern.
 // Hver side er kort og har høyst én Lagre. ui.morePage sier hvilken side som er åpen. null er menyen.
-// Emnene for ntfy står i steg 2 på Varsler (fra 1.27.0).
 export const MORE_PAGES = ["familien", "barna", "varsler", "konto"];
 
 function settingsTab(vm) {
@@ -1896,20 +1889,14 @@ function settingsTab(vm) {
     </div>`;
 }
 
-// Hvem som får varsler: de voksne og barna som har et emne i ntfy.
-function notifiedNames(vm) {
-  return [...adultsOf(vm.state), ...(vm.children || [])].filter((person) => String(person.ntfyTopic || "").trim()).map((person) => person.name);
-}
-
 // Menyen: én rad per side, med det viktigste fra siden under navnet, så forelderen vet hva som står der.
 function moreMenu(vm) {
   const adults = adultsOf(vm.state);
   const children = vm.children || [];
-  const notified = notifiedNames(vm);
   const rows = [
     ["familien", "Familien", `${vm.state.familyName || "Uten navn"} · ${adults.length === 1 ? "1 voksen" : `${adults.length} voksne`}`],
     ["barna", "Barna", children.length ? listNames(children.map((child) => child.name)) : "Ingen barn ennå"],
-    ["varsler", "Varsler", notified.length ? `På for ${listNames(notified)}` : "Ingen får varsler ennå"],
+    ["varsler", "Varsler", "Ingen varsler nå"],
     ["konto", "Konto og personvern", vm.mode === "cloud" ? "Kontoer, koder, last ned og slett" : "Prøvemodus. Lagres bare her."],
   ];
   return `
@@ -1918,7 +1905,7 @@ function moreMenu(vm) {
       <h3>Mer</h3>
       ${rows.map(([id, title, sub]) => `
         <button class="edit-main" type="button" data-action="more-page" data-page="${id}">
-          <span class="row-text"><span class="edit-title">${e(title)}</span><span class="row-sub${id === "varsler" && !notified.length ? " warn-text" : ""}">${e(sub)}</span></span><span class="chevron" aria-hidden="true">›</span>
+          <span class="row-text"><span class="edit-title">${e(title)}</span><span class="row-sub">${e(sub)}</span></span><span class="chevron" aria-hidden="true">›</span>
         </button>`).join("")}
     </nav>
     ${vm.mode === "cloud" ? `<section class="card stack">${accountLine(vm)}<button class="ghost" type="button" data-action="logout">Logg ut</button></section>` : ""}
@@ -1932,7 +1919,7 @@ function familyPage(vm) {
   return `
     <form class="card stack" data-form="save-settings" data-page="familien">
       ${helpTitle("Familien", "familien", vm)}
-      ${helpBox("familien", vm, [`Navnet står i barnas uke, for eksempel «${vm.children?.[0]?.name || "Barnet"} er hos ${homeName(vm.state)} denne uken».`, "De voksne betaler ukeslønnen og får varsler. Hvem som betaler for hvert barn, velger du på barnet."])}
+      ${helpBox("familien", vm, [`Navnet står i barnas uke, for eksempel «${vm.children?.[0]?.name || "Barnet"} er hos ${homeName(vm.state)} denne uken».`, "De voksne betaler ukeslønnen. Hvem som betaler for hvert barn, velger du på barnet."])}
       <label class="field"><span>Navn</span><input name="familyName" required maxlength="60" value="${e(vm.state.familyName || "")}" placeholder="For eksempel Mamma og Per"></label>
       <h3>Voksne</h3>
       ${adults.map((adult) => `
@@ -1962,7 +1949,7 @@ function childrenPage(vm) {
   return `
     <section class="card">
       ${helpTitle("Barna", "barna", vm)}
-      ${helpBox("barna", vm, ["Hvert barn har egen ukeplan, bonus, betaler og varsel. Barna ser bare sine egne oppgaver og penger."])}
+      ${helpBox("barna", vm, ["Hvert barn har egen ukeplan, bonus, betaler og påminnelse. Barna ser bare sine egne oppgaver og penger."])}
       ${children.length ? "" : `<p>Ingen barn ennå.</p>`}
       ${children.map((child) => `
         <div class="edit-row">
@@ -1974,39 +1961,18 @@ function childrenPage(vm) {
     </section>`;
 }
 
-// Varsler er en veiledning i tre steg fra 1.27.0, i stedet for emnene under «Avansert».
-// Stegene står alltid åpne, så en ny voksen også finner dem. Beskjeden om testvarselet står ved knappen.
+// Fra 1.29.0 sender appen ingen varsler (ntfy er fjernet). Siden har bare tidene for påminnelsen, som
+// brukes når varsler på telefonen er på plass igjen.
 function notifyPage(vm) {
   const settings = vm.state.settings;
-  const adults = adultsOf(vm.state);
-  const notified = notifiedNames(vm);
   // Når påminnelsen kjørte sist (OPS-03). Bare foreldrene får tidspunktet, og bare med Supabase.
   const reminderRan = formatMoment(vm.reminderRanAt);
   return `
     <form class="card stack" data-form="save-settings" data-page="varsler">
       ${helpTitle("Varsler", "varsler", vm)}
-      ${helpBox("varsler", vm, ["Påminnelsen går til barnet og de voksne på valgt dag og på siste dag i barnets uke, når noe ikke er sendt inn. Den teller bare det som ikke er huket av. Er alt huket av, minner den om Fullfør uke. Hvert barn kan få sin egen tid under Barna.", "Varslene går gjennom ntfy.sh. Den som har emnet, kan lese varslene. Barna ser ikke emnene til de voksne."])}
-      <p class="${notified.length ? "" : "warn"}">${notified.length ? `Varsler er på for ${e(listNames(notified))}.` : "Ingen får varsler ennå. Følg de tre stegene under."}</p>
+      ${helpBox("varsler", vm, ["Når varsler på telefonen er på plass, går påminnelsen til barnet og de voksne på valgt dag og på siste dag i barnets uke, når noe ikke er sendt inn. Den teller bare det som ikke er huket av. Er alt huket av, minner den om Fullfør uke. Hvert barn kan få sin egen tid under Barna."])}
+      <p>Appen sender ingen varsler nå. Tidene under brukes når varsler på telefonen er på plass.</p>
       ${reminderRan ? `<p class="tiny">Påminnelsen kjørte sist ${e(reminderRan)}.</p>` : ""}
-      <ol class="steps">
-        <li>
-          <h4>Installer ntfy</h4>
-          <p class="tiny">ntfy er en gratis app som tar imot varslene. Installer den på telefonen til hver som skal få varsler.</p>
-          <a class="tap-link" href="https://ntfy.sh/" target="_blank" rel="noopener noreferrer">Finn ntfy på ntfy.sh</a>
-        </li>
-        <li>
-          <h4>Lag et emne og abonner på det</h4>
-          <p class="tiny">Et emne er som et passord. Trykk Lag og så Kopier. Åpne ntfy, trykk +, lim inn emnet og abonner.</p>
-          ${adults.map((adult) => topicField(`adultTopic-${adult.id}`, `Emne for ${adult.name}`, adult.ntfyTopic)).join("")}
-          <p class="tiny">Barnas emner står på hvert barn under Barna.</p>
-        </li>
-        <li>
-          <h4>Send et testvarsel</h4>
-          <p class="tiny">Appen lagrer emnene først. Varselet går til alle som har et emne. Kommer det ikke, sjekk at emnet i ntfy er helt likt.</p>
-          <button class="ghost" type="button" data-action="test-notify">Send testvarsel</button>
-          ${placedNotes(vm, "notify")}
-        </li>
-      </ol>
       <label class="field"><span>Standard påminnelse</span>
         <span class="add-row">
           <select name="reminderWeekday" aria-label="Dag">${dayOptions(settings.reminderWeekday)}</select>
@@ -2090,11 +2056,11 @@ function accountPage(vm) {
   return `
     <section class="card">
       ${helpTitle("Konto og personvern", "kontoer", vm)}
-      ${helpBox("kontoer", vm, ["Bare kontoene i listen kommer inn. Den du legger inn, får en invitasjon og må si ja når de logger inn.", "En barnekonto må kobles til et barn.", "Har barnet ikke e-post: trykk «Jeg er barn» og «Vis et tall» på telefonen til barnet. Velg «Tall» under og skriv tallet. Telefonen viser familien og barnet, og blir med når noen trykker «Ja» der. Tallet gjelder i 10 minutter.", "Med kode lager du en kode. En kode for et barn gjelder i 15 minutter, en kode for en voksen i 5. Den kan brukes én gang. Når en voksen kommer inn med kode, får de andre voksne varsel."])}
+      ${helpBox("kontoer", vm, ["Bare kontoene i listen kommer inn. Den du legger inn, får en invitasjon og må si ja når de logger inn.", "En barnekonto må kobles til et barn.", "Har barnet ikke e-post: trykk «Jeg er barn» og «Vis et tall» på telefonen til barnet. Velg «Tall» under og skriv tallet. Telefonen viser familien og barnet, og blir med når noen trykker «Ja» der. Tallet gjelder i 10 minutter.", "Med kode lager du en kode. En kode for et barn gjelder i 15 minutter, en kode for en voksen i 5. Den kan brukes én gang."])}
       ${accountLine(vm)}
       ${vm.mode === "cloud" ? peopleSection(vm) : `<p class="tiny">Kontoene settes opp når Supabase er koblet på.</p>`}
       <h4>Personvern</h4>
-      <p class="tiny">Appen har ingen reklame og ingen analyseverktøy. Dataene lagres i Supabase, i Irland (EU). Varsler går gjennom ntfy.sh. Skriften og Supabase-biblioteket ligger sammen med appen på GitHub Pages. Når sjekken mot roboter er på, ser Cloudflare Turnstile innloggingen.</p>
+      <p class="tiny">Appen har ingen reklame og ingen analyseverktøy. Dataene lagres i Supabase, i Irland (EU). Skriften og Supabase-biblioteket ligger sammen med appen på GitHub Pages. Når sjekken mot roboter er på, ser Cloudflare Turnstile innloggingen.</p>
       ${privacyDetails(vm)}
       <p class="tiny"><a class="tap-link" href="./personvern.html">Les hele personvernerklæringen</a></p>
       <h4>Last ned</h4>
@@ -2119,7 +2085,7 @@ function deleteFamilyBox(vm) {
   return `
     <details class="advanced">
       <summary>Slett hele familien</summary>
-      <p class="tiny">Ingen kommer inn i familien lenger, og kodene slettes. De voksne får varsel. En forelder i familien kan angre i sju dager. Så slettes alt for godt: barna, de voksne, oppgavene, ukene, pengene, anbudene, sparemålene og kontoene. Telefonen laster ned alt familien har før slettingen, så du har en kopi.</p>
+      <p class="tiny">Ingen kommer inn i familien lenger, og kodene slettes. En forelder i familien kan angre i sju dager. Så slettes alt for godt: barna, de voksne, oppgavene, ukene, pengene, anbudene, sparemålene og kontoene. Telefonen laster ned alt familien har før slettingen, så du har en kopi.</p>
       <form class="stack" data-form="delete-family">
         <label class="field"><span>Skriv «${e(name)}» for å slette familien</span><input name="confirm" required autocomplete="off" spellcheck="false"></label>
         <button class="ghost danger" type="submit">Slett familien</button>
@@ -2137,14 +2103,14 @@ function privacyDetails(vm) {
         <li>Familiens navn og de voksnes navn.</li>
         <li>E-postadressene i familielisten, og hvem som er forelder og barn. Supabase lagrer også e-posten til den som logger inn.</li>
         <li>For telefoner som logget inn med kode: en konto uten e-post, hvilket barn den er, og når den ble med. Kodene lagres bare som en hash, sammen med hvem som laget og brukte dem, og ryddes bort når de er over et døgn gamle. Det samme gjelder feil forsøk på å bruke en kode eller et tall. Et tall for å koble til en telefon lagres også bare som en hash, og slettes når telefonen har svart, eller når det har gått ut.</li>
-        <li>For hvert barn: navnet, hvilke uker barnet er hos ${e(home)}, bonusen, hvem som betaler, påminnelsen og emnet for varsler.</li>
+        <li>For hvert barn: navnet, hvilke uker barnet er hos ${e(home)}, bonusen, hvem som betaler og påminnelsen.</li>
         <li>Oppgavene og pliktene, med beløp, forklaringer og bilder.</li>
         <li>For hver uke: hva barnet har huket av, når uken ble sendt inn, beskjeder og hva som ble godkjent.</li>
         <li>Anbudene barna har sendt, og svarene.</li>
         <li>Sparemålene barna har laget: navnet, beløpet og når målet ble satt og avsluttet.</li>
         <li>Utbetalingene, med takken og om de er betalt, og når den som betaler, fikk påminnelse.</li>
       </ul>
-      <p class="tiny">Alt ligger i Supabase. Varslene går som tekst gjennom ntfy.sh, med navn og beløp. Søsken ser ikke hverandres oppgaver, penger, anbud eller sparemål, og barna ser ikke emnene til de voksne. Kontoer fjernes over. Et barn slettes under Barna, og hele familien nederst her.</p>
+      <p class="tiny">Alt ligger i Supabase. Søsken ser ikke hverandres oppgaver, penger, anbud eller sparemål. Kontoer fjernes over. Et barn slettes under Barna, og hele familien nederst her.</p>
     </details>`;
 }
 
@@ -2171,9 +2137,3 @@ function listNames(names) {
   if (names.length < 2) return names.join("");
   return `${names.slice(0, -1).join(", ")} og ${names[names.length - 1]}`;
 }
-
-// Feltet for et emne i ntfy med «Lag» og «Kopier» (fra 1.27.0). Linjen under sier om emnet ble kopiert.
-function topicField(name, label, value) {
-  return `<div class="field topic-field"><label><span>${e(label)}</span><input name="${e(name)}" value="${e(value || "")}" autocomplete="off" spellcheck="false"></label><span class="add-row topic-tools"><button class="tiny-btn" type="button" data-action="topic" data-field="${e(name)}">Lag</button><button class="tiny-btn" type="button" data-action="copy-topic" data-field="${e(name)}">Kopier</button></span><span class="tiny topic-note" role="status"></span></div>`;
-}
-

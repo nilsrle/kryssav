@@ -8,10 +8,12 @@ on:
     # To ganger i timen og ikke på hel time, når GitHub har mest kø.
     - cron: "17,47 * * * *"
   # Workeren og knappen «Run workflow» starter jobben her. Workeren sender test = false.
+  # Fra 1.29.0 sender jobben ingen varsler, og test brukes ikke. Den blir stående fordi workeren
+  # sender den, og GitHub avviser en start med et valg som workflowen ikke har.
   workflow_dispatch:
     inputs:
       test:
-        description: "Send testvarsel nå til hvert barn med åpne oppgaver, uansett tid"
+        description: "Brukes ikke fra 1.29.0. Jobben sender ingen varsler."
         type: boolean
         default: false
 
@@ -19,7 +21,7 @@ on:
 permissions:
   contents: read
 
-# To kjøringer skal aldri gå samtidig, ellers kan begge sende.
+# To kjøringer skal ikke gå samtidig og gjøre den samme jobben.
 concurrency:
   group: reminder
   cancel-in-progress: false
@@ -38,11 +40,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - name: Send påminnelse hvis det er tid
+      # Lukker uker som er over, sletter gamle familier for godt og lagrer når jobben kjørte.
+      - name: Oppdater ukene
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          # Bare et testvarsel når noen har krysset av for det. format() gjør verdien til tekst, så det
-          # virker både når den kommer som true og som "true".
-          FORCE: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.test) == 'true' && '1' || '0' }}
         run: node scripts/remind.mjs

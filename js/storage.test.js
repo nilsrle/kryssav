@@ -3,7 +3,7 @@ import test from "node:test";
 import { approveMission, approvePending, blankState as freshState, counterMission, deleteChore, endGoal, materialize, proposeMission, removeAdult, sendBack, setChildReminder, setGoal, submitWeek, toggleDuty, toggleInstance, updateFamily, updateSettings, upsertChild, upsertChore } from "./logic.js";
 import { EXPORT_FORMAT, exportFamily, payoutsCsv, stateFromTables, tablesFromState } from "./map.js";
 import { readFileSync } from "node:fs";
-import { DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, notifyWarning, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING } from "./storage.js";
+import { DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING } from "./storage.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -214,7 +214,7 @@ test("tilbakesendingen sendes samlet til send_back, ikke som vanlig lagring (FUG
 
 test("versjonen i databasen er den samme som appen trenger, og en eldre gir beskjed", async () => {
   const schema = readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8");
-  const set = schema.match(/insert into public\.schema_version \(id, version, notify\)\s+values \(true, '([^']+)'/);
+  const set = schema.match(/insert into public\.schema_version \(id, version\)\s+values \(true, '([^']+)'/);
   assert.ok(set, "schema.sql setter versjonen");
   assert.equal(set[1], DB_VERSION);
 
@@ -222,12 +222,12 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(olderVersion("1.7.0", "1.7.0"), false);
   assert.equal(olderVersion("1.10.0", "1.7.0"), false);
   assert.equal(olderVersion("2.0", "1.7.0"), false);
-  assert.equal(databaseWarning("1.25.0"), "");
-  assert.equal(databaseWarning("1.26.0"), "");
+  assert.equal(databaseWarning("1.29.0"), "");
+  assert.equal(databaseWarning("1.30.0"), "");
   assert.equal(databaseWarning(null), "");
-  // 1.25.0 godtar et anbud uten «Hva er galt?». En database på 1.22.0 må kjøre schema.sql på nytt.
-  assert.match(databaseWarning("1.22.0"), /på versjon 1\.22\.0.*trenger 1\.25\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.25\.0/);
+  // 1.29.0 har ingen ntfy-kolonner. En database på 1.25.0 må kjøre schema.sql på nytt.
+  assert.match(databaseWarning("1.25.0"), /på versjon 1\.25\.0.*trenger 1\.29\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.29\.0/);
   assert.match(databaseWarning(""), /eldre enn 1\.7\.0/);
 
   const answer = (result) => ({ from: () => ({ select: () => ({ limit: async () => result }) }) });
@@ -235,18 +235,14 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(await schemaVersion(answer({ data: null, error: { code: "PGRST205", message: "Could not find the table 'public.schema_version' in the schema cache" } })), "");
   assert.equal(await schemaVersion(answer({ data: null, error: { message: "Failed to fetch" } })), null);
 
-  // Fra 1.9.0 sier databasen om den kan sende varsler (pg_net). Bare false gir beskjed.
-  assert.deepEqual(await schemaInfo(answer({ data: [{ version: "1.9.0", notify: false }], error: null })), { version: "1.9.0", notify: false, reminderRanAt: null });
-  assert.deepEqual(await schemaInfo(answer({ data: [{ version: "1.8.0" }], error: null })), { version: "1.8.0", notify: null, reminderRanAt: null });
-  assert.deepEqual(await schemaInfo(answer({ data: null, error: { message: "Failed to fetch" } })), { version: null, notify: null, reminderRanAt: null });
+  // Fra 1.29.0 leser appen ikke notify lenger. En eldre database som har kolonnen, gir ingen beskjed om den.
+  assert.deepEqual(await schemaInfo(answer({ data: [{ version: "1.25.0", notify: false }], error: null })), { version: "1.25.0", reminderRanAt: null });
+  assert.deepEqual(await schemaInfo(answer({ data: [{ version: "1.8.0" }], error: null })), { version: "1.8.0", reminderRanAt: null });
+  assert.deepEqual(await schemaInfo(answer({ data: null, error: { message: "Failed to fetch" } })), { version: null, reminderRanAt: null });
   assert.deepEqual(
-    await schemaInfo(answer({ data: [{ version: "1.14.0", notify: true, reminder_ran_at: "2026-12-05T13:08:00+00:00" }], error: null })),
-    { version: "1.14.0", notify: true, reminderRanAt: "2026-12-05T13:08:00+00:00" },
+    await schemaInfo(answer({ data: [{ version: "1.29.0", reminder_ran_at: "2026-12-05T13:08:00+00:00" }], error: null })),
+    { version: "1.29.0", reminderRanAt: "2026-12-05T13:08:00+00:00" },
   );
-  assert.match(notifyWarning({ version: "1.9.0", notify: false }), /pg_net.*schema\.sql/);
-  assert.equal(notifyWarning({ version: "1.9.0", notify: true }), "");
-  assert.equal(notifyWarning({ version: "1.8.0", notify: null }), "");
-  assert.equal(notifyWarning(null), "");
 });
 
 test("foreldrene får beskjed når påminnelsen ikke har kjørt på tre timer (OPS-03)", () => {
@@ -257,11 +253,11 @@ test("foreldrene får beskjed når påminnelsen ikke har kjørt på tre timer (O
   assert.equal(reminderWarning({ reminderRanAt: hoursAgo(3) }, now), "", "Akkurat tre timer er ikke for gammelt");
   assert.equal(
     reminderWarning({ reminderRanAt: "2026-12-05T13:08:00Z" }, now),
-    "Påminnelsen har ikke kjørt siden 5. desember kl. 14.08. Barna og den som betaler, får ikke påminnelse før den kjører igjen.",
+    "Påminnelsen har ikke kjørt siden 5. desember kl. 14.08. Uker som er over, lukkes ikke før den kjører igjen eller barnet åpner appen.",
   );
   // En database som ikke vet det ennå (eldre enn 1.14.0, eller påminnelsen har aldri kjørt), gir ingen beskjed.
   assert.equal(reminderWarning({ reminderRanAt: null }, now), "");
-  assert.equal(reminderWarning({ version: "1.13.0", notify: true }, now), "");
+  assert.equal(reminderWarning({ version: "1.13.0" }, now), "");
   assert.equal(reminderWarning(null, now), "");
   assert.equal(reminderWarning({ reminderRanAt: "tull" }, now), "");
 });
@@ -417,7 +413,7 @@ test("loadCloud leser bare familien som er åpen", async () => {
         },
         maybeSingle: async () => ({ data: { id: "f-1", name: "Mamma og Nils", reminder_weekday: 3, reminder_hour: 19, auto_submit: true }, error: null }),
         range: async () => (table === "adults"
-          ? { data: [{ family_id: "f-1", id: "mor", name: "Mamma", ntfy_topic: "m", position: 1 }, { family_id: "f-1", id: "nils", name: "Nils", ntfy_topic: "n", position: 0 }], error: null, count: 2 }
+          ? { data: [{ family_id: "f-1", id: "mor", name: "Mamma", ntfy_topic: "m", position: 1 }, { family_id: "f-1", id: "nils", name: "Nils", position: 0 }], error: null, count: 2 }
           : { data: [], error: null, count: 0 }),
       };
       return query;
@@ -428,7 +424,9 @@ test("loadCloud leser bare familien som er åpen", async () => {
   assert.equal(state.familyName, "Mamma og Nils");
   assert.equal(state.settings.reminderHour, 19);
   assert.equal(state.settings.autoSubmit, true);
-  assert.deepEqual(state.adults.map((adult) => [adult.id, adult.name, adult.ntfyTopic]), [["nils", "Nils", "n"], ["mor", "Mamma", "m"]]);
+  // En database som ennå ikke har kjørt 1.29.0, har fortsatt ntfy_topic. Appen tar den ikke med (1.29.0).
+  assert.deepEqual(state.adults.map((adult) => [adult.id, adult.name]), [["nils", "Nils"], ["mor", "Mamma"]]);
+  assert.ok(state.adults.every((adult) => !("ntfyTopic" in adult)));
   assert.deepEqual(filters.find((item) => item.table === "families"), { table: "families", column: "id", value: "f-1" });
   for (const table of ["adults", "children", "chores", "duties", "periods", "chore_instances", "payouts", "duty_checks", "reminder_log", "allowed_emails", "missions", "goals"]) {
     assert.deepEqual(filters.find((item) => item.table === table), { table, column: "family_id", value: "f-1" }, table);
@@ -563,7 +561,7 @@ test("gammel lagring på telefonen lastes som Fugls", () => {
   });
   assert.equal(state.children[0].id, "fugl");
   assert.equal(state.children[0].bonusAmount, 60);
-  assert.equal(state.children[0].ntfyTopic, "f");
+  assert.ok(!("ntfyTopic" in state.children[0]), "ntfy er fjernet fra 1.29.0");
   assert.equal(state.chores[0].childId, "fugl");
   assert.ok(state.periods["fugl_2026-11-27"]);
   assert.equal(state.instances[0].periodId, "fugl_2026-11-27");
@@ -722,20 +720,20 @@ test("en feil under lesingen kommer frem", async () => {
   assert.equal(result.error.message, "nei");
 });
 
-test("de voksne lagres i familien, og gamle emner på telefonen blir de voksnes", async () => {
+test("de voksne lagres i familien, og gamle emner på telefonen tas ikke med", async () => {
   const before = familyState();
   const after = structuredClone(before);
-  assert.equal(updateFamily(after, { name: "Familien Berg", adults: [{ id: "nils", name: "Nils", ntfyTopic: "emne-n" }], newAdult: "Bestemor" }).ok, true);
+  assert.equal(updateFamily(after, { name: "Familien Berg", adults: [{ id: "nils", name: "Nils B." }], newAdult: "Bestemor" }).ok, true);
   const writes = [];
   await saveCloud(clientWithDeletes({ writes }), before, after);
-  // Den nye voksne sendes hele. For Nils sendes bare emnet (SAVE-01).
+  // Den nye voksne sendes hele. For Nils sendes bare navnet (SAVE-01).
   const adults = writes.find((item) => item.table === "adults" && item.op === "upsert");
   assert.equal(adults.onConflict, "family_id,id");
   assert.equal(adults.ids.length, 1);
   assert.ok(adults.families.every((family) => family === "f-1"));
   const nils = writes.find((item) => item.table === "adults" && item.op === "update");
   assert.deepEqual(nils.ids, ["nils"]);
-  assert.deepEqual(nils.row, { ntfy_topic: "emne-n" });
+  assert.deepEqual(nils.row, { name: "Nils B." });
   assert.equal(nils.family, "f-1");
   assert.equal(writes.find((item) => item.table === "families").row.name, "Familien Berg");
 
@@ -747,7 +745,9 @@ test("de voksne lagres i familien, og gamle emner på telefonen blir de voksnes"
   assert.deepEqual(gone.find((item) => item.table === "adults" && item.op === "delete"), { table: "adults", op: "delete", ids: [extra.id], family: "f-1" });
 
   const phone = hydrate({ settings: { reminderWeekday: 2, reminderHour: 18, ntfyNils: "n", ntfyMor: "m" }, familyName: "" });
-  assert.deepEqual(phone.adults.map((adult) => [adult.id, adult.ntfyTopic]), [["nils", "n"], ["mor", "m"]]);
+  assert.deepEqual(phone.adults.map((adult) => [adult.id, adult.name]), [["nils", "Nils"], ["mor", "Mamma"]]);
+  assert.ok(phone.adults.every((adult) => !("ntfyTopic" in adult)));
+  assert.ok(!("ntfyNils" in phone.settings) && !("ntfyMor" in phone.settings));
   assert.equal(phone.familyName, "Mamma og Nils");
   const saved = hydrate(JSON.parse(JSON.stringify(after)));
   assert.deepEqual(saved.adults, after.adults);

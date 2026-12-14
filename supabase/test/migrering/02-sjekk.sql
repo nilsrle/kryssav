@@ -8,8 +8,9 @@ select test.ok((select bonus_chores from public.children where id = 'fugl') = 2,
 select test.ok((select payer_mode from public.children where id = 'fugl') = 'alternate_mor', 'Hvem som betaler, er flyttet');
 select test.ok((select reminder_weekday from public.children where id = 'fugl') = 4, 'Fugls påminnelsesdag er flyttet');
 select test.ok((select reminder_hour from public.children where id = 'fugl') = 19, 'Fugls påminnelsestime er flyttet');
-select test.ok((select ntfy_topic from public.children where id = 'fugl') = 'fugl-emne', 'Fugls varslingsemne er flyttet');
-select test.ok((select ntfy_nils from public.settings where id = 1) = 'nils-emne', 'Nils sitt emne står i familiens innstillinger');
+-- Fra 1.29.0 er ntfy fjernet. De gamle emnene flyttes ikke, og kolonnene er borte.
+select test.ok(not exists (select 1 from information_schema.columns where table_schema = 'public' and column_name like 'ntfy%'),
+  'De gamle emnene for ntfy er fjernet');
 
 select test.ok(not exists (select 1 from public.chores where child_id is distinct from 'fugl'), 'Alle oppgavene er Fugls');
 select test.ok((select child_id from public.duties where id = 'seng') = 'fugl', 'Plikten er Fugls');
@@ -56,8 +57,6 @@ select test.ok(not exists (select 1 from public.periods where id ~ '^\d{4}-\d{2}
 -- Flere familier: alt det gamle er familien Mamma og Nils (f-1).
 select test.ok((select count(*) from public.families) = 1, 'Det ble én familie');
 select test.ok((select name from public.families where id = 'f-1') = 'Mamma og Nils', 'Familien heter Mamma og Nils');
-select test.ok((select ntfy_topic from public.adults where family_id = 'f-1' and id = 'nils') = 'nils-emne', 'Nils sitt emne er flyttet til de voksne');
-select test.ok((select ntfy_nils || ntfy_mor from public.families where id = 'f-1') = '', 'De gamle emnene i familien er tømt');
 select test.ok((select reminder_weekday from public.families where id = 'f-1') = 2, 'Familiens påminnelsesdag er flyttet');
 select test.ok(not exists (select 1 from public.children where family_id <> 'f-1'), 'Barnet er i familien');
 select test.ok(not exists (select 1 from public.chores where family_id <> 'f-1'), 'Oppgavene er i familien');
@@ -72,8 +71,6 @@ select test.ok((select family_id from public.members where email = 'nils@gammel.
 select test.ok((select child_id from public.members where email = 'fugl@gammel.no') = 'fugl', 'Fugls medlemskap er koblet til Fugl');
 select test.ok(not exists (select 1 from public.members where email = 'borte@gammel.no'), 'En konto som ikke står i familielisten, ble ikke med');
 
--- Fra 1.5.0 er Nils og Mamma de voksne i familien, med emnene de hadde.
+-- Fra 1.5.0 er Nils og Mamma de voksne i familien.
 select test.ok((select array_agg(id || ':' || name order by position) from public.adults where family_id = 'f-1') = array['nils:Nils', 'mor:Mamma'], 'Nils og Mamma er de voksne i familien');
-select test.ok((select ntfy_topic from public.adults where family_id = 'f-1' and id = 'nils') = 'nils-emne', 'Nils sitt emne er flyttet til de voksne');
-select test.ok((select ntfy_topic from public.adults where family_id = 'f-1' and id = 'mor') = '', 'Mamma har ikke noe emne ennå');
 select test.ok((select payer_mode from public.children where id = 'fugl') = 'alternate_mor', 'Betaleren er den samme');

@@ -60,13 +60,12 @@ from pg_trigger t
 where t.tgrelid = 'public.chores'::regclass
   and not t.tgisinternal;
 
--- Fra 1.9.0: varslene fra databasen. notify er false når pg_net mangler. Da får de voksne ikke
--- varsel når barnet sender inn uken eller et anbud. Slå på pg_net under Database → Extensions.
-select version, notify, updated_at from public.schema_version;
-select to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') is not null as pg_net_finnes;
+-- Versjonen av schema.sql og når påminnelsesjobben kjørte sist. Fra 1.29.0 sender ikke databasen
+-- varsler (ntfy er fjernet), så pg_net trengs ikke.
+select version, reminder_ran_at, updated_at from public.schema_version;
 
--- Hvor mange som har emne, per familie. Emnene selv vises ikke.
-select family_id as familie, count(*) as voksne, count(*) filter (where ntfy_topic <> '') as med_emne
+-- Hvor mange voksne det er per familie.
+select family_id as familie, count(*) as voksne
 from public.adults
 group by family_id
 order by family_id;

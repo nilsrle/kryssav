@@ -1,25 +1,26 @@
--- Varsler fra databasen og grenser mot misbruk (1.9.0). Familien Vik (f-6) har barnet Lea og de
--- voksne Mor, Far og Bestefar. Bestefar har ikke noe emne. I testene lagrer net.http_post det som ville
--- blitt sendt, i test.ntfy (supabase/test/supabase.sql). Lea har sin egen uke som starter i dag.
+-- Ingen varsler fra databasen (fra 1.29.0) og grenser mot misbruk. Familien Vik (f-6)
+-- har barnet Lea og de voksne Mor, Far og Bestefar. I testene lagrer net.http_post det som ville blitt
+-- sendt, i test.ntfy (supabase/test/supabase.sql). Fra 1.29.0 skal ingenting havne der. Lea har sin egen
+-- uke som starter i dag.
 
 create temporary table idag as select (now() at time zone 'Europe/Oslo')::date as d;
 grant select on idag to authenticated;
 delete from test.ntfy;
 
--- Som formatKr og formatRange i js/logic.js.
-select test.ok(public.format_kr(80) = '80 kr', 'format_kr uten tusenskille');
-select test.ok(public.format_kr(1250) = '1' || chr(160) || '250 kr', 'format_kr med tusenskille');
-select test.ok(public.format_kr(1000000) = '1' || chr(160) || '000' || chr(160) || '000 kr', 'format_kr med to tusenskiller');
-select test.ok(public.format_range('2026-12-11', '2026-12-18') = '11.–18. desember', 'format_range i samme måned');
-select test.ok(public.format_range('2026-11-27', '2026-12-04') = '27. november – 4. desember', 'format_range over to måneder');
-select test.ok(public.format_range('2026-12-28', '2027-01-04') = '28. desember 2026 – 4. januar 2027', 'format_range over nyttår');
-select test.ok((select notify from public.schema_version), 'Databasen kan sende varsler når net.http_post finnes');
+-- Funksjonene som sendte varsler, finnes ikke lenger.
+select test.ok(to_regprocedure('public.send_ntfy(text[], text, text, text)') is null, 'send_ntfy er fjernet');
+select test.ok(to_regprocedure('public.notify_adults(text, text, text, text)') is null, 'notify_adults er fjernet');
+select test.ok(to_regprocedure('public.notify_parent_removed()') is null, 'notify_parent_removed er fjernet');
+select test.ok(to_regprocedure('public.format_kr(int)') is null and to_regprocedure('public.format_range(date, date)') is null,
+  'format_kr og format_range er fjernet');
+select test.ok(not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'schema_version' and column_name = 'notify'),
+  'schema_version har ikke notify lenger');
 
 insert into public.families (id, name) values ('f-6', 'Familien Vik');
-insert into public.adults (family_id, id, name, ntfy_topic, position) values
-  ('f-6', 'mor', 'Mor', 'vik-mor', 0),
-  ('f-6', 'far', 'Far', 'vik-far', 1),
-  ('f-6', 'bestefar', 'Bestefar', '', 2);
+insert into public.adults (family_id, id, name, position) values
+  ('f-6', 'mor', 'Mor', 0),
+  ('f-6', 'far', 'Far', 1),
+  ('f-6', 'bestefar', 'Bestefar', 2);
 insert into public.children (id, family_id, name, position, anchor_date, cycle_days, stay_days)
   select 'lea', 'f-6', 'Lea', 0, d, 7, 6 from idag;
 insert into public.chores (id, family_id, child_id, title, amount_kr, position) values
@@ -33,25 +34,13 @@ insert into auth.users (id, email, email_confirmed_at) values
   ('bbbbbbbb-0000-0000-0000-000000000006', 'lea@vik.no', now()),
   ('bbbbbbbb-0000-0000-0000-000000000016', 'far@vik.no', now());
 
--- Ingen innlogget kan sende varsler med databasen, heller ikke anon.
-set role anon;
-select test.login(null, 'anon');
-select test.throws($$select public.send_ntfy(array['vik-mor'], 'Juks', 'Juks', '')$$, 'anon kaller send_ntfy');
-reset role;
-select test.logout();
-
--- Lea sender inn uken. Varselet går til de voksne med emne, fra databasen.
+-- Lea sender inn uken, sender anbud og svarer på motbud. Alt lagres, og ingenting sendes.
 set role authenticated;
 select test.login('bbbbbbbb-0000-0000-0000-000000000006');
 select test.accept_invites();
 select test.ok((public.claim_membership() ->> 'ok')::boolean, 'Lea får rolle');
 select public.child_action('maintain', '{}'::jsonb);
-select test.ok((select count(*) from public.adults) = 0, 'Lea ser ikke de voksne og emnene deres');
-select test.throws($$select public.send_ntfy(array['vik-mor'], 'Juks', 'Juks', '')$$, 'Lea kaller send_ntfy');
-select test.throws($$select public.notify_adults('lea', 'Juks', 'Juks', '')$$, 'Lea kaller notify_adults');
-select test.throws($$select public.format_kr(1)$$, 'Lea kaller format_kr');
-select test.throws($$select public.format_range(current_date, current_date)$$, 'Lea kaller format_range');
--- En innsending som avvises, sender ikke noe varsel.
+select test.ok((select count(*) from public.adults) = 0, 'Lea ser ikke de voksne');
 select test.throws_with($$select public.child_action('submit_week', jsonb_build_object('period_id', (select 'lea_' || d from idag)))$$,
   'huk av', 'Lea sender inn uten å ha huket av');
 select public.child_action('set_checked', jsonb_build_object(
@@ -59,25 +48,6 @@ select public.child_action('set_checked', jsonb_build_object(
 select public.child_action('set_checked', jsonb_build_object(
   'instance_id', (select 'i-lea_' || d || '-vik-bil' from idag), 'checked', true));
 select public.child_action('submit_week', jsonb_build_object('period_id', (select 'lea_' || d from idag)));
-reset role;
-select test.logout();
-
-select test.ok((select array_agg(body->>'topic' order by body->>'topic') from test.ntfy) = array['vik-far', 'vik-mor'],
-  'Innsendingen varsler de to voksne med emne, én gang');
-select test.ok((select bool_and(url = 'https://ntfy.sh/') from test.ntfy), 'Varselet går til ntfy.sh');
-select test.ok((select body->>'title' from test.ntfy where body->>'topic' = 'vik-mor') = 'Venter på godkjenning', 'Tittelen er som før');
-select test.ok((select body->'tags' from test.ntfy where body->>'topic' = 'vik-mor') = '["hatched_chick"]'::jsonb, 'Merket er som før');
-select test.ok(
-  (select body->>'message' from test.ntfy where body->>'topic' = 'vik-mor')
-    = 'Lea har sendt inn uken ' || (select public.format_range(start_date, end_date) from public.periods where child_id = 'lea') || '.'
-      || E'\n\nBrett klær (2/2) (1' || chr(160) || E'250 kr)\nVask bilen (50 kr)'
-      || E'\n\nIkke gjort, og gir ikke penger:\nBrett klær (1/2)',
-  'Varselet har oppgavene, beløpene og det som ikke ble gjort');
-delete from test.ntfy;
-
--- Lea sender et anbud, og svarer ja og nei på motbud.
-set role authenticated;
-select test.login('bbbbbbbb-0000-0000-0000-000000000006');
 select public.child_action('propose_mission', jsonb_build_object(
   'title', 'Hylla', 'problem', 'Hylla henger skjevt.', 'solution', 'Skru den fast.', 'price_kr', 80));
 -- Fra 1.25.0 sender appen ikke «Hva er galt?». En eldre app sender det fortsatt, som Hylla over.
@@ -85,18 +55,8 @@ select public.child_action('propose_mission', jsonb_build_object(
   'title', 'Gjerdet', 'solution', 'Male det.', 'price_kr', 300));
 reset role;
 select test.logout();
-select test.ok((select count(*) from test.ntfy where body->>'title' = 'Nytt anbud fra Lea') = 4, 'To anbud varsler to voksne hver');
-select test.ok(
-  (select body->>'message' from test.ntfy where body->>'topic' = 'vik-far' and body->>'message' like 'Hylla%')
-    = E'Hylla: 80 kr\n\nProblemet: Hylla henger skjevt.\nLøsningen: Skru den fast.\n\nSvar under Godkjenn.',
-  'Anbudet står i varselet');
-select test.ok(
-  (select body->>'message' from test.ntfy where body->>'topic' = 'vik-far' and body->>'message' like 'Gjerdet%')
-    = E'Gjerdet: 300 kr\n\nLøsningen: Male det.\n\nSvar under Godkjenn.',
-  'Et anbud uten problem har ingen tom linje for problemet i varselet');
+select test.ok((select count(*) from public.chore_instances where child_id = 'lea' and status = 'pending') = 2, 'Uken er sendt inn');
 select test.ok((select problem from public.missions where child_id = 'lea' and title = 'Gjerdet') = '', 'Et anbud uten problem lagres med tom tekst');
-select test.ok((select body->'tags' from test.ntfy limit 1) = '["bulb"]'::jsonb, 'Anbudet har lyspære');
-delete from test.ntfy;
 
 update public.missions set status = 'countered', offer_kr = 60, decided_at = now() where child_id = 'lea' and title = 'Hylla';
 update public.missions set status = 'countered', offer_kr = 200, decided_at = now() where child_id = 'lea' and title = 'Gjerdet';
@@ -106,49 +66,13 @@ select public.child_action('answer_offer', jsonb_build_object(
   'mission_id', (select id from public.missions where title = 'Hylla'), 'accept', true));
 select public.child_action('answer_offer', jsonb_build_object(
   'mission_id', (select id from public.missions where title = 'Gjerdet'), 'accept', false));
-reset role;
-select test.logout();
-select test.ok(
-  (select body->>'message' from test.ntfy where body->>'topic' = 'vik-mor' and body->>'title' = 'Lea sa ja til motbudet') = 'Hylla: 60 kr.',
-  'Ja til motbudet varsler med beløpet');
-select test.ok(
-  (select body->>'message' from test.ntfy where body->>'topic' = 'vik-mor' and body->>'title' = 'Lea sa nei takk til motbudet')
-    = 'Gjerdet. Anbudet er trukket.',
-  'Nei takk varsler også');
-select test.ok((select count(*) from test.ntfy) = 4, 'To svar varsler to voksne hver');
-delete from test.ntfy;
-
--- Feiler sendingen, går barnets handling likevel gjennom.
-create or replace function net.http_post(
-  url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb,
-  headers jsonb default '{}'::jsonb, timeout_milliseconds integer default 5000
-) returns bigint
-language plpgsql as $$
-begin
-  raise exception 'ntfy.sh svarer ikke';
-end $$;
-set role authenticated;
-select test.login('bbbbbbbb-0000-0000-0000-000000000006');
 select public.child_action('propose_mission', jsonb_build_object(
   'title', 'Sykkelen', 'problem', 'Kjedet hopper av.', 'solution', 'Stramme kjedet.', 'price_kr', 40));
 reset role;
 select test.logout();
-select test.ok(exists (select 1 from public.missions where child_id = 'lea' and title = 'Sykkelen'), 'Anbudet er lagret selv om varselet feilet');
-create or replace function net.http_post(
-  url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb,
-  headers jsonb default '{}'::jsonb, timeout_milliseconds integer default 5000
-) returns bigint
-language sql as $$
-  insert into test.ntfy (url, body) values (url, body) returning id
-$$;
-
--- Uten pg_net sendes ingenting, og handlingen går gjennom.
-alter function net.http_post(text, jsonb, jsonb, jsonb, integer) rename to http_post_borte;
-select test.ok(public.send_ntfy(array['vik-mor'], 'Test', 'Test', '') = 0, 'Uten pg_net sendes ingenting');
-alter function net.http_post_borte(text, jsonb, jsonb, jsonb, integer) rename to http_post;
-select test.ok(public.send_ntfy(array['vik-mor', ' vik-mor ', '', null], 'Test', 'Test', 'a,b') = 1, 'Samme emne får ett varsel');
-select test.ok((select body->'tags' from test.ntfy) = '["a", "b"]'::jsonb, 'Merkene blir en liste');
-delete from test.ntfy;
+select test.ok((select status from public.missions where title = 'Hylla') = 'accepted', 'Ja til motbudet er lagret');
+select test.ok((select status from public.missions where title = 'Gjerdet') = 'withdrawn', 'Nei takk er lagret');
+select test.ok((select count(*) from test.ntfy) = 0, 'Databasen sender ingen varsler (1.29.0)');
 
 -- Grenser per døgn: 20 anbud og 20 sparemål. Lea trekker hvert anbud, så hun har under 5 som venter.
 set role authenticated;
@@ -178,13 +102,12 @@ select test.throws_with($$select public.child_action('set_goal', jsonb_build_obj
 reset role;
 select test.logout();
 
--- Forelderen ser emnene. Store rader og for mange rader avvises.
+-- Forelderen ser de voksne. Store rader og for mange rader avvises.
 set role authenticated;
 select test.login('bbbbbbbb-0000-0000-0000-000000000016');
 select test.accept_invites();
 select test.ok((public.claim_membership() ->> 'ok')::boolean, 'Far får rolle');
-select test.ok((select array_agg(ntfy_topic order by position) from public.adults) = array['vik-mor', 'vik-far', ''], 'Far ser emnene til de voksne');
-select test.throws($$select public.send_ntfy(array['vik-mor'], 'Juks', 'Juks', '')$$, 'Far kaller send_ntfy');
+select test.ok((select array_agg(name order by position) from public.adults) = array['Mor', 'Far', 'Bestefar'], 'Far ser de voksne');
 select test.throws_with($$insert into public.chores (id, family_id, child_id, title, amount_kr) values ('vik-lang', 'f-6', 'lea', repeat('a', 201), 10)$$,
   'chores_size_check', 'En oppgave med for langt navn');
 select test.throws_with($$insert into public.chores (id, family_id, child_id, title, amount_kr, instructions) values ('vik-lang', 'f-6', 'lea', 'Lang', 10, repeat('a', 10001))$$,
@@ -209,8 +132,6 @@ select test.throws_with($$insert into public.duties (id, family_id, title) value
   'duties_size_check', 'En plikt med for langt navn');
 select test.throws_with($$insert into public.allowed_emails (family_id, email, role, display_name) values ('f-6', 'lang@vik.no', 'parent', repeat('a', 81))$$,
   'allowed_emails_size_check', 'En konto med for langt navn');
-select test.throws_with($$update public.families set ntfy_mor = repeat('a', 201) where id = 'f-6'$$,
-  'families_size_check', 'Et gammelt emne som er for langt');
 insert into public.chores (id, family_id, child_id, title, amount_kr, instructions)
   values ('vik-lang', 'f-6', 'lea', repeat('a', 200), 10, repeat('a', 10000));
 select test.ok(exists (select 1 from public.chores where id = 'vik-lang'), 'En oppgave akkurat innenfor grensen lagres');

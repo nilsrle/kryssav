@@ -38,7 +38,8 @@ test("appen heter KryssAv i fanen, på hjemskjermen, på innloggingen og i perso
   assert.equal(manifest.short_name, "KryssAv");
   assert.match(read("personvern.html"), /<title>Personvern – KryssAv<\/title>[\s\S]*<h1>Personvern i KryssAv<\/h1>/);
   assert.match(read("js/render.js"), /<h1 class="sr">KryssAv<\/h1>/);
-  assert.match(read("js/app.js"), /title: "Test fra KryssAv"/);
+  // Testvarselet «Test fra KryssAv» er borte med ntfy fra 1.29.0.
+  assert.doesNotMatch(read("js/app.js"), /Test fra/);
 
   // Det gamle navnet står ingen steder, heller ikke i nøklene på telefonen, cachen eller eksportformatet.
   for (const file of SITE_FILES) {
@@ -50,7 +51,7 @@ test("appen heter KryssAv i fanen, på hjemskjermen, på innloggingen og i perso
 });
 
 test("listen over filer i bygget har alle skriptene appen laster", () => {
-  for (const file of ["js/app.js", "js/logic.js", "js/render.js", "js/storage.js", "js/map.js", "js/notify.js", "js/bird.js", "js/config.js", "js/live.js"]) {
+  for (const file of ["js/app.js", "js/logic.js", "js/render.js", "js/storage.js", "js/map.js", "js/bird.js", "js/config.js", "js/live.js"]) {
     assert.ok(SITE_FILES.includes(file), file);
   }
   assert.ok(!SITE_FILES.some((file) => file.includes(".test.")), "Ingen tester");

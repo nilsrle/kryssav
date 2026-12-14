@@ -1,5 +1,29 @@
 # Endringslogg
 
+## 1.29.0 – 2026-12-14
+
+ntfy er fjernet. Brukeren sa «ntfy kan fjernes, ingen kommer til å benytte det» og «du kan fjerne ntfy nå da ingen har tatt det i bruk». Appen sender ingen varsler før varsler på telefonen (Web Push, «Slå på varsler») er på plass. **Databasen er 1.29.0. Kjør `supabase/schema.sql` etter at appen er publisert.**
+
+- **Appen.**
+  - `js/notify.js` er borte. Appen sender ingenting når en uke sendes inn eller godkjennes, et anbud sendes eller besvares, eller oppgaver sendes tilbake.
+  - Mer → Varsler har ikke lenger stegene, emnene eller «Send testvarsel». Siden sier «Appen sender ingen varsler nå. Tidene under brukes når varsler på telefonen er på plass.», i vanlig tekst, ikke rødt. Raden i menyen sier «Ingen varsler nå».
+  - Barneskjemaet har ikke emne. Overskriften er «Påminnelse», og feltet under heter «Dag og tid».
+  - Barnet ser «Appen sender ingen varsler nå. Tiden du velger, brukes når de kommer.» ved påminnelsen under Meg → Innstillinger.
+  - Tidene for påminnelsen lagres som før, for familien og for hvert barn. Reglene (`reminderPlan` og `payerReminders`) blir stående, men gir ikke emner.
+  - Den gule stripen om pg_net er borte. Stripen om påminnelsesjobben sier nå at uker som er over, ikke lukkes før den kjører igjen eller barnet åpner appen.
+  - CSP-en slipper ikke lenger til `https://ntfy.sh`.
+- **Personvern.** Erklæringen nevner ikke lenger ntfy.sh eller emnene. «Sist endret 14. desember 2026».
+- **Påminnelsesjobben.** `scripts/remind.mjs` sender ingenting og leser ingen tabeller. Den kaller `maintain_periods`, `purge_deleted_families` og `reminder_ran`, så uker som er over, stenges og slettede familier slettes for godt, også når ingen åpner appen. Workeren i Cloudflare starter den som før. Valget `test` i `reminder.yml` brukes ikke, men blir stående fordi workeren sender det. Workeren trenger ingen endring.
+- **Databasen (1.29.0).**
+  - Kolonnene `adults.ntfy_topic`, `children.ntfy_topic`, `families.ntfy_nils`, `families.ntfy_mor`, `settings.ntfy_nils`, `settings.ntfy_mor`, `settings.ntfy_fugl` og `schema_version.notify` slettes. En sjekk i produksjon viste at ingen familie hadde fylt inn et emne, så ingen data går tapt.
+  - Funksjonene `send_ntfy`, `notify_adults`, `format_kr`, `format_range` og `notify_parent_removed` slettes, med triggeren på `allowed_emails`. `child_action`, `redeem_code`, `delete_family` og `restore_family` sender ingenting.
+  - pg_net blir stående hvis den er slått på, men brukes ikke.
+  - `reminder_log`, `pay_reminders` og tilgangen til service-nøkkelen blir stående til varsler på telefonen kommer.
+- **Rekkefølgen.** Publiser appen først, og kjør så `schema.sql`. 1.29.0 av appen virker med databasen 1.25.0, men viser en gul stripe til `schema.sql` er kjørt. En eldre app som fortsatt er åpen etter at `schema.sql` er kjørt, kan ikke lagre et nytt barn eller en ny voksen før siden er lastet på nytt.
+- `docs/diagnose.sql` leser ikke lenger emnene eller `notify`.
+- Testene sjekker at ingenting sendes, at kolonnene og funksjonene er borte, at Varsler-siden og barneskjemaet ikke nevner ntfy, og at jobben bare kaller de tre funksjonene.
+- Cache `kryssav-v51` og `?v=51`.
+
 ## 1.28.1 – 2026-12-13
 
 Punkt 14–16, de siste små punktene i gjennomgangen av voksenvisningen. Brukeren sa ja. Databasen er uendret (1.25.0).
