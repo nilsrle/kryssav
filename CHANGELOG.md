@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 1.34.3 – 2026-12-14
+
+- **Beløp.** Oppgaver og barnets side forklarer forskjellen mellom oppgaveoppsettet, den faktiske ukelisten og beløpet barnet har huket av. Penger viser hva som er huket av, til godkjenning, godkjent, til utbetaling og betalt. Bonus vises for seg.
+- **Service worker.** Cache `kryssav-v60` og `?v=60`.
+
 ## 1.34.2 – 2026-12-14
 
 - **Bonus.** Nye barn starter uten bonus, også det første barnet i en ny familie. Foreldre kan slå på «Bruk ukebonus» under Betaling. Eksisterende innstillinger beholdes.

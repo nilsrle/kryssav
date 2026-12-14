@@ -267,6 +267,8 @@ Detaljene står i `docs/arkitektur.md`.
 - Fanene nederst (fra 1.23.5) har ikon over ordet, som barnets (`nav.dock.icons.five`, `DOCK_ICONS`). Tallet på Godkjenn (`.dot.badge`) står etter ordet i HTML-en, så skjermleseren sier «Godkjenn 2». CSS legger det på ikonet. Fanene står fast nederst (`position: fixed`, som barnets `.dock.two`), like brede som `.app`: 480 px, 680 px fra 760 px bredde og 1040 px med to kolonner.
 - Prøvemodus er en smal gul stripe med rollebytte.
 
+Beløpene i foreldrevisningen hentes fra tre steder. `weekPotential` beregner hva oppgaveoppsettet kan gi, med eventuelt spenn for valggrupper og bonus. `weekAmounts` i `js/render.js` summerer den faktiske ukelisten, der `missionId` identifiserer ekstraoppgaver. «Godkjent denne uken» bruker ukens utbetalingsposter, med bonus. «Til utbetaling» summerer godkjente ubetalte utbetalinger fra alle uker. Bruk «Huket av», «Til godkjenning», «Godkjent», «Til utbetaling» og «Betalt» i visningene. Flyttesten i `js/render.test.js` følger 220 + 20 kr i ukelisten og avkrysning på 70 kr gjennom innsending, godkjenning og betaling.
+
 ## Kjøre og teste
 
 ```bash
