@@ -49,6 +49,8 @@ import {
   updateFamily,
   updateSettings,
   upsertChild,
+  setPause,
+  formatShortDate,
   upsertChore,
   saveChoreRow,
   parseTimes,
@@ -1482,6 +1484,15 @@ async function onAction(button) {
     await deleteChild(button.dataset.id);
     return;
   }
+  if (action === "end-pause") {
+    await commit(() => {
+      const result = setPause(state, button.dataset.id, null, null, today());
+      if (!changed(result)) return false;
+      if (ui.screen?.type === "child") ui.screen.child = result.child;
+      ui.notice = `Pausen for ${result.child.name} er tatt bort.`;
+    });
+    return;
+  }
   if (action === "remove-code-member") {
     const name = button.dataset.name || "barnet";
     if (!confirm(`Fjerne telefonen til ${name}? Den trenger en ny kode for å komme inn igjen.`)) return;
@@ -2828,6 +2839,19 @@ async function onSubmit(form) {
       chooseChild(result.child.id);
       ui.screen = null;
       ui.notice = form.dataset.id ? `${result.child.name} er lagret.` : `${result.child.name} er lagt til. Legg inn oppgaver under Oppgaver.`;
+    });
+    return;
+  }
+  // Pause eller ferieuke for et barn (F-01). Barnet får uken på pause neste gang listen lages.
+  if (kind === "save-pause") {
+    await commit(() => {
+      const from = form.querySelector('[name="pauseFrom"]')?.value || "";
+      const until = form.querySelector('[name="pauseUntil"]')?.value || "";
+      const result = setPause(state, form.dataset.id, from, until, today());
+      if (!changed(result)) return false;
+      // Skjemaet for barnet står åpent. Det skal vise pausen som ble lagret.
+      if (ui.screen?.type === "child") ui.screen.child = result.child;
+      ui.notice = `${result.child.name} har pause fra ${formatShortDate(from)} til ${formatShortDate(until)}.`;
     });
     return;
   }

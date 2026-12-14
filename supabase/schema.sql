@@ -370,6 +370,22 @@ alter table public.children drop constraint if exists children_payer_mode_check;
 alter table public.children add constraint children_payer_mode_check
   check (payer_mode ~ '^(alternate_)?[a-z0-9][a-z0-9-]{0,39}$');
 
+-- Pause eller ferieuke for et barn (F-01, fra 1.33.0). pause_from er første dag i den første uken på pause,
+-- og pause_until er siste dag i den siste. En uke er på pause når den begynner innenfor. Begge eller ingen,
+-- og høyst et år, som i normalizeChild i js/logic.js. Bare foreldrene kan endre barnet.
+alter table public.children add column if not exists pause_from date;
+alter table public.children add column if not exists pause_until date;
+alter table public.children drop constraint if exists children_pause_check;
+alter table public.children add constraint children_pause_check check (
+  (pause_from is null and pause_until is null)
+  or (pause_from is not null and pause_until is not null
+    and pause_until >= pause_from and pause_until - pause_from <= 366)
+);
+-- Om uken er på pause. maintain_periods setter det mens uken pågår. Når uken er over, står det fast, så
+-- historikken ikke endrer seg om pausen endres senere. En uke på pause verken teller eller bryter rekken.
+-- Barnet kan ikke endre det (guard_period).
+alter table public.periods add column if not exists paused boolean not null default false;
+
 alter table public.children add column if not exists family_id text references public.families (id) on delete cascade;
 alter table public.chores add column if not exists family_id text references public.families (id) on delete cascade;
 alter table public.duties add column if not exists family_id text references public.families (id) on delete cascade;
@@ -723,6 +739,7 @@ begin
   if old.requirements_frozen then
     new.requirements_frozen := true;
   end if;
+  new.paused := old.paused;
   if old.closed and new.closed = false then
     raise exception 'bare en forelder kan åpne uken igjen';
   end if;
@@ -1713,6 +1730,7 @@ declare
   period_key text;
   fixed_ids jsonb;
   group_json jsonb;
+  is_paused boolean;
 begin
   -- Uten bruker er det bare service-nøkkelen (påminnelsen) og SQL Editor (ingen JWT) som slipper til.
   if auth.uid() is null then
@@ -1765,10 +1783,33 @@ begin
     period_start := kid.anchor_date + (idx * kid.cycle_days);
     period_end := period_start + kid.stay_days;
     period_key := kid.id || '_' || period_start::text;
+    -- Samme regel som pausedOn i js/logic.js (F-01).
+    is_paused := kid.pause_from is not null and period_start between kid.pause_from and kid.pause_until;
 
-    insert into public.periods (id, child_id, start_date, end_date, period_index)
-    values (period_key, kid.id, period_start, period_end, idx)
+    insert into public.periods (id, child_id, start_date, end_date, period_index, paused)
+    values (period_key, kid.id, period_start, period_end, idx, is_paused)
     on conflict (id) do nothing;
+
+    -- Pausen følger barnet mens uken pågår. Bare når den er endret, som kravene under (LIVE-01).
+    update public.periods set paused = is_paused
+      where id = period_key and not closed and paused is distinct from is_paused;
+
+    if is_paused then
+      -- Som pauseWeek i js/logic.js: ingen krav, ingen nye oppgaver og ingen ekstra oppgaver. Det barnet
+      -- ikke har huket av, fjernes, og det samme gjør felles oppgaver et søsken har tatt. Det barnet har
+      -- huket av, sendt inn eller fått godkjent, blir, og det gjør også ekstra oppgaver som alt ligger i
+      -- uken. Tas pausen bort mens uken pågår, lages oppgavene igjen under.
+      if exists (select 1 from public.periods where id = period_key and not closed) then
+        update public.periods
+          set requirements = '{"fixedIds":[],"groups":[]}'::jsonb
+          where id = period_key and not requirements_frozen and not closed
+            and requirements is distinct from '{"fixedIds":[],"groups":[]}'::jsonb;
+        delete from public.chore_instances
+          where period_id = period_key and mission_id is null
+            and ((status = 'open' and not checked) or status = 'taken');
+      end if;
+      continue;
+    end if;
 
     if exists (select 1 from public.periods where id = period_key and not closed) then
       perform public.place_missions(kid.id, period_key);
@@ -2256,6 +2297,9 @@ begin
     if period.id is null or chore.id is null or period.closed or today < period.start_date or today > period.end_date then
       raise exception 'uken er ikke åpen';
     end if;
+    if period.paused then
+      raise exception 'uken er på pause';
+    end if;
     group_name := nullif(btrim(chore.choice_group), '');
     if chore.eget_omrade or group_name is null then
       raise exception 'oppgaven er ikke et valg';
@@ -2414,7 +2458,7 @@ begin
         set status = 'accepted', amount_kr = offer_kr, decided_at = now()
         where id = mission.id;
       select * into period from public.periods
-        where child_id = me and start_date <= today and end_date >= today and not closed;
+        where child_id = me and start_date <= today and end_date >= today and not closed and not paused;
       if period.id is not null then
         perform public.place_missions(me, period.id);
       end if;
@@ -3591,6 +3635,6 @@ drop function if exists public.format_range(date, date);
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.32.0')
+  values (true, '1.33.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 

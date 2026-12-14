@@ -59,6 +59,8 @@ export function childToRow(child) {
     payer_mode: value.payerMode,
     reminder_weekday: value.reminderWeekday,
     reminder_hour: value.reminderHour,
+    pause_from: value.pauseFrom,
+    pause_until: value.pauseUntil,
   };
 }
 
@@ -75,6 +77,8 @@ export function childFromRow(row, index = 0) {
     payerMode: row.payer_mode,
     reminderWeekday: row.reminder_weekday,
     reminderHour: row.reminder_hour,
+    pauseFrom: row.pause_from ?? null,
+    pauseUntil: row.pause_until ?? null,
   }, index);
 }
 
@@ -149,6 +153,7 @@ export function periodToRow(period) {
     requirements_frozen: !!period.requirementsFrozen,
     menu_created: !!period.menuCreated,
     closed: !!period.closed,
+    paused: !!period.paused,
   };
 }
 
@@ -167,6 +172,7 @@ export function periodFromRow(row) {
     requirementsFrozen: !!row.requirements_frozen,
     menuCreated: !!row.menu_created,
     closed: !!row.closed,
+    paused: !!row.paused,
   };
 }
 

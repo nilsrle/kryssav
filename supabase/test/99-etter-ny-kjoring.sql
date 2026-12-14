@@ -48,7 +48,7 @@ select test.ok((select count(*) from public.missions where child_id = 'kari') = 
 select test.ok((select status from public.missions where title = 'Male gjerdet') = 'rejected', 'Avslaget er beholdt');
 select test.ok((select parent_note from public.missions where title = 'Male gjerdet') = 'Det gjør vi til våren.', 'Beskjeden er beholdt');
 select test.ok((select status from public.chore_instances where title = 'Fikse knotten') = 'pending', 'Oppdraget som er sendt inn, venter fortsatt');
-select test.ok((select count(*) from public.chore_instances where mission_id is not null) = 1, 'Ingen oppdrag har kommet to ganger');
+select test.ok((select count(*) from public.chore_instances where mission_id is not null and child_id = 'kari') = 1, 'Ingen oppdrag har kommet to ganger');
 
 -- Familien Berg fra 06-familier.sql.
 select test.ok((select count(*) from public.families where id in ('f-1', 'f-2')) = 2, 'Begge familiene er beholdt');
@@ -142,4 +142,11 @@ select test.ok((select count(*) from public.pay_reminders where family_id = 'f-1
 select test.ok(not has_function_privilege('authenticated', 'public.queue_reminders(jsonb)', 'execute'),
   'Påminnelsene kan fortsatt bare legges i kø av påminnelsesjobben');
 select test.ok(has_function_privilege('service_role', 'public.queue_reminders(jsonb)', 'execute'), 'Påminnelsesjobben kan fortsatt kalle queue_reminders');
-select test.ok((select version from public.schema_version) = '1.32.0', 'Databasen er 1.32.0');
+-- Pause for et barn (1.33.0) fra 20-pause.sql: uken som var på pause, er det fortsatt, og kravet om begge datoene
+-- finnes én gang.
+select test.ok((select paused from public.periods where id = 'hauge-ida_' || ((now() at time zone 'Europe/Oslo')::date - 7)),
+  'Uken som var på pause, er fortsatt på pause');
+select test.ok((select count(*) from pg_constraint where conname = 'children_pause_check') = 1, 'Kravet til pausen finnes én gang');
+select test.ok((select count(*) from public.chore_instances where mission_id is not null and family_id = 'f-20') = 2,
+  'Ingen ekstra oppgave har kommet to ganger hos familien Hauge');
+select test.ok((select version from public.schema_version) = '1.33.0', 'Databasen er 1.33.0');

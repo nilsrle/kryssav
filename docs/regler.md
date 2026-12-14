@@ -101,9 +101,23 @@ En tilbakesending gjelder bare oppgaver som fortsatt venter. Har en annen foreld
 
 Tallet er hvor mange perioder på rad hele den ukens liste ble sendt inn innen periodens sluttdato og senere godkjent. En uke med minst én «ikke gjort» bryter rekken. Et eget oppdrag som ikke ble gjort, bryter den ikke. Rekken gir ikke penger.
 
-En uke der barnet ikke hadde noe å gjøre, verken teller eller bryter rekken (fra 1.18.0, LOGIC-01). Det gjelder en ferieuke der foreldrene fjernet oppgavene, og en uke der søsken tok alle de felles oppgavene. Under Uker står det «Ingen oppgaver». En uke med en valggruppe barnet ikke valgte fra, er ikke tom, og den bryter rekken.
+En uke der barnet ikke hadde noe å gjøre, verken teller eller bryter rekken (fra 1.18.0, LOGIC-01). Det gjelder en ferieuke der foreldrene fjernet oppgavene, en uke der søsken tok alle de felles oppgavene, og fra 1.33.0 en uke på pause (se [Pause](#pause)). Under Uker står det «Ingen oppgaver». En uke med en valggruppe barnet ikke valgte fra, er ikke tom, og den bryter rekken.
 
 Valggrupper må være valgt i det antallet foreldrene satte, og de valgte oppgavene må være godkjent, for at uken skal være hel. Tallet gjelder hele gruppen. Lagrer en forelder et nytt tall på én oppgave, får de andre oppgavene i gruppen samme tall. Står det likevel ulike tall, gjelder det minste.
+
+## Pause
+
+Brukeren valgte pause eller ferieuke (F-01) 14. desember 2026. Det kom i 1.33.0.
+
+- En forelder setter et barn på pause under Mer → Barna → barnet → Pause. Pausen går fra en uke barnet er hos familien, til og med en senere uke, høyst ett år.
+- En uke på pause har ingen oppgaver og gir ingen påminnelse. Barnet kan ikke velge oppgaver i den.
+- Settes pausen midt i en uke, blir det barnet har huket av, sendt inn eller fått godkjent, stående. Barnet kan fortsatt sende det inn. Det som ikke er huket av, forsvinner. Et eget oppdrag blir stående.
+- Et oppdrag som blir godkjent under pausen, venter til første uke uten pause.
+- Uker på rad står stille. En uke på pause verken teller eller bryter rekken.
+- Barnet ser «Pause til …» øverst og «Pause denne uken» i listen. Foreldrene ser «Pause» under Uker og pausen under Barna.
+- En uke som er over, står som den var, også om pausen endres senere.
+- «Avslutt pausen nå» eller «Ta bort pausen» tar pausen bort. Oppgavene kommer tilbake i uken som pågår, hvis den ikke er sendt inn.
+- Påminnelsen om betaling går som før.
 
 ## Hva barnet ser
 

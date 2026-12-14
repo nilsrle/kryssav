@@ -8,7 +8,7 @@ import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { osloHour, osloToday, weekdayOf } from "../js/logic.js";
+import { addDays, osloHour, osloToday, weekdayOf } from "../js/logic.js";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "remind.mjs");
 const KEY = "sb_secret_fiktiv_nokkel_123";
@@ -168,6 +168,18 @@ test("jobben leser bare åpne oppgaver uten bilder, dagens logg og ukelønn som 
   assert.ok(result.requests.every((item) => item.method !== "GET" || TABLES.includes(item.name)));
   assert.ok(!result.requests.some((item) => ["PATCH", "DELETE"].includes(item.method) || (item.method === "POST" && !/^(rpc|fn)\//.test(item.name))),
     "Jobben skriver ingenting direkte i tabellene");
+});
+
+test("et barn på pause får ingen påminnelse, men den om betaling går som før (F-01)", async () => {
+  const { today, routes } = dueFamilies("f-berg");
+  const [, children] = routes.children;
+  const paused = children.map((child) => ({ ...child, pause_from: today, pause_until: addDays(today, 7) }));
+  const result = await runRemind({ ...routes, children: rows(paused), "rpc/queue_reminders": [200, { children: 0, payers: 1 }] });
+  assert.equal(result.code, 0, result.log);
+  const queue = result.requests.find((item) => item.name === "rpc/queue_reminders");
+  assert.deepEqual(queue.body.p_items.map((item) => item.kind), ["payer"]);
+  assert.match(result.stdout, /Påminnelser i kø: 0 til barn og 1 om betaling\./);
+  assertNoSecrets(result.log);
 });
 
 test("en slettet familie får ingen påminnelser", async () => {

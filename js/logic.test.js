@@ -107,6 +107,12 @@ import {
   upsertChore,
   upsertDuty,
   weekdayOf,
+  isIsoDate,
+  MAX_PAUSE_DAYS,
+  pausedOn,
+  pauseOf,
+  pauseWeeks,
+  setPause,
 } from "./logic.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
@@ -1867,4 +1873,148 @@ test("vapidKeyBytes godtar bare en offentlig P-256-nøkkel i base64url", () => {
   assert.equal(vapidKeyBytes(undefined), null);
   assert.equal(vapidKeyBytes(key.slice(1)), null);
   assert.equal(vapidKeyBytes(key.replace(/.$/, "+")), null);
+});
+
+// F-01: pause eller ferieuke for et barn. Ukene i testplanen: 11.–18. desember, 25. desember – 1. januar,
+// 8.–15. januar og 22.–29. januar.
+test("F-01: pausen på barnet er begge datoene eller ingen, og høyst et år", () => {
+  assert.equal(isIsoDate("2026-12-25"), true);
+  assert.equal(isIsoDate("2026-02-30"), false);
+  assert.equal(isIsoDate("25.12.2026"), false);
+  const ok = normalizeChild({ ...anchor, pauseFrom: "2026-12-25", pauseUntil: "2027-01-01" });
+  assert.deepEqual([ok.pauseFrom, ok.pauseUntil], ["2026-12-25", "2027-01-01"]);
+  for (const [from, until] of [["2026-12-25", null], [null, "2027-01-01"], ["2027-01-01", "2026-12-25"], ["2026-12-25", "2026-02-30"],
+    ["2026-12-25", addDays("2026-12-25", MAX_PAUSE_DAYS + 1)]]) {
+    const child = normalizeChild({ ...anchor, pauseFrom: from, pauseUntil: until });
+    assert.deepEqual([child.pauseFrom, child.pauseUntil], [null, null], `${from} til ${until}`);
+  }
+  assert.equal(normalizeChild({ ...anchor, pauseFrom: "2026-12-25", pauseUntil: addDays("2026-12-25", MAX_PAUSE_DAYS) }).pauseFrom, "2026-12-25");
+  assert.equal(normalizeChild({}).pauseFrom, null);
+
+  // En uke er på pause når den begynner innenfor pausen.
+  assert.equal(pausedOn(ok, "2026-12-25"), true);
+  assert.equal(pausedOn(ok, "2026-12-11"), false);
+  assert.equal(pausedOn(ok, "2027-01-08"), false);
+  assert.equal(pausedOn(normalizeChild(anchor), "2026-12-25"), false);
+
+  assert.deepEqual(pauseOf(ok, "2026-12-15"), { from: "2026-12-25", until: "2027-01-01", now: false });
+  assert.deepEqual(pauseOf(ok, "2026-12-27"), { from: "2026-12-25", until: "2027-01-01", now: true });
+  assert.equal(pauseOf(ok, "2027-01-02"), null);
+});
+
+test("F-01: forelderen velger blant ukene barnet er hos dere, fra uken som pågår", () => {
+  assert.deepEqual(pauseWeeks(anchor, "2026-12-15", 3).map((week) => [week.start, week.end]),
+    [["2026-12-11", "2026-12-18"], ["2026-12-25", "2027-01-01"], ["2027-01-08", "2027-01-15"]]);
+  // Mellom to uker er den neste først.
+  assert.equal(pauseWeeks(anchor, "2026-12-20", 1)[0].start, "2026-12-25");
+  // Før første uke starter listen med den.
+  assert.equal(pauseWeeks(anchor, "2026-11-01", 1)[0].start, "2026-11-27");
+  assert.deepEqual(pauseWeeks(null, "2026-12-15"), []);
+  assert.equal(pauseWeeks(anchor, "2026-12-15").length, 12);
+});
+
+test("F-01: setPause sjekker datoene, og uten første dag tas pausen bort", () => {
+  const state = blankState();
+  assert.equal(setPause(state, "ukjent", "2026-12-25", "2027-01-01").ok, false);
+  assert.match(setPause(state, "fugl", "2026-12-25", "").message, /starter og slutter/);
+  assert.match(setPause(state, "fugl", "2027-01-08", "2027-01-01").message, /slutte før/);
+  assert.match(setPause(state, "fugl", "2026-12-25", "2028-01-01").message, /et år/);
+  assert.match(setPause(state, "fugl", "2026-12-11", "2026-12-18", "2026-12-20").message, /over/);
+  const result = setPause(state, "fugl", "2026-12-25", "2027-01-01", "2026-12-15");
+  assert.equal(result.ok, true);
+  assert.equal(state.children[0].pauseFrom, "2026-12-25");
+  assert.equal(state.children[0].pauseUntil, "2027-01-01");
+  assert.equal(state.children[0].anchorDate, anchor.anchorDate);
+  assert.equal(setPause(state, "fugl", null, null).ok, true);
+  assert.equal(state.children[0].pauseFrom, null);
+  assert.equal(state.children[0].pauseUntil, null);
+});
+
+test("F-01: en uke på pause har ingen oppgaver og ingen påminnelse, og verken teller eller bryter rekken", () => {
+  const state = materialize(blankState(), "2026-12-15");
+  for (const instance of [...state.instances]) toggleInstance(state, instance.id);
+  submitWeek(state, "fugl_2026-12-11", "2026-12-18");
+  approvePending(state, "fugl_2026-12-11", "2026-12-18", "2026-12-18T20:00:00Z");
+  assert.equal(streakInfo(state, "2026-12-18").streak, 1);
+
+  assert.equal(setPause(state, "fugl", "2026-12-25", "2027-01-01", "2026-12-18").ok, true);
+  materialize(state, "2026-12-26");
+  const holiday = state.periods["fugl_2026-12-25"];
+  assert.equal(holiday.paused, true);
+  assert.deepEqual(holiday.requirements, { fixedIds: [], groups: [] });
+  assert.equal(state.instances.filter((item) => item.periodId === holiday.id).length, 0);
+  assert.equal(reminderPlan(state, "fugl", "2026-12-26", 18, weekdayOf("2026-12-26"), true).reason, "pause");
+  assert.equal(periodSummaries(state, "2026-12-26").find((row) => row.period.id === holiday.id).status, "pause");
+  assert.equal(pickChore(state, holiday.id, state.chores.find((chore) => chore.choiceGroup)?.id || "x").ok, false);
+
+  materialize(state, "2027-01-02");
+  assert.equal(holiday.closed, true);
+  assert.equal(streakInfo(state, "2027-01-02").streak, 1);
+  assert.equal(streakInfo(state, "2027-01-02").completedWeeks, 1);
+
+  // Uken etter pausen er en vanlig uke, og en hel uke gir to på rad.
+  materialize(state, "2027-01-08");
+  const after = state.periods["fugl_2027-01-08"];
+  assert.equal(after.paused, false);
+  assert.ok(state.instances.some((item) => item.periodId === after.id));
+  for (const item of state.instances.filter((row) => row.periodId === after.id)) toggleInstance(state, item.id);
+  assert.equal(submitWeek(state, after.id, "2027-01-08").ok, true);
+  approvePending(state, after.id, "2027-01-08", "2027-01-08T20:00:00Z");
+  assert.equal(streakInfo(state, "2027-01-08").streak, 2);
+
+  // En uke som er over, står fast om pausen tas bort senere.
+  setPause(state, "fugl", null, null);
+  materialize(state, "2027-01-09");
+  assert.equal(holiday.paused, true);
+  assert.equal(streakInfo(state, "2027-01-09").streak, 2);
+});
+
+test("F-01: pause midt i uken fjerner det som ikke er huket av, og uten pause kommer oppgavene tilbake", () => {
+  const state = materialize(blankState(), "2026-12-15");
+  const week = "fugl_2026-12-11";
+  const own = state.instances.filter((item) => item.periodId === week);
+  assert.ok(own.length >= 2);
+  toggleInstance(state, own[0].id, "2026-12-15");
+  assert.equal(proposeMission(state, "fugl", { title: "Rydde boden", problem: "Rotete", solution: "Sortere", priceKr: 40 }).ok, true);
+  const mission = state.missions[0];
+  assert.equal(approveMission(state, mission.id, "2026-12-15").ok, true);
+  assert.ok(state.instances.some((item) => item.periodId === week && item.missionId === mission.id));
+
+  setPause(state, "fugl", "2026-12-11", "2026-12-18", "2026-12-15");
+  materialize(state, "2026-12-15");
+  const left = state.instances.filter((item) => item.periodId === week);
+  assert.equal(state.periods[week].paused, true);
+  assert.deepEqual(left.filter((item) => !item.missionId).map((item) => item.id), [own[0].id]);
+  assert.ok(left.some((item) => item.missionId === mission.id));
+  assert.equal(reminderPlan(state, "fugl", "2026-12-15", 18, weekdayOf("2026-12-15"), true).send, false);
+
+  // Pausen tas bort mens uken pågår: oppgavene kommer tilbake.
+  setPause(state, "fugl", null, null);
+  materialize(state, "2026-12-16");
+  assert.equal(state.periods[week].paused, false);
+  assert.equal(state.instances.filter((item) => item.periodId === week && !item.missionId).length, own.length);
+
+  // På pause igjen: det som er huket av, kan sendes inn. Innsendingen stenger uken, og pausen står fast.
+  setPause(state, "fugl", "2026-12-11", "2026-12-18", "2026-12-16");
+  materialize(state, "2026-12-16");
+  assert.equal(submitWeek(state, week, "2026-12-16").ok, true);
+  assert.equal(state.instances.find((item) => item.id === own[0].id).status, "pending");
+  setPause(state, "fugl", null, null);
+  materialize(state, "2026-12-17");
+  assert.equal(state.periods[week].paused, true);
+});
+
+test("F-01: en ekstra oppgave som blir godkjent under pausen, venter til neste uke uten pause", () => {
+  const state = blankState();
+  setPause(state, "fugl", "2026-12-11", "2026-12-18");
+  materialize(state, "2026-12-15");
+  assert.equal(proposeMission(state, "fugl", { title: "Vaske bilen", problem: "Skitten", solution: "Vaske", priceKr: 50 }).ok, true);
+  const mission = state.missions[0];
+  assert.equal(approveMission(state, mission.id, "2026-12-15").ok, true);
+  materialize(state, "2026-12-16");
+  assert.equal(mission.instanceId, null);
+  assert.equal(state.instances.some((item) => item.missionId === mission.id), false);
+  materialize(state, "2026-12-26");
+  assert.equal(mission.instanceId, "i-fugl_2026-12-25-" + mission.id);
+  assert.ok(state.instances.some((item) => item.periodId === "fugl_2026-12-25" && item.missionId === mission.id));
 });
