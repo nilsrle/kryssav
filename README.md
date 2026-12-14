@@ -122,6 +122,12 @@ Penger skrives først når en forelder godkjenner. Barnet ser det i appen, med t
 
 Under **Uker** viser både ukesammendraget og detaljene hva barnet har huket av og hva som gjenstår før uken sendes inn.
 
+### Slik henger beløpene sammen
+
+**Oppgaveoppsettet** viser hva en vanlig uke kan gi. **Ukelisten nå** viser oppgavene i barnets faktiske uke. Den kan inneholde ekstraoppgaver. Eksempel: 220 kr fra oppgaver + 20 kr fra ekstraoppgaver = 240 kr i ukelisten. Har barnet gjort vanlige oppgaver for 50 kr og ekstraoppgaven for 20 kr, viser barnets side «Huket av 70 av 240 kr».
+
+I **Penger** betyr **Huket av** at oppgavene fortsatt må sendes inn. Når de er sendt inn, går beløpet til **Til godkjenning**. Først etter godkjenning vises det under **Godkjent denne uken**, med eventuell bonus på egen linje. **Til utbetaling** summerer alle godkjente utbetalinger som fortsatt er ubetalt, også fra tidligere uker. Når forelderen markerer en utbetaling som **Betalt**, går den ut av summen til utbetaling, mens godkjent beløp for uken står.
+
 ### Uker på rad
 
 Tallet under fanen Meg er antall uker på rad der hele listen ble sendt inn innen uken var slutt, og deretter godkjent. Det gir ikke penger. Det er bare for å se at hun holder det gående. Før den første hele uken vises ikke tallet. Da står det hvilket antrekk den første hele uken gir fuglen.
