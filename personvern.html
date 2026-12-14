@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#faf8f2">
   <title>Personvern – KryssAv</title>
   <link rel="icon" href="./icons/favicon-32.png" sizes="32x32" type="image/png">
-  <link rel="stylesheet" href="./css/app.css?v=51">
+  <link rel="stylesheet" href="./css/app.css?v=52">
 </head>
 <body>
   <main class="app doc">
@@ -41,6 +41,7 @@
         <li><strong>Barna:</strong> navnet, hvilke uker barnet er hos dere, bonusen, hvem som betaler, og påminnelsen.</li>
         <li><strong>Oppgaver og uker:</strong> oppgavene og pliktene med beløp, forklaringer og bilder, hva barnet har huket av, beskjeder og hva som ble godkjent.</li>
         <li><strong>Penger:</strong> utbetalingene, takken og om de er betalt. Sparemålene og anbudene barna har sendt.</li>
+        <li><strong>Varsler på telefonen:</strong> slår en voksen på varsler, lagres adressen telefonen får varsler på, og nøklene som krypterer dem, sammen med kontoen. Varsler som venter på å bli sendt, ligger i en kø i høyst et døgn.</li>
       </ul>
       <p>Appen ber ikke om fødselsnummer, adresse, telefonnummer eller kontonummer. Skriv ikke slikt i fritekst.</p>
       <p>På telefonen lagres innloggingen, hvilken familie som er valgt, og i prøvemodus alle dataene. Har du bedt om en kode på e-post, husker telefonen e-postadressen i høyst en time, til du er logget inn. Viser telefonen et tall til en voksen, husker den tallet til det er brukt eller har gått ut. Det er nødvendig for at appen skal virke, og brukes ikke til sporing.</p>
@@ -63,6 +64,7 @@
         <li><strong>GitHub Pages</strong> (nettsiden): får IP-adressen når appen lastes ned. Skriften og Supabase-biblioteket ligger også der, så ingen andre får vite at appen lastes.</li>
         <li><strong>Google</strong>, bare for den som logger inn med Google: deler navnet og e-posten med Supabase.</li>
         <li><strong>Cloudflare Turnstile</strong>, når sjekken mot roboter er slått på: ser nettleseren og IP-adressen ved innlogging, for å skille folk fra roboter.</li>
+        <li><strong>Apple, Google, Mozilla eller Microsoft</strong>, når en voksen har slått på varsler: leverer varselet til telefonen. Hvem det er, kommer an på telefonen og nettleseren. Innholdet er kryptert, så de kan ikke lese det. De ser når et varsel sendes, og til hvilken telefon.</li>
       </ul>
       <p>Deler en forelder invitasjonen med «Del invitasjonen», «Kopier teksten» eller «Send på e-post», går teksten gjennom appen forelderen velger, for eksempel SMS eller e-post. KryssAv sender ingenting selv, og lagrer ikke hvem den ble delt med.</p>
       <p>I familien ser foreldrene alt. Et barn ser sine egne oppgaver, penger, anbud og sparemål, men ikke søsknenes.</p>
@@ -75,6 +77,7 @@
         <li>Slettes hele familien, kommer ingen inn i den lenger. I sju dager kan en forelder i familien angre. Så slettes alt for godt.</li>
         <li>Koder for å bli med, og feil forsøk på å bruke en kode eller et tall, slettes når de er over et døgn gamle.</li>
         <li>Et tall for å koble til en telefon slettes når telefonen svarer ja eller nei, eller når neste tall lages etter at det har gått ut. Det gjelder i 10 minutter.</li>
+        <li>Adressen for varsler slettes når du trykker «Slå av på denne telefonen», når du logger ut, når telefonen ikke tar imot varsler lenger, og et døgn etter at kontoen ikke er med i noen familie. Et varsel slettes når det er sendt, eller når det er et døgn gammelt.</li>
         <li>Supabase, Cloudflare og GitHub fører egne tekniske logger med IP-adresse, og sletter dem etter sine egne frister. Det som er slettet i appen, kan ligge i Supabases sikkerhetskopier en kort tid.</li>
       </ul>
     </section>

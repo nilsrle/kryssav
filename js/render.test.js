@@ -157,6 +157,7 @@ test("foreldrene kan laste ned og se hva appen lagrer, og barnet ser hva appen v
   assert.ok(parent.includes('data-action="export-data"'));
   assert.ok(parent.includes('data-action="export-payouts"'));
   assert.ok(parent.includes("Hva appen lagrer"));
+  assert.ok(parent.includes("For voksne som har slått på varsler: adressen telefonen får varsler på"), "Varsler på telefonen står i listen (1.30.0)");
   const child = renderApp(viewModel(state, { role: "child", tab: "meg", notice: "", error: "", dbWarning: "" }));
   assert.ok(child.includes("Dette vet appen om meg"));
   assert.ok(!child.includes('data-action="export-data"'));
@@ -1014,8 +1015,13 @@ test("Mer er en meny med Familien, Barna, Varsler og Konto og personvern, og hve
   assert.deepEqual(pages, MORE_PAGES);
   assert.ok(menu.includes("Mamma og Nils · 2 voksne"));
   assert.ok(menu.includes('<span class="row-sub">Fugl</span>'));
-  // Uten emner er raden for Varsler rød, så forelderen ser at noe mangler.
-  assert.ok(menu.includes('<span class="row-sub">Ingen varsler nå</span>'));
+  // Raden for Varsler sier om varsler er på for denne telefonen (1.30.0).
+  assert.ok(menu.includes('<span class="row-sub">Bare når du er logget inn</span>'), "Uten vm.push er det som i prøvemodus");
+  const rowFor = (offer) => renderApp(viewModel(state, { ...quiet, push: { offer } }));
+  assert.ok(rowFor("on").includes('<span class="row-sub">På for denne telefonen</span>'));
+  assert.ok(rowFor("off").includes('<span class="row-sub">Av på denne telefonen</span>'));
+  assert.ok(rowFor("setup").includes('<span class="row-sub">Ikke satt opp ennå</span>'));
+  for (const offer of ["install", "unsupported", "denied"]) assert.ok(rowFor(offer).includes('<span class="row-sub">Ikke på denne telefonen</span>'), offer);
   assert.ok(menu.includes("Kontoer, koder, last ned og slett"));
   assert.ok(menu.includes('data-action="logout"') && menu.includes("Innlogget som nils@example.com · Forelder"));
   for (const form of ["save-settings", "add-email", "make-code", "delete-family"]) assert.ok(!menu.includes(`data-form="${form}"`), `Menyen har ikke ${form}`);
@@ -1038,7 +1044,7 @@ test("Mer er en meny med Familien, Barna, Varsler og Konto og personvern, og hve
   assert.ok(children.includes('data-action="edit-child" data-id="fugl"') && children.includes('data-action="new-child"'));
   assert.ok(!children.includes('data-form="save-settings"'));
   const notify = page("varsler");
-  assert.ok(notify.includes('data-form="save-settings" data-page="varsler"') && notify.includes(">Lagre varsler</button>"));
+  assert.ok(notify.includes('data-form="save-settings" data-page="varsler"') && notify.includes(">Lagre påminnelsen</button>"));
   assert.ok(notify.includes('name="reminderHour"') && !notify.includes('name="familyName"'));
   const account = page("konto");
   assert.ok(account.includes('data-form="add-email"') && account.includes('data-action="export-data"'));
@@ -1048,18 +1054,18 @@ test("Mer er en meny med Familien, Barna, Varsler og Konto og personvern, og hve
   assert.ok(page("tull").includes('data-action="more-page" data-page="familien"'));
 });
 
-// 1.29.0: ntfy er fjernet. Varsler har bare tidene for påminnelsen og sier at appen ikke sender varsler nå.
-test("Varsler har ingen ntfy, ingen emner og ikke testvarsel (1.29.0)", () => {
+// 1.29.0: ntfy er fjernet. 1.30.0: varsler på telefonen. Hver voksen slår dem på for sin egen telefon.
+test("Varsler har ingen ntfy, ingen emner og ikke den gamle testknappen (1.29.0)", () => {
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Mamma og Nils" }, DAY);
-  const quiet = { tab: "mer", morePage: "varsler", notice: "", error: "", dbWarning: "" };
+  const quiet = { tab: "mer", morePage: "varsler", notice: "", error: "", dbWarning: "", push: { offer: "off" } };
   const page = renderApp(viewModel(state, quiet));
-  // Beskjeden er vanlig tekst, ikke rød, fordi ingenting er galt.
-  assert.ok(page.includes('<p>Appen sender ingen varsler nå. Tidene under brukes når varsler på telefonen er på plass.</p>'));
   for (const gone of ["ntfy", "Emne for", 'data-action="test-notify"', 'data-action="topic"', 'data-action="copy-topic"', 'class="steps"', "adultTopic-"]) {
     assert.ok(!page.includes(gone), `Varsler har ikke ${gone}`);
   }
   assert.equal((page.match(/data-form="save-settings"/g) || []).length, 1);
-  assert.ok(page.indexOf('name="reminderWeekday"') < page.indexOf(">Lagre varsler</button>"));
+  assert.ok(page.indexOf('name="reminderWeekday"') < page.indexOf(">Lagre påminnelsen</button>"));
+  // Påminnelsen sendes ikke ennå. Det står ved tidene.
+  assert.ok(page.includes("<h3>Påminnelse</h3>") && page.includes("Påminnelsen sendes ikke ennå."));
   // Barneskjemaet har påminnelsen, men ikke noe emne.
   const child = renderApp(viewModel(state, { ...quiet, screen: { type: "child", child: childrenOf(state)[0] } }));
   assert.ok(child.includes("<h3>Påminnelse</h3>") && child.includes('name="reminderHour"'));
@@ -1068,9 +1074,54 @@ test("Varsler har ingen ntfy, ingen emner og ikke testvarsel (1.29.0)", () => {
   // Personvernet nevner ikke ntfy eller emner.
   const account = renderApp(viewModel(state, { ...quiet, morePage: "konto" }));
   assert.ok(!account.includes("ntfy") && !account.includes("emne"));
-  // Barnet ser at appen ikke sender varsler nå.
+  // Barnet får ingen varsler ennå, og det står.
   const kid = renderApp(viewModel(state, { tab: "meg", role: "child", notice: "", error: "", dbWarning: "" }));
-  assert.ok(kid.includes("Appen sender ingen varsler nå. Tiden du velger, brukes når de kommer."));
+  assert.ok(kid.includes("Du får ingen varsler ennå. Tiden du velger, brukes når de kommer."));
+  assert.ok(!kid.includes('data-action="push-on"'), "Barnet har ingen knapp for varsler ennå");
+});
+
+test("Varsler på telefonen: én knapp for å slå på, testvarsel og av når de er på, og en forklaring ellers (1.30.0)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Mamma og Nils" }, DAY);
+  const quiet = { tab: "mer", morePage: "varsler", notice: "", error: "", dbWarning: "" };
+  const page = (offer, extra = {}) => renderApp(viewModel(state, { ...quiet, push: { offer }, ...extra }));
+  const buttons = (html) => [...html.matchAll(/data-action="(push-[a-z]+)"/g)].map((match) => match[1]);
+
+  const off = page("off");
+  assert.deepEqual(buttons(off), ["push-on"]);
+  assert.ok(off.includes('<button class="primary" type="button" data-action="push-on">Slå på varsler på denne telefonen</button>'));
+  assert.ok(off.includes('data-push="off"') && off.includes("Varsler er av på denne telefonen."));
+  assert.ok(off.includes("Du får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud."));
+  // Varslene står først, påminnelsen etter.
+  assert.ok(off.indexOf('data-action="push-on"') < off.indexOf('data-form="save-settings"'));
+
+  const on = page("on");
+  assert.deepEqual(buttons(on), ["push-test", "push-off"]);
+  assert.ok(on.includes("Varsler er på for denne telefonen."));
+  assert.ok(on.includes(">Send testvarsel</button>") && on.includes(">Slå av på denne telefonen</button>"));
+
+  // Mens appen venter, kan ingen av knappene trykkes to ganger.
+  assert.ok(page("off", { busy: true }).includes('data-action="push-on" disabled'));
+  assert.ok(page("on", { busy: true }).includes('data-action="push-test" disabled') && page("on", { busy: true }).includes('data-action="push-off" disabled'));
+
+  const texts = {
+    install: "virker varsler bare når KryssAv ligger på Hjem-skjermen",
+    unsupported: "Denne nettleseren kan ikke vise varsler fra KryssAv.",
+    denied: "Telefonen har sagt nei til varsler fra KryssAv.",
+    setup: "Varsler er ikke satt opp for denne appen ennå.",
+    local: "Varsler på telefonen virker bare når du er logget inn.",
+  };
+  for (const [offer, text] of Object.entries(texts)) {
+    const html = page(offer);
+    assert.deepEqual(buttons(html), [], `${offer} har ingen knapp`);
+    assert.ok(html.includes(text), offer);
+    assert.ok(html.includes('data-form="save-settings" data-page="varsler"'), `${offer} har påminnelsen`);
+  }
+  // En ukjent tilstand er som prøvemodus, uten knapper.
+  assert.deepEqual(buttons(page("tull")), []);
+  // Forklaringen bak «?» sier hvem som slår på varsler, og at innholdet er kryptert.
+  const help = renderApp(viewModel(state, { ...quiet, push: { offer: "off" }, helpOpen: new Set(["varsler"]) }));
+  assert.ok(help.includes("Hver voksen slår på varsler på sin egen telefon."));
+  assert.ok(help.includes("kryptert"));
 });
 
 test("Konto samler alle måter å legge til folk på: e-post, tall og kode, og viser hvem som er med (1.27.0)", () => {

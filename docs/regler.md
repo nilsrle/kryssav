@@ -148,11 +148,22 @@ En oppgave, plikt eller et barn som finnes, kan alltid endres, også når grense
 
 ## Varsler
 
-Brukeren bestemte 13. desember 2026 at ntfy fjernes, fordi ingen tok det i bruk: «ntfy kan fjernes, ingen kommer til å benytte det». Fra 1.29.0 sender appen ingen varsler. Varsler på telefonen uten en egen app (Web Push, «Slå på varsler») er neste steg. Til da står reglene under, og tidene for påminnelsen kan fortsatt velges. Under Mer → Varsler og på barnets Meg står det at appen ikke sender varsler nå.
+Brukeren bestemte 13. desember 2026 at ntfy fjernes, fordi ingen tok det i bruk: «ntfy kan fjernes, ingen kommer til å benytte det». Fra 1.29.0 sendte appen ingen varsler. Brukeren sa ja til varsler på telefonen uten en egen app (Web Push), i tre versjoner. Versjon 1 er 1.30.0: «De voksne får varsel når barnet sender inn, og testvarselet går til din egen telefon.»
 
-Barna skal ikke se de voksne. Når varslene kommer, skal et barn ikke kunne se hvor de voksne får varsler, så det ikke kan følge med på søsknene sine.
+Varsler på telefonen fra 1.30.0 (versjon 1):
 
-Påminnelsen til barnet (fra 1.18.0, sendes ikke fra 1.29.0):
+- Hver voksen slår på varsler på sin egen telefon under Mer → Varsler, med «Slå på varsler på denne telefonen». Telefonen spør om lov. På iPhone og iPad må appen ligge på Hjem-skjermen først.
+- De voksne får varsel når et barn sender inn uken («Ola har sendt inn uken», «3 oppgaver venter på godkjenning.»), sender et anbud («Nytt anbud fra Ola», med tittelen og prisen) eller svarer på et motbud («Ola sa ja til motbudet» eller «Ola sa nei takk til motbudet»). Alle de voksne i familien som har slått på varsler, får det. Et trykk på varselet åpner Godkjenn i riktig familie.
+- «Send testvarsel» går bare til telefonene til den som trykker, og høyst én gang i minuttet.
+- «Slå av på denne telefonen» og «Logg ut» slår av varsler på den telefonen.
+- Barna får ingen varsler ennå. Versjon 2 gir barnet varsel når uken er godkjent, når en oppgave er sendt tilbake («Se på oppgaven igjen») og når en voksen svarer på et anbud. Versjon 3 sender påminnelsen.
+- En takk fra forelderen står aldri i et varsel. Den står bare i appen.
+- Innholdet er kryptert, så Apple, Google, Mozilla og Microsoft, som leverer varslene, kan ikke lese det.
+- Et varsel som ikke er sendt etter et døgn, slettes.
+
+Barna skal ikke se de voksne. Et barn skal ikke kunne se hvor de voksne får varsler, så det ikke kan følge med på søsknene sine. Ingen kan sende varsler til andre enn seg selv. Bare databasen legger varsler i kø, med faste tekster.
+
+Påminnelsen til barnet (fra 1.18.0, sendes ikke fra 1.29.0, kommer i versjon 3 av varsler på telefonen). Under Mer → Varsler står «Påminnelsen sendes ikke ennå», og på barnets Meg «Du får ingen varsler ennå»:
 
 - Den kommer på valgt ukedag og på siste dag i barnets uke, på valgt klokkeslett, når barnet er hos Mamma og Nils og uken ikke er sendt inn. Er valgt ukedag ikke med i uken, kommer bare den siste. Høyst én påminnelse om dagen.
 - Den teller bare oppgaver som ikke er huket av (LOGIC-02). Er alt huket av, står det «Du har huket av alt. Husk å trykke Fullfør uke.».

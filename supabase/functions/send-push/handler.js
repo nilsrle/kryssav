@@ -1,0 +1,118 @@
+// KryssAv — sendefunksjonen send-push (fra 1.30.0). index.ts gir den til Deno.serve. Testene i
+// scripts/push.test.mjs kaller den med en falsk fetch.
+//
+// Funksjonen tar ingen beskjed fra den som kaller den. Den henter det som ligger i køen (push_take i
+// supabase/schema.sql), sender det til telefonene og sletter abonnementer som push-tjenesten sier er borte.
+// Bare databasen bestemmer hva som sendes, og til hvem. Appen kaller funksjonen rett etter en handling som
+// la noe i køen. Det som ikke ble sendt da, sendes neste gang funksjonen kalles. Er det eldre enn ett
+// døgn, slettes det uten å sendes.
+//
+// Loggen viser bare antall og statuskoder, aldri adresser, navn eller tekst.
+
+import { INVALID_SUBSCRIPTION, sendPush, vapidKeys } from "./webpush.js";
+
+// Appen kaller funksjonen fra nettleseren (kryssav.no). Ingen informasjonskapsler brukes, så * er nok.
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+// Så mange varsler sendes om gangen, og høyst så mange per kall.
+const BATCH = 10;
+const LIMIT = 200;
+
+function reply(status, data) {
+  return new Response(JSON.stringify(data), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+}
+
+function namedKey(env, list, legacy) {
+  try {
+    const keys = JSON.parse(env(list) || "{}");
+    if (typeof keys.default === "string" && keys.default) return keys.default;
+  } catch {
+    // Ikke JSON. Da brukes den eldre nøkkelen.
+  }
+  return env(legacy) || "";
+}
+
+// Den nye hemmelige nøkkelen (sb_secret_) sendes bare i apikey. Den eldre service_role er en JWT og sendes i begge.
+function keyHeaders(key) {
+  const headers = { apikey: key, "Content-Type": "application/json" };
+  if (key.startsWith("eyJ")) headers.Authorization = `Bearer ${key}`;
+  return headers;
+}
+
+async function rpc(fetcher, base, key, name, body) {
+  try {
+    const response = await fetcher(`${base}/rest/v1/rpc/${name}`, {
+      method: "POST",
+      headers: keyHeaders(key),
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) return { ok: false };
+    return { ok: true, data: await response.json() };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export function createHandler({ env, fetch: fetcher = fetch, log = console.log, now = () => Date.now() }) {
+  return async (request) => {
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+    if (request.method !== "POST") return reply(405, { error: "bruk POST" });
+
+    const base = (env("SUPABASE_URL") || "").replace(/\/+$/, "");
+    const secret = namedKey(env, "SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
+    if (!base || !secret) return reply(500, { error: "mangler SUPABASE_URL eller nøkkelen" });
+
+    // Bare en innlogget bruker kan sette i gang en sending. Supabase Auth sjekker innloggingen.
+    const authorization = request.headers.get("authorization") || "";
+    if (!/^Bearer eyJ[\w-]*\.[\w-]+\.[\w-]+$/.test(authorization)) return reply(401, { error: "logg inn først" });
+    const apikey = namedKey(env, "SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY") || request.headers.get("apikey") || "";
+    const user = await fetcher(`${base}/auth/v1/user`, { headers: { apikey, Authorization: authorization } }).catch(() => null);
+    if (!user || !user.ok) return reply(401, { error: "logg inn først" });
+
+    let keys;
+    try {
+      keys = await vapidKeys(env("VAPID_PUBLIC_KEY") || "", env("VAPID_PRIVATE_KEY") || "");
+    } catch {
+      log("send-push: VAPID_PUBLIC_KEY eller VAPID_PRIVATE_KEY mangler eller er feil.");
+      return reply(503, { error: "varsler er ikke satt opp" });
+    }
+    const subject = env("VAPID_SUBJECT") || "mailto:hei@kryssav.no";
+
+    const taken = await rpc(fetcher, base, secret, "push_take", { p_limit: LIMIT });
+    if (!taken.ok || !Array.isArray(taken.data)) {
+      log("send-push: fant ikke køen. Er supabase/schema.sql 1.30.0 kjørt?");
+      return reply(502, { error: "fant ikke køen" });
+    }
+
+    let sent = 0;
+    let failed = 0;
+    const gone = new Set();
+    const statuses = {};
+    for (let start = 0; start < taken.data.length; start += BATCH) {
+      const batch = taken.data.slice(start, start + BATCH);
+      const results = await Promise.all(batch.map((row) => sendPush(row, row, { keys, subject, fetch: fetcher, now: now() })));
+      results.forEach((status, index) => {
+        statuses[status] = (statuses[status] || 0) + 1;
+        if (status >= 200 && status < 300) {
+          sent += 1;
+          return;
+        }
+        failed += 1;
+        // 404 og 410: telefonen har sluttet å abonnere. 422: adressen eller nøklene kan ikke brukes.
+        if (status === 404 || status === 410 || status === INVALID_SUBSCRIPTION) gone.add(batch[index].endpoint);
+      });
+    }
+
+    let removed = 0;
+    if (gone.size) {
+      const forgot = await rpc(fetcher, base, secret, "push_forget", { p_endpoints: [...gone] });
+      if (forgot.ok) removed = Number(forgot.data) || 0;
+    }
+    if (taken.data.length) log(`send-push: ${sent} sendt, ${failed} feilet, ${removed} fjernet. Svar: ${JSON.stringify(statuses)}`);
+    return reply(200, { sent, failed, removed });
+  };
+}

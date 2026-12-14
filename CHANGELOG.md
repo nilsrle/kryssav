@@ -1,5 +1,32 @@
 # Endringslogg
 
+## 1.30.0 – 2026-12-14
+
+Varsler på telefonen, versjon 1. Brukeren sa ja til planen: «De voksne får varsel når barnet sender inn, og testvarselet går til din egen telefon.» Varslene går som Web Push, uten en egen app og uten pakker. **Databasen er 1.30.0. Kjør `supabase/schema.sql` etter at appen er publisert.** Varslene virker først når nøklene er laget, funksjonen `send-push` er lagt ut og `vapidPublicKey` står i `js/config.js`. Se README under «Varsler på telefonen».
+
+- **Appen.**
+  - Mer → Varsler har «Slå på varsler på denne telefonen». Når varsler er på, står «Send testvarsel» og «Slå av på denne telefonen» der. Ellers forklarer siden hvorfor knappen mangler: ikke satt opp ennå, iPhone utenfor Hjem-skjermen, en nettleser uten varsler, eller at telefonen har sagt nei.
+  - Raden i menyen sier for eksempel «På for denne telefonen» eller «Av på denne telefonen».
+  - Påminnelsen har sitt eget kort, «Påminnelse», med «Påminnelsen sendes ikke ennå» og knappen «Lagre påminnelsen». Beskjeden etter lagring er «Påminnelsen er lagret.».
+  - Barnet ser «Du får ingen varsler ennå. Tiden du velger, brukes når de kommer.» ved påminnelsen.
+  - Etter at barnet har sendt inn uken, sendt et anbud eller svart på et motbud, ber appen Supabase sende varslene. En feil der stopper ikke det barnet gjorde.
+  - Logg ut slår av varsler på telefonen. Et abonnement fra en annen konto eller med en gammel nøkkel slås av ved oppstart.
+  - Et trykk på et varsel åpner Godkjenn i riktig familie, også når appen er lukket.
+  - «Hva appen lagrer» nevner adressen for varsler.
+  - `js/config.js` har `vapidPublicKey`, tom til nøklene er laget.
+- **Service worker.** `sw.js` viser varslene (`push`) og åpner appen når et varsel trykkes (`notificationclick`). Cache `kryssav-v52` og `?v=52`.
+- **Sendefunksjonen.** `supabase/functions/send-push/` er en Edge Function hos Supabase. Den krever en innlogget bruker, tar ingen data fra appen, henter køen med service-nøkkelen, krypterer hvert varsel (RFC 8291) og signerer med VAPID (RFC 8292). Telefoner som er borte, slettes. Loggen har bare antall og statuskoder.
+- **Nøklene.** `node scripts/vapid-keys.mjs` lager nøkkelparet. Den private nøkkelen skal bare inn i Supabase → Edge Functions → Secrets.
+- **Databasen (1.30.0).**
+  - Nye tabeller: `push_subscriptions` (telefonene, med adresse og nøkler) og `push_outbox` (køen). En innlogget bruker ser bare adressen og datoen for sine egne telefoner, aldri nøklene, og skriver ingenting direkte.
+  - Nye funksjoner: `save_push_subscription`, `forget_push_subscription` og `push_test` for den som er logget inn, `push_take` og `push_forget` bare for service-nøkkelen, og de interne `queue_parent_push` og `push_kr`.
+  - `child_action` legger et varsel i kø til de voksne ved `submit_week`, `propose_mission` og `answer_offer`, bare når en voksen i familien har slått på varsler.
+  - Hver konto kan ha 10 telefoner. Testvarsel høyst én gang i minuttet. Varsler eldre enn et døgn slettes, og telefonene til en konto som har vært uten familie i et døgn.
+- **Personvern.** Erklæringen nevner adressen for varsler, at Apple, Google, Mozilla eller Microsoft leverer varslene kryptert, og når adressen slettes.
+- **Rekkefølgen.** Publiser appen først, og kjør så `schema.sql`. 1.30.0 av appen virker med databasen 1.29.0, men viser en gul stripe, og «Slå på varsler» sier at databasen ikke er oppdatert. Uten `vapidPublicKey` står det «Varsler er ikke satt opp for denne appen ennå», og appen kaller ikke funksjonen.
+- **Ikke med ennå.** Barna får ingen varsler (versjon 2), og påminnelsen sendes ikke (versjon 3).
+- Testene: `scripts/push.test.mjs` (kryptering mot RFC 8291, VAPID, svarene fra funksjonen og loggen), `supabase/test/17-varsler-pa-telefonen.sql` (tilgang, kø, tekster og rydding), nye sjekker i `01-tilgang.sql`, `99-etter-ny-kjoring.sql`, `scripts/sw.test.mjs`, `js/logic.test.js`, `js/render.test.js` og `js/storage.test.js`.
+
 ## 1.29.0 – 2026-12-14
 
 ntfy er fjernet. Brukeren sa «ntfy kan fjernes, ingen kommer til å benytte det» og «du kan fjerne ntfy nå da ingen har tatt det i bruk». Appen sender ingen varsler før varsler på telefonen (Web Push, «Slå på varsler») er på plass. **Databasen er 1.29.0. Kjør `supabase/schema.sql` etter at appen er publisert.**

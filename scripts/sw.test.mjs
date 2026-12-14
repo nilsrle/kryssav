@@ -11,8 +11,10 @@ const CACHE = source.match(/const CACHE = "([^"]+)";/)[1];
 
 // network er svaret fra nettet. putFails gjør cache.put til en feil, som når cachen er full. copies er
 // det som ligger i cachen, med full adresse. timeout gjør at tidsgrensen for nettet går ut med en gang.
-function worker(names, { network = { ok: false }, putFails = false, copies = null, timeout = false } = {}) {
+function worker(names, { network = { ok: false }, putFails = false, copies = null, timeout = false, windows = [] } = {}) {
   const stored = new Set(names);
+  const notifications = [];
+  const opened = [];
   const deleted = [];
   const handlers = {};
   const fetched = [];
@@ -54,7 +56,19 @@ function worker(names, { network = { ok: false }, putFails = false, copies = nul
       handlers[type] = handler;
     },
     skipWaiting: async () => {},
-    clients: { claim: async () => {} },
+    registration: {
+      scope: "https://eksempel.test/kryssav/",
+      showNotification: async (title, options) => {
+        notifications.push({ title, options });
+      },
+    },
+    clients: {
+      claim: async () => {},
+      matchAll: async () => windows,
+      openWindow: async (url) => {
+        opened.push(url);
+      },
+    },
   };
   class Request {
     constructor(request) {
@@ -74,6 +88,23 @@ function worker(names, { network = { ok: false }, putFails = false, copies = nul
     stored,
     deleted,
     fetched,
+    notifications,
+    opened,
+    async push(data) {
+      let work = null;
+      handlers.push({ data, waitUntil: (promise) => { work = promise; } });
+      await work;
+    },
+    async click(data) {
+      let work = null;
+      let closed = false;
+      handlers.notificationclick({
+        notification: { data, close: () => { closed = true; } },
+        waitUntil: (promise) => { work = promise; },
+      });
+      await work;
+      return closed;
+    },
     puts,
     lookups,
     async activate() {
@@ -184,4 +215,41 @@ test("versjonen er den samme i sw.js, index.html og personvern.html, og alle fil
   for (const [, ref] of index.matchAll(/(?:src|href)="(\.\/(?:js|css|fonts)\/[^"]+)"/g)) {
     assert.ok(assets.includes(ref), ref);
   }
+});
+
+// Varsler på telefonen (fra 1.30.0).
+test("et varsel vises alltid, også når innholdet mangler eller er feil", async () => {
+  const sw = worker([CACHE]);
+  await sw.push({ json: () => ({ title: "Fugl har sendt inn uken", body: "2 oppgaver venter på godkjenning.", tab: "godkjenning", family: "f-1" }) });
+  await sw.push(null);
+  await sw.push({ json: () => { throw new SyntaxError("ikke JSON"); } });
+  await sw.push({ json: () => ({ title: 42, body: { html: "<b>" }, tab: "x".repeat(99) }) });
+  assert.equal(sw.notifications.length, 4);
+  assert.equal(sw.notifications[0].title, "Fugl har sendt inn uken");
+  assert.equal(sw.notifications[0].options.body, "2 oppgaver venter på godkjenning.");
+  assert.equal(JSON.stringify(sw.notifications[0].options.data), JSON.stringify({ tab: "godkjenning", family: "f-1" }));
+  assert.equal(sw.notifications[0].options.icon, "./icons/icon-192.png");
+  for (const shown of sw.notifications.slice(1)) assert.equal(shown.title, "KryssAv");
+  assert.equal(sw.notifications[3].options.body, "");
+  assert.equal(sw.notifications[3].options.data.tab.length, 40);
+});
+
+test("et trykk på varselet åpner appen på riktig fane, eller gir beskjed til appen som er åpen", async () => {
+  const closed = worker([CACHE]);
+  assert.equal(await closed.click({ tab: "godkjenning", family: "f-1" }), true, "varselet lukkes");
+  assert.deepEqual(closed.opened, ["https://eksempel.test/kryssav/?fane=godkjenning&familie=f-1"]);
+  const plain = worker([CACHE]);
+  await plain.click(undefined);
+  assert.deepEqual(plain.opened, ["https://eksempel.test/kryssav/"]);
+
+  const messages = [];
+  let focused = 0;
+  const other = { url: "https://eksempel.test/annen-app/", postMessage: () => assert.fail("feil app"), focus: async () => assert.fail("feil app") };
+  const app = { url: "https://eksempel.test/kryssav/?x=1", postMessage: (message) => messages.push(message), focus: async () => { focused += 1; } };
+  const open = worker([CACHE], { windows: [other, app] });
+  await open.click({ tab: "godkjenning", family: "f-2" });
+  // Meldingen er laget i sandkassen, så den sammenlignes som JSON.
+  assert.equal(JSON.stringify(messages), JSON.stringify([{ type: "kryssav-varsel", tab: "godkjenning", family: "f-2" }]));
+  assert.equal(focused, 1);
+  assert.deepEqual(open.opened, []);
 });

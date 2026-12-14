@@ -222,12 +222,13 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(olderVersion("1.7.0", "1.7.0"), false);
   assert.equal(olderVersion("1.10.0", "1.7.0"), false);
   assert.equal(olderVersion("2.0", "1.7.0"), false);
-  assert.equal(databaseWarning("1.29.0"), "");
   assert.equal(databaseWarning("1.30.0"), "");
+  assert.equal(databaseWarning("1.31.0"), "");
   assert.equal(databaseWarning(null), "");
-  // 1.29.0 har ingen ntfy-kolonner. En database på 1.25.0 må kjøre schema.sql på nytt.
-  assert.match(databaseWarning("1.25.0"), /på versjon 1\.25\.0.*trenger 1\.29\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.29\.0/);
+  // 1.30.0 har tabellene og funksjonene for varsler på telefonen. En database på 1.29.0 må kjøre schema.sql på nytt.
+  assert.match(databaseWarning("1.29.0"), /på versjon 1\.29\.0.*trenger 1\.30\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.25.0"), /på versjon 1\.25\.0.*trenger 1\.30\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.30\.0/);
   assert.match(databaseWarning(""), /eldre enn 1\.7\.0/);
 
   const answer = (result) => ({ from: () => ({ select: () => ({ limit: async () => result }) }) });

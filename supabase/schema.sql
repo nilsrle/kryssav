@@ -327,6 +327,39 @@ create index if not exists pairings_expires on public.pairings (expires_at);
 create index if not exists pairings_family on public.pairings (family_id) where family_id is not null;
 alter table public.pairings enable row level security;
 
+-- Varsler på telefonen (Web Push, fra 1.30.0). Én rad per telefon som har trykket «Slå på varsler».
+-- endpoint er adressen hos Apple, Google, Mozilla eller Microsoft som varselet sendes til, og p256dh og auth
+-- er nøklene telefonen krypterer med. Bare kjente push-tjenester over https godtas, som pushHostAllowed i
+-- supabase/functions/send-push/webpush.js. En konto ser bare sine egne rader. Bare funksjonene skriver.
+create table if not exists public.push_subscriptions (
+  endpoint text primary key check (
+    char_length(endpoint) <= 1000
+    and endpoint ~ '^https://(fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)+notify\.windows\.com)/'
+  ),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  p256dh text not null check (p256dh ~ '^[A-Za-z0-9_-]{80,100}$'),
+  auth text not null check (auth ~ '^[A-Za-z0-9_-]{16,44}$'),
+  created_at timestamptz not null default now(),
+  tested_at timestamptz
+);
+create index if not exists push_subscriptions_user on public.push_subscriptions (user_id);
+alter table public.push_subscriptions enable row level security;
+
+-- Køen for varsler (fra 1.30.0). Funksjonene i databasen legger et varsel her, og sendefunksjonen
+-- send-push henter det med push_take. family_id betyr de voksne i familien, user_id bare den kontoen
+-- (testvarselet). RLS er på uten regler, så ingen innlogget bruker kan lese eller skrive køen.
+create table if not exists public.push_outbox (
+  id bigint generated always as identity primary key,
+  family_id text references public.families (id) on delete cascade,
+  user_id uuid references auth.users (id) on delete cascade,
+  title text not null check (char_length(title) <= 120),
+  body text not null default '' check (char_length(body) <= 400),
+  tab text not null default '' check (char_length(tab) <= 40),
+  created_at timestamptz not null default now(),
+  check ((family_id is null) <> (user_id is null))
+);
+alter table public.push_outbox enable row level security;
+
 -- Betaleren er en voksen i familien, fast eller etter tur. Før 1.5.0 var det bare Nils og Mamma.
 alter table public.children drop constraint if exists children_payer_mode_check;
 alter table public.children add constraint children_payer_mode_check
@@ -721,6 +754,14 @@ alter table public.reminder_log add column if not exists retry text[] not null d
 grant update (retry) on public.reminder_log to service_role;
 -- Loggen for betaling er bare for påminnelsen.
 revoke all on public.pay_reminders from anon, authenticated;
+-- Varsler på telefonen (fra 1.30.0). En konto ser adressen til sine egne telefoner, ikke nøklene, og bare
+-- funksjonene skriver. Køen er bare for funksjonene. Sendefunksjonen bruker push_take og push_forget og
+-- trenger ingen tabeller.
+revoke all on public.push_subscriptions, public.push_outbox from anon, authenticated;
+grant select (endpoint, created_at) on public.push_subscriptions to authenticated;
+drop policy if exists push_subscriptions_read on public.push_subscriptions;
+create policy push_subscriptions_read on public.push_subscriptions
+  for select to authenticated using (user_id = (select auth.uid()));
 
 -- Alt er per familie. parent_families() er familiene der kontoen er forelder, member_families() alle
 -- familiene den er med i, og visible_children() barna den ser. Fra 1.20.0 (DB-01) regnes listene ut én
@@ -1831,6 +1872,166 @@ begin
 end;
 $$;
 
+-- Varsler på telefonen (Web Push, fra 1.30.0). Databasen bestemmer hva som sendes, og til hvem. Den legger
+-- varselet i push_outbox, og sendefunksjonen send-push (supabase/functions/send-push) krypterer og sender det.
+-- Ingen innlogget bruker kan sende et varsel til andre enn seg selv: bare funksjonene her legger noe i køen,
+-- og teksten er alltid deres egen.
+
+-- Som formatKr i js/logic.js: 1 250 kr.
+create or replace function public.push_kr(amount int)
+returns text
+language sql
+immutable
+set search_path = public
+as $$
+  select regexp_replace(coalesce(amount, 0)::text, '(\d)(?=(\d{3})+$)', '\1' || chr(160), 'g') || ' kr'
+$$;
+
+-- Et varsel til de voksne i familien. Det legges i køen bare når minst én forelder i familien har slått
+-- på varsler, så køen ikke vokser for familier uten varsler.
+create or replace function public.queue_parent_push(p_family text, p_title text, p_body text, p_tab text)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  insert into public.push_outbox (family_id, title, body, tab)
+  select p_family, left(btrim(p_title), 120), left(btrim(coalesce(p_body, '')), 400), left(coalesce(p_tab, ''), 40)
+  where exists (
+    select 1 from public.push_subscriptions s
+    join public.members m on m.user_id = s.user_id
+    where m.family_id = p_family and m.role = 'parent'
+  )
+$$;
+
+-- «Slå på varsler»: lagrer abonnementet til denne telefonen for kontoen som er logget inn. Samme adresse
+-- hos en annen konto flyttes hit, fordi telefonen nå er logget inn som denne kontoen. Høyst 10 telefoner
+-- per konto. Den eldste går ut. Appen lagrer på nytt ved oppstart, så created_at er sist telefonen var i bruk.
+create or replace function public.save_push_subscription(p_endpoint text, p_p256dh text, p_auth text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null then
+    raise exception 'logg inn først';
+  end if;
+  if not exists (select 1 from public.members where user_id = uid) then
+    raise exception 'du er ikke med i en familie';
+  end if;
+  if coalesce(char_length(p_endpoint), 0) > 1000 or coalesce(p_endpoint, '') !~
+    '^https://(fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)+notify\.windows\.com)/' then
+    raise exception 'telefonen bruker en tjeneste for varsler som KryssAv ikke kjenner';
+  end if;
+  if coalesce(p_p256dh, '') !~ '^[A-Za-z0-9_-]{80,100}$' or coalesce(p_auth, '') !~ '^[A-Za-z0-9_-]{16,44}$' then
+    raise exception 'nøklene for varsler fra telefonen er ugyldige';
+  end if;
+  insert into public.push_subscriptions (endpoint, user_id, p256dh, auth)
+    values (p_endpoint, uid, p_p256dh, p_auth)
+    on conflict (endpoint) do update
+      set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, created_at = now(),
+        tested_at = case when push_subscriptions.user_id = excluded.user_id then push_subscriptions.tested_at end;
+  delete from public.push_subscriptions
+    where user_id = uid
+      and endpoint not in (
+        select endpoint from public.push_subscriptions where user_id = uid order by created_at desc, endpoint limit 10
+      );
+end;
+$$;
+
+-- «Slå av» og «Logg ut»: sletter abonnementet til denne telefonen, bare for kontoen som er logget inn.
+create or replace function public.forget_push_subscription(p_endpoint text)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  delete from public.push_subscriptions where endpoint = p_endpoint and user_id = auth.uid()
+$$;
+
+-- «Send testvarsel»: ett varsel til telefonene til kontoen som er logget inn, høyst ett i minuttet.
+-- Gir hvor mange telefoner det går til. 0 betyr at kontoen ikke har slått på varsler.
+create or replace function public.push_test()
+returns int
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  phones int;
+  ready int;
+begin
+  if uid is null then
+    raise exception 'logg inn først';
+  end if;
+  select count(*) into phones from public.push_subscriptions where user_id = uid;
+  if phones = 0 then
+    return 0;
+  end if;
+  update public.push_subscriptions set tested_at = now()
+    where user_id = uid and (tested_at is null or tested_at < now() - interval '1 minute');
+  get diagnostics ready = row_count;
+  if ready = 0 then
+    raise exception 'vent et minutt før du sender et nytt testvarsel';
+  end if;
+  insert into public.push_outbox (user_id, title, body, tab)
+    values (uid, 'Testvarsel fra KryssAv', 'Varslene virker.', '');
+  return phones;
+end;
+$$;
+
+-- For sendefunksjonen (service_role): tar inntil p_limit varsler ut av køen og gir én rad per telefon
+-- som skal ha dem. To kall samtidig får ikke det samme varselet (skip locked). Varsler som er eldre enn
+-- ett døgn, slettes uten å sendes, og det samme gjelder telefoner til kontoer som ikke lenger er med i
+-- noen familie.
+create or replace function public.push_take(p_limit int default 200)
+returns table (endpoint text, p256dh text, auth text, title text, body text, tab text, family_id text)
+language sql
+security definer
+set search_path = public
+as $$
+  delete from public.push_outbox where created_at < now() - interval '1 day';
+  delete from public.push_subscriptions s
+    where s.created_at < now() - interval '1 day'
+      and not exists (select 1 from public.members m where m.user_id = s.user_id);
+  with taken as (
+    delete from public.push_outbox
+    where id in (
+      select id from public.push_outbox
+      order by id
+      limit greatest(1, least(coalesce(p_limit, 200), 500))
+      for update skip locked
+    )
+    returning *
+  )
+  select s.endpoint, s.p256dh, s.auth, t.title, t.body, t.tab, t.family_id
+  from taken t
+  join public.push_subscriptions s
+    on (t.user_id is not null and s.user_id = t.user_id)
+    or (t.family_id is not null and s.user_id in (
+      select m.user_id from public.members m where m.family_id = t.family_id and m.role = 'parent'
+    ))
+  order by t.id, s.endpoint
+$$;
+
+-- For sendefunksjonen (service_role): sletter telefoner som push-tjenesten sier er borte (404 og 410).
+create or replace function public.push_forget(p_endpoints text[])
+returns int
+language sql
+security definer
+set search_path = public
+as $$
+  with gone as (
+    delete from public.push_subscriptions where endpoint = any (coalesce(p_endpoints, '{}'))
+    returning 1
+  )
+  select count(*)::int from gone
+$$;
+
 create or replace function public.child_action(action text, payload jsonb)
 returns void
 language plpgsql
@@ -1858,6 +2059,8 @@ declare
   m_price int;
   g_title text;
   g_target int;
+  n_name text;
+  n_count int;
 begin
   if me is null then
     if not exists (select 1 from public.members where user_id = auth.uid() and role = 'child') then
@@ -2028,6 +2231,12 @@ begin
     update public.periods
       set closed = true, requirements_frozen = true
       where id = period.id;
+    -- Varsel til de voksne (fra 1.30.0). En takk eller en beskjed sendes aldri i et varsel.
+    select name into n_name from public.children where id = me;
+    select count(*) into n_count from public.chore_instances where period_id = period.id and status = 'pending';
+    perform public.queue_parent_push(period.family_id, n_name || ' har sendt inn uken',
+      n_count || case when n_count = 1 then ' oppgave venter' else ' oppgaver venter' end || ' på godkjenning.',
+      'godkjenning');
   elsif action = 'set_duty' then
     if not exists (
       select 1 from public.duties
@@ -2078,6 +2287,9 @@ begin
     end if;
     insert into public.missions (id, child_id, title, problem, solution, price_kr)
     values ('m-' || replace(gen_random_uuid()::text, '-', ''), me, m_title, m_problem, m_solution, m_price);
+    select name into n_name from public.children where id = me;
+    perform public.queue_parent_push(public.child_family(me), 'Nytt anbud fra ' || n_name,
+      m_title || ': ' || public.push_kr(m_price) || '. Svar under Godkjenn.', 'godkjenning');
   elsif action = 'withdraw_mission' then
     update public.missions
       set status = 'withdrawn', decided_at = now()
@@ -2103,6 +2315,14 @@ begin
       end if;
     else
       update public.missions set status = 'withdrawn', decided_at = now() where id = mission.id;
+    end if;
+    select name into n_name from public.children where id = me;
+    if coalesce((payload->>'accept')::boolean, false) then
+      perform public.queue_parent_push(public.child_family(me), n_name || ' sa ja til motbudet',
+        mission.title || ': ' || public.push_kr(mission.offer_kr) || '.', 'godkjenning');
+    else
+      perform public.queue_parent_push(public.child_family(me), n_name || ' sa nei takk til motbudet',
+        mission.title || '. Anbudet er trukket.', 'godkjenning');
     end if;
   elsif action = 'set_goal' then
     -- Lager et sparemål, eller endrer navnet og beløpet på målet barnet har. started_at endres ikke.
@@ -3153,6 +3373,21 @@ grant execute on function public.delete_family(text, text) to authenticated;
 grant execute on function public.restore_family(text) to authenticated;
 grant execute on function public.purge_deleted_families() to service_role;
 grant execute on function public.reminder_ran() to service_role;
+-- Varsler på telefonen (fra 1.30.0). En innlogget bruker kan bare lagre, slette og teste sine egne telefoner.
+-- Bare sendefunksjonen (service_role) tømmer køen og sletter telefoner som er borte. Ingen kan legge noe i
+-- køen direkte.
+revoke execute on function public.push_kr(int) from public, anon, authenticated;
+revoke execute on function public.queue_parent_push(text, text, text, text) from public, anon, authenticated;
+revoke execute on function public.save_push_subscription(text, text, text) from public, anon;
+revoke execute on function public.forget_push_subscription(text) from public, anon;
+revoke execute on function public.push_test() from public, anon;
+revoke execute on function public.push_take(int) from public, anon, authenticated;
+revoke execute on function public.push_forget(text[]) from public, anon, authenticated;
+grant execute on function public.save_push_subscription(text, text, text) to authenticated;
+grant execute on function public.forget_push_subscription(text) to authenticated;
+grant execute on function public.push_test() to authenticated;
+grant execute on function public.push_take(int) to service_role;
+grant execute on function public.push_forget(text[]) to service_role;
 -- Listene for tilgangsreglene (DB-01, fra 1.20.0).
 revoke execute on function public.member_families() from public, anon;
 revoke execute on function public.parent_families() from public, anon;
@@ -3189,6 +3424,6 @@ drop function if exists public.format_range(date, date);
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.29.0')
+  values (true, '1.30.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 

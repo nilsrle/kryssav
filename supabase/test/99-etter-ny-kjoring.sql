@@ -119,4 +119,13 @@ select test.ok(not has_function_privilege('anon', 'public.start_pairing()', 'exe
 -- Fra 1.25.0 kan problemet i et anbud være tomt. Et eldre anbud beholder teksten sin.
 select test.ok((select problem from public.missions where child_id = 'lea' and title = 'Hylla') = 'Hylla henger skjevt.', 'Et eldre anbud har fortsatt problemet');
 select test.ok((select problem from public.missions where child_id = 'lea' and title = 'Gjerdet') = '', 'Et anbud uten problem er fortsatt tomt');
-select test.ok((select version from public.schema_version) = '1.29.0', 'Databasen er 1.29.0');
+-- Varsler på telefonen (1.30.0) fra 17-varsler-pa-telefonen.sql: Bos telefoner er der fortsatt, og tilgangen
+-- er like stengt etter ny kjøring.
+select test.ok((select count(*) from public.push_subscriptions where user_id = '17171717-0000-0000-0000-000000000002') = 0,
+  'Testen for varsler ryddet etter seg');
+select test.ok(not has_table_privilege('authenticated', 'public.push_outbox', 'select'), 'Køen kan fortsatt ikke leses');
+select test.ok(not has_table_privilege('authenticated', 'public.push_subscriptions', 'insert'), 'Telefonene kan fortsatt ikke skrives rett i tabellen');
+select test.ok(not has_column_privilege('authenticated', 'public.push_subscriptions', 'p256dh', 'select'), 'Nøklene kan fortsatt ikke leses');
+select test.ok(has_column_privilege('authenticated', 'public.push_subscriptions', 'endpoint', 'select'), 'Adressen til egne telefoner kan leses');
+select test.ok(not has_function_privilege('authenticated', 'public.push_take(int)', 'execute'), 'Køen kan fortsatt bare tømmes av sendefunksjonen');
+select test.ok((select version from public.schema_version) = '1.30.0', 'Databasen er 1.30.0');

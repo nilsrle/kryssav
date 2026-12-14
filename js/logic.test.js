@@ -50,6 +50,8 @@ import {
   formatRange,
   groupsOf,
   installOffer,
+  pushOffer,
+  vapidKeyBytes,
   isAppleTouch,
   isHere,
   markReminded,
@@ -1832,4 +1834,32 @@ test("summen under Oppgaver: det barnet får når alt er gjort, med bonus (1.25.
   // Uten bonus i det hele tatt: ingen krav å vise.
   state.children[0].bonusAmount = 0;
   assert.equal(weekPotential(state, "fugl").bonusNeed, 0);
+});
+
+test("pushOffer: hva Varsler-siden viser på denne telefonen (1.30.0)", () => {
+  const ready = { cloud: true, configured: true, supported: true };
+  assert.equal(pushOffer(), "local");
+  assert.equal(pushOffer({ ...ready, cloud: false }), "local");
+  assert.equal(pushOffer({ ...ready, configured: false }), "setup");
+  assert.equal(pushOffer({ ...ready, supported: false, apple: true }), "install", "iPhone i Safari");
+  assert.equal(pushOffer({ ...ready, supported: false, apple: true, standalone: true }), "unsupported", "iPhone med for gammel iOS");
+  assert.equal(pushOffer({ ...ready, supported: false }), "unsupported");
+  assert.equal(pushOffer({ ...ready, permission: "denied", subscribed: true }), "denied");
+  assert.equal(pushOffer({ ...ready, permission: "granted" }), "off");
+  assert.equal(pushOffer({ ...ready, permission: "granted", subscribed: true }), "on");
+  assert.equal(pushOffer({ ...ready, apple: true, standalone: true, subscribed: true }), "on");
+});
+
+test("vapidKeyBytes godtar bare en offentlig P-256-nøkkel i base64url", () => {
+  const point = new Uint8Array(65).fill(7);
+  point[0] = 4;
+  const key = Buffer.from(point).toString("base64url");
+  assert.deepEqual([...vapidKeyBytes(key)], [...point]);
+  assert.deepEqual([...vapidKeyBytes(` ${key} `)], [...point]);
+  const wrongStart = Buffer.from(new Uint8Array(65).fill(4).map((value, index) => (index ? value : 3))).toString("base64url");
+  assert.equal(vapidKeyBytes(wrongStart), null);
+  assert.equal(vapidKeyBytes(""), null);
+  assert.equal(vapidKeyBytes(undefined), null);
+  assert.equal(vapidKeyBytes(key.slice(1)), null);
+  assert.equal(vapidKeyBytes(key.replace(/.$/, "+")), null);
 });

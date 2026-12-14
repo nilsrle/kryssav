@@ -2008,6 +2008,35 @@ export function installOffer({ standalone = false, canPrompt = false, apple = fa
   return "none";
 }
 
+// Varsler på telefonen (fra 1.30.0): hva Varsler-siden skal vise på denne telefonen.
+// "local": prøvemodus, uten innlogging. "setup": vapidPublicKey mangler i js/config.js.
+// "install": iPhone eller iPad i nettleseren. Der virker varsler bare fra Hjem-skjermen (iOS 16.4 og nyere).
+// "unsupported": nettleseren kan ikke vise varsler. "denied": telefonen har sagt nei til varsler for appen.
+// "on" og "off": om varsler er slått på for denne telefonen.
+export function pushOffer({ cloud = false, configured = false, supported = false, apple = false, standalone = false, permission = "default", subscribed = false } = {}) {
+  if (!cloud) return "local";
+  if (!configured) return "setup";
+  if (!supported) return apple && !standalone ? "install" : "unsupported";
+  if (permission === "denied") return "denied";
+  return subscribed ? "on" : "off";
+}
+
+// Gjør den offentlige nøkkelen i base64url om til byte, slik pushManager.subscribe vil ha den.
+// Gir null når nøkkelen ikke er et offentlig P-256-punkt (65 byte som starter med 4).
+export function vapidKeyBytes(key) {
+  const text = String(key || "").trim();
+  if (!/^[A-Za-z0-9_-]{87}$/.test(text)) return null;
+  const base64 = text.replace(/-/g, "+").replace(/_/g, "/") + "=";
+  let binary;
+  try {
+    binary = atob(base64);
+  } catch {
+    return null;
+  }
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  return bytes.length === 65 && bytes[0] === 4 ? bytes : null;
+}
+
 // Barnas egne oppdrag. Barnet ser et problem, foreslår en løsning og en pris: et anbud.
 // En forelder godkjenner, gir motbud eller avslår. Et motbud må barnet si ja til.
 // Et godkjent oppdrag blir en ekstra oppgave i barnets uke. Er barnet ikke her, eller er uken
