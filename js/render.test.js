@@ -1416,6 +1416,11 @@ test("Uker sier hva statusen betyr, med tall, og hvem som betaler står nederst 
   const week = state.instances.filter((item) => item.periodId === period.id);
   toggleInstance(state, week[0].id);
   toggleInstance(state, week[1].id);
+  const ongoing = renderApp(viewModel(state, { notice: "", error: "", dbWarning: "", tab: "uker" }));
+  assert.match(ongoing, />2 av 7 gjort</);
+  assert.match(ongoing, />Pågår · 2 huket av, 5 gjenstår</);
+  assert.equal((ongoing.match(/class="status-kr">Huket av ·/g) || []).length, 2);
+  assert.equal((ongoing.match(/class="status-kr">Gjenstår ·/g) || []).length, 5);
   assert.equal(submitWeek(state, period.id, DAY).ok, true);
   assert.equal(approvePending(state, period.id, DAY, "2026-12-14T18:00:00Z").ok, true);
   const quiet = { notice: "", error: "", dbWarning: "" };

@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 1.34.1 – 2026-12-14
+
+- **Uker.** Ukesammendraget og detaljene skiller mellom oppgaver som er huket av og oppgaver som gjenstår, også før uken er sendt inn.
+- **Service worker.** Cache `kryssav-v58` og `?v=58`.
+
 ## 1.34.0 – 2026-12-14
 
 Et barn kobles til der barnet står. Brukeren spurte: «Hvorfor kan jeg legge til et barn under barn i mer menyen, men uten adresse, og under kontoer og personvern? Det gir ikke mening», og svarte «Ja, lag det. Sjekk også om dette burde gjøres likt for de voksne». **Bare appen. Databasen er fortsatt 1.33.1, så `schema.sql` trenger ikke kjøres.**
