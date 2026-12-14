@@ -1,5 +1,15 @@
 # Endringslogg
 
+## 1.33.1 – 2026-12-14
+
+Rettelse: en forelder kan legge til et barn igjen. Brukeren sa: «Jeg fikk ikke lagret ett nytt barn i familien min. Hvorfor? Jeg var på foreldre profilen», og svarte «Ja» til rettingen. **Databasen er 1.33.1. Kjør `supabase/schema.sql` før appen publiseres.**
+
+- **Feilen (RLS-01).** Fra 1.20.0 til 1.33.0 avviste databasen et nytt barn fra appen med «new row violates row-level security policy for table children». Appen lagrer et nytt barn med upsert og ber om id-en tilbake. Da sjekker Postgres den nye raden mot regelen for å lese barn. Regelen slo opp barnet i `children` med `visible_children`, og den ser ikke en rad som lages i samme setning. Det første barnet i en familie lages av `create_family`, så det virket. Databasetestene la til barn uten å be om dem tilbake, så de fanget det ikke.
+- **Databasen (1.33.1).** `children_read` slipper en forelder i familien gjennom på `family_id` først: `family_id in (select parent_families()) or id in (select visible_children())`. Et barn ser fortsatt bare seg selv, og en som ikke er forelder i familien, ser ingen barn der.
+- **Appen.** Trenger databasen 1.33.1, så foreldrene får beskjed hvis `schema.sql` ikke er kjørt.
+- **Service worker.** Cache `kryssav-v56` og `?v=56`.
+- Testene: `supabase/test/21-nytt-barn.sql` lagrer et barn slik appen gjør, med `on conflict` og `returning`, og feiler med den gamle regelen. Ny sjekk i `99-etter-ny-kjoring.sql`.
+
 ## 1.33.0 – 2026-12-14
 
 Pause eller ferieuke for et barn (F-01). Brukeren valgte det fra listen over hva som er neste: «1». **Databasen er 1.33.0. Kjør `supabase/schema.sql` før appen publiseres.**

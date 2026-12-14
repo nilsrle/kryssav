@@ -843,9 +843,14 @@ create policy emails_delete on public.allowed_emails
 drop policy if exists settings_read on public.settings;
 drop policy if exists settings_write on public.settings;
 
+-- En forelder leser alle barna i sin familie, og et barn leser seg selv. Fra 1.33.1 slipper regelen en forelder
+-- gjennom på family_id først. visible_children leser children, og ser ikke en rad som lages i samme setning.
+-- Lagret appen et nytt barn med on_conflict og select=id, sjekket Postgres den nye raden mot denne regelen, og
+-- lagringen ble avvist med «new row violates row-level security policy» (fra 1.20.0 til 1.33.0, RLS-01).
 drop policy if exists children_read on public.children;
 create policy children_read on public.children
-  for select to authenticated using (id in (select public.visible_children()));
+  for select to authenticated
+  using (family_id in (select public.parent_families()) or id in (select public.visible_children()));
 drop policy if exists children_write on public.children;
 drop policy if exists children_insert on public.children;
 create policy children_insert on public.children
@@ -3635,6 +3640,6 @@ drop function if exists public.format_range(date, date);
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.33.0')
+  values (true, '1.33.1')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 

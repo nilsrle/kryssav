@@ -149,4 +149,9 @@ select test.ok((select paused from public.periods where id = 'hauge-ida_' || ((n
 select test.ok((select count(*) from pg_constraint where conname = 'children_pause_check') = 1, 'Kravet til pausen finnes én gang');
 select test.ok((select count(*) from public.chore_instances where mission_id is not null and family_id = 'f-20') = 2,
   'Ingen ekstra oppgave har kommet to ganger hos familien Hauge');
-select test.ok((select version from public.schema_version) = '1.33.0', 'Databasen er 1.33.0');
+select test.ok(
+  (select qual from pg_policies where schemaname = 'public' and tablename = 'children' and policyname = 'children_read')
+    like '%parent_families%',
+  'Regelen for å lese et barn slipper en forelder gjennom på familien (RLS-01)'
+);
+select test.ok((select version from public.schema_version) = '1.33.1', 'Databasen er 1.33.1');
