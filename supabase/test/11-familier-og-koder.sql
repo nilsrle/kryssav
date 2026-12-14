@@ -64,6 +64,7 @@ select test.ok((public.claim_membership() ->> 'ok')::boolean, 'Kim har en famili
 select test.ok(public.family_role((select verdi from ny where navn = 'familie')) = 'parent', 'Kim er fortsatt forelder etter neste innlogging');
 select test.ok((select name from public.families where id = (select verdi from ny where navn = 'familie')) = 'Familien Ny', 'Familien har navnet uten mellomrom');
 select test.ok((select array_agg(name) from public.adults) = array['Kim'], 'Kim er den voksne i familien');
+select test.ok((select account_ref from public.adults) = 'email:ny@forelder.no', 'Oppretteren får kontoen koblet til foreldreraden');
 select test.ok(
   (select name || '|' || cycle_days || '|' || stay_days || '|' || anchor_date from public.children)
     = 'Lea|7|6|' || (now() at time zone 'Europe/Oslo')::date,

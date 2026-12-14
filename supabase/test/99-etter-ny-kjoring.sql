@@ -154,4 +154,4 @@ select test.ok(
     like '%parent_families%',
   'Regelen for å lese et barn slipper en forelder gjennom på familien (RLS-01)'
 );
-select test.ok((select version from public.schema_version) = '1.34.2', 'Databasen er 1.34.2');
+select test.ok((select version from public.schema_version) = '1.35.0', 'Databasen er 1.35.0');

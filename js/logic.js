@@ -374,6 +374,7 @@ export function normalizeAdult(input = {}, index = 0) {
     id: ADULT_ID.test(id) ? id : `v-${index + 1}`,
     name: String(input.name || "").trim().slice(0, 40) || "Voksen",
     position: Number.isFinite(Number(input.position)) ? Number(input.position) : index,
+    ...(input.accountRef ? { accountRef: String(input.accountRef) } : {}),
   };
 }
 
@@ -1469,7 +1470,7 @@ export function upsertChore(state, input) {
   if (!title) return { ok: false, message: "Oppgaven trenger et navn." };
   if (title.length > LIMITS.titleChars) return { ok: false, message: `Navnet kan ha ${LIMITS.titleChars} tegn.` };
   const amountKr = parseAmountKr(input.amountKr);
-  if (amountKr == null) return { ok: false, message: "Skriv beløpet som et helt tall, for eksempel 80." };
+  if (amountKr == null) return { ok: false, message: "Skriv inn beløpet i hele kroner." };
   const childId = input.childId && childById(state, input.childId) ? input.childId : null;
   if (!childId && (input.egetOmrade || String(input.choiceGroup || "").trim())) {
     return { ok: false, message: "En felles oppgave kan ikke være eget område eller ligge i en valggruppe." };
@@ -1710,11 +1711,14 @@ export function updateFamily(state, input = {}) {
     return {
       ...adult,
       name: String(change.name ?? adult.name).trim(),
+      accountRef: change.accountRef === undefined ? adult.accountRef : change.accountRef,
       position: index,
     };
   });
   if (adults.some((adult) => !adult.name)) return { ok: false, message: "Hver voksen må ha et navn." };
   if (adults.some((adult) => adult.name.length > 40)) return { ok: false, message: "Et navn kan være høyst 40 tegn." };
+  const accounts = adults.map((adult) => adult.accountRef).filter(Boolean);
+  if (new Set(accounts).size !== accounts.length) return { ok: false, message: "En konto kan bare kobles til én forelder." };
   const extra = String(input.newAdult || "").trim();
   if (extra) {
     if (extra.length > 40) return { ok: false, message: "Et navn kan være høyst 40 tegn." };

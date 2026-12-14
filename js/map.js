@@ -34,6 +34,7 @@ export function adultToRow(adult) {
     id: value.id,
     name: value.name,
     position: value.position,
+    account_ref: value.accountRef || null,
   };
 }
 
@@ -42,6 +43,7 @@ export function adultFromRow(row, index = 0) {
     id: row.id,
     name: row.name,
     position: row.position ?? index,
+    accountRef: row.account_ref,
   }, index);
 }
 

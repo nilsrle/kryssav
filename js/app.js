@@ -123,7 +123,7 @@ const ui = {
   missionFormOpen: false,
   // Anbudet forelderen svarer på med Motbud eller Avslå, med det som er skrevet: { id, kind, offer, note } (1.24.1).
   missionReply: null,
-  // Siden under Mer som er åpen: "familien", "barna", "varsler" eller "konto". null er menyen (1.26.0).
+  // Siden under Mer som er åpen: "familien", "varsler" eller "konto". null er menyen (1.26.0).
   morePage: null,
   // Hvordan en person legges til: "email", "number" eller "code" (1.27.0). Et barn under Mer → Barna, en voksen under
   // Mer → Konto og personvern (fra 1.34.0). null er e-post for en voksen, og ingen valgt måte for et barn.
@@ -159,6 +159,8 @@ const ui = {
   // Koden forelderen nettopp laget, og telefonene som logget inn med kode.
   joinCode: null,
   codeMembers: [],
+  parentEmails: null,
+  inviteAdultId: null,
   // E-posten forelderen nettopp la inn. Da vises «Del invitasjonen» under skjemaet (1.22.0).
   invite: null,
   // Paringstall (1.22.0). På telefonen til barnet: { number, expiresAt, until, status, familyName,
@@ -357,6 +359,8 @@ function viewModel() {
     canShare: typeof navigator.share === "function",
     appUrl: mode === "cloud" ? redirectUrl() : "",
     codeMembers: ui.codeMembers,
+    parentEmails: ui.parentEmails,
+    inviteAdultId: ui.inviteAdultId,
     invites: ui.invites,
     deletedFamilies: ui.deletedFamilies,
     install: {
@@ -1034,7 +1038,7 @@ async function refreshMemberBody() {
     state = null;
     baseline = null;
     cloudTables = null;
-    Object.assign(ui, { anonymous: false, openFamilies: false, settingsUser: null, families: [], joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, codeMembers: [], invites: [], deletedFamilies: [] });
+    Object.assign(ui, { anonymous: false, openFamilies: false, settingsUser: null, families: [], joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, codeMembers: [], parentEmails: null, inviteAdultId: null, invites: [], deletedFamilies: [] });
     // Uten innlogging finnes ikke telefonen som tallet var for lenger.
     setPairing(null);
     ui.pushOn = false;
@@ -1125,11 +1129,12 @@ async function refreshMemberBody() {
     const info = await schemaInfo(client).catch(() => ({ version: null, reminderRanAt: null }));
     ui.dbWarning = databaseWarning(info.version) || reminderWarning(info);
     ui.reminderRanAt = info.reminderRanAt;
-    await loadCodeMembers();
+    await loadFamilyAccounts();
   } else {
     ui.dbWarning = "";
     ui.reminderRanAt = null;
     ui.codeMembers = [];
+    ui.parentEmails = null;
   }
   applyPushTarget();
   syncPush();
@@ -1200,10 +1205,13 @@ async function loadFamilies(rows) {
   ui.families = rows.map((row) => ({ id: row.family_id, role: row.role, name: names.get(row.family_id) || "" }));
 }
 
-// Telefonene som logget inn med kode i familien som er åpen. Bare foreldrene ser dem.
-async function loadCodeMembers() {
-  const { data, error } = await client.from("members").select("user_id, child_id, role, created_at").eq("family_id", familyId()).eq("via", "code").order("created_at");
-  ui.codeMembers = error ? [] : (data || []).map((row) => ({
+// Foreldrenes medlemskap og telefonene som logget inn med kode. Bare foreldrene leser dette.
+async function loadFamilyAccounts() {
+  const id = familyId();
+  const { data, error } = await client.from("members").select("user_id, child_id, role, email, via, created_at").eq("family_id", id).order("created_at");
+  if (familyId() !== id || member?.role !== "parent") return;
+  ui.parentEmails = error ? null : (data || []).filter((row) => row.role === "parent" && row.email).map((row) => row.email.toLowerCase());
+  ui.codeMembers = error ? [] : (data || []).filter((row) => row.via === "code").map((row) => ({
     userId: row.user_id,
     childId: row.child_id,
     role: row.role,
@@ -1500,7 +1508,7 @@ async function onAction(button) {
       ui.error = "";
       ui.notice = `Telefonen til ${name} er fjernet.`;
     }
-    await loadCodeMembers();
+    await loadFamilyAccounts();
     render();
     return;
   }
@@ -1547,7 +1555,8 @@ async function onAction(button) {
     const from = ui.morePage;
     ui.morePage = action === "more-page" && MORE_PAGES.includes(button.dataset.page) ? button.dataset.page : null;
     // Som når fanen byttes: beskjeden, koden, invitasjonen og tallet hører til siden de kom på.
-    Object.assign(ui, { notice: ui.preview ? PREVIEW_NOTICE : "", joinCode: null, invite: null, paired: null, addWay: null });
+    Object.assign(ui, { notice: ui.preview ? PREVIEW_NOTICE : "", joinCode: null, invite: null, paired: null, addWay: null, inviteAdultId: null });
+    if (ui.morePage === "familien" && mode === "cloud") await loadFamilyAccounts();
     render();
     if (ui.morePage === "varsler") syncPush();
     if (ui.morePage) {
@@ -1560,6 +1569,13 @@ async function onAction(button) {
       // Tilbake i menyen står fokuset på raden for siden man kom fra.
       root.querySelector(`[data-action="more-page"][data-page="${from}"]`)?.focus();
     }
+    return;
+  }
+  if (action === "invite-parent") {
+    if (mode !== "cloud" || member?.role !== "parent" || !adultById(state, button.dataset.id)) return;
+    Object.assign(ui, { inviteAdultId: button.dataset.id, addWay: "email", invite: null, joinCode: null, notice: "", error: "" });
+    render();
+    root.querySelector("#parent-invitation input[name=email]")?.focus();
     return;
   }
   if (action === "add-way") {
@@ -1789,7 +1805,7 @@ async function onAction(button) {
   }
   if (action === "remove-adult") {
     const adult = adultById(state, button.dataset.id);
-    if (!adult || !window.confirm(`Fjerne ${adult.name} fra de voksne?`)) return;
+    if (!adult || !window.confirm(`Fjerne ${adult.name} fra betalingsoppsettet? App-tilgangen endres ikke.`)) return;
     await commit(() => {
       const result = removeAdult(state, adult.id);
       if (!changed(result)) return false;
@@ -1808,6 +1824,7 @@ async function onAction(button) {
     if (!window.confirm(`Fjerne ${person?.displayName || email}? Kontoen mister tilgangen med en gang.`)) return;
     await commit(() => {
       state.allowedEmails = state.allowedEmails.filter((item) => item.email !== email);
+      state.adults = adultsOf(state).map((adult) => adult.accountRef === `email:${email}` ? { ...adult, accountRef: null } : adult);
     });
     return;
   }
@@ -2493,7 +2510,7 @@ function watchPairedPhone(paired, tries = 0) {
     // Tallet skrives inn på kortet «Telefonen til …» under Barna (fra 1.34.0).
     if (ui.paired !== paired || ui.tab !== "mer" || ui.screen?.type !== "child" || !session || !client) return;
     if (!document.hidden) {
-      await loadCodeMembers();
+      await loadFamilyAccounts();
       if (ui.paired !== paired) return;
       if (ui.codeMembers.length > paired.count) {
         Object.assign(ui, { paired: null, notice: `Telefonen til ${paired.childName} er koblet til.` });
@@ -2534,7 +2551,7 @@ async function switchFamily(id) {
   if (!family || id === familyId()) return;
   reloads.forget();
   localStorage.setItem(FAMILY_KEY, id);
-  Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false, reorder: false, expandedId: null, error: "" });
+  Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, inviteAdultId: null, parentEmails: null, codeMembers: [], preview: false, reorder: false, expandedId: null, error: "" });
   ui.notice = family.name ? `Du ser nå ${family.name}.` : "";
   await queueRefresh();
 }
@@ -2896,11 +2913,18 @@ async function onSubmit(form) {
       const existing = state.allowedEmails.find((item) => item.email === email);
       if (existing && existing.role !== role) {
         ui.error = existing.role === "parent"
-          ? `${email} er allerede forelder i familien. Skal den bli en barnekonto, fjern den først under Konto og personvern.`
-          : `${email} er allerede en barnekonto. Skal den bli forelder, fjern den først under Konto og personvern.`;
+          ? `${email} er allerede forelder i familien. Skal den bli en barnekonto, fjern tilgangen først under Familien.`
+          : `${email} er allerede en barnekonto. Skal den bli forelder, fjern tilgangen først under Familien.`;
         return false;
       }
-      const displayName = form.displayName.value.trim();
+      const adultId = role === "parent" ? form.elements.namedItem("adultId")?.value : "";
+      const adult = adultId ? adultById(state, adultId) : null;
+      const accountRef = `email:${email}`;
+      if (adultId && (!adult || adultsOf(state).some((item) => item.id !== adultId && item.accountRef === accountRef))) {
+        ui.error = "Kontoen kan ikke kobles til denne forelderen. Sjekk koblingen under Familien.";
+        return false;
+      }
+      const displayName = adult?.name ?? form.displayName.value.trim();
       if (displayName.length > LIMITS.accountNameChars) {
         ui.error = `Navnet kan ha ${LIMITS.accountNameChars} tegn.`;
         return false;
@@ -2911,6 +2935,7 @@ async function onSubmit(form) {
       }
       state.allowedEmails = state.allowedEmails.filter((item) => item.email !== email);
       state.allowedEmails.push({ email, role, displayName, childId });
+      if (adult) state.adults = adultsOf(state).map((item) => item.id === adult.id ? { ...item, accountRef } : item);
       added = email;
     }, () => {
       ui.invite = added;
@@ -2926,7 +2951,7 @@ async function onSubmit(form) {
   }
 }
 
-// Mer har to skjemaer som lagres på samme måte. Felt som ikke står i skjemaet, beholdes.
+// Skjemaene under Mer oppdaterer bare feltene som finnes på den åpne siden.
 function readSettings(form) {
   const field = (name) => form.elements.namedItem(name);
   return {
@@ -2944,6 +2969,7 @@ function readFamily(form) {
     adults: adultsOf(state).map((adult) => ({
       id: adult.id,
       name: field(`adultName-${adult.id}`)?.value ?? adult.name,
+      accountRef: field(`adultAccount-${adult.id}`)?.value ?? adult.accountRef,
     })),
     newAdult: field("newAdult")?.value || "",
   };
