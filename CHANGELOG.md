@@ -25,6 +25,7 @@ Varsler på telefonen, versjon 1. Brukeren sa ja til planen: «De voksne får va
 - **Personvern.** Erklæringen nevner adressen for varsler, at Apple, Google, Mozilla eller Microsoft leverer varslene kryptert, og når adressen slettes.
 - **Rekkefølgen.** Publiser appen først, og kjør så `schema.sql`. 1.30.0 av appen virker med databasen 1.29.0, men viser en gul stripe, og «Slå på varsler» sier at databasen ikke er oppdatert. Uten `vapidPublicKey` står det «Varsler er ikke satt opp for denne appen ennå», og appen kaller ikke funksjonen.
 - **Ikke med ennå.** Barna får ingen varsler (versjon 2), og påminnelsen sendes ikke (versjon 3).
+- **Satt opp for kryssav.no samme dag.** Databasen er oppgradert til 1.30.0, `send-push` er lagt ut hos Supabase, nøklene ligger i Supabase, og den offentlige nøkkelen står i `vapidPublicKey` i `js/config.js`. Telefonene henter `config.js` fra nettet først, så det trengs ingen ny versjon eller cache.
 - Testene: `scripts/push.test.mjs` (kryptering mot RFC 8291, VAPID, svarene fra funksjonen og loggen), `supabase/test/17-varsler-pa-telefonen.sql` (tilgang, kø, tekster og rydding), nye sjekker i `01-tilgang.sql`, `99-etter-ny-kjoring.sql`, `scripts/sw.test.mjs`, `js/logic.test.js`, `js/render.test.js` og `js/storage.test.js`.
 
 ## 1.29.0 – 2026-12-14

@@ -480,6 +480,8 @@ Slik settes det opp, én gang:
 5. Lim inn den offentlige nøkkelen i `vapidPublicKey` i `js/config.js`, og push til `main`. Den offentlige nøkkelen er laget for å ligge i nettleseren.
 6. Hver voksen åpner Mer → Varsler på sin telefon og trykker **Slå på varsler på denne telefonen**, og så **Send testvarsel**. På iPhone og iPad må appen ligge på Hjem-skjermen først (iOS 16.4 eller nyere). Åpne den derfra.
 
+KryssAv har gjort steg 1 til 5: nøklene er laget og ligger i Supabase, `send-push` er lagt ut, databasen er 1.30.0, og den offentlige nøkkelen står i `js/config.js`. Telefonene henter `config.js` fra nettet først, så nøkkelen kommer frem uten en ny versjon av appen. Det som gjenstår, er steg 6 på hver telefon.
+
 Slik virker det:
 
 - Databasen legger varselet i en kø (`push_outbox`) i samme transaksjon som det barnet gjorde. Det skjer bare når en voksen i familien har slått på varsler.
