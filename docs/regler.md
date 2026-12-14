@@ -148,7 +148,7 @@ En oppgave, plikt eller et barn som finnes, kan alltid endres, også når grense
 
 ## Varsler
 
-Brukeren bestemte 13. desember 2026 at ntfy fjernes, fordi ingen tok det i bruk: «ntfy kan fjernes, ingen kommer til å benytte det». Fra 1.29.0 sendte appen ingen varsler. Brukeren sa ja til varsler på telefonen uten en egen app (Web Push), i tre versjoner. Versjon 1 er 1.30.0: «De voksne får varsel når barnet sender inn, og testvarselet går til din egen telefon.»
+Brukeren bestemte 13. desember 2026 at ntfy fjernes, fordi ingen tok det i bruk: «ntfy kan fjernes, ingen kommer til å benytte det». Fra 1.29.0 sendte appen ingen varsler. Brukeren sa ja til varsler på telefonen uten en egen app (Web Push), i tre versjoner. Versjon 1 er 1.30.0: «De voksne får varsel når barnet sender inn, og testvarselet går til din egen telefon.» Versjon 2 er 1.31.0. Brukeren svarte «ja» på «Vil du at jeg starter på versjon 2, varsler til barna?».
 
 Varsler på telefonen fra 1.30.0 (versjon 1):
 
@@ -156,14 +156,24 @@ Varsler på telefonen fra 1.30.0 (versjon 1):
 - De voksne får varsel når et barn sender inn uken («Ola har sendt inn uken», «3 oppgaver venter på godkjenning.»), sender et anbud («Nytt anbud fra Ola», med tittelen og prisen) eller svarer på et motbud («Ola sa ja til motbudet» eller «Ola sa nei takk til motbudet»). Alle de voksne i familien som har slått på varsler, får det. Et trykk på varselet åpner Godkjenn i riktig familie.
 - «Send testvarsel» går bare til telefonene til den som trykker, og høyst én gang i minuttet.
 - «Slå av på denne telefonen» og «Logg ut» slår av varsler på den telefonen.
-- Barna får ingen varsler ennå. Versjon 2 gir barnet varsel når uken er godkjent, når en oppgave er sendt tilbake («Se på oppgaven igjen») og når en voksen svarer på et anbud. Versjon 3 sender påminnelsen.
+- Versjon 3 sender påminnelsen. Den er ikke laget ennå.
 - En takk fra forelderen står aldri i et varsel. Den står bare i appen.
+
+Varsler til barna fra 1.31.0 (versjon 2):
+
+- Barnet slår på varsler på sin egen telefon under Meg → Innstillinger, med de samme knappene som de voksne.
+- Barnet får varsel når en voksen godkjenner uken («Uken er godkjent», «Så fint! Du fikk 30 kr.»). Har den voksne skrevet en takk, står det «Åpne appen, du har fått en hilsen.», ikke selve takken.
+- Barnet får varsel når en voksen sender en oppgave tilbake («Se på oppgaven igjen», «Gjelder: Oppvask. Les beskjeden i appen, rett det og send inn på nytt.»). Er uken over, står det «Oppgaven ble ikke godkjent» og «Uken er over, så det gir ingen penger.». Beskjeden står ikke i varselet.
+- Barnet får varsel når en voksen svarer på et anbud: ja («Du fikk ja til den ekstra oppgaven», med beløpet og om den ligger i listen nå eller kommer neste uke), motbud («Ny pris på den ekstra oppgaven din», «Hylla: 80 kr i stedet for 100 kr. Svar under Ekstra.») eller nei («Du fikk nei til den ekstra oppgaven», «Les hvorfor under Ekstra.»). Beskjeden står ikke i varselet.
+- Barnet får også varsel når en voksen avlyser et godkjent oppdrag («Den ekstra oppgaven er avlyst»). Det var ikke med i planen, men er lagt til så barnet vet at oppdraget er borte.
+- Det barnet gjør selv, gir ikke barnet et varsel. Søsken og de voksne får ikke barnets varsler, og barnet får ikke deres.
+- Et trykk på varselet åpner Oppgaver (uken) eller Ekstra (anbudene).
 - Innholdet er kryptert, så Apple, Google, Mozilla og Microsoft, som leverer varslene, kan ikke lese det.
 - Et varsel som ikke er sendt etter et døgn, slettes.
 
 Barna skal ikke se de voksne. Et barn skal ikke kunne se hvor de voksne får varsler, så det ikke kan følge med på søsknene sine. Ingen kan sende varsler til andre enn seg selv. Bare databasen legger varsler i kø, med faste tekster.
 
-Påminnelsen til barnet (fra 1.18.0, sendes ikke fra 1.29.0, kommer i versjon 3 av varsler på telefonen). Under Mer → Varsler står «Påminnelsen sendes ikke ennå», og på barnets Meg «Du får ingen varsler ennå»:
+Påminnelsen til barnet (fra 1.18.0, sendes ikke fra 1.29.0, kommer i versjon 3 av varsler på telefonen). Under Mer → Varsler står «Påminnelsen sendes ikke ennå», og på barnets Meg «Påminnelsen sendes ikke ennå. Tiden du velger, brukes når den kommer.» (før 1.31.0 «Du får ingen varsler ennå»):
 
 - Den kommer på valgt ukedag og på siste dag i barnets uke, på valgt klokkeslett, når barnet er hos Mamma og Nils og uken ikke er sendt inn. Er valgt ukedag ikke med i uken, kommer bare den siste. Høyst én påminnelse om dagen.
 - Den teller bare oppgaver som ikke er huket av (LOGIC-02). Er alt huket av, står det «Du har huket av alt. Husk å trykke Fullfør uke.».

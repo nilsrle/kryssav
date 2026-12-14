@@ -1,5 +1,31 @@
 # Endringslogg
 
+## 1.31.0 – 2026-12-14
+
+Varsler på telefonen, versjon 2: varsler til barna. Brukeren sa ja: «Vil du at jeg starter på versjon 2, varsler til barna?» – «ja». **Databasen er 1.31.0. Kjør `supabase/schema.sql` etter at appen er publisert.** Sendefunksjonen `send-push` er den samme som i 1.30.0.
+
+- **Appen.**
+  - Barnet har «Varsler på telefonen» øverst under Meg → Innstillinger, med de samme knappene som de voksne: «Slå på varsler på denne telefonen», «Send testvarsel» og «Slå av på denne telefonen».
+  - Teksten sier hva barnet får varsel om: «Du får varsel når uken er godkjent, når en oppgave må gjøres på nytt, og når en voksen svarer på en ekstra oppgave du har foreslått.» Bak «?» står det at en beskjed eller takk fra de voksne ikke står i varselet.
+  - Er varsler ikke satt opp, står det «Varsler er ikke satt opp for KryssAv ennå.» hos barnet, uten hvor nøkkelen legges inn.
+  - Ved påminnelsen står «Påminnelsen sendes ikke ennå. Tiden du velger, brukes når den kommer.» i stedet for «Du får ingen varsler ennå».
+  - Etter at en voksen har godkjent uken, sendt en oppgave tilbake, godkjent, gitt motbud på, avslått eller avlyst et anbud, ber appen Supabase sende varslene. En feil der stopper ikke det den voksne gjorde.
+  - Et trykk på et varsel åpner Oppgaver eller Ekstra hos barnet, i riktig familie. En fane som ikke finnes for rollen, gir forsiden.
+  - Hos de voksne sier «?» under Varsler at barna kan slå på sine egne varsler under Meg og Innstillinger.
+  - Når barnet åpner Innstillinger, sjekker appen om telefonen fortsatt har abonnementet.
+- **Databasen (1.31.0).**
+  - `push_outbox` har kolonnen `child_id`. Et varsel har nøyaktig én mottaker: familien (de voksne), en konto (testvarselet) eller et barn (`push_outbox_target`). Det gamle kravet uten navn (`push_outbox_check`) er borte.
+  - Den interne `queue_child_push` legger et varsel i kø til barnet, bare når barnet har slått på varsler. `push_take` sender det bare til telefonene til kontoene som er det barnet (`members.role = 'child'`), aldri til søsken eller de voksne.
+  - `approve_week` gir «Uken er godkjent» / «Så fint! Du fikk 30 kr.». Med en takk står det i tillegg «Åpne appen, du har fått en hilsen.». Takken står ikke i varselet.
+  - `send_back` gir «Se på oppgaven igjen» (eller «oppgavene») / «Gjelder: Oppvask. Les beskjeden i appen, rett det og send inn på nytt.». Er uken over, «Oppgaven ble ikke godkjent» / «… Uken er over, så det gir ingen penger.». Beskjeden står ikke i varselet.
+  - Triggeren `push_mission_answer` (`queue_mission_push`) gir barnet varsel når en voksen sier ja til et anbud, gir motbud, sier nei eller avlyser det. Det barnet gjør selv (`child_action`), gir ikke barnet et varsel. Beskjeden fra den voksne står ikke i varselet.
+  - Avlysing var ikke med i planen. Det er lagt til fordi barnet ellers ikke får vite at et godkjent oppdrag er borte.
+- **Personvern.** Erklæringen sier at både voksne og barn kan slå på varsler.
+- **Service worker.** Cache `kryssav-v53` og `?v=53`.
+- **Rekkefølgen.** Publiser appen først, og kjør så `schema.sql`. 1.31.0 av appen virker med databasen 1.30.0, men viser en gul stripe hos de voksne, og barna får ingen varsler før databasen er 1.31.0. 1.30.0 av appen virker med den nye databasen. Barna har da ingen knapp, og varslene sendes neste gang noen ber Supabase sende.
+- **Ikke med ennå.** Påminnelsen sendes ikke (versjon 3).
+- Testene: `supabase/test/18-varsler-til-barna.sql` (tekster, mottakere, at beskjeder ikke står i varselet, og tilgang), nye sjekker i `01-tilgang.sql`, `99-etter-ny-kjoring.sql`, `js/render.test.js` og `js/storage.test.js`.
+
 ## 1.30.0 – 2026-12-14
 
 Varsler på telefonen, versjon 1. Brukeren sa ja til planen: «De voksne får varsel når barnet sender inn, og testvarselet går til din egen telefon.» Varslene går som Web Push, uten en egen app og uten pakker. **Databasen er 1.30.0. Kjør `supabase/schema.sql` etter at appen er publisert.** Varslene virker først når nøklene er laget, funksjonen `send-push` er lagt ut og `vapidPublicKey` står i `js/config.js`. Se README under «Varsler på telefonen».

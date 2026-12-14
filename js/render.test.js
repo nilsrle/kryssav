@@ -157,9 +157,10 @@ test("foreldrene kan laste ned og se hva appen lagrer, og barnet ser hva appen v
   assert.ok(parent.includes('data-action="export-data"'));
   assert.ok(parent.includes('data-action="export-payouts"'));
   assert.ok(parent.includes("Hva appen lagrer"));
-  assert.ok(parent.includes("For voksne som har slått på varsler: adressen telefonen får varsler på"), "Varsler på telefonen står i listen (1.30.0)");
+  assert.ok(parent.includes("For voksne og barn som har slått på varsler: adressen telefonen får varsler på"), "Varsler på telefonen står i listen (1.30.0, barna fra 1.31.0)");
   const child = renderApp(viewModel(state, { role: "child", tab: "meg", notice: "", error: "", dbWarning: "" }));
   assert.ok(child.includes("Dette vet appen om meg"));
+  assert.ok(child.includes("Har du slått på varsler: adressen telefonen din får varsler på."), "Barnet ser at adressen lagres (1.31.0)");
   assert.ok(!child.includes('data-action="export-data"'));
 });
 
@@ -1074,10 +1075,45 @@ test("Varsler har ingen ntfy, ingen emner og ikke den gamle testknappen (1.29.0)
   // Personvernet nevner ikke ntfy eller emner.
   const account = renderApp(viewModel(state, { ...quiet, morePage: "konto" }));
   assert.ok(!account.includes("ntfy") && !account.includes("emne"));
-  // Barnet får ingen varsler ennå, og det står.
+  // Påminnelsen til barnet sendes ikke ennå, og det står. Fra 1.31.0 har barnet en egen knapp for varsler.
   const kid = renderApp(viewModel(state, { tab: "meg", role: "child", notice: "", error: "", dbWarning: "" }));
-  assert.ok(kid.includes("Du får ingen varsler ennå. Tiden du velger, brukes når de kommer."));
-  assert.ok(!kid.includes('data-action="push-on"'), "Barnet har ingen knapp for varsler ennå");
+  assert.ok(kid.includes("Påminnelsen sendes ikke ennå. Tiden du velger, brukes når den kommer."));
+  assert.ok(!kid.includes("Du får ingen varsler ennå"));
+});
+
+test("Barnet slår på varsler under Meg og Innstillinger, med egne tekster (1.31.0)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Mamma og Nils" }, DAY);
+  const quiet = { tab: "meg", role: "child", notice: "", error: "", dbWarning: "" };
+  const page = (offer, extra = {}) => renderApp(viewModel(state, { ...quiet, push: { offer }, ...extra }));
+  const buttons = (html) => [...html.matchAll(/data-action="(push-[a-z]+)"/g)].map((match) => match[1]);
+
+  const off = page("off");
+  assert.deepEqual(buttons(off), ["push-on"]);
+  const settings = off.slice(off.indexOf('<details class="card settings"'));
+  assert.ok(settings.includes('data-action="push-on"'), "Knappen ligger under Innstillinger");
+  // Varslene står før påminnelsen.
+  assert.ok(settings.indexOf('data-action="push-on"') < settings.indexOf("<h3>Påminn meg</h3>"));
+  assert.ok(off.includes("Du får varsel når uken er godkjent, når en oppgave må gjøres på nytt, og når en voksen svarer på en ekstra oppgave du har foreslått."));
+  assert.ok(!off.includes("Du får varsel når et barn sender inn uken"), "Barnet ser ikke teksten til de voksne");
+
+  const on = page("on");
+  assert.deepEqual(buttons(on), ["push-test", "push-off"]);
+  assert.ok(on.includes("Varsler er på for denne telefonen."));
+
+  // Barnet ser ikke hvor nøkkelen legges inn.
+  const setup = page("setup");
+  assert.deepEqual(buttons(setup), []);
+  assert.ok(setup.includes("Varsler er ikke satt opp for KryssAv ennå.") && !setup.includes("js/config.js"));
+  assert.ok(page("install").includes("Legg til på Hjem-skjerm"));
+
+  // «?» sier at en beskjed eller takk ikke står i varselet.
+  const help = page("off", { helpOpen: new Set(["varsler"]) });
+  assert.ok(help.includes("En beskjed eller takk fra de voksne står ikke i varselet. Du leser den i appen."));
+  assert.ok(!help.includes("Hver voksen slår på varsler"));
+
+  // En voksen som ser barnets side, får ingen knapp for varsler der.
+  const preview = renderApp(viewModel(state, { tab: "meg", preview: true, notice: "", error: "", dbWarning: "", push: { offer: "off" } }));
+  assert.deepEqual(buttons(preview), []);
 });
 
 test("Varsler på telefonen: én knapp for å slå på, testvarsel og av når de er på, og en forklaring ellers (1.30.0)", () => {
@@ -1121,6 +1157,7 @@ test("Varsler på telefonen: én knapp for å slå på, testvarsel og av når de
   // Forklaringen bak «?» sier hvem som slår på varsler, og at innholdet er kryptert.
   const help = renderApp(viewModel(state, { ...quiet, push: { offer: "off" }, helpOpen: new Set(["varsler"]) }));
   assert.ok(help.includes("Hver voksen slår på varsler på sin egen telefon."));
+  assert.ok(help.includes("Barna kan slå på sine egne under Meg og Innstillinger."));
   assert.ok(help.includes("kryptert"));
 });
 

@@ -385,6 +385,7 @@ function standalone() {
 const PUSH_KEY = "kryssav-varsler";
 const PUSH_WAIT_MS = 5000;
 // Det barnet gjør som gir de voksne et varsel. Databasen legger varselet i kø, og appen ber Supabase sende.
+// Det de voksne gjør som gir barnet et varsel (fra 1.31.0), sender kickParentPush etter at det er lagret.
 const PUSH_ACTIONS = new Set(["submit_week", "propose_mission", "answer_offer"]);
 let pushRegistration = null;
 
@@ -591,9 +592,26 @@ async function kickPush() {
   }
 }
 
-// Et trykk på et varsel åpner fanen det gjelder, i familien det gjelder. Bare foreldrene får varsler nå.
-const PUSH_TABS = ["oppgaver", "godkjenning", "penger", "uker", "mer"];
+// Etter at en voksen har godkjent, sendt tilbake eller svart på et anbud. Venter ikke på svaret.
+function kickParentPush() {
+  kickPush();
+}
+
+// Et trykk på et varsel åpner fanen det gjelder, i familien det gjelder. Foreldrene og barna har ulike faner
+// (barna fra 1.31.0). En fane som ikke finnes for rollen, gir forsiden.
+const PARENT_PUSH_TABS = ["oppgaver", "godkjenning", "penger", "uker", "mer"];
+const CHILD_PUSH_TABS = ["oppgaver", "oppdrag", "meg"];
+const PUSH_TABS = [...new Set([...PARENT_PUSH_TABS, ...CHILD_PUSH_TABS])];
 let pushTarget = null;
+
+function pushTabFor(tab) {
+  const tabs = role() === "parent" ? PARENT_PUSH_TABS : role() === "child" ? CHILD_PUSH_TABS : [];
+  return tabs.includes(tab) ? tab : null;
+}
+
+function openPushTab(tab) {
+  Object.assign(ui, { tab, screen: null, morePage: null, addWay: null, settingsOpen: false, missionFormOpen: false, missionReply: null });
+}
 
 function readPushTarget() {
   const params = new URLSearchParams(location.search);
@@ -611,7 +629,8 @@ function readPushTarget() {
 
 function applyPushTarget() {
   if (!pushTarget) return;
-  if (role() === "parent") Object.assign(ui, { tab: pushTarget, screen: null, morePage: null, addWay: null });
+  const tab = pushTabFor(pushTarget);
+  if (tab && !ui.preview) openPushTab(tab);
   pushTarget = null;
 }
 
@@ -623,8 +642,10 @@ async function openFromPush(tab, family) {
     await switchFamily(family);
     return;
   }
-  if (role() !== "parent" || !target) return;
-  Object.assign(ui, { tab: target, screen: null, morePage: null, addWay: null, notice: "", error: "" });
+  const own = pushTabFor(target);
+  if (!own || ui.preview) return;
+  openPushTab(own);
+  Object.assign(ui, { notice: "", error: "" });
   render();
 }
 
@@ -1577,6 +1598,8 @@ async function onAction(button) {
   if (action === "settings") {
     // Nettleseren åpner og lukker selv. Klikket kommer før det, så den nye tilstanden er det motsatte.
     ui.settingsOpen = !button.closest("details")?.open;
+    // Barnets knapp for varsler ligger her (fra 1.31.0). Telefonen kan ha sagt opp abonnementet imens.
+    if (ui.settingsOpen && role() === "child") setTimeout(syncPush, 0);
     return;
   }
   if (action === "help") {
@@ -1842,7 +1865,7 @@ async function onAction(button) {
     await commit(() => {
       if (!changed(approveMission(state, mission.id, today()))) return false;
       ui.notice = `${mission.title} er godkjent. ${mission.instanceId ? "Det ligger i listen denne uken." : "Det kommer i listen neste uke."}`;
-    });
+    }, kickParentPush);
     return;
   }
   // Motbud og Avslå åpner feltene for det ene anbudet. Avbryt lukker dem (fra 1.24.1).
@@ -1869,7 +1892,7 @@ async function onAction(button) {
       if (!changed(result)) return false;
       ui.missionReply = null;
       ui.notice = counter ? "Motbudet er sendt." : "Svaret er sendt.";
-    });
+    }, kickParentPush);
     return;
   }
   if (action === "cancel-mission") {
@@ -1878,7 +1901,7 @@ async function onAction(button) {
     await commit(() => {
       if (!changed(cancelMission(state, mission.id))) return false;
       ui.notice = "Oppdraget er avlyst.";
-    });
+    }, kickParentPush);
     return;
   }
   if (action === "mark-paid") {
@@ -1983,7 +2006,7 @@ async function approveWeek(periodId, thanks) {
     approval = result;
     const payout = result.payout;
     ui.notice = `Godkjent. ${payerName(payout.payer, adultsOf(state))} betaler ${formatKr(payout.amountKr)}.`;
-  }, null, (before) => saveReview(before, () => approveCloud(client, approval.payout, approval.instances.map((item) => item.id))));
+  }, kickParentPush, (before) => saveReview(before, () => approveCloud(client, approval.payout, approval.instances.map((item) => item.id))));
 }
 
 async function sendBackItems(periodId, ids, note) {
@@ -1996,7 +2019,7 @@ async function sendBackItems(periodId, ids, note) {
     const weekItems = state.instances.filter((item) => item.periodId === periodId);
     const names = result.instances.map((item) => occurrenceLabel(item, weekItems, state.chores)).join(", ");
     ui.notice = result.missed ? `${names} er avvist og gir ingen penger.` : `${names} er sendt tilbake til ${child.name}.`;
-  }, null, (before) => saveReview(before, () => sendBackCloud(client, periodId, sent.ids, sent.note)));
+  }, kickParentPush, (before) => saveReview(before, () => sendBackCloud(client, periodId, sent.ids, sent.note)));
 }
 
 function confirmSubmit(periodId) {
