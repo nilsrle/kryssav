@@ -1342,16 +1342,19 @@ function childCards(vm, many) {
 const WEEK_ORDER = ["left", "checked", "pending", "approved", "missed"];
 const WEEK_STATUS = { left: "Gjenstår", checked: "Huket av", pending: "Venter", approved: "Godkjent", missed: "Ikke gjort" };
 
+function weekItemStatus(item) {
+  return item.status === "open" ? (item.checked ? "checked" : "left") : item.status;
+}
+
 function weekOverview(vm) {
   const child = vm.child;
   const current = child ? periodForDate(vm.today, child) : null;
   if (!current) return "";
   const period = vm.state.periods[current.id];
   const week = vm.state.instances.filter((item) => item.periodId === current.id && item.status !== "taken");
-  const stateOf = (item) => item.status === "open" ? (item.checked ? "checked" : "left") : item.status;
-  const items = week.slice().sort(instanceSort).sort((a, b) => WEEK_ORDER.indexOf(stateOf(a)) - WEEK_ORDER.indexOf(stateOf(b)));
-  const left = items.filter((item) => stateOf(item) === "left").length;
-  const done = items.filter((item) => ["checked", "pending", "approved"].includes(stateOf(item))).length;
+  const items = week.slice().sort(instanceSort).sort((a, b) => WEEK_ORDER.indexOf(weekItemStatus(a)) - WEEK_ORDER.indexOf(weekItemStatus(b)));
+  const left = items.filter((item) => weekItemStatus(item) === "left").length;
+  const done = items.filter((item) => ["checked", "pending", "approved"].includes(weekItemStatus(item))).length;
   const total = items.filter((item) => item.status !== "missed").length;
   const paused = weekPaused(vm.state, child, current);
   const when = paused ? "Pause denne uken" : period?.closed ? "Uken er sendt inn" : deadlineText(vm.today, current.end);
@@ -1364,7 +1367,7 @@ function weekOverview(vm) {
         <p class="week-left">${e(summary)}</p>
         <ul class="week-list">
           ${items.map((item) => {
-            const status = stateOf(item);
+            const status = weekItemStatus(item);
             const look = status === "left" ? "" : status === "missed" ? "missed" : "done";
             return `<li class="week-item ${look}"><span class="mini-box" aria-hidden="true"></span><span class="week-title">${e(occurrenceLabel(item, week, vm.state.chores))}</span><span class="week-status">${e(WEEK_STATUS[status] || "")}</span></li>`;
           }).join("")}
@@ -1972,7 +1975,7 @@ function weeksTab(vm) {
   const adults = adultsOf(vm.state);
   const itemStatus = (item) => item.status === "taken"
     ? `Tatt av ${childName(vm.state, item.takenBy) || "et søsken"}`
-    : STATUS_ITEM[item.status] || item.status;
+    : WEEK_STATUS[weekItemStatus(item)] || item.status;
   return `<section class="card history"><h3>${vm.children.length > 1 ? `${e(possessive(child.name))} uker` : "Uker"}</h3>${rows.map(({ period, instances, status }, index) => `
     <details>
       <summary${showOlder(vm, "weeks") && index === HISTORY_SHOWN ? ` data-older-start="weeks"` : ""}><span class="week-range">${e(formatRange(period.start, period.end))}</span><span class="row-sub">${e(weekLine(vm.state, period, instances, status))}</span></summary>
@@ -1990,18 +1993,16 @@ function weeksTab(vm) {
 // Linjen under datoene for en uke (fra 1.28.0): statusen, og så hva som står i listen under, med tall.
 // «Delvis» blir for eksempel «Delvis · 3 godkjent, 2 ikke gjort · 150 kr». Beløpet er utbetalingen for
 // uken, med bonus, og står bare når uken er godkjent. Oppgaver et søsken tok, telles ikke.
-const WEEK_COUNTS = [["approved", "godkjent", "godkjent"], ["pending", "venter", "venter"], ["missed", "ikke gjort", "ikke gjort"], ["open", "åpen", "åpne"]];
+const WEEK_COUNTS = [["approved", "godkjent", "godkjent"], ["pending", "venter", "venter"], ["missed", "ikke gjort", "ikke gjort"], ["checked", "huket av", "huket av"], ["left", "gjenstår", "gjenstår"]];
 
 export function weekLine(state, period, instances, status) {
   const counts = WEEK_COUNTS.map(([key, one, many]) => {
-    const count = instances.filter((item) => item.status === key).length;
+    const count = instances.filter((item) => weekItemStatus(item) === key).length;
     return count ? `${count} ${count === 1 ? one : many}` : "";
   }).filter(Boolean);
   const paid = (state.payouts || []).filter((payout) => payout.periodId === period.id).reduce((sum, payout) => sum + payout.amountKr, 0);
   return [STATUS[status] || status, counts.join(", "), paid ? formatKr(paid) : ""].filter(Boolean).join(" · ");
 }
-
-const STATUS_ITEM = { open: "Åpen", pending: "Venter", approved: "Godkjent", missed: "Ikke gjort", taken: "Tatt" };
 
 // Mer er en meny med fire sider fra 1.26.0: Familien, Barna, Varsler og Konto og personvern.
 // Hver side er kort og har høyst én Lagre. ui.morePage sier hvilken side som er åpen. null er menyen.

@@ -120,6 +120,8 @@ To voksne kan se på den samme uken fra hver sin telefon. Den som lagrer først,
 
 Penger skrives først når en forelder godkjenner. Barnet ser det i appen, med takken fra forelderen. Barnet får ikke varsel på telefonen om godkjenningen ennå. Det kommer i neste versjon av varsler, og takken skal aldri stå i et varsel. Foreldre ser ubetalte beløp under Godkjenn og Penger og kan markere dem som betalt.
 
+Under **Uker** viser både ukesammendraget og detaljene hva barnet har huket av og hva som gjenstår før uken sendes inn.
+
 ### Uker på rad
 
 Tallet under fanen Meg er antall uker på rad der hele listen ble sendt inn innen uken var slutt, og deretter godkjent. Det gir ikke penger. Det er bare for å se at hun holder det gående. Før den første hele uken vises ikke tallet. Da står det hvilket antrekk den første hele uken gir fuglen.
