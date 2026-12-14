@@ -115,7 +115,7 @@ select test.ok((select count(*) from public.settings) = 0, 'Ingen leser de gamle
 select test.ok((select array_agg(name order by position) from public.adults) = array['Nils', 'Mamma'], 'Nils ser de voksne i familien');
 update public.adults set account_ref = 'email:nils@example.no' where family_id = 'f-1' and id = 'nils';
 select test.ok((select account_ref from public.adults where id = 'nils') = 'email:nils@example.no', 'Forelderen kan koble en konto til betalingsoppsettet');
-select test.throws($update public.adults set account_ref = 'email:nils@example.no' where family_id = 'f-1' and id = 'mor'$, 'En appkonto kan bare kobles til én foreldrerad i familien');
+select test.throws($$update public.adults set account_ref = 'email:nils@example.no' where family_id = 'f-1' and id = 'mor'$$, 'En appkonto kan bare kobles til én foreldrerad i familien');
 -- Fra 1.29.0 er ntfy fjernet. Ingen tabell har emner lenger.
 select test.ok(not exists (select 1 from information_schema.columns where table_schema = 'public' and column_name like 'ntfy%'),
   'Ingen kolonne for ntfy finnes');
