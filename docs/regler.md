@@ -87,7 +87,7 @@ En tilbakesending gjelder bare oppgaver som fortsatt venter. Har en annen foreld
 - Bonus gis én gang i uken når antallet godkjente oppgaver når grensen foreldrene har satt. Standard er 50 kr ved 3 oppgaver.
 - Det er ingen pengebonus for uker på rad.
 - Beløp på noe som er sendt inn, godkjent eller stengt, endres ikke om katalogen endres etterpå.
-- Er en godkjent utbetaling ikke markert som betalt dagen etter, viser «Å betale» «Ubetalt i 1 dag». Regelen er at den som skal betale, får én påminnelse om den på familiens tid for påminnelser («påminnelse etter 1 dag»). Fra 1.29.0 sendes den ikke, se under.
+- Er en godkjent utbetaling ikke markert som betalt dagen etter, viser «Å betale» «Ubetalt i 1 dag». Regelen er at den som skal betale, får én påminnelse om den på familiens tid for påminnelser («påminnelse etter 1 dag»). Fra 1.29.0 til 1.31.0 ble den ikke sendt. Fra 1.32.0 kommer den som varsel til de voksne, se under.
 - Under «Å betale» åpner «Åpne Vipps» Vipps-appen og kopierer beløpet. Mottakeren velges i Vipps. Barnets telefonnummer lagres ikke. Fra 1.24.1 er «Åpne Vipps» hovedknappen der.
 
 ## Sparemål
@@ -148,7 +148,7 @@ En oppgave, plikt eller et barn som finnes, kan alltid endres, også når grense
 
 ## Varsler
 
-Brukeren bestemte 13. desember 2026 at ntfy fjernes, fordi ingen tok det i bruk: «ntfy kan fjernes, ingen kommer til å benytte det». Fra 1.29.0 sendte appen ingen varsler. Brukeren sa ja til varsler på telefonen uten en egen app (Web Push), i tre versjoner. Versjon 1 er 1.30.0: «De voksne får varsel når barnet sender inn, og testvarselet går til din egen telefon.» Versjon 2 er 1.31.0. Brukeren svarte «ja» på «Vil du at jeg starter på versjon 2, varsler til barna?».
+Brukeren bestemte 13. desember 2026 at ntfy fjernes, fordi ingen tok det i bruk: «ntfy kan fjernes, ingen kommer til å benytte det». Fra 1.29.0 sendte appen ingen varsler. Brukeren sa ja til varsler på telefonen uten en egen app (Web Push), i tre versjoner. Versjon 1 er 1.30.0: «De voksne får varsel når barnet sender inn, og testvarselet går til din egen telefon.» Versjon 2 er 1.31.0. Brukeren svarte «ja» på «Vil du at jeg starter på versjon 2, varsler til barna?». Versjon 3 er 1.32.0. Brukeren svarte «ja» på «Vil du at jeg skal starte versjon 3, der påminnelsen sendes som push-varsel?».
 
 Varsler på telefonen fra 1.30.0 (versjon 1):
 
@@ -156,7 +156,7 @@ Varsler på telefonen fra 1.30.0 (versjon 1):
 - De voksne får varsel når et barn sender inn uken («Ola har sendt inn uken», «3 oppgaver venter på godkjenning.»), sender et anbud («Nytt anbud fra Ola», med tittelen og prisen) eller svarer på et motbud («Ola sa ja til motbudet» eller «Ola sa nei takk til motbudet»). Alle de voksne i familien som har slått på varsler, får det. Et trykk på varselet åpner Godkjenn i riktig familie.
 - «Send testvarsel» går bare til telefonene til den som trykker, og høyst én gang i minuttet.
 - «Slå av på denne telefonen» og «Logg ut» slår av varsler på den telefonen.
-- Versjon 3 sender påminnelsen. Den er ikke laget ennå.
+- Versjon 3 sender påminnelsen (1.32.0), se under.
 - En takk fra forelderen står aldri i et varsel. Den står bare i appen.
 
 Varsler til barna fra 1.31.0 (versjon 2):
@@ -173,13 +173,23 @@ Varsler til barna fra 1.31.0 (versjon 2):
 
 Barna skal ikke se de voksne. Et barn skal ikke kunne se hvor de voksne får varsler, så det ikke kan følge med på søsknene sine. Ingen kan sende varsler til andre enn seg selv. Bare databasen legger varsler i kø, med faste tekster.
 
-Påminnelsen til barnet (fra 1.18.0, sendes ikke fra 1.29.0, kommer i versjon 3 av varsler på telefonen). Under Mer → Varsler står «Påminnelsen sendes ikke ennå», og på barnets Meg «Påminnelsen sendes ikke ennå. Tiden du velger, brukes når den kommer.» (før 1.31.0 «Du får ingen varsler ennå»):
+Påminnelsen til barnet (fra 1.18.0, ikke sendt fra 1.29.0 til 1.31.0, som varsel på telefonen fra 1.32.0). Fra 1.29.0 til 1.31.0 sto det «Påminnelsen sendes ikke ennå» under Mer → Varsler og på barnets Meg:
+
+- Påminnelsen går bare til barnet, på barnets egen telefon, når barnet har slått på varsler. Søsken og de voksne får den ikke. Et trykk på varselet åpner Oppgaver.
 
 - Den kommer på valgt ukedag og på siste dag i barnets uke, på valgt klokkeslett, når barnet er hos Mamma og Nils og uken ikke er sendt inn. Er valgt ukedag ikke med i uken, kommer bare den siste. Høyst én påminnelse om dagen.
 - Den teller bare oppgaver som ikke er huket av (LOGIC-02). Er alt huket av, står det «Du har huket av alt. Husk å trykke Fullfør uke.».
 - Siste dag heter varselet «Siste dag i uken».
 - Har familien slått på innsending ved ukeslutt, kommer det ingen påminnelse når alt er huket av. Det sendes inn av seg selv.
-- Kommer ikke varselet frem til alle, prøver neste kjøring bare dem som ikke fikk det. Ingen får samme påminnelse to ganger (fra 1.19.0).
+- Ingen får samme påminnelse to ganger (fra 1.19.0). Fra 1.32.0 merker databasen påminnelsen og legger den i kø i samme transaksjon. Har barnet ikke slått på varsler, merkes den ikke, så barnet får den hvis varsler slås på senere samme dag, innenfor tiden påminnelsen kan komme.
+- Den kommer når påminnelsesjobben kjører, fra valgt klokkeslett og inntil to timer etter, aldri etter midnatt.
+
+Påminnelsen om ukelønn som ikke er betalt (P-13, som varsel fra 1.32.0):
+
+- Den kommer dagen etter godkjenningen, på familiens tid for påminnelser under Mer → Varsler, når utbetalingen ikke er markert som betalt.
+- Den går til alle de voksne i familien som har slått på varsler. Kontoene er ikke koblet til de voksne i familien, så appen vet ikke hvilken telefon som er den som skal betale. Har familien mer enn én voksen, står det hvem som skal betale («Nils skal betale.»).
+- Teksten er «Ukelønn som ikke er betalt» og for eksempel «Ola venter på 120 kr. Nils skal betale. Trykk «Marker som betalt» i appen når pengene er sendt.». Et trykk på varselet åpner Godkjenn.
+- Hver utbetaling gir høyst én påminnelse. En ny utbetaling som ikke er betalt, gir en ny.
 
 Brukeren valgte 13. desember 2026 at oppsettet av varsler skulle være en veiledning i tre steg under Mer → Varsler (1.27.0). Stegene var for ntfy og er borte fra 1.29.0. Det samme valget samlet alle måter å legge til folk på ett sted under Mer → Konto og personvern: e-post, tall og kode. Hvem som kan legge til folk, og hva tallet og koden gir, er det samme som før.
 

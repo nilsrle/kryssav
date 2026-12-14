@@ -55,6 +55,7 @@ select test.throws($$select public.push_forget(array['a'])$$, 'anon sletter tele
 select test.throws('select count(*) from public.push_subscriptions', 'anon leser telefonene for varsler');
 select test.throws('select count(*) from public.push_outbox', 'anon leser køen for varsler');
 select test.throws($$select public.queue_child_push('x', 'a', 'b', '')$$, 'anon legger et varsel til et barn i køen');
+select test.throws($$select public.queue_reminders('[]'::jsonb)$$, 'anon legger påminnelser i køen');
 reset role;
 select test.logout();
 

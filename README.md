@@ -149,7 +149,7 @@ Når `js/config.js` har Supabase-URL og den offentlige nøkkelen, logger familie
 
 Uten konfigurasjon brukes `localStorage` på telefonen. Da finnes en bryter med hvert barn og Forelder, så alle visningene kan prøves. Den bryteren finnes ikke når innloggingen er på.
 
-Fra 1.30.0 kan de voksne få varsler på telefonen, uten en egen app (Web Push). Hver voksen slår dem på under Mer → Varsler, på sin egen telefon. De får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud. Databasen legger varselet i en kø, og funksjonen `send-push` hos Supabase krypterer og sender det (`supabase/functions/send-push/`). Fra 1.31.0 kan barna også slå på varsler, under Meg → Innstillinger. De får varsel når uken er godkjent, når en oppgave må gjøres på nytt, og når en voksen svarer på et anbud. Påminnelsen sendes ikke ennå. Den kommer i neste versjon. Se [Varsler på telefonen](#varsler-på-telefonen-1300). ntfy ble fjernet i 1.29.0, fordi ingen tok det i bruk. Påminnelsesjobben kjører fortsatt i GitHub Actions (`scripts/remind.mjs`), og en liten Cloudflare Worker starter den to ganger i timen (`worker/remind.js`). Den stenger uker som er gått ut, selv om ingen har åpnet appen. Har familien valgt det, sendes det som er huket av, inn samtidig. Etter sju dager sletter jobben en slettet familie for godt. Foreldrene ser når den kjørte sist.
+Fra 1.30.0 kan de voksne få varsler på telefonen, uten en egen app (Web Push). Hver voksen slår dem på under Mer → Varsler, på sin egen telefon. De får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud. Databasen legger varselet i en kø, og funksjonen `send-push` hos Supabase krypterer og sender det (`supabase/functions/send-push/`). Fra 1.31.0 kan barna også slå på varsler, under Meg → Innstillinger. De får varsel når uken er godkjent, når en oppgave må gjøres på nytt, og når en voksen svarer på et anbud. Fra 1.32.0 kommer påminnelsen også som varsel: til barnet når det har noe igjen i uken, og til de voksne når en ukelønn ikke er betalt dagen etter. Se [Varsler på telefonen](#varsler-på-telefonen-1300). ntfy ble fjernet i 1.29.0, fordi ingen tok det i bruk. Påminnelsesjobben kjører i GitHub Actions (`scripts/remind.mjs`), og en liten Cloudflare Worker starter den to ganger i timen (`worker/remind.js`). Den sender påminnelsene og stenger uker som er gått ut, selv om ingen har åpnet appen. Har familien valgt det, sendes det som er huket av, inn samtidig. Etter sju dager sletter jobben en slettet familie for godt. Foreldrene ser når den kjørte sist.
 
 ## Kjøre lokalt
 
@@ -256,6 +256,7 @@ Publishable-nøkkelen og den eldre anon-nøkkelen er laget for å ligge i nettle
    Fra versjon 1.9.0 ser barna ikke emnene til de voksne, og databasen sender varslene som starter hos barnet. `schema.sql` slår på utvidelsen pg_net. Kan den ikke det, står det en advarsel i SQL Editor, og foreldrene får en gul stripe. Slå da på pg_net i Supabase → Database → Extensions, og kjør filen på nytt. Barna kan ha sett emnene før, så lag gjerne nye emner for de voksne under Mer → Varsler, steg 2, og abonner på dem i ntfy. Til `schema.sql` er kjørt, varsler barnets telefon som før.
    Fra versjon 1.30.0 har databasen tabellene for varsler på telefonen (`push_subscriptions` og `push_outbox`) og funksjonene `save_push_subscription`, `forget_push_subscription`, `push_test`, `push_take` og `push_forget`. `child_action` legger et varsel i kø til de voksne når barnet sender inn uken, sender et anbud eller svarer på et motbud, men bare når en voksen i familien har slått på varsler. Kjør `schema.sql` etter at appen er publisert. 1.30.0 av appen virker med databasen 1.29.0, men viser en gul stripe, og «Slå på varsler» sier at databasen ikke er oppdatert. 1.29.0 av appen virker med den nye databasen.
    Fra versjon 1.31.0 får barna varsler. `push_outbox` har kolonnen `child_id`, og den interne `queue_child_push` legger et varsel i kø til barnet når en voksen godkjenner uken (`approve_week`), sender en oppgave tilbake (`send_back`) eller svarer på et anbud (triggeren `push_mission_answer`). Kjør `schema.sql` etter at appen er publisert. 1.31.0 av appen virker med databasen 1.30.0, men viser en gul stripe hos de voksne, og barna får ingen varsler før `schema.sql` er kjørt. 1.30.0 av appen virker med den nye databasen.
+   Fra versjon 1.32.0 kommer påminnelsen som varsel. Påminnelsesjobben regner ut hvem som skal ha en påminnelse, og gir listen til `queue_reminders`. Bare `service_role` kan kalle den. Den merker påminnelsen (`reminder_log` eller `pay_reminders`) og legger varselet i køen i samme transaksjon. Så ber jobben `send-push` sende køen, med service-nøkkelen. Gjør dette i denne rekkefølgen: legg ut `send-push` på nytt fra `supabase/functions/send-push/` (den godtar nå service-nøkkelen), kjør `schema.sql`, og publiser appen. Publiseres appen først, sier påminnelsesjobben i loggen at påminnelsene ikke er sendt, og foreldrene får en gul stripe til `schema.sql` er kjørt. Er `send-push` ikke lagt ut på nytt, blir kjøringen rød med beskjed om det. 1.31.0 av appen virker med den nye databasen.
    Fra versjon 1.29.0 er ntfy fjernet. `schema.sql` sletter kolonnene med emner (`ntfy_topic`, `ntfy_nils`, `ntfy_mor`, `ntfy_fugl`), kolonnen `schema_version.notify` og funksjonene som sendte varsler. Ingen familie hadde fylt inn et emne, så ingen data går tapt. Publiser appen **før** du kjører `schema.sql`. 1.29.0 av appen virker med den gamle databasen, men viser en gul stripe til `schema.sql` er kjørt. En eldre app som fortsatt er åpen etter at `schema.sql` er kjørt, kan ikke lagre et nytt barn eller en ny voksen før den er lastet på nytt. pg_net blir stående hvis den er slått på, men brukes ikke.
    ```sql
    -- En ny familie med ett barn og en forelder, laget for hånd. Fra 1.10.0 kan forelderen gjøre dette i appen.
@@ -443,23 +444,27 @@ Postene for e-post i DNS (Cloudflare → kryssav.no → DNS):
 
 ## Varsling og påminnelse
 
-Fra 1.30.0 kan de voksne få varsler på telefonen (versjon 1 av varsler). Fra 1.31.0 kan barna også få varsler (versjon 2). Påminnelsen sendes ikke ennå. Til og med 1.28.1 gikk varslene gjennom appen ntfy, men ingen tok det i bruk, så det ble fjernet i 1.29.0.
+Fra 1.30.0 kan de voksne få varsler på telefonen (versjon 1 av varsler). Fra 1.31.0 kan barna også få varsler (versjon 2). Fra 1.32.0 kommer påminnelsen som varsel (versjon 3). Til og med 1.28.1 gikk varslene gjennom appen ntfy, men ingen tok det i bruk, så det ble fjernet i 1.29.0.
 
-Det som blir stående til påminnelsen kommer:
+Påminnelsen:
 
-1. Standard påminnelse er tirsdag klokken 18, norsk tid, under Mer → Varsler. En forelder kan gi et barn en annen tid under Mer → Barna, og barnet kan velge selv under Meg → Innstillinger. Siden sier «Påminnelsen sendes ikke ennå».
-2. Reglene for hvem som skal få påminnelsen og når, står i `js/logic.js` (`reminderPlan` og `payerReminders`) og i [docs/regler.md](docs/regler.md). De brukes når påminnelsen kommer.
+1. Standard påminnelse er tirsdag klokken 18, norsk tid, under Mer → Varsler. En forelder kan gi et barn en annen tid under Mer → Barna, og barnet kan velge selv under Meg → Innstillinger.
+2. Barnet får påminnelsen på sin egen telefon, på dagen og klokkeslettet som gjelder for barnet, og på siste dag i uken, når noe ikke er sendt inn. Søsken og de voksne får den ikke.
+3. Er en ukelønn ikke markert som betalt dagen etter, får de voksne med varsler på en påminnelse på klokkeslettet under Mer → Varsler. Har familien mer enn én voksen, står det hvem som skal betale.
+4. Påminnelsen kommer når jobben kjører, fra klokkeslettet og inntil to timer etter. Hver påminnelse kommer høyst én gang. Har barnet ikke slått på varsler, merkes den ikke, så barnet får den hvis varsler slås på senere samme dag.
+5. Reglene står i `js/logic.js` (`reminderPlan` og `payerReminders`) og i [docs/regler.md](docs/regler.md).
 
 ### Varsler på telefonen (1.30.0)
 
 Varslene går som Web Push, rett fra Supabase til telefonen, uten en egen app. Apple, Google, Mozilla eller Microsoft leverer dem, etter hvilken telefon og nettleser det er. Innholdet er kryptert, så de kan ikke lese det.
 
-Hvem som får hva (versjon 1 fra 1.30.0 og versjon 2 fra 1.31.0):
+Hvem som får hva (versjon 1 fra 1.30.0, versjon 2 fra 1.31.0 og versjon 3 fra 1.32.0):
 
 - De voksne som har slått på varsler, får varsel når et barn sender inn uken («Ola har sendt inn uken», «3 oppgaver venter på godkjenning.»), sender et anbud («Nytt anbud fra Ola») eller svarer på et motbud («Ola sa ja til motbudet»). Trykk på varselet, så åpnes Godkjenn i riktig familie.
 - Barna slår på varsler under Meg → Innstillinger, på sin egen telefon. Et barn får varsel når uken er godkjent («Uken er godkjent», «Så fint! Du fikk 30 kr.»), når en oppgave er sendt tilbake («Se på oppgaven igjen», «Gjelder: Oppvask. Les beskjeden i appen, rett det og send inn på nytt.»), og når en voksen svarer på et anbud: ja, motbud, nei eller avlyst. Trykk på varselet, så åpnes Oppgaver eller Ekstra. En beskjed eller takk fra de voksne står aldri i varselet, bare at den finnes. Søsken og de voksne får ikke barnets varsler.
 - «Send testvarsel» går bare til telefonene til den som trykker, voksen eller barn.
-- Påminnelsen sendes ikke ennå (versjon 3).
+- Påminnelsen til barnet («En liten påminnelse» eller «Siste dag i uken», fra 1.32.0) går bare til barnet. Trykk på varselet, så åpnes Oppgaver.
+- Påminnelsen om ukelønn som ikke er betalt («Ukelønn som ikke er betalt», «Ola venter på 120 kr. Nils skal betale. Trykk «Marker som betalt» i appen når pengene er sendt.», fra 1.32.0) går til alle de voksne som har slått på varsler. Trykk på varselet, så åpnes Godkjenn.
 
 Slik settes det opp, én gang:
 
@@ -471,40 +476,40 @@ Slik settes det opp, én gang:
 
    Skriptet skriver `VAPID_PUBLIC_KEY=` og `VAPID_PRIVATE_KEY=`. Den private nøkkelen er hemmelig. Den skal bare inn i Supabase, aldri i repoet, i en chat eller i `js/config.js`.
 2. Supabase → Edge Functions → Secrets: legg inn `VAPID_PUBLIC_KEY` og `VAPID_PRIVATE_KEY`. Valgfritt: `VAPID_SUBJECT`, en `mailto:`-adresse tjenestene kan kontakte. Standard er `mailto:hei@kryssav.no`.
-3. Legg ut funksjonen `send-push` med filene i `supabase/functions/send-push/`, uten JWT-sjekk hos Supabase. Funksjonen sjekker selv at den som kaller, er logget inn:
+3. Legg ut funksjonen `send-push` med filene i `supabase/functions/send-push/`, uten JWT-sjekk hos Supabase. Funksjonen sjekker selv at den som kaller, er logget inn, eller er påminnelsesjobben med service-nøkkelen (fra 1.32.0):
 
    ```bash
    supabase functions deploy send-push --no-verify-jwt
    ```
 
    Legger du den ut fra Supabase-sidene, slå av «Verify JWT» under funksjonens innstillinger.
-4. Kjør `supabase/schema.sql` (1.30.0) i Supabase → SQL Editor.
+4. Kjør `supabase/schema.sql` i Supabase → SQL Editor.
 5. Lim inn den offentlige nøkkelen i `vapidPublicKey` i `js/config.js`, og push til `main`. Den offentlige nøkkelen er laget for å ligge i nettleseren.
 6. Hver voksen åpner Mer → Varsler på sin telefon og trykker **Slå på varsler på denne telefonen**, og så **Send testvarsel**. Barna gjør det samme under Meg → Innstillinger (fra 1.31.0). På iPhone og iPad må appen ligge på Hjem-skjermen først (iOS 16.4 eller nyere). Åpne den derfra.
 
-KryssAv har gjort steg 1 til 5: nøklene er laget og ligger i Supabase, `send-push` er lagt ut, databasen er 1.30.0, og den offentlige nøkkelen står i `js/config.js`. Telefonene henter `config.js` fra nettet først, så nøkkelen kommer frem uten en ny versjon av appen. Det som gjenstår, er steg 6 på hver telefon.
+KryssAv har gjort steg 1 til 5: nøklene er laget og ligger i Supabase, `send-push` er lagt ut, databasen er 1.31.0, og den offentlige nøkkelen står i `js/config.js`. For påminnelsen (1.32.0) må `send-push` legges ut på nytt og `schema.sql` kjøres. Telefonene henter `config.js` fra nettet først, så nøkkelen kommer frem uten en ny versjon av appen. Det som gjenstår, er steg 6 på hver telefon.
 
 Slik virker det:
 
 - Databasen legger varselet i en kø (`push_outbox`) i samme transaksjon som det barnet eller den voksne gjorde. Det skjer bare når mottakeren har slått på varsler: en voksen i familien, eller barnet selv.
-- Appen ber funksjonen `send-push` sende køen. Funksjonen tar ingen data fra appen. Den henter køen med service-nøkkelen, krypterer hvert varsel for hver telefon og sender det. Svarer tjenesten at telefonen er borte, sletter den telefonen.
+- Appen ber funksjonen `send-push` sende køen. Påminnelsesjobben gjør det samme hver gang den kjører, med service-nøkkelen (fra 1.32.0). Funksjonen tar ingen data fra den som kaller. Den henter køen med service-nøkkelen, krypterer hvert varsel for hver telefon og sender det. Svarer tjenesten at telefonen er borte, sletter den telefonen.
 - Et varsel som ikke er sendt etter et døgn, slettes. Det samme gjør telefonene til en konto som ikke har vært med i noen familie på et døgn.
 - Loggen til funksjonen har bare antall og statuskoder, aldri tekst, navn eller adresser.
 - Bytter du nøkler, slås varsler av på alle telefonene neste gang appen åpnes. Da må hver voksen og hvert barn trykke «Slå på varsler» igjen.
 
 Står det «Testvarselet ble ikke sendt. Funksjonen som sender varsler, svarer ikke ennå.», er funksjonen ikke lagt ut, nøklene mangler i Supabase, eller «Verify JWT» er på. Står det «Tjenesten for varsler tok ikke imot testvarselet», svarte Apple, Google, Mozilla eller Microsoft med en feil, for eksempel fordi nøklene i Supabase ikke er de samme som i `js/config.js`. Se loggen under Edge Functions → send-push. Den har statuskodene.
 
-Påminnelsesjobben kjører fortsatt. Den sender ingenting, men stenger uker som er over, sender inn det som er huket av når familien har valgt det, og sletter familier for godt sju dager etter at de ble slettet. Det skjer også når ingen åpner appen. For at den skal gå:
+Påminnelsesjobben sender påminnelsene (fra 1.32.0), stenger uker som er over, sender inn det som er huket av når familien har valgt det, og sletter familier for godt sju dager etter at de ble slettet. Det skjer også når ingen åpner appen. For at den skal gå:
 
 1. GitHub-repoet → Settings → Secrets and variables → Actions.
 2. Legg inn `SUPABASE_URL`. Det er Project URL, den samme som i `js/config.js`, for eksempel `https://xxxx.supabase.co`. Står det `/rest/v1/` til slutt, virker den også.
-3. Legg inn `SUPABASE_SERVICE_ROLE_KEY` fra Supabase → Project Settings → API Keys. Det er den eldre `service_role`-nøkkelen eller en secret-nøkkel (`sb_secret_...`). Dette er den hemmelige nøkkelen. Den skal bare ligge her, aldri i `js/config.js`.
+3. Legg inn `SUPABASE_SERVICE_ROLE_KEY` fra Supabase → Project Settings → API Keys. Det er den eldre `service_role`-nøkkelen eller en secret-nøkkel (`sb_secret_...`). Dette er den hemmelige nøkkelen. Den skal bare ligge her, aldri i `js/config.js`. Supabase slutter å godta den eldre `service_role`-nøkkelen i løpet av 2026. Bytt til en secret-nøkkel før det. Jobben sender en secret-nøkkel bare i `apikey`, slik Supabase vil ha den, og `send-push` godtar begge.
 4. Sett opp workeren i Cloudflare som starter oppdraget «Påminnelse» to ganger i timen. Se [Start påminnelsen fra Cloudflare](#start-påminnelsen-fra-cloudflare). GitHub har også en plan, 17 og 47 minutter over hver time, men GitHub starter planlagte oppdrag når det passer GitHub. I desember 2026 ble det bare én eller to kjøringer i døgnet. Planen er derfor bare en reserve.
 5. Du kan også kjøre oppdraget manuelt med Run workflow. Valget «test» brukes ikke fra 1.29.0. Det står der fordi workeren sender det.
 
-Uten disse hemmelighetene feiler hver kjøring i Actions med rødt, så det synes. Er repoet offentlig, kan alle lese loggen. Den har bare antall familier som er slettet for godt. Feiler et kall til Supabase, står bare funksjonen, HTTP-statusen og feilkoden der, for eksempel `rpc/maintain_periods → 403 (42501)`, aldri svaret fra Supabase.
+Uten disse hemmelighetene feiler hver kjøring i Actions med rødt, så det synes. Er repoet offentlig, kan alle lese loggen. Den har bare tall: familier og barn, påminnelser i kø, varsler sendt og feilet, og familier som er slettet for godt. Aldri navn, id-er eller hvorfor et barn ikke fikk påminnelse. Feiler et kall til Supabase, står bare funksjonen, HTTP-statusen og feilkoden der, for eksempel `rpc/maintain_periods → 403 (42501)`, aldri svaret fra Supabase.
 
-Fra 1.14.0 lagrer hver kjøring når den kjørte. Under Mer → Varsler står «Påminnelsen kjørte sist 5. desember kl. 14.08» (for eksempel). Er det mer enn tre timer siden, får foreldrene en gul stripe øverst. Da stenges ikke uker som er over, før barnet åpner appen. Se under Actions i GitHub og under workerens cron-kjøringer i Cloudflare. Et utløpt token er en mulig grunn.
+Fra 1.14.0 lagrer hver kjøring når den kjørte. Under Mer → Varsler står «Påminnelsen kjørte sist 5. desember kl. 14.08» (for eksempel). Er det mer enn tre timer siden, får foreldrene en gul stripe øverst. Da sendes ingen påminnelser, og uker som er over, stenges ikke før barnet åpner appen. Se under Actions i GitHub og under workerens cron-kjøringer i Cloudflare. Et utløpt token er en mulig grunn.
 
 To kjøringer går aldri samtidig. Fra 1.20.0 stopper GitHub en kjøring etter 10 minutter. En vanlig kjøring tar under et halvt minutt. Før kunne en kjøring som hang, holde alle de neste tilbake i seks timer.
 
@@ -513,6 +518,8 @@ Feiler kjøringen, står årsaken i loggen på linjen med rødt merke:
 - «Adressen i SUPABASE_URL ser feil ut»: lim inn Project URL på nytt.
 - «Supabase avviste nøkkelen»: `SUPABASE_SERVICE_ROLE_KEY` er den offentlige nøkkelen eller skrevet feil.
 - «Service-nøkkelen får ikke lese tabellene» eller «Databasen er ikke oppdatert»: kjør hele `supabase/schema.sql` på nytt i Supabase → SQL Editor.
+- «Sendefunksjonen avviste nøkkelen (send-push → 401)»: legg ut `send-push` fra 1.32.0 på nytt. En eldre `send-push` godtar bare innloggede brukere.
+- En gul advarsel «Påminnelsene er ikke sendt»: databasen er eldre enn 1.32.0. Kjør `schema.sql`. «Varslene er ikke sendt nå (send-push → 503)»: VAPID-nøklene mangler i Supabase.
 
 ### Start påminnelsen fra Cloudflare
 

@@ -1214,7 +1214,7 @@ function reminderCard(state, child, notes = "") {
   return `
     <section class="card">
       <h3>Påminn meg</h3>
-      <p class="tiny">${own ? "Du har valgt din egen tid." : "Du bruker tiden foreldrene har satt."} Påminnelsen sendes ikke ennå. Tiden du velger, brukes når den kommer.</p>
+      <p class="tiny">${own ? "Du har valgt din egen tid." : "Du bruker tiden foreldrene har satt."} Påminnelsen kommer som varsel på telefonen når varsler er på. Du får den på dagen du velger og på siste dag i uken, hvis du har noe igjen.</p>
       <div class="add-row">
         <select id="remind-day" aria-label="Dag">${options}</select>
         <select id="remind-hour" aria-label="Klokkeslett">${hours}</select>
@@ -1964,7 +1964,7 @@ function childrenPage(vm) {
 
 // Varsler på telefonen (fra 1.30.0). Hver voksen slår på varsler på sin egen telefon. Fra 1.31.0 kan barna
 // også slå på varsler, under Meg og Innstillinger. vm.push.offer kommer fra pushOffer i js/logic.js.
-// Påminnelsen sendes ikke ennå.
+// Fra 1.32.0 kommer påminnelsen til barna og påminnelsen om ukelønn som ikke er betalt, også som varsler.
 const PUSH_TEXT = {
   local: "Varsler på telefonen virker bare når du er logget inn.",
   setup: "Varsler er ikke satt opp for denne appen ennå. Den som drifter appen, legger inn nøkkelen i js/config.js.",
@@ -1985,8 +1985,8 @@ export function pushStatusLine(offer) {
 
 // Det barnet og de voksne får varsel om. Står både i «?» og over knappen når varsler er av.
 const PUSH_ABOUT = {
-  parent: "Du får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud.",
-  child: "Du får varsel når uken er godkjent, når en oppgave må gjøres på nytt, og når en voksen svarer på en ekstra oppgave du har foreslått.",
+  parent: "Du får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud, og når en ukelønn ikke er betalt dagen etter.",
+  child: "Du får en påminnelse når du har noe igjen i uken. Du får også varsel når uken er godkjent, når en oppgave må gjøres på nytt, og når en voksen svarer på en ekstra oppgave du har foreslått.",
 };
 
 function pushSection(vm) {
@@ -2030,7 +2030,8 @@ function notifyPage(vm) {
     ${pushSection(vm)}
     <form class="card stack" data-form="save-settings" data-page="varsler">
       <h3>Påminnelse</h3>
-      <p class="tiny">Påminnelsen sendes ikke ennå. Tidene under brukes når den kommer. Hvert barn kan få sin egen tid under Barna.</p>
+      <p class="tiny">Barna får påminnelsen som varsel på sin egen telefon når de har slått på varsler. Den kommer på dagen og klokkeslettet under, og på siste dag i uken, hvis noe ikke er sendt inn. Hvert barn kan få sin egen tid under Barna.</p>
+      <p class="tiny">Er en ukelønn ikke markert som betalt dagen etter, får de voksne med varsler på en påminnelse på klokkeslettet under.</p>
       ${reminderRan ? `<p class="tiny">Påminnelsen kjørte sist ${e(reminderRan)}.</p>` : ""}
       <label class="field"><span>Standard påminnelse</span>
         <span class="add-row">
@@ -2162,12 +2163,12 @@ function privacyDetails(vm) {
         <li>Familiens navn og de voksnes navn.</li>
         <li>E-postadressene i familielisten, og hvem som er forelder og barn. Supabase lagrer også e-posten til den som logger inn.</li>
         <li>For telefoner som logget inn med kode: en konto uten e-post, hvilket barn den er, og når den ble med. Kodene lagres bare som en hash, sammen med hvem som laget og brukte dem, og ryddes bort når de er over et døgn gamle. Det samme gjelder feil forsøk på å bruke en kode eller et tall. Et tall for å koble til en telefon lagres også bare som en hash, og slettes når telefonen har svart, eller når det har gått ut.</li>
-        <li>For hvert barn: navnet, hvilke uker barnet er hos ${e(home)}, bonusen, hvem som betaler og påminnelsen.</li>
+        <li>For hvert barn: navnet, hvilke uker barnet er hos ${e(home)}, bonusen, hvem som betaler, tiden for påminnelsen og hvilke dager den ble sendt.</li>
         <li>Oppgavene og pliktene, med beløp, forklaringer og bilder.</li>
         <li>For hver uke: hva barnet har huket av, når uken ble sendt inn, beskjeder og hva som ble godkjent.</li>
         <li>Anbudene barna har sendt, og svarene.</li>
         <li>Sparemålene barna har laget: navnet, beløpet og når målet ble satt og avsluttet.</li>
-        <li>Utbetalingene, med takken og om de er betalt, og når den som betaler, fikk påminnelse.</li>
+        <li>Utbetalingene, med takken og om de er betalt, og når de voksne fikk påminnelse om dem.</li>
         <li>For voksne og barn som har slått på varsler: adressen telefonen får varsler på, og nøklene som krypterer dem. Den slettes når varsler slås av, ved utlogging, og når telefonen ikke tar imot varsler lenger.</li>
       </ul>
       <p class="tiny">Alt ligger i Supabase. Søsken ser ikke hverandres oppgaver, penger, anbud eller sparemål. Kontoer fjernes over. Et barn slettes under Barna, og hele familien nederst her.</p>

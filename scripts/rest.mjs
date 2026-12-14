@@ -10,6 +10,21 @@ export function restBase(projectUrl) {
   return base ? `${base}/rest/v1` : "";
 }
 
+// Adressen til en Edge Function i samme prosjekt, for eksempel send-push (fra 1.32.0).
+export function functionUrl(projectUrl, name) {
+  const rest = restBase(projectUrl);
+  return rest ? `${rest.replace(/\/rest\/v1$/, "")}/functions/v1/${name}` : "";
+}
+
+// Hodene med service-nøkkelen. Den nye hemmelige nøkkelen (sb_secret_) er ikke en JWT. Supabase avviser
+// den i Authorization («Invalid JWT»), så den sendes bare i apikey. Den eldre service_role er en JWT og
+// sendes i begge, som før (fra 1.32.0).
+export function keyHeaders(key) {
+  const headers = { apikey: key, "Content-Type": "application/json" };
+  if (String(key).startsWith("eyJ")) headers.Authorization = `Bearer ${key}`;
+  return headers;
+}
+
 // Loggen fra GitHub Actions er offentlig (FUGL-03). En feil fra Supabase har derfor bare et fast
 // operasjonsnavn, HTTP-statusen og en feilkode fra PostgREST eller Postgres, aldri svarteksten,
 // spørringen eller nøkkelen. Svaret kan inneholde verdier fra databasen.

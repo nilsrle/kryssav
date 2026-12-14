@@ -1065,8 +1065,10 @@ test("Varsler har ingen ntfy, ingen emner og ikke den gamle testknappen (1.29.0)
   }
   assert.equal((page.match(/data-form="save-settings"/g) || []).length, 1);
   assert.ok(page.indexOf('name="reminderWeekday"') < page.indexOf(">Lagre påminnelsen</button>"));
-  // Påminnelsen sendes ikke ennå. Det står ved tidene.
-  assert.ok(page.includes("<h3>Påminnelse</h3>") && page.includes("Påminnelsen sendes ikke ennå."));
+  // Fra 1.32.0 kommer påminnelsen som varsel. Det står ved tidene, også påminnelsen om betaling.
+  assert.ok(page.includes("<h3>Påminnelse</h3>") && page.includes("Barna får påminnelsen som varsel på sin egen telefon"));
+  assert.ok(page.includes("Er en ukelønn ikke markert som betalt dagen etter, får de voksne med varsler på en påminnelse"));
+  assert.ok(!page.includes("sendes ikke ennå"));
   // Barneskjemaet har påminnelsen, men ikke noe emne.
   const child = renderApp(viewModel(state, { ...quiet, screen: { type: "child", child: childrenOf(state)[0] } }));
   assert.ok(child.includes("<h3>Påminnelse</h3>") && child.includes('name="reminderHour"'));
@@ -1075,9 +1077,10 @@ test("Varsler har ingen ntfy, ingen emner og ikke den gamle testknappen (1.29.0)
   // Personvernet nevner ikke ntfy eller emner.
   const account = renderApp(viewModel(state, { ...quiet, morePage: "konto" }));
   assert.ok(!account.includes("ntfy") && !account.includes("emne"));
-  // Påminnelsen til barnet sendes ikke ennå, og det står. Fra 1.31.0 har barnet en egen knapp for varsler.
+  // Fra 1.32.0 kommer påminnelsen til barnet som varsel, og det står. Fra 1.31.0 har barnet en egen knapp for varsler.
   const kid = renderApp(viewModel(state, { tab: "meg", role: "child", notice: "", error: "", dbWarning: "" }));
-  assert.ok(kid.includes("Påminnelsen sendes ikke ennå. Tiden du velger, brukes når den kommer."));
+  assert.ok(kid.includes("Påminnelsen kommer som varsel på telefonen når varsler er på. Du får den på dagen du velger og på siste dag i uken, hvis du har noe igjen."));
+  assert.ok(!kid.includes("sendes ikke ennå"));
   assert.ok(!kid.includes("Du får ingen varsler ennå"));
 });
 
@@ -1093,7 +1096,7 @@ test("Barnet slår på varsler under Meg og Innstillinger, med egne tekster (1.3
   assert.ok(settings.includes('data-action="push-on"'), "Knappen ligger under Innstillinger");
   // Varslene står før påminnelsen.
   assert.ok(settings.indexOf('data-action="push-on"') < settings.indexOf("<h3>Påminn meg</h3>"));
-  assert.ok(off.includes("Du får varsel når uken er godkjent, når en oppgave må gjøres på nytt, og når en voksen svarer på en ekstra oppgave du har foreslått."));
+  assert.ok(off.includes("Du får en påminnelse når du har noe igjen i uken. Du får også varsel når uken er godkjent, når en oppgave må gjøres på nytt, og når en voksen svarer på en ekstra oppgave du har foreslått."));
   assert.ok(!off.includes("Du får varsel når et barn sender inn uken"), "Barnet ser ikke teksten til de voksne");
 
   const on = page("on");
@@ -1126,7 +1129,7 @@ test("Varsler på telefonen: én knapp for å slå på, testvarsel og av når de
   assert.deepEqual(buttons(off), ["push-on"]);
   assert.ok(off.includes('<button class="primary" type="button" data-action="push-on">Slå på varsler på denne telefonen</button>'));
   assert.ok(off.includes('data-push="off"') && off.includes("Varsler er av på denne telefonen."));
-  assert.ok(off.includes("Du får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud."));
+  assert.ok(off.includes("Du får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud, og når en ukelønn ikke er betalt dagen etter."));
   // Varslene står først, påminnelsen etter.
   assert.ok(off.indexOf('data-action="push-on"') < off.indexOf('data-form="save-settings"'));
 

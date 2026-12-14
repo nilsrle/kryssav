@@ -1418,7 +1418,7 @@ function payState() {
   return state;
 }
 
-test("den som betaler, får påminnelse dagen etter godkjenningen, på familiens tid", () => {
+test("påminnelsen om betaling kommer dagen etter godkjenningen, på familiens tid, og sier hvem som betaler", () => {
   const state = payState();
   // Familiens tid er 18. Før og etter vinduet sendes ingenting.
   assert.deepEqual(payerReminders(state, "2026-12-15", 17), []);
@@ -1428,10 +1428,15 @@ test("den som betaler, får påminnelse dagen etter godkjenningen, på familiens
   // p-3 er godkjent i dag og p-5 er betalt. Eldste først.
   assert.deepEqual(nils.payoutIds, ["p-2", "p-1"]);
   assert.equal(nils.title, "Ukelønn som ikke er betalt");
-  assert.equal(nils.body, "Ola venter på 90 kr og Fugl på 140 kr. Trykk «Marker som betalt» i appen når du har betalt.");
+  // Varselet går til alle de voksne (fra 1.32.0), så det sier hvem som skal betale.
+  assert.equal(nils.body, "Ola venter på 90 kr og Fugl på 140 kr. Nils skal betale. Trykk «Marker som betalt» i appen når pengene er sendt.");
   const mor = plans.find((plan) => plan.payer === "mor");
   assert.deepEqual(mor.payoutIds, ["p-4"]);
-  assert.equal(mor.body, "Fugl venter på 50 kr. Trykk «Marker som betalt» i appen når du har betalt.");
+  assert.equal(mor.body, "Fugl venter på 50 kr. Mamma skal betale. Trykk «Marker som betalt» i appen når pengene er sendt.");
+  // Med bare én voksen trengs ikke navnet.
+  state.adults = [{ id: "nils", name: "Nils", position: 0 }];
+  assert.equal(payerReminders(state, "2026-12-15", 18).find((plan) => plan.payer === "mor").body,
+    "Fugl venter på 50 kr. Trykk «Marker som betalt» i appen når pengene er sendt.");
 });
 
 test("påminnelsen om betaling kommer bare én gang per utbetaling", () => {

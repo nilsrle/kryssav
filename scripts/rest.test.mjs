@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { RestError, allowedCode, publicError, restBase, restErrorHint, restFailure, restJson } from "./rest.mjs";
+import { RestError, allowedCode, functionUrl, keyHeaders, publicError, restBase, restErrorHint, restFailure, restJson } from "./rest.mjs";
 
 test("adressen til REST-API-et tåler skråstrek og /rest/v1 til slutt", () => {
   assert.equal(restBase("https://abc.supabase.co"), "https://abc.supabase.co/rest/v1");
@@ -9,6 +9,19 @@ test("adressen til REST-API-et tåler skråstrek og /rest/v1 til slutt", () => {
   assert.equal(restBase("https://abc.supabase.co/rest/v1"), "https://abc.supabase.co/rest/v1");
   assert.equal(restBase(""), "");
   assert.equal(restBase(undefined), "");
+});
+
+test("adressen til en Edge Function og hodene med service-nøkkelen (1.32.0)", () => {
+  assert.equal(functionUrl("https://abc.supabase.co/rest/v1/", "send-push"), "https://abc.supabase.co/functions/v1/send-push");
+  assert.equal(functionUrl("https://abc.supabase.co", "send-push"), "https://abc.supabase.co/functions/v1/send-push");
+  assert.equal(functionUrl("", "send-push"), "");
+  // Den nye hemmelige nøkkelen er ikke en JWT, så den står bare i apikey. Den eldre står i begge.
+  assert.deepEqual(keyHeaders("sb_secret_abc"), { apikey: "sb_secret_abc", "Content-Type": "application/json" });
+  assert.deepEqual(keyHeaders("eyJabc.def.ghi"), {
+    apikey: "eyJabc.def.ghi",
+    "Content-Type": "application/json",
+    Authorization: "Bearer eyJabc.def.ghi",
+  });
 });
 
 test("feil fra Supabase får en forklaring uten data fra familien", () => {

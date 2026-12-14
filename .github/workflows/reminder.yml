@@ -8,12 +8,12 @@ on:
     # To ganger i timen og ikke på hel time, når GitHub har mest kø.
     - cron: "17,47 * * * *"
   # Workeren og knappen «Run workflow» starter jobben her. Workeren sender test = false.
-  # Fra 1.29.0 sender jobben ingen varsler, og test brukes ikke. Den blir stående fordi workeren
-  # sender den, og GitHub avviser en start med et valg som workflowen ikke har.
+  # Valget test brukes ikke fra 1.29.0. Det blir stående fordi workeren sender det, og GitHub avviser en
+  # start med et valg som workflowen ikke har. Fra 1.32.0 sender jobben påminnelsene som varsler på telefonen.
   workflow_dispatch:
     inputs:
       test:
-        description: "Brukes ikke fra 1.29.0. Jobben sender ingen varsler."
+        description: "Brukes ikke. Påminnelsene sendes som varsler på telefonen fra 1.32.0."
         type: boolean
         default: false
 
@@ -40,8 +40,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      # Lukker uker som er over, sletter gamle familier for godt og lagrer når jobben kjørte.
-      - name: Oppdater ukene
+      # Lukker uker som er over, sletter gamle familier for godt, legger påminnelsene i køen, ber send-push
+      # sende køen og lagrer når jobben kjørte.
+      - name: Oppdater ukene og send påminnelser
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

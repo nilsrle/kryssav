@@ -1832,11 +1832,12 @@ export function unpaidLabel(days) {
   return `Ubetalt i ${days} ${days === 1 ? "dag" : "dager"}`;
 }
 
-// Påminnelsen til den som betaler. Er en godkjent utbetaling ikke markert som betalt dagen etter,
-// får den voksne som skal betale, ett varsel om den. Varselet kommer på familiens tid for påminnelser,
-// hvilken som helst ukedag, så ingen får det om natten. sent er utbetalingene som allerede har fått
-// påminnelse. Én melding per voksen, med det hvert barn venter på. Fra 1.29.0 sender ingen den (ntfy er
-// fjernet). Regelen blir stående til varsler på telefonen er på plass.
+// Påminnelsen om betaling. Er en godkjent utbetaling ikke markert som betalt dagen etter, kommer ett varsel
+// om den. Varselet kommer på familiens tid for påminnelser, hvilken som helst ukedag, så ingen får det om
+// natten. sent er utbetalingene som allerede har fått påminnelse. Én melding per voksen som skal betale,
+// med det hvert barn venter på. Fra 1.32.0 sender påminnelsesjobben den som varsel på telefonen til alle de
+// voksne i familien som har slått på varsler, fordi en konto ikke er koblet til en av de voksne i listen.
+// Har familien flere voksne, sier meldingen hvem som skal betale.
 export function payerReminders(state, today, hour, sent = []) {
   const late = hour - state.settings.reminderHour;
   if (late < 0 || late >= REMINDER_WINDOW_HOURS) return [];
@@ -1856,11 +1857,13 @@ export function payerReminders(state, today, hour, sent = []) {
       index === 0 ? `${childName(state, childId)} venter på ${formatKr(kr)}` : `${childName(state, childId)} på ${formatKr(kr)}`,
     );
     const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} og ${parts.at(-1)}` : parts[0];
+    const adults = state.adults || [];
+    const who = adults.length > 1 ? ` ${payerName(payer, adults)} skal betale.` : "";
     return {
       payer,
       payoutIds: payouts.map((payout) => payout.id),
       title: "Ukelønn som ikke er betalt",
-      body: `${list}. Trykk «Marker som betalt» i appen når du har betalt.`,
+      body: `${list}.${who} Trykk «Marker som betalt» i appen når pengene er sendt.`,
     };
   });
 }
@@ -1945,8 +1948,8 @@ export const REMINDER_WINDOW_HOURS = 3;
 // Påminnelsen kommer på den valgte ukedagen og på ukens siste dag (LOGIC-03), når noe ikke er sendt inn.
 // Den teller bare det som ikke er huket av (LOGIC-02). Er alt huket av, minner den om Fullfør uke.
 // Har familien slått på innsending ved ukeslutt, sendes det som er huket av, inn av seg selv. Da er det
-// ingen påminnelse når alt er huket av. Fra 1.29.0 sender ingen den (ntfy er fjernet). Regelen blir
-// stående til varsler på telefonen er på plass, og den som sender, velger hvem som får den.
+// ingen påminnelse når alt er huket av. Fra 1.32.0 sender påminnelsesjobben den som varsel på telefonen,
+// bare til barnet.
 export function reminderPlan(state, childId, today, hour, weekday, force = false) {
   const settings = state.settings;
   const child = childById(state, childId);

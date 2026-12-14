@@ -255,6 +255,35 @@ test("sendefunksjonen svarer på CORS og nekter uten innlogging", async () => {
   assert.equal(refused.calls[0].init.headers.apikey, "sb_publishable_test");
 });
 
+test("påminnelsesjobben setter i gang en sending med en hemmelig nøkkel, uten innlogging (1.32.0)", async () => {
+  const jobb = "sb_secret_jobb_fiktiv_nokkel_123";
+  const named = await setup({ env: { SUPABASE_SECRET_KEYS: JSON.stringify({ default: "sb_secret_standard_fiktiv_456", jobb }) } });
+  const response = await named.handler(post({ apikey: jobb }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { sent: 0, failed: 0, removed: 0 });
+  assert.equal(named.calls.some((call) => call.url.endsWith("/auth/v1/user")), false, "ingen innlogging trengs");
+  assert.equal(named.calls.find((call) => call.url.endsWith("/rpc/push_take")).init.headers.apikey, "sb_secret_standard_fiktiv_456");
+
+  // Den eldre service_role kan stå i apikey eller i Authorization.
+  const legacy = "eyJlegacy.service.role.fiktiv";
+  const old = await setup({ env: { SUPABASE_SECRET_KEYS: undefined, SUPABASE_SERVICE_ROLE_KEY: legacy } });
+  assert.equal((await old.handler(post({ apikey: legacy, authorization: `Bearer ${legacy}` }))).status, 200);
+  assert.equal((await old.handler(post({ authorization: `Bearer ${legacy}` }))).status, 200);
+  assert.equal(old.calls.some((call) => call.url.endsWith("/auth/v1/user")), false);
+
+  // En feil nøkkel, eller en som bare ligner, gir 401 uten noe kall.
+  const wrong = await setup({ env: { SUPABASE_SECRET_KEYS: JSON.stringify({ default: jobb }) } });
+  for (const headers of [{ apikey: "sb_secret_jobb_fiktiv_nokkel_124" }, { apikey: jobb.slice(0, -1) }, { apikey: `${jobb}x` }, { authorization: `Bearer ${jobb}x` }]) {
+    assert.equal((await wrong.handler(post(headers))).status, 401, JSON.stringify(headers));
+  }
+  assert.equal(wrong.calls.length, 0);
+
+  // Den offentlige nøkkelen i apikey og en innlogget bruker går som før gjennom Supabase Auth.
+  const user = await setup({ env: { SUPABASE_SECRET_KEYS: JSON.stringify({ default: jobb }) } });
+  assert.equal((await user.handler(post())).status, 200);
+  assert.equal(user.calls[0].url, "https://prosjekt.supabase.co/auth/v1/user");
+});
+
 test("sendefunksjonen sier fra når nøklene mangler, uten å hente køen", async () => {
   const { handler, calls, logs } = await setup({ env: { VAPID_PRIVATE_KEY: undefined } });
   const response = await handler(post());

@@ -747,8 +747,9 @@ revoke all on all tables in schema public from anon;
 -- Påminnelsen i GitHub Actions (scripts/remind.mjs) bruker service-nøkkelen. Nyere Supabase-prosjekter
 -- gir ikke service_role tilgang til tabellene av seg selv, så den får her det skriptet trenger:
 -- lese familiene, de voksne, barna, oppgavene, ukene og utbetalingene, og skrive i de to påminnelsesloggene.
--- Fra 1.18.0 kan den også slette i loggene (OPS-07). Fra 1.29.0 sender påminnelsen ingen varsler (ntfy er
--- fjernet). Den lukker uker og rydder, og tilgangen står til varsler på telefonen er på plass igjen.
+-- Fra 1.18.0 kan den også slette i loggene (OPS-07). Fra 1.29.0 til 1.31.0 sendte påminnelsen ingen varsler
+-- (ntfy var fjernet). Fra 1.32.0 leser den tabellene igjen og sender påminnelsene som varsler på telefonen
+-- med queue_reminders, som merker loggene selv. Skrivetilgangen til loggene brukes da ikke av jobben.
 -- service_role går forbi RLS og brukes aldri i nettleseren.
 grant usage on schema public to service_role;
 grant select on public.families, public.adults, public.children, public.chores, public.periods,
@@ -2057,6 +2058,83 @@ as $$
     returning 1
   )
   select count(*)::int from gone
+$$;
+
+-- For påminnelsen i GitHub Actions (service_role, fra 1.32.0): legger påminnelsene i køen. Påminnelsesjobben
+-- regner ut hvem som skal ha en påminnelse nå, med reminderPlan og payerReminders i js/logic.js, og sender
+-- dem hit som en liste. Hver rad er en av to:
+--   { kind: 'child', family_id, child_id, day, title, body }: påminnelsen til barnet, bare til barnet.
+--   { kind: 'payer', family_id, payout_ids, title, body }: ukelønn som ikke er betalt, til de voksne.
+-- En påminnelse merkes i reminder_log eller pay_reminders i samme transaksjon som den legges i køen, så den
+-- kommer høyst én gang. Den merkes bare når noen har slått på varsler, så et barn som slår på varsler senere
+-- samme kveld, får den likevel. En rad som ikke stemmer (familien er slettet, barnet eller utbetalingen er
+-- ikke i familien, utbetalingen er betalt, eller dagen er feil), hoppes over. Gir antall i køen.
+create or replace function public.queue_reminders(p_items jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  item jsonb;
+  fam text;
+  kid text;
+  ids text[];
+  day date;
+  oslo date := (now() at time zone 'Europe/Oslo')::date;
+  marked int;
+  children_queued int := 0;
+  payers_queued int := 0;
+begin
+  if jsonb_typeof(p_items) is distinct from 'array' then
+    raise exception 'påminnelsene må være en liste';
+  end if;
+  if jsonb_array_length(p_items) > 1000 then
+    raise exception 'for mange påminnelser i ett kall';
+  end if;
+  for item in select value from jsonb_array_elements(p_items) loop
+    continue when jsonb_typeof(item) is distinct from 'object';
+    fam := item ->> 'family_id';
+    continue when coalesce(btrim(item ->> 'title'), '') = '';
+    continue when not exists (select 1 from public.families f where f.id = fam and f.deleted_at is null);
+    if item ->> 'kind' = 'child' then
+      kid := item ->> 'child_id';
+      continue when coalesce(item ->> 'day', '') !~ '^\d{4}-\d{2}-\d{2}$';
+      day := (item ->> 'day')::date;
+      -- Jobben regner ut dagen. Den kan starte rett før midnatt og komme hit rett etter.
+      continue when day not between oslo - 1 and oslo;
+      continue when not exists (select 1 from public.children c where c.id = kid and c.family_id = fam);
+      continue when not exists (
+        select 1 from public.push_subscriptions s
+        join public.members m on m.user_id = s.user_id
+        where m.child_id = kid and m.role = 'child'
+      );
+      insert into public.reminder_log (family_id, child_id, day) values (fam, kid, day)
+        on conflict do nothing;
+      get diagnostics marked = row_count;
+      continue when marked = 0;
+      perform public.queue_child_push(kid, item ->> 'title', item ->> 'body', 'oppgaver');
+      children_queued := children_queued + 1;
+    elsif item ->> 'kind' = 'payer' then
+      continue when jsonb_typeof(item -> 'payout_ids') is distinct from 'array';
+      ids := array(select jsonb_array_elements_text(item -> 'payout_ids'));
+      continue when not exists (
+        select 1 from public.push_subscriptions s
+        join public.members m on m.user_id = s.user_id
+        where m.family_id = fam and m.role = 'parent'
+      );
+      insert into public.pay_reminders (payout_id, family_id)
+        select p.id, p.family_id from public.payouts p
+        where p.id = any (ids) and p.family_id = fam and not p.paid
+        on conflict do nothing;
+      get diagnostics marked = row_count;
+      continue when marked = 0;
+      perform public.queue_parent_push(fam, item ->> 'title', item ->> 'body', 'godkjenning');
+      payers_queued := payers_queued + 1;
+    end if;
+  end loop;
+  return jsonb_build_object('children', children_queued, 'payers', payers_queued);
+end;
 $$;
 
 create or replace function public.child_action(action text, payload jsonb)
@@ -3474,6 +3552,9 @@ grant execute on function public.forget_push_subscription(text) to authenticated
 grant execute on function public.push_test() to authenticated;
 grant execute on function public.push_take(int) to service_role;
 grant execute on function public.push_forget(text[]) to service_role;
+-- Påminnelsene (fra 1.32.0). Bare påminnelsesjobben (service_role) legger dem i køen.
+revoke execute on function public.queue_reminders(jsonb) from public, anon, authenticated;
+grant execute on function public.queue_reminders(jsonb) to service_role;
 -- Listene for tilgangsreglene (DB-01, fra 1.20.0).
 revoke execute on function public.member_families() from public, anon;
 revoke execute on function public.parent_families() from public, anon;
@@ -3510,6 +3591,6 @@ drop function if exists public.format_range(date, date);
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.31.0')
+  values (true, '1.32.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 
