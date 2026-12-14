@@ -84,7 +84,7 @@ En tilbakesending gjelder bare oppgaver som fortsatt venter. Har en annen foreld
 
 - Hver oppgave har sitt eget kronebeløp.
 - Bare godkjente oppgaver teller.
-- Bonus gis én gang i uken når antallet godkjente oppgaver når grensen foreldrene har satt. Standard er 50 kr ved 3 oppgaver.
+- Bonus gis én gang i uken når antallet godkjente oppgaver når grensen foreldrene har satt. Bonus er av for nye barn, også familiens første. Forelderen kan slå på ukebonus. Forslaget er 50 kr ved 3 oppgaver.
 - Det er ingen pengebonus for uker på rad.
 - Beløp på noe som er sendt inn, godkjent eller stengt, endres ikke om katalogen endres etterpå.
 - Er en godkjent utbetaling ikke markert som betalt dagen etter, viser «Å betale» «Ubetalt i 1 dag». Regelen er at den som skal betale, får én påminnelse om den på familiens tid for påminnelser («påminnelse etter 1 dag»). Fra 1.29.0 til 1.31.0 ble den ikke sendt. Fra 1.32.0 kommer den som varsel til de voksne, se under.

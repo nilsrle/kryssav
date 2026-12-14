@@ -1637,12 +1637,12 @@ function childEditor(child, vm) {
       <label class="field"><span>Hvor ofte kommer en ny uke?</span><select name="cycleDays" aria-describedby="plan-text">${cycleOptions(cycle)}</select></label>
       <p class="tiny plan-text${plan.error ? " warn" : ""}" id="plan-text" aria-live="polite">${e(plan.error || plan.text)}</p>
       <h3>Betaling</h3>
-      <details class="advanced">
-        <summary>Flere valg<span class="summary-sub">${(child?.bonusAmount ?? 50) && (child?.bonusChores ?? 3) ? `Bonus ${e(formatKr(child?.bonusAmount ?? 50))} når ${e(String(child?.bonusChores ?? 3))} oppgaver er godkjent` : "Ingen bonus"}</span></summary>
-        <label class="field"><span>Bonus når så mange oppgaver er godkjent i uken</span><input name="bonusChores" inputmode="numeric" value="${child?.bonusChores ?? 3}"></label>
-        <label class="field"><span>Bonusbeløp i kroner</span><input name="bonusAmount" inputmode="numeric" value="${child?.bonusAmount ?? 50}"></label>
-      </details>
-      <label class="field"><span>Hvem betaler som standard?</span>
+    <label class="checkline bonus-toggle"><input type="checkbox" name="bonusEnabled"${child?.bonusAmount > 0 && child?.bonusChores > 0 ? " checked" : ""}> Bruk ukebonus</label>
+    <div class="stack bonus-fields">
+      <label class="field"><span>Bonus når så mange oppgaver er godkjent i uken</span><input name="bonusChores" inputmode="numeric" value="${child?.bonusChores || 3}"></label>
+      <label class="field"><span>Bonusbeløp i kroner</span><input name="bonusAmount" inputmode="numeric" value="${child?.bonusAmount || 50}"></label>
+    </div>
+    <label class="field"><span>Hvem betaler som standard?</span>
         <select name="payerMode">
           ${payerModes(adultsOf(vm.state)).map(({ value, label }) => `<option value="${e(value)}" ${child?.payerMode === value ? "selected" : ""}>${e(label)}</option>`).join("")}
         </select>

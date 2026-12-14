@@ -68,6 +68,9 @@ select test.ok(
   (select name || '|' || cycle_days || '|' || stay_days || '|' || anchor_date from public.children)
     = 'Lea|7|6|' || (now() at time zone 'Europe/Oslo')::date,
   'Lea har uke fra i dag og hver uke');
+select test.ok(
+  (select bonus_amount = 0 and bonus_chores = 0 from public.children where id = (select verdi from ny where navn = 'barn')),
+  'Første barn i en ny familie har bonus avslått');
 select test.ok((select payer_mode from public.children) = (select id from public.adults), 'Kim betaler for Lea');
 select test.ok((select role from public.allowed_emails where email = 'ny@forelder.no') = 'parent', 'Kim står i familielisten');
 select test.ok((select count(*) from public.chores) = 0, 'Den nye familien har ingen oppgaver fra en annen familie');

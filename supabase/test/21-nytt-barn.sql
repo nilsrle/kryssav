@@ -42,6 +42,10 @@ select test.ok(
   'Forelderen ser de nye barna'
 );
 
+select test.ok(
+  (select count(*) from public.children where id in ('lise-21', 'per-21') and bonus_amount = 0 and bonus_chores = 0) = 2,
+  'Nye barn i en eksisterende familie har bonus avslått');
+
 -- Et barn ser bare seg selv, også etter rettingen.
 select test.login('22222222-2222-2222-2222-222222222222');
 select test.ok((select count(*) from public.children where id in ('lise-21', 'per-21')) = 0, 'Fugl ser ikke de nye søsknene');

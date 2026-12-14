@@ -222,13 +222,14 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(olderVersion("1.7.0", "1.7.0"), false);
   assert.equal(olderVersion("1.10.0", "1.7.0"), false);
   assert.equal(olderVersion("2.0", "1.7.0"), false);
-  assert.equal(databaseWarning("1.33.1"), "");
-  assert.equal(databaseWarning("1.34.0"), "");
+  assert.equal(databaseWarning(DB_VERSION), "");
+  assert.equal(databaseWarning("1.35.0"), "");
   assert.equal(databaseWarning(null), "");
-  // 1.33.1 retter regelen som stoppet et nytt barn (RLS-01). En database på 1.33.0 må kjøre schema.sql på nytt.
-  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.33\.1.*schema\.sql/);
-  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.33\.1.*schema\.sql/);
-  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.33\.1/);
+  // Eldre databaser må kjøre schema.sql for å få bonus av som standard for nye barn.
+  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.34\.2.*schema\.sql/);
+  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.34\.2.*schema\.sql/);
+  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.34\.2.*schema\.sql/);
+  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.34\.2/);
   assert.match(databaseWarning(""), /eldre enn 1\.7\.0/);
 
   const answer = (result) => ({ from: () => ({ select: () => ({ limit: async () => result }) }) });

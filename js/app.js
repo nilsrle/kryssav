@@ -1287,8 +1287,8 @@ function readChildForm(form) {
     cycleDays: value("cycleDays"),
     // Skjemaet har første og siste dag fra 1.28.0. stayDays er dagene mellom dem.
     stayDays: value("anchorDate") && value("lastDate") ? diffDays(value("anchorDate"), value("lastDate")) : "",
-    bonusChores: value("bonusChores"),
-    bonusAmount: value("bonusAmount"),
+    bonusEnabled: form.elements.bonusEnabled.checked,
+    ...(form.elements.bonusEnabled.checked ? { bonusChores: value("bonusChores"), bonusAmount: value("bonusAmount") } : {}),
     payerMode: value("payerMode"),
     reminderWeekday: value("reminderWeekday") === "" || value("reminderHour") === "" ? null : value("reminderWeekday"),
     reminderHour: value("reminderWeekday") === "" || value("reminderHour") === "" ? null : value("reminderHour"),

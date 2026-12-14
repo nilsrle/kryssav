@@ -19,7 +19,7 @@ Statisk, mobil PWA. Byggesteget bare kopierer filer. Barna huker av gjøremål. 
 Ikke endre disse uten å oppdatere tester, `docs/regler.md`, README og CHANGELOG.
 
 - Hver oppgave har sitt eget beløp i kroner. Bare det en forelder godkjenner, teller.
-- Bonus er et fast beløp når et valgt antall oppgaver er godkjent i perioden. Standard er 50 kr ved 3 oppgaver. Den gis én gang per periode. Antall og beløp settes per barn.
+- Bonus er et fast beløp når et valgt antall oppgaver er godkjent i perioden. Bonus er av for nye barn. `upsertChild` og standardverdiene i `public.children` lagrer 0 kr og 0 oppgaver. `create_family` bruker disse kolonnestandardene for første barn. Behold eksisterende bonusverdier. I barnets skjema er 50 kr ved 3 oppgaver et forslag når forelderen slår på «Bruk ukebonus». Den gis én gang per periode. Antall og beløp settes per barn.
 - Streak er antall hele perioder på rad. Den gir ikke penger. Fuglen får nye antrekk etter 1, 3, 6, 10 og 15 hele uker.
 - En hel uke betyr at alt i den ukens liste ble sendt inn innen periodens sluttdato og senere godkjent. Én «ikke gjort» bryter streaken.
 - En uke der barnet ikke hadde noe å gjøre (`periodIsEmpty`: ingen egne oppgaver som teller, ingen valggruppe å velge fra, og alle faste oppgaver tatt av søsken), verken teller eller bryter streaken (LOGIC-01, fra 1.18.0). `periodSummaries` gir den status `tom`, «Ingen oppgaver».

@@ -123,8 +123,8 @@ create table if not exists public.children (
   anchor_date date not null default ((now() at time zone 'Europe/Oslo')::date),
   cycle_days int not null default 7 check (cycle_days between 2 and 60),
   stay_days int not null default 6 check (stay_days >= 0),
-  bonus_amount int not null default 50 check (bonus_amount >= 0),
-  bonus_chores int not null default 3 check (bonus_chores >= 0),
+  bonus_amount int not null default 0 check (bonus_amount >= 0),
+  bonus_chores int not null default 0 check (bonus_chores >= 0),
   payer_mode text not null default 'nils' check (payer_mode in ('nils', 'mor', 'alternate_nils', 'alternate_mor')),
   reminder_weekday int check (reminder_weekday between 0 and 6),
   reminder_hour int check (reminder_hour between 0 and 23)
@@ -135,6 +135,10 @@ create table if not exists public.children (
 alter table public.children alter column anchor_date set default ((now() at time zone 'Europe/Oslo')::date);
 alter table public.children alter column cycle_days set default 7;
 alter table public.children alter column stay_days set default 6;
+
+-- Bonus er et aktivt valg for nye barn, også barnet create_family oppretter.
+alter table public.children alter column bonus_amount set default 0;
+alter table public.children alter column bonus_chores set default 0;
 
 -- Barnekontoen i familielisten peker på barnet. For en forelder er den tom.
 alter table public.allowed_emails add column if not exists child_id text references public.children (id) on delete set null;
@@ -3640,6 +3644,6 @@ drop function if exists public.format_range(date, date);
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.33.1')
+  values (true, '1.34.2')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 

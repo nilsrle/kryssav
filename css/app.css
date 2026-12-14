@@ -726,6 +726,8 @@ label span, .field span { display: block; font-weight: var(--weight-bold); margi
 .checkline { display: flex; gap: 10px; align-items: center; font-weight: var(--weight-bold); text-align: left; min-height: var(--tap); }
 .checkline input[type="checkbox"] { width: 22px; height: 22px; flex: none; margin: 0; padding: 0; accent-color: var(--color-primary); }
 /* «Flere valg» og «Avansert»: det som trengs sjelden, ligger samlet. */
+.bonus-toggle:not(:has(input:checked)) + .bonus-fields { display: none; }
+
 details.advanced { border-top: 1px solid var(--color-border); padding-top: var(--space-2); }
 details.advanced summary { font-weight: var(--weight-bold); cursor: pointer; padding: 11px 0; }
 details.advanced[open] summary { margin-bottom: var(--space-2); }

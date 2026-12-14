@@ -1394,14 +1394,18 @@ test("Barneskjemaet spør om første og siste dag og skriver hvordan uken blir (
   assert.ok(editor.includes('data-stay="7"'));
   assert.ok(editor.includes("Uken går fra fredag til fredag, 8 dager. Neste uke hos dere starter fredag 25. desember 2026."), "Neste uke regnes fra i dag");
   assert.ok(editor.includes('data-today="2026-12-15"'));
-  assert.match(editor, /<summary>Flere valg<span class="summary-sub">Bonus 50\s?kr når 3 oppgaver er godkjent<\/span><\/summary>/);
-  assert.ok(renderApp(viewModel(state, { ...quiet, screen: { type: "child", child: { ...child, bonusAmount: 0 } } })).includes('<span class="summary-sub">Ingen bonus</span>'));
+  assert.match(editor, /name="bonusEnabled" checked>/);
+  assert.match(editor, /name="bonusAmount" inputmode="numeric" value="50"/);
+  assert.match(editor, /name="bonusChores" inputmode="numeric" value="3"/);
+  const noBonus = renderApp(viewModel(state, { ...quiet, screen: { type: "child", child: { ...child, bonusAmount: 0 } } }));
+  assert.match(noBonus, /name="bonusEnabled">/);
   // En plan med en annen lengde enn valgene beholdes.
   const odd = renderApp(viewModel(state, { ...quiet, screen: { type: "child", child: { ...child, cycleDays: 10, stayDays: 3 } } }));
   assert.ok(odd.includes('<option value="10" selected>Hver 10. dag</option>'));
   const fresh = renderApp(viewModel(state, { ...quiet, screen: { type: "child", child: null } }));
   assert.match(fresh, /<input name="lastDate" type="date" required min="2026-12-15" value="2026-12-21"/);
   assert.ok(fresh.includes('<option value="7" selected>Hver uke</option>'));
+  assert.match(fresh, /name="bonusEnabled">/);
   assert.equal(planText("2026-12-18", "2026-12-25", 7).error, "Uken varer 8 dager, men en ny uke starter etter 7 dager. Velg en tidligere siste dag, eller at uken kommer sjeldnere.");
   assert.equal(planText("2026-12-18", "2026-12-17", 14).error, "Siste dag kan ikke være før første dag.");
   assert.equal(planText("2026-12-18", "2026-12-18", 14).text, "Uken er én dag, fredag. Neste uke hos dere starter fredag 1. januar 2027.");

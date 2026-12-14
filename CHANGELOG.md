@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.34.2 – 2026-12-14
+
+- **Bonus.** Nye barn starter uten bonus, også det første barnet i en ny familie. Foreldre kan slå på «Bruk ukebonus» under Betaling. Eksisterende innstillinger beholdes.
+- **Database.** Kjør `supabase/schema.sql` på nytt for å endre standardverdiene for nye barn. Ingen eksisterende bonusverdier oppdateres.
+- **Service worker.** Cache `kryssav-v59` og `?v=59`.
+
 ## 1.34.1 – 2026-12-14
 
 - **Uker.** Ukesammendraget og detaljene skiller mellom oppgaver som er huket av og oppgaver som gjenstår, også før uken er sendt inn.
