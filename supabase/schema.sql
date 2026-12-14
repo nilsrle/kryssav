@@ -347,7 +347,8 @@ alter table public.push_subscriptions enable row level security;
 
 -- Køen for varsler (fra 1.30.0). Funksjonene i databasen legger et varsel her, og sendefunksjonen
 -- send-push henter det med push_take. family_id betyr de voksne i familien, user_id bare den kontoen
--- (testvarselet). RLS er på uten regler, så ingen innlogget bruker kan lese eller skrive køen.
+-- (testvarselet), og child_id kontoene til det barnet (fra 1.31.0). Nøyaktig én av dem er satt.
+-- RLS er på uten regler, så ingen innlogget bruker kan lese eller skrive køen.
 create table if not exists public.push_outbox (
   id bigint generated always as identity primary key,
   family_id text references public.families (id) on delete cascade,
@@ -355,9 +356,13 @@ create table if not exists public.push_outbox (
   title text not null check (char_length(title) <= 120),
   body text not null default '' check (char_length(body) <= 400),
   tab text not null default '' check (char_length(tab) <= 40),
-  created_at timestamptz not null default now(),
-  check ((family_id is null) <> (user_id is null))
+  created_at timestamptz not null default now()
 );
+alter table public.push_outbox add column if not exists child_id text references public.children (id) on delete cascade;
+-- 1.30.0 hadde kravet uten navn (push_outbox_check), for bare family_id og user_id.
+alter table public.push_outbox drop constraint if exists push_outbox_check;
+alter table public.push_outbox drop constraint if exists push_outbox_target;
+alter table public.push_outbox add constraint push_outbox_target check (num_nonnulls(family_id, user_id, child_id) = 1);
 alter table public.push_outbox enable row level security;
 
 -- Betaleren er en voksen i familien, fast eller etter tur. Før 1.5.0 var det bare Nils og Mamma.
@@ -1904,6 +1909,23 @@ as $$
   )
 $$;
 
+-- Et varsel til barnet (fra 1.31.0): bare til kontoene som er koblet til det barnet, aldri til søsken eller
+-- de voksne. Det legges i køen bare når en av barnets kontoer har slått på varsler.
+create or replace function public.queue_child_push(p_child text, p_title text, p_body text, p_tab text)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  insert into public.push_outbox (child_id, title, body, tab)
+  select p_child, left(btrim(p_title), 120), left(btrim(coalesce(p_body, '')), 400), left(coalesce(p_tab, ''), 40)
+  where exists (
+    select 1 from public.push_subscriptions s
+    join public.members m on m.user_id = s.user_id
+    where m.child_id = p_child and m.role = 'child'
+  )
+$$;
+
 -- «Slå på varsler»: lagrer abonnementet til denne telefonen for kontoen som er logget inn. Samme adresse
 -- hos en annen konto flyttes hit, fordi telefonen nå er logget inn som denne kontoen. Høyst 10 telefoner
 -- per konto. Den eldste går ut. Appen lagrer på nytt ved oppstart, så created_at er sist telefonen var i bruk.
@@ -1985,7 +2007,8 @@ end;
 $$;
 
 -- For sendefunksjonen (service_role): tar inntil p_limit varsler ut av køen og gir én rad per telefon
--- som skal ha dem. To kall samtidig får ikke det samme varselet (skip locked). Varsler som er eldre enn
+-- som skal ha dem. Et varsel til barnet går til kontoene som er koblet til det barnet, og family_id er da
+-- barnets familie. To kall samtidig får ikke det samme varselet (skip locked). Varsler som er eldre enn
 -- ett døgn, slettes uten å sendes, og det samme gjelder telefoner til kontoer som ikke lenger er med i
 -- noen familie.
 create or replace function public.push_take(p_limit int default 200)
@@ -2008,12 +2031,16 @@ as $$
     )
     returning *
   )
-  select s.endpoint, s.p256dh, s.auth, t.title, t.body, t.tab, t.family_id
+  select s.endpoint, s.p256dh, s.auth, t.title, t.body, t.tab, coalesce(t.family_id, c.family_id)
   from taken t
+  left join public.children c on c.id = t.child_id
   join public.push_subscriptions s
     on (t.user_id is not null and s.user_id = t.user_id)
     or (t.family_id is not null and s.user_id in (
       select m.user_id from public.members m where m.family_id = t.family_id and m.role = 'parent'
+    ))
+    or (t.child_id is not null and s.user_id in (
+      select m.user_id from public.members m where m.child_id = t.child_id and m.role = 'child'
     ))
   order by t.id, s.endpoint
 $$;
@@ -2487,6 +2514,11 @@ begin
     false, null, now(), left(note, 200)
   )
   on conflict (id) do nothing;
+  -- Varsel til barnet (fra 1.31.0). Takken står aldri i varselet, bare at den finnes. Barnet ser den i appen.
+  perform public.queue_child_push(per.child_id, 'Uken er godkjent',
+    'Så fint! Du fikk ' || public.push_kr(chore_sum + bonus) || '.'
+      || case when note is not null then ' Åpne appen, du har fått en hilsen.' else '' end,
+    'oppgaver');
 end;
 $$;
 
@@ -2508,6 +2540,8 @@ declare
   note text := btrim(coalesce(p_note, ''));
   over boolean;
   changed int;
+  names text;
+  many boolean;
 begin
   select * into per from public.periods where id = p_period for update;
   if not found or not public.is_parent(per.family_id) then
@@ -2542,6 +2576,19 @@ begin
   end if;
   update public.periods set feedback = note, closed = over where id = per.id;
   perform set_config('fugl.review', '', true);
+  -- Varsel til barnet (fra 1.31.0). Beskjeden står aldri i varselet. Barnet leser den i appen.
+  select string_agg(distinct title, ', ' order by title), count(*) > 1 into names, many
+    from public.chore_instances where id = any(wanted);
+  perform public.queue_child_push(per.child_id,
+    case
+      when over and many then 'Oppgavene ble ikke godkjent'
+      when over then 'Oppgaven ble ikke godkjent'
+      when many then 'Se på oppgavene igjen'
+      else 'Se på oppgaven igjen'
+    end,
+    'Gjelder: ' || names || '.'
+      || case when over then ' Uken er over, så det gir ingen penger.' else ' Les beskjeden i appen, rett det og send inn på nytt.' end,
+    'oppgaver');
   return jsonb_build_object('missed', over);
 end;
 $$;
@@ -2619,6 +2666,43 @@ drop trigger if exists guard_mission on public.missions;
 create trigger guard_mission
   before insert or update on public.missions
   for each row execute function public.guard_mission();
+
+-- Varsel til barnet når en forelder svarer på et anbud eller avlyser det (fra 1.31.0). guard_mission har
+-- allerede sjekket svaret. Det barnet gjør selv (child_action, fugl.trusted), gir ikke barnet et varsel.
+-- Beskjeden fra forelderen står aldri i varselet. Barnet leser den under Ekstra.
+create or replace function public.queue_mission_push()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if current_setting('fugl.trusted', true) = '1' or auth.uid() is null or new.status = old.status then
+    return null;
+  end if;
+  if old.status = 'proposed' and new.status = 'accepted' then
+    perform public.queue_child_push(new.child_id, 'Du fikk ja til den ekstra oppgaven',
+      new.title || ': ' || public.push_kr(new.amount_kr) || '. '
+        || case when new.instance_id is not null then 'Den ligger i listen din nå.' else 'Den kommer i listen din neste uke.' end,
+      'oppdrag');
+  elsif old.status = 'proposed' and new.status = 'countered' then
+    perform public.queue_child_push(new.child_id, 'Ny pris på den ekstra oppgaven din',
+      new.title || ': ' || public.push_kr(new.offer_kr) || ' i stedet for ' || public.push_kr(new.price_kr) || '. Svar under Ekstra.',
+      'oppdrag');
+  elsif old.status = 'proposed' and new.status = 'rejected' then
+    perform public.queue_child_push(new.child_id, 'Du fikk nei til den ekstra oppgaven',
+      new.title || '. Les hvorfor under Ekstra.', 'oppdrag');
+  elsif old.status = 'accepted' and new.status = 'rejected' then
+    perform public.queue_child_push(new.child_id, 'Den ekstra oppgaven er avlyst', new.title || '.', 'oppdrag');
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists push_mission_answer on public.missions;
+create trigger push_mission_answer
+  after update on public.missions
+  for each row when (old.status is distinct from new.status) execute function public.queue_mission_push();
 
 -- Opprett familie (fra 1.10.0). Den som er logget inn med en bekreftet e-post, lager en ny familie
 -- med seg selv som forelder og voksen, og med det første barnet. Bare når app_settings.open_families
@@ -3378,6 +3462,8 @@ grant execute on function public.reminder_ran() to service_role;
 -- køen direkte.
 revoke execute on function public.push_kr(int) from public, anon, authenticated;
 revoke execute on function public.queue_parent_push(text, text, text, text) from public, anon, authenticated;
+revoke execute on function public.queue_child_push(text, text, text, text) from public, anon, authenticated;
+revoke execute on function public.queue_mission_push() from public, anon, authenticated;
 revoke execute on function public.save_push_subscription(text, text, text) from public, anon;
 revoke execute on function public.forget_push_subscription(text) from public, anon;
 revoke execute on function public.push_test() from public, anon;
@@ -3424,6 +3510,6 @@ drop function if exists public.format_range(date, date);
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.30.0')
+  values (true, '1.31.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 

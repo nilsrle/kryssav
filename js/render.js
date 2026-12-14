@@ -832,6 +832,7 @@ function childMine(vm) {
 // siden tegnes på nytt, for eksempel etter «Lagre påminnelse».
 function childSettings(vm) {
   const inner = [
+    vm.role === "parent" ? "" : pushSection(vm),
     vm.role === "parent" ? "" : reminderCard(vm.state, vm.child, placedNotes(vm, "reminder")),
     familySwitcher(vm),
     joinOtherFamily(vm),
@@ -1213,7 +1214,7 @@ function reminderCard(state, child, notes = "") {
   return `
     <section class="card">
       <h3>Påminn meg</h3>
-      <p class="tiny">${own ? "Du har valgt din egen tid." : "Du bruker tiden foreldrene har satt."} Du får ingen varsler ennå. Tiden du velger, brukes når de kommer.</p>
+      <p class="tiny">${own ? "Du har valgt din egen tid." : "Du bruker tiden foreldrene har satt."} Påminnelsen sendes ikke ennå. Tiden du velger, brukes når den kommer.</p>
       <div class="add-row">
         <select id="remind-day" aria-label="Dag">${options}</select>
         <select id="remind-hour" aria-label="Klokkeslett">${hours}</select>
@@ -1961,8 +1962,9 @@ function childrenPage(vm) {
     </section>`;
 }
 
-// Varsler på telefonen (fra 1.30.0). Hver voksen slår på varsler på sin egen telefon. vm.push.offer kommer
-// fra pushOffer i js/logic.js. Barna får ikke varsler ennå, og påminnelsen sendes ikke ennå.
+// Varsler på telefonen (fra 1.30.0). Hver voksen slår på varsler på sin egen telefon. Fra 1.31.0 kan barna
+// også slå på varsler, under Meg og Innstillinger. vm.push.offer kommer fra pushOffer i js/logic.js.
+// Påminnelsen sendes ikke ennå.
 const PUSH_TEXT = {
   local: "Varsler på telefonen virker bare når du er logget inn.",
   setup: "Varsler er ikke satt opp for denne appen ennå. Den som drifter appen, legger inn nøkkelen i js/config.js.",
@@ -1981,8 +1983,28 @@ export function pushStatusLine(offer) {
   return "Ikke på denne telefonen";
 }
 
+// Det barnet og de voksne får varsel om. Står både i «?» og over knappen når varsler er av.
+const PUSH_ABOUT = {
+  parent: "Du får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud.",
+  child: "Du får varsel når uken er godkjent, når en oppgave må gjøres på nytt, og når en voksen svarer på en ekstra oppgave du har foreslått.",
+};
+
 function pushSection(vm) {
   const offer = vm.push?.offer || "local";
+  const child = vm.role !== "parent";
+  const about = child ? PUSH_ABOUT.child : PUSH_ABOUT.parent;
+  const stateText = child && offer === "setup" ? "Varsler er ikke satt opp for KryssAv ennå." : PUSH_TEXT[offer] || PUSH_TEXT.local;
+  const help = child
+    ? [
+      `${about} Trykker du på varselet, åpnes appen der det gjelder.`,
+      "En beskjed eller takk fra de voksne står ikke i varselet. Du leser den i appen.",
+      "Logger du ut, slås varsler av på telefonen.",
+    ]
+    : [
+      `${about} Trykker du på varselet, åpnes Godkjenn.`,
+      "Varselet sier hvem det gjelder og hva som venter. Apple, Google, Mozilla eller Microsoft leverer det kryptert, så de kan ikke lese det.",
+      "Hver voksen slår på varsler på sin egen telefon. Barna kan slå på sine egne under Meg og Innstillinger. Logger du ut, slås varsler av på telefonen.",
+    ];
   const busy = vm.busy ? " disabled" : "";
   const buttons = offer === "off"
     ? `<button class="primary" type="button" data-action="push-on"${busy}>Slå på varsler på denne telefonen</button>`
@@ -1993,13 +2015,9 @@ function pushSection(vm) {
   return `
     <section class="card stack">
       ${helpTitle("Varsler på telefonen", "varsler", vm)}
-      ${helpBox("varsler", vm, [
-        "Du får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud. Trykker du på varselet, åpnes Godkjenn.",
-        "Varselet sier hvem det gjelder og hva som venter. Apple, Google, Mozilla eller Microsoft leverer det kryptert, så de kan ikke lese det.",
-        "Hver voksen slår på varsler på sin egen telefon. Logger du ut, slås varsler av på telefonen.",
-      ])}
-      <p class="push-state" data-push="${e(offer)}">${e(PUSH_TEXT[offer] || PUSH_TEXT.local)}</p>
-      ${offer === "off" ? `<p class="tiny">Du får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud.</p>` : ""}
+      ${helpBox("varsler", vm, help)}
+      <p class="push-state" data-push="${e(offer)}">${e(stateText)}</p>
+      ${offer === "off" ? `<p class="tiny">${e(about)}</p>` : ""}
       ${buttons}
     </section>`;
 }
@@ -2150,7 +2168,7 @@ function privacyDetails(vm) {
         <li>Anbudene barna har sendt, og svarene.</li>
         <li>Sparemålene barna har laget: navnet, beløpet og når målet ble satt og avsluttet.</li>
         <li>Utbetalingene, med takken og om de er betalt, og når den som betaler, fikk påminnelse.</li>
-        <li>For voksne som har slått på varsler: adressen telefonen får varsler på, og nøklene som krypterer dem. Den slettes når varsler slås av, ved utlogging, og når telefonen ikke tar imot varsler lenger.</li>
+        <li>For voksne og barn som har slått på varsler: adressen telefonen får varsler på, og nøklene som krypterer dem. Den slettes når varsler slås av, ved utlogging, og når telefonen ikke tar imot varsler lenger.</li>
       </ul>
       <p class="tiny">Alt ligger i Supabase. Søsken ser ikke hverandres oppgaver, penger, anbud eller sparemål. Kontoer fjernes over. Et barn slettes under Barna, og hele familien nederst her.</p>
     </details>`;
@@ -2169,6 +2187,7 @@ function aboutMe(vm) {
         <li>De ekstra oppgavene du har foreslått.</li>
         <li>Sparemålet ditt, og de du har hatt før.</li>
         <li>Pengene du har tjent, og takken du har fått.</li>
+        <li>Har du slått på varsler: adressen telefonen din får varsler på. Den slettes når du slår av varsler eller logger ut.</li>
       </ul>
       <p class="tiny">De voksne i familien kan se alt dette. Søsknene dine kan ikke se oppgavene, pengene, de ekstra oppgavene eller sparemålet ditt. Vil du at noe skal slettes, spør en voksen. <a href="./personvern.html">Personvern</a></p>
     </details>`;
