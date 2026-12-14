@@ -29,10 +29,7 @@ create table if not exists public.settings (
   reminder_weekday int not null default 2,
   reminder_hour int not null default 18,
   fugl_reminder_weekday int,
-  fugl_reminder_hour int,
-  ntfy_nils text not null default '',
-  ntfy_mor text not null default '',
-  ntfy_fugl text not null default ''
+  fugl_reminder_hour int
 );
 
 create table if not exists public.chores (
@@ -118,7 +115,7 @@ create table if not exists public.reminder_log (
   day date primary key
 );
 
--- Hvert barn har sin egen ukeplan, bonus, betaler, påminnelse og varslingsemne.
+-- Hvert barn har sin egen ukeplan, bonus, betaler og påminnelse.
 create table if not exists public.children (
   id text primary key,
   name text not null,
@@ -130,8 +127,7 @@ create table if not exists public.children (
   bonus_chores int not null default 3 check (bonus_chores >= 0),
   payer_mode text not null default 'nils' check (payer_mode in ('nils', 'mor', 'alternate_nils', 'alternate_mor')),
   reminder_weekday int check (reminder_weekday between 0 and 6),
-  reminder_hour int check (reminder_hour between 0 and 23),
-  ntfy_topic text not null default ''
+  reminder_hour int check (reminder_hour between 0 and 23)
 );
 
 -- Fra 1.19.0 starter et nytt barn i dag med én uke om gangen, som i create_family. Før var standarden
@@ -199,21 +195,17 @@ create table if not exists public.families (
   name text not null default '' check (char_length(name) <= 60),
   reminder_weekday int not null default 2 check (reminder_weekday between 0 and 6),
   reminder_hour int not null default 18 check (reminder_hour between 0 and 23),
-  ntfy_nils text not null default '',
-  ntfy_mor text not null default '',
   created_at timestamptz not null default now()
 );
--- Fra 1.5.0 ligger emnene til de voksne i public.adults. ntfy_nils og ntfy_mor brukes ikke lenger.
 -- Fra 1.6.0: auto_submit betyr at det som er huket av, sendes inn av seg selv ved ukeslutt. Av som standard.
 alter table public.families add column if not exists auto_submit boolean not null default false;
 
--- De voksne i familien: de som betaler ukeslønnen og får varsler. Id-en gjelder i familien og står
+-- De voksne i familien: de som betaler ukeslønnen. Id-en gjelder i familien og står
 -- i children.payer_mode («nils» eller «alternate_nils»), periods.payer_override og payouts.payer.
 create table if not exists public.adults (
   family_id text not null references public.families (id) on delete cascade,
   id text not null check (id ~ '^[a-z0-9][a-z0-9-]{0,39}$'),
   name text not null check (char_length(btrim(name)) between 1 and 40),
-  ntfy_topic text not null default '' check (char_length(ntfy_topic) <= 200),
   position int not null default 0,
   primary key (family_id, id)
 );
@@ -226,9 +218,17 @@ create table if not exists public.schema_version (
   version text not null,
   updated_at timestamptz not null default now()
 );
--- Fra 1.9.0: om databasen kan sende varsler med pg_net. Settes nederst i filen, sammen med versjonen.
--- Er den false, får foreldrene beskjed i appen om å slå på pg_net.
-alter table public.schema_version add column if not exists notify boolean not null default false;
+-- Fra 1.29.0 er ntfy fjernet. Databasen sender ingen varsler, og emnene er borte fra tabellene.
+-- notify sa om databasen kunne sende varsler med pg_net (fra 1.9.0). Familiens size-check var bare for
+-- de gamle emnene. Når en kolonne fjernes, fjernes også grensene som bruker den. Triggeren som varslet
+-- når en forelder ble fjernet, leste emnene, så den fjernes før kolonnene.
+alter table public.schema_version drop column if exists notify;
+drop trigger if exists notify_parent_removed on public.allowed_emails;
+alter table public.families drop constraint if exists families_size_check;
+alter table public.settings drop column if exists ntfy_nils, drop column if exists ntfy_mor, drop column if exists ntfy_fugl;
+alter table public.families drop column if exists ntfy_nils, drop column if exists ntfy_mor;
+alter table public.children drop column if exists ntfy_topic;
+alter table public.adults drop column if exists ntfy_topic;
 -- Fra 1.14.0 (OPS-03): når påminnelsen sist kjørte. Bare reminder_ran() setter den, og bare påminnelsen
 -- (service_role) kan kalle den. Foreldrene får en gul stripe når den er mer enn tre timer gammel.
 alter table public.schema_version add column if not exists reminder_ran_at timestamptz;
@@ -709,15 +709,14 @@ revoke all on all tables in schema public from anon;
 -- Påminnelsen i GitHub Actions (scripts/remind.mjs) bruker service-nøkkelen. Nyere Supabase-prosjekter
 -- gir ikke service_role tilgang til tabellene av seg selv, så den får her det skriptet trenger:
 -- lese familiene, de voksne, barna, oppgavene, ukene og utbetalingene, og skrive i de to påminnelsesloggene.
--- Fra 1.18.0 kan den også slette i loggene (OPS-07): dagen merkes før varselet sendes, og merket slettes
--- hvis ntfy svarer feil, så neste kjøring prøver igjen. service_role går forbi RLS og brukes aldri i nettleseren.
+-- Fra 1.18.0 kan den også slette i loggene (OPS-07). Fra 1.29.0 sender påminnelsen ingen varsler (ntfy er
+-- fjernet). Den lukker uker og rydder, og tilgangen står til varsler på telefonen er på plass igjen.
+-- service_role går forbi RLS og brukes aldri i nettleseren.
 grant usage on schema public to service_role;
 grant select on public.families, public.adults, public.children, public.chores, public.periods,
   public.chore_instances, public.reminder_log, public.payouts, public.pay_reminders to service_role;
 grant insert, delete on public.reminder_log, public.pay_reminders to service_role;
--- Fra 1.19.0 lagrer påminnelsen i retry hvem som ikke fikk dagens varsel, så neste kjøring bare prøver
--- dem igjen, og de andre ikke får det samme varselet to ganger (NOTIFY-01). Emnet lagres ikke, bare de
--- første 16 tegnene av en SHA-256 av det, så et barn som leser loggen, ikke ser de voksnes emner.
+-- Fra 1.19.0 lagret påminnelsen i retry hvem som ikke fikk dagens varsel (NOTIFY-01). Brukes ikke fra 1.29.0.
 alter table public.reminder_log add column if not exists retry text[] not null default '{}';
 grant update (retry) on public.reminder_log to service_role;
 -- Loggen for betaling er bare for påminnelsen.
@@ -741,9 +740,7 @@ create policy families_write on public.families
   using (id in (select public.parent_families()))
   with check (id in (select public.parent_families()));
 
--- Bare foreldrene ser de voksne og emnene deres (fra 1.9.0). Emnene får varsler om alle barna, så et
--- barn som kjente dem, kunne fulgt med på søskens penger og anbud og sendt falske varsler. Det barnet
--- gjør, varsles fra databasen (notify_adults), så barnets telefon trenger ikke emnene.
+-- Bare foreldrene ser de voksne (fra 1.9.0). Barnets skjermer trenger ikke navnene til de voksne.
 drop policy if exists adults_read on public.adults;
 create policy adults_read on public.adults
   for select to authenticated using (family_id in (select public.parent_families()));
@@ -779,7 +776,6 @@ create policy emails_delete on public.allowed_emails
   for delete to authenticated using (family_id in (select public.parent_families()));
 
 -- settings er erstattet av families. Uten policy kan ingen innlogget bruker lese eller endre den.
--- Der står fortsatt ntfy-emnene fra før 1.4.0, og de skal ikke kunne leses av en annen familie.
 drop policy if exists settings_read on public.settings;
 drop policy if exists settings_write on public.settings;
 
@@ -926,7 +922,7 @@ alter table public.settings alter column stay_days set default 6;
 
 -- Fra ett barn til flere. Kjøres bare når det ikke finnes noe barn eller noen familie ennå: ved første
 -- kjøring etter oppdateringen, og i en helt ny database. Det første barnet får ukeplan, bonus, betaler,
--- egen påminnelse og varslingsemne fra innstillingene, og alle oppgaver og plikter blir hennes.
+-- og egen påminnelse fra innstillingene, og alle oppgaver og plikter blir hennes.
 do $$
 declare
   s public.settings%rowtype;
@@ -937,12 +933,12 @@ begin
   select * into s from public.settings where id = 1;
   insert into public.children (
     id, name, position, anchor_date, cycle_days, stay_days, bonus_amount, bonus_chores,
-    payer_mode, reminder_weekday, reminder_hour, ntfy_topic
+    payer_mode, reminder_weekday, reminder_hour
   ) values (
     'fugl', 'Fugl', 0,
     coalesce(s.anchor_date, (now() at time zone 'Europe/Oslo')::date), coalesce(s.cycle_days, 7), coalesce(s.stay_days, 6),
     coalesce(s.bonus_amount, 50), coalesce(s.bonus_chores, 3), coalesce(s.payer_mode, 'nils'),
-    s.fugl_reminder_weekday, s.fugl_reminder_hour, coalesce(s.ntfy_fugl, '')
+    s.fugl_reminder_weekday, s.fugl_reminder_hour
   );
   update public.chores set child_id = 'fugl' where child_id is null;
   update public.duties set child_id = 'fugl' where child_id is null;
@@ -1027,16 +1023,15 @@ begin
 end $$;
 
 -- Flere familier: alt som fantes før 1.4.0, blir familien «Mamma og Nils» (f-1). Familiens
--- påminnelse og ntfy-emner flyttes fra settings. En konto som ikke lenger står i familielisten,
+-- påminnelse flyttes fra settings. En konto som ikke lenger står i familielisten,
 -- hadde ingen tilgang før heller, og blir ikke med.
 do $$
 begin
   if not exists (select 1 from public.families)
     and (exists (select 1 from public.settings) or exists (select 1 from public.children)) then
-    insert into public.families (id, name, reminder_weekday, reminder_hour, ntfy_nils, ntfy_mor)
+    insert into public.families (id, name, reminder_weekday, reminder_hour)
     select 'f-1', 'Mamma og Nils',
-      coalesce(s.reminder_weekday, 2), coalesce(s.reminder_hour, 18),
-      coalesce(s.ntfy_nils, ''), coalesce(s.ntfy_mor, '')
+      coalesce(s.reminder_weekday, 2), coalesce(s.reminder_hour, 18)
     from (select 1) one
     left join public.settings s on s.id = 1;
   end if;
@@ -1062,25 +1057,16 @@ begin
     where m.family_id is null and lower(a.email) = lower(m.email);
 end $$;
 
--- Fra 1.5.0: Nils og Mamma blir de voksne i familien f-1, med emnene de hadde. Bare når familien ikke
+-- Fra 1.5.0: Nils og Mamma blir de voksne i familien f-1. Bare når familien ikke
 -- har noen voksne ennå. Appen lar ikke familien fjerne den siste voksne.
 do $$
 begin
   if exists (select 1 from public.families where id = 'f-1')
     and not exists (select 1 from public.adults where family_id = 'f-1') then
-    insert into public.adults (family_id, id, name, ntfy_topic, position)
-    select 'f-1', 'nils', 'Nils', f.ntfy_nils, 0 from public.families f where f.id = 'f-1'
-    union all
-    select 'f-1', 'mor', 'Mamma', f.ntfy_mor, 1 from public.families f where f.id = 'f-1';
+    insert into public.adults (family_id, id, name, position)
+    values ('f-1', 'nils', 'Nils', 0), ('f-1', 'mor', 'Mamma', 1);
   end if;
 end $$;
-
--- Fra 1.9.0: de gamle emnene i families tømmes når de er flyttet til de voksne. Alle i familien kan
--- lese families, også barna.
-update public.families f
-  set ntfy_nils = '', ntfy_mor = ''
-  where (f.ntfy_nils <> '' or f.ntfy_mor <> '')
-    and exists (select 1 from public.adults a where a.family_id = f.id);
 
 alter table public.children alter column family_id set not null;
 alter table public.chores alter column family_id set not null;
@@ -1122,10 +1108,9 @@ begin
         'char_length(coalesce(feedback, '''')) <= 2000 and char_length(picks::text) <= 20000'
         || ' and char_length(requirements::text) <= 20000'),
       ('payouts', 'payouts_size_check', 'char_length(detail::text) <= 20000 and char_length(payer) <= 80'),
-      ('children', 'children_size_check', 'char_length(name) <= 60 and char_length(ntfy_topic) <= 200'),
+      ('children', 'children_size_check', 'char_length(name) <= 60'),
       ('allowed_emails', 'allowed_emails_size_check', 'char_length(email) <= 254 and char_length(display_name) <= 80'),
-      ('members', 'members_size_check', 'char_length(email) <= 254 and char_length(display_name) <= 80'),
-      ('families', 'families_size_check', 'char_length(ntfy_nils) <= 200 and char_length(ntfy_mor) <= 200')
+      ('members', 'members_size_check', 'char_length(email) <= 254 and char_length(display_name) <= 80')
     ) as r (tab, name, expr)
   loop
     execute format('alter table public.%I drop constraint if exists %I', rule.tab, rule.name);
@@ -1846,98 +1831,6 @@ begin
 end;
 $$;
 
--- Varsler fra databasen (fra 1.9.0). Når barnet sender inn uken, sender et anbud eller svarer på et
--- motbud, varsles de voksne herfra. Barnets telefon kan da ikke lese emnene deres (adults_read).
--- pg_net sender etter at handlingen er lagret. Rulles handlingen tilbake, sendes ingenting.
--- Uten pg_net sendes ingenting, og schema_version.notify blir false, så foreldrene får beskjed.
-do $$
-begin
-  create extension if not exists pg_net with schema extensions;
-exception when others then
-  raise warning 'pg_net er ikke slått på (%). Slå det på i Supabase → Database → Extensions og kjør filen på nytt. Uten pg_net får de voksne ikke varsel når barnet sender inn uken.', sqlerrm;
-end $$;
-
--- Sender ett varsel til hvert emne med ntfy.sh. Feiler sendingen, stopper ikke barnets handling.
-create or replace function public.send_ntfy(p_topics text[], p_title text, p_body text, p_tags text)
-returns int
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  topic text;
-  sent int := 0;
-begin
-  if to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') is null then
-    return 0;
-  end if;
-  for topic in
-    select distinct btrim(t) from unnest(p_topics) t where btrim(coalesce(t, '')) <> ''
-  loop
-    execute 'select net.http_post($1, $2, ''{}''::jsonb, $3, 5000)'
-      using 'https://ntfy.sh/',
-        jsonb_build_object(
-          'topic', topic, 'title', p_title, 'message', p_body,
-          'tags', to_jsonb(string_to_array(coalesce(p_tags, ''), ','))
-        ),
-        '{"Content-Type": "application/json"}'::jsonb;
-    sent := sent + 1;
-  end loop;
-  return sent;
-exception when others then
-  raise warning 'varselet ble ikke sendt: %', sqlerrm;
-  return 0;
-end;
-$$;
-
--- Varsler alle de voksne i barnets familie som har et emne.
-create or replace function public.notify_adults(p_child text, p_title text, p_body text, p_tags text)
-returns int
-language sql
-security definer
-set search_path = public
-as $$
-  select public.send_ntfy(
-    array(
-      select a.ntfy_topic from public.adults a
-      where a.family_id = public.child_family(p_child) and a.ntfy_topic <> ''
-      order by a.position, a.id
-    ),
-    p_title, p_body, p_tags
-  )
-$$;
-
--- Som formatKr i js/logic.js: 1 250 kr.
-create or replace function public.format_kr(amount int)
-returns text
-language sql
-immutable
-set search_path = public
-as $$
-  select regexp_replace(coalesce(amount, 0)::text, '(\d)(?=(\d{3})+$)', '\1' || chr(160), 'g') || ' kr'
-$$;
-
--- Som formatRange i js/logic.js: 27. november–4. desember.
-create or replace function public.format_range(p_start date, p_end date)
-returns text
-language sql
-immutable
-set search_path = public
-as $$
-  select case
-    when date_trunc('month', p_start) = date_trunc('month', p_end) then
-      extract(day from p_start)::int || '.–' || extract(day from p_end)::int || '. ' || m[extract(month from p_start)::int]
-    when extract(year from p_start) = extract(year from p_end) then
-      extract(day from p_start)::int || '. ' || m[extract(month from p_start)::int] || ' – '
-        || extract(day from p_end)::int || '. ' || m[extract(month from p_end)::int]
-    else
-      extract(day from p_start)::int || '. ' || m[extract(month from p_start)::int] || ' ' || extract(year from p_start)::int
-        || ' – ' || extract(day from p_end)::int || '. ' || m[extract(month from p_end)::int] || ' ' || extract(year from p_end)::int
-  end
-  from (select array['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august',
-    'september', 'oktober', 'november', 'desember'] as m) months
-$$;
-
 create or replace function public.child_action(action text, payload jsonb)
 returns void
 language plpgsql
@@ -1965,9 +1858,6 @@ declare
   m_price int;
   g_title text;
   g_target int;
-  n_name text;
-  n_lines text;
-  n_missed text;
 begin
   if me is null then
     if not exists (select 1 from public.members where user_id = auth.uid() and role = 'child') then
@@ -2138,31 +2028,6 @@ begin
     update public.periods
       set closed = true, requirements_frozen = true
       where id = period.id;
-    -- Samme tekst som appen sendte før 1.9.0. To oppgaver med samme navn blir (1/2) og (2/2).
-    select
-      string_agg(x.label || ' (' || public.format_kr(x.amount_kr) || ')', E'\n' order by x.sort_order, x.id)
-        filter (where x.status = 'pending'),
-      string_agg(x.label, E'\n' order by x.sort_order, x.id)
-        filter (where x.status = 'missed' and x.submitted_on is null)
-      into n_lines, n_missed
-      from (
-        select i.id, i.status, i.submitted_on, i.amount_kr, i.sort_order,
-          case when count(*) over same_title > 1
-            then i.title || ' (' || row_number() over (same_title order by coalesce(c.position, i.sort_order), i.id)
-              || '/' || count(*) over same_title || ')'
-            else i.title
-          end as label
-        from public.chore_instances i
-        left join public.chores c on c.id = i.chore_id
-        where i.period_id = period.id
-        window same_title as (partition by lower(btrim(i.title)))
-      ) x;
-    select name into n_name from public.children where id = me;
-    perform public.notify_adults(me, 'Venter på godkjenning',
-      n_name || ' har sendt inn uken ' || public.format_range(period.start_date, period.end_date) || '.'
-        || E'\n\n' || coalesce(n_lines, '')
-        || coalesce(E'\n\nIkke gjort, og gir ikke penger:\n' || n_missed, ''),
-      'hatched_chick');
   elsif action = 'set_duty' then
     if not exists (
       select 1 from public.duties
@@ -2207,18 +2072,12 @@ begin
     if (select count(*) from public.missions where child_id = me and status in ('proposed', 'countered')) >= 5 then
       raise exception 'du har allerede 5 forslag som venter på svar';
     end if;
-    -- Mot misbruk: et barn som trekker og sender på nytt, kan ikke fylle databasen eller varsle i ett.
+    -- Mot misbruk: et barn som trekker og sender på nytt, kan ikke fylle databasen.
     if (select count(*) from public.missions where child_id = me and created_at > now() - interval '1 day') >= 20 then
       raise exception 'du har sendt 20 forslag det siste døgnet. Prøv igjen i morgen';
     end if;
     insert into public.missions (id, child_id, title, problem, solution, price_kr)
     values ('m-' || replace(gen_random_uuid()::text, '-', ''), me, m_title, m_problem, m_solution, m_price);
-    select name into n_name from public.children where id = me;
-    perform public.notify_adults(me, 'Nytt anbud fra ' || n_name,
-      m_title || ': ' || public.format_kr(m_price) || E'\n\n'
-        || case when m_problem = '' then '' else 'Problemet: ' || m_problem || E'\n' end
-        || 'Løsningen: ' || m_solution || E'\n\nSvar under Godkjenn.',
-      'bulb');
   elsif action = 'withdraw_mission' then
     update public.missions
       set status = 'withdrawn', decided_at = now()
@@ -2244,14 +2103,6 @@ begin
       end if;
     else
       update public.missions set status = 'withdrawn', decided_at = now() where id = mission.id;
-    end if;
-    select name into n_name from public.children where id = me;
-    if coalesce((payload->>'accept')::boolean, false) then
-      perform public.notify_adults(me, n_name || ' sa ja til motbudet',
-        mission.title || ': ' || public.format_kr(mission.offer_kr) || '.', 'handshake');
-    else
-      perform public.notify_adults(me, n_name || ' sa nei takk til motbudet',
-        mission.title || '. Anbudet er trukket.', 'hatched_chick');
     end if;
   elsif action = 'set_goal' then
     -- Lager et sparemål, eller endrer navnet og beløpet på målet barnet har. started_at endres ikke.
@@ -2704,8 +2555,6 @@ declare
   user_email text;
   confirmed timestamptz;
   kid_name text;
-  fam_name text;
-  maker text;
   wrong constant text := 'Koden er feil, brukt eller for gammel. Be en voksen om en ny kode.';
 begin
   if uid is null then
@@ -2750,21 +2599,6 @@ begin
       on conflict (family_id, email) do update set role = 'parent', child_id = null;
     insert into public.members (user_id, family_id, email, role, display_name, via)
       values (uid, jc.family_id, user_email, 'parent', '', 'email');
-    -- Den nye forelderen har ikke emne ennå, så varselet går bare til de som var der fra før.
-    select name into fam_name from public.families where id = jc.family_id;
-    select nullif(btrim(display_name), '') into maker
-      from public.members where user_id = jc.created_by and family_id = jc.family_id;
-    perform public.send_ntfy(
-      array(
-        select a.ntfy_topic from public.adults a
-        where a.family_id = jc.family_id and a.ntfy_topic <> ''
-        order by a.position, a.id
-      ),
-      'Ny forelder',
-      format('En ny forelder er med i %s med en kode%s. Var det ikke meningen, fjern kontoen under Mer → Konto og personvern.',
-        coalesce(fam_name, 'familien'), case when maker is null then '' else format(' fra %s', maker) end),
-      'warning'
-    );
   else
     select name into kid_name from public.children where id = jc.child_id;
     if user_email is not null then
@@ -3046,63 +2880,12 @@ begin
   if exists (select 1 from public.members where user_id = uid and family_id = p_family) then
     raise exception 'du er allerede med i familien. Be en forelder fjerne kontoen';
   end if;
-  perform set_config('fugl.quiet_removal', 'on', true);
   delete from public.allowed_emails where family_id = p_family and lower(email) = user_email;
   if not found then
     raise exception 'fant ikke invitasjonen';
   end if;
-  perform set_config('fugl.quiet_removal', '', true);
 end;
 $$;
-
--- De voksne får varsel når en forelder fjernes eller blir gjort til barn (SEC-06). Navnet sendes,
--- ikke e-posten. Ikke når hele familien slettes, eller når den inviterte selv sier nei takk.
-create or replace function public.notify_parent_removed()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  fam_name text;
-  removed text := coalesce(nullif(btrim(old.display_name), ''), 'En forelder');
-  remover text;
-begin
-  if old.role <> 'parent' or auth.uid() is null then
-    return null;
-  end if;
-  if tg_op = 'UPDATE' and new.role = 'parent' then
-    return null;
-  end if;
-  if coalesce(current_setting('fugl.delete_family', true), '') = old.family_id
-    or coalesce(current_setting('fugl.quiet_removal', true), '') = 'on' then
-    return null;
-  end if;
-  select name into fam_name from public.families where id = old.family_id;
-  if fam_name is null then
-    return null;
-  end if;
-  select nullif(btrim(display_name), '') into remover
-    from public.members where user_id = auth.uid() and family_id = old.family_id;
-  perform public.send_ntfy(
-    array(
-      select a.ntfy_topic from public.adults a
-      where a.family_id = old.family_id and a.ntfy_topic <> ''
-      order by a.position, a.id
-    ),
-    'En forelder er fjernet',
-    format('%s er ikke lenger forelder i %s.%s Var det ikke meningen, legg e-posten inn igjen under Mer → Konto og personvern.',
-      removed, fam_name, case when remover is null then '' else format(' Endret av %s.', remover) end),
-    'warning'
-  );
-  return null;
-end;
-$$;
-
-drop trigger if exists notify_parent_removed on public.allowed_emails;
-create trigger notify_parent_removed
-  after update of role or delete on public.allowed_emails
-  for each row execute function public.notify_parent_removed();
 
 -- Slett et barn med alt som er barnets (fra 1.11.0). Bare en forelder. Det siste barnet slettes ikke:
 -- da slettes hele familien. En felles oppgave barnet hadde tatt i en uke som ikke er stengt, blir
@@ -3156,7 +2939,6 @@ as $$
 declare
   fam_name text;
   remover text;
-  topics text[];
 begin
   if not public.is_parent(p_family) then
     raise exception 'bare en forelder kan slette familien';
@@ -3171,11 +2953,6 @@ begin
   end if;
   select nullif(btrim(display_name), '') into remover
     from public.members where user_id = auth.uid() and family_id = p_family;
-  topics := array(
-    select a.ntfy_topic from public.adults a
-    where a.family_id = p_family and a.ntfy_topic <> ''
-    order by a.position, a.id
-  );
   insert into public.deleted_members (user_id, family_id, email, role, display_name, child_id, via, created_at)
     select user_id, family_id, email, role, display_name, child_id, via, created_at
     from public.members where family_id = p_family
@@ -3186,13 +2963,6 @@ begin
   perform set_config('fugl.family_deletion', p_family, true);
   update public.families set deleted_at = now(), deleted_by = remover where id = p_family;
   perform set_config('fugl.family_deletion', '', true);
-  perform public.send_ntfy(
-    topics,
-    'Familien er slettet',
-    format('%s er slettet%s. Alt slettes for godt om sju dager. Var det ikke meningen, logg inn i appen og trykk «Angre sletting».',
-      fam_name, case when remover is null then '' else format(' av %s', remover) end),
-    'warning'
-  );
 end;
 $$;
 
@@ -3207,13 +2977,11 @@ as $$
 declare
   uid uuid := auth.uid();
   fam public.families%rowtype;
-  restorer text;
 begin
   if uid is null then
     raise exception 'logg inn først';
   end if;
-  select nullif(btrim(display_name), '') into restorer
-    from public.deleted_members where user_id = uid and family_id = p_family and role = 'parent';
+  perform 1 from public.deleted_members where user_id = uid and family_id = p_family and role = 'parent';
   if not found then
     raise exception 'fant ikke familien. Bare en forelder i familien kan angre slettingen';
   end if;
@@ -3232,17 +3000,6 @@ begin
   perform set_config('fugl.family_deletion', p_family, true);
   update public.families set deleted_at = null, deleted_by = null where id = p_family;
   perform set_config('fugl.family_deletion', '', true);
-  perform public.send_ntfy(
-    array(
-      select a.ntfy_topic from public.adults a
-      where a.family_id = p_family and a.ntfy_topic <> ''
-      order by a.position, a.id
-    ),
-    'Familien er hentet tilbake',
-    format('%s er hentet tilbake%s. Alt er som før slettingen.',
-      fam.name, case when restorer is null then '' else format(' av %s', restorer) end),
-    'white_check_mark'
-  );
   return jsonb_build_object('family_id', p_family);
 end;
 $$;
@@ -3345,11 +3102,6 @@ revoke execute on function public.place_missions(text, text) from public, anon, 
 revoke execute on function public.payer_for(public.periods, public.children) from public, anon, authenticated;
 revoke execute on function public.child_family(text) from public, anon, authenticated;
 revoke execute on function public.my_child(text) from public, anon, authenticated;
--- Varslene sendes bare fra child_action. Ingen innlogget bruker skal kunne sende med databasen.
-revoke execute on function public.send_ntfy(text[], text, text, text) from public, anon, authenticated;
-revoke execute on function public.notify_adults(text, text, text, text) from public, anon, authenticated;
-revoke execute on function public.format_kr(int) from public, anon, authenticated;
-revoke execute on function public.format_range(date, date) from public, anon, authenticated;
 revoke execute on function public.normalize_code(text) from public, anon, authenticated;
 revoke execute on function public.code_hash(text) from public, anon, authenticated;
 revoke execute on function public.create_family(text, text, text) from public, anon;
@@ -3419,7 +3171,6 @@ revoke execute on function public.guard_mission() from public, anon, authenticat
 revoke execute on function public.guard_own_account() from public, anon, authenticated;
 revoke execute on function public.guard_period() from public, anon, authenticated;
 revoke execute on function public.handle_new_user() from public, anon, authenticated;
-revoke execute on function public.notify_parent_removed() from public, anon, authenticated;
 revoke execute on function public.sync_allowed_member() from public, anon, authenticated;
 -- Kodene og forsøkene er bare for funksjonene over. Det samme gjelder medlemskapene i slettede familier.
 revoke all on public.join_codes, public.code_attempts, public.deleted_members, public.pairings from anon, authenticated;
@@ -3428,9 +3179,16 @@ revoke all on public.join_codes, public.code_attempts, public.deleted_members, p
 -- tømmes, så de ikke lastes ned ved hver innlasting. Bare rader som har et bilde, endres.
 update public.chore_instances set instruction_image = null where instruction_image is not null;
 
+-- Fra 1.29.0 er ntfy fjernet: databasen sender ingen varsler. Funksjonene som sendte, fjernes her, til slutt,
+-- når funksjonene som kalte dem, er byttet ut. pg_net blir stående hvis det er slått på, men brukes ikke.
+drop function if exists public.notify_parent_removed();
+drop function if exists public.notify_adults(text, text, text, text);
+drop function if exists public.send_ntfy(text[], text, text, text);
+drop function if exists public.format_kr(int);
+drop function if exists public.format_range(date, date);
+
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
--- notify sier om pg_net finnes, så foreldrene får beskjed hvis varslene fra databasen ikke kan sendes.
-insert into public.schema_version (id, version, notify)
-  values (true, '1.25.0', to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') is not null)
-  on conflict (id) do update set version = excluded.version, notify = excluded.notify, updated_at = now();
+insert into public.schema_version (id, version)
+  values (true, '1.29.0')
+  on conflict (id) do update set version = excluded.version, updated_at = now();
 

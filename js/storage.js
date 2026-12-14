@@ -33,13 +33,11 @@ export function hydrate(raw) {
   const parsed = upgradeLegacyState(raw);
   if (typeof parsed.familyId === "string" && parsed.familyId) state.familyId = parsed.familyId;
   if (typeof parsed.familyName === "string" && parsed.familyName.trim()) state.familyName = parsed.familyName;
-  // Før 1.5.0 lå emnene til Nils og Mamma i innstillingene.
+  // Lagring fra før 1.5.0 har ingen liste med voksne. Da gjelder Mamma og Nils.
   if (Array.isArray(parsed.adults) && parsed.adults.length) {
     state.adults = parsed.adults.map((adult, index) => normalizeAdult(adult, index));
   } else {
-    const old = parsed.settings || {};
-    const topics = { nils: old.ntfyNils, mor: old.ntfyMor };
-    state.adults = DEFAULT_ADULTS.map((adult) => ({ ...adult, ntfyTopic: String(topics[adult.id] || "").trim() }));
+    state.adults = DEFAULT_ADULTS.map((adult) => ({ ...adult }));
   }
   state.settings = normalizeSettings(parsed.settings || {});
   const children = asArray(parsed.children, []).map((child, index) => normalizeChild(child, index));
@@ -382,20 +380,19 @@ export const OUTDATED_DATABASE = "Databasen er ikke oppdatert til denne versjone
 
 // Versjonen av supabase/schema.sql som denne versjonen av appen trenger. Den samme står nederst i
 // schema.sql. js/storage.test.js sjekker at de er like.
-export const DB_VERSION = "1.25.0";
+export const DB_VERSION = "1.29.0";
 
-// Versjonen i databasen, om den kan sende varsler (notify, fra 1.9.0) og når påminnelsen kjørte sist
-// (reminderRanAt, fra 1.14.0). version "" betyr at tabellen mangler (eldre enn 1.7.0), og null at den
-// ikke kunne leses. notify og reminderRanAt er null når databasen er eldre eller ikke kunne leses.
+// Versjonen i databasen og når påminnelsen kjørte sist (reminderRanAt, fra 1.14.0). version "" betyr at
+// tabellen mangler (eldre enn 1.7.0), og null at den ikke kunne leses. reminderRanAt er null når
+// databasen er eldre eller ikke kunne leses.
 export async function schemaInfo(client) {
   const { data, error } = await client.from("schema_version").select("*").limit(1);
   if (error) {
-    return { version: outdatedDatabase(error) || /schema_version/i.test(error.message || "") ? "" : null, notify: null, reminderRanAt: null };
+    return { version: outdatedDatabase(error) || /schema_version/i.test(error.message || "") ? "" : null, reminderRanAt: null };
   }
   const row = data?.[0] || {};
   return {
     version: String(row.version || ""),
-    notify: typeof row.notify === "boolean" ? row.notify : null,
     reminderRanAt: typeof row.reminder_ran_at === "string" && row.reminder_ran_at ? row.reminder_ran_at : null,
   };
 }
@@ -427,15 +424,9 @@ export function databaseWarning(version, wanted = DB_VERSION) {
   return `Databasen er ${have}, og appen trenger ${wanted}. Kjør hele supabase/schema.sql på nytt i Supabase → SQL Editor. Til det er gjort, kan noe mangle.`;
 }
 
-// Fra 1.9.0 varsler databasen de voksne når barnet sender inn uken, sender et anbud eller svarer på et
-// motbud. Det krever pg_net. Uten det får foreldrene denne beskjeden. Tom når alt er i orden eller ukjent.
-export function notifyWarning(info) {
-  if (info?.notify !== false) return "";
-  return "Dere får ikke varsel når barnet sender inn uken eller et anbud. Slå på pg_net i Supabase → Database → Extensions, og kjør hele supabase/schema.sql på nytt.";
-}
-
 // OPS-03: påminnelsen lagrer hver gang den har kjørt (fra 1.14.0). Den skal kjøre to ganger i timen.
-// Har den ikke kjørt på tre timer, får foreldrene beskjed, for da kan en påminnelse ha falt bort.
+// Har den ikke kjørt på tre timer, får foreldrene beskjed. Fra 1.29.0 sender den ingen varsler, men den
+// lukker uker som er over (maintain_periods), også når barnet ikke åpner appen.
 // Tom når den har kjørt nylig, eller når databasen ikke vet det ennå.
 export const REMINDER_STALE_HOURS = 3;
 
@@ -443,7 +434,7 @@ export function reminderWarning(info, now = new Date()) {
   const ran = Date.parse(info?.reminderRanAt || "");
   if (!Number.isFinite(ran)) return "";
   if (now.getTime() - ran <= REMINDER_STALE_HOURS * 60 * 60 * 1000) return "";
-  return `Påminnelsen har ikke kjørt siden ${formatMoment(info.reminderRanAt)}. Barna og den som betaler, får ikke påminnelse før den kjører igjen.`;
+  return `Påminnelsen har ikke kjørt siden ${formatMoment(info.reminderRanAt)}. Uker som er over, lukkes ikke før den kjører igjen eller barnet åpner appen.`;
 }
 
 // Supabase gir høyst max_rows rader per svar (1000 som standard) og sier ikke fra når resten mangler.

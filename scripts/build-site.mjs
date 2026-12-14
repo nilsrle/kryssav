@@ -21,7 +21,6 @@ export const SITE_FILES = [
   "js/live.js",
   "js/logic.js",
   "js/map.js",
-  "js/notify.js",
   "js/render.js",
   "js/storage.js",
 ];

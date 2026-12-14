@@ -10,7 +10,6 @@ import {
   childrenOf,
   choresFor,
   adultById,
-  adultTopics,
   adultsOf,
   LIMITS,
   deleteChoreRow,
@@ -57,11 +56,9 @@ import {
   validateMission,
   withdrawMission,
   formatKr,
-  formatRange,
   groupsOf,
   isAppleTouch,
 } from "./logic.js";
-import { publish } from "./notify.js";
 import { authNeedsReload, changeFromPayload, createReloadQueue } from "./live.js";
 import { ADD_WAYS, MORE_PAGES, inviteMessage, planText, renderApp, renderFramed, resendLabel } from "./render.js";
 import { exportFamily, payoutsCsv, stateFromTables } from "./map.js";
@@ -90,7 +87,6 @@ import {
   PAIRING_KEY,
   PAIRING_POLL_MS,
   readPairing,
-  notifyWarning,
   reminderWarning,
   schemaInfo,
   redirectUrl,
@@ -616,19 +612,6 @@ function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// Fra 1.9.0 ser et barn i skyen ikke emnene til de voksne (adultTopics gir en tom liste), og databasen
-// varsler dem i stedet (child_action). Da sender barnets telefon ingenting. I prøvemodus og mot en
-// eldre database sender telefonen selv, som før.
-function topics(...values) {
-  return values.filter(Boolean);
-}
-
-async function tell(topicList, message) {
-  const sent = await publish(topicList, message);
-  if (!topicList.filter(Boolean).length) return;
-  if (!sent) ui.notice = "Lagret, men varselet kom ikke frem.";
-}
-
 // En hilsen fra en forelder blir stående til barnet lukker feiringen selv.
 function celebrate(title, text, quote = "") {
   ui.celebrate = { title, text, quote };
@@ -845,8 +828,8 @@ async function refreshMemberBody() {
   loadedDay = today();
   // Bare foreldrene kan kjøre schema.sql, så bare de får beskjed når databasen er eldre enn appen.
   if (data.role === "parent") {
-    const info = await schemaInfo(client).catch(() => ({ version: null, notify: null, reminderRanAt: null }));
-    ui.dbWarning = databaseWarning(info.version) || notifyWarning(info) || reminderWarning(info);
+    const info = await schemaInfo(client).catch(() => ({ version: null, reminderRanAt: null }));
+    ui.dbWarning = databaseWarning(info.version) || reminderWarning(info);
     ui.reminderRanAt = info.reminderRanAt;
     await loadCodeMembers();
   } else {
@@ -937,12 +920,6 @@ function scheduleReload(change = null) {
   reloads.request(change);
 }
 
-// Linjen under et emne i ntfy sier hva som skjedde (Lag og Kopier). Uten render(), så feltene beholder det som er skrevet.
-function topicNote(field, text) {
-  const note = field?.querySelector(".topic-note");
-  if (note) note.textContent = text;
-}
-
 function typing() {
   const element = document.activeElement;
   return element && ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName);
@@ -1019,7 +996,6 @@ function readChildForm(form) {
     payerMode: value("payerMode"),
     reminderWeekday: value("reminderWeekday") === "" || value("reminderHour") === "" ? null : value("reminderWeekday"),
     reminderHour: value("reminderWeekday") === "" || value("reminderHour") === "" ? null : value("reminderHour"),
-    ntfyTopic: value("ntfyTopic"),
   };
 }
 
@@ -1344,32 +1320,6 @@ async function onAction(button) {
     render();
     return;
   }
-  if (action === "topic") {
-    const field = button.closest(".topic-field");
-    const input = field?.querySelector("input");
-    if (!input) return;
-    // Et nytt emne betyr at telefonen må abonnere på nytt. Uten render(), så det som er skrevet, blir stående.
-    if (input.value.trim() && !window.confirm("Lage et nytt emne? Telefonen må abonnere på det nye i ntfy.")) return;
-    const bytes = crypto.getRandomValues(new Uint8Array(9));
-    input.value = `kryssav-${[...bytes].map((item) => item.toString(16).padStart(2, "0")).join("")}`;
-    topicNote(field, "Laget. Trykk Kopier, og lagre før du lukker siden.");
-    return;
-  }
-  if (action === "copy-topic") {
-    const field = button.closest(".topic-field");
-    const topic = field?.querySelector("input")?.value.trim() || "";
-    if (!topic) {
-      topicNote(field, "Trykk Lag først.");
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(topic);
-      topicNote(field, "Kopiert. Lim det inn i ntfy.");
-    } catch {
-      topicNote(field, "Kunne ikke kopiere. Merk teksten i feltet og kopier den.");
-    }
-    return;
-  }
   if (action === "remove-image") {
     const form = button.closest("form");
     form.dataset.image = "";
@@ -1549,35 +1499,12 @@ async function onAction(button) {
     if (cloudChild()) {
       await commit(async () => {
         await childDo("submit_week", { period_id: button.dataset.period });
-        const period = state.periods[button.dataset.period];
-        const name = activeChild()?.name || "Barnet";
-        const pending = state.instances.filter((item) => item.periodId === button.dataset.period && item.status === "pending");
-        const missed = state.instances.filter((item) => item.periodId === button.dataset.period && item.status === "missed" && item.submittedOn == null);
-        const label = (item) => occurrenceLabel(item, state.instances.filter((row) => row.periodId === button.dataset.period), state.chores);
-        const lines = pending.map((item) => `${label(item)} (${formatKr(item.amountKr)})`).join("\n");
-        const missedText = missed.length ? `\n\nIkke gjort, og gir ikke penger:\n${missed.map((item) => label(item)).join("\n")}` : "";
-        await tell(topics(...adultTopics(state)), {
-          title: "Venter på godkjenning",
-          body: `${name} har sendt inn uken ${formatRange(period.start, period.end)}.\n\n${lines}${missedText}`,
-          tags: "hatched_chick",
-        });
         celebrate("Sendt!", "En forelder ser på det nå.");
       });
       return;
     }
     await commit(async () => {
-      const result = submitWeek(state, button.dataset.period, today());
-      if (!changed(result)) return false;
-      const weekItems = state.instances.filter((item) => item.periodId === button.dataset.period);
-      const label = (item) => occurrenceLabel(item, weekItems, state.chores);
-      const lines = result.instances.map((item) => `${label(item)} (${formatKr(item.amountKr)})`).join("\n");
-      const missed = result.missed?.length ? `\n\nIkke gjort, og gir ikke penger:\n${result.missed.map((item) => label(item)).join("\n")}` : "";
-      const period = state.periods[button.dataset.period];
-      await tell(topics(...adultTopics(state)), {
-        title: "Venter på godkjenning",
-        body: `${planFor(state, period).name} har sendt inn uken ${formatRange(period.start, period.end)}.\n\n${lines}${missed}`,
-        tags: "hatched_chick",
-      });
+      if (!changed(submitWeek(state, button.dataset.period, today()))) return false;
       celebrate("Sendt!", "En forelder ser på det nå.");
     });
     return;
@@ -1618,26 +1545,17 @@ async function onAction(button) {
     await commit(async () => {
       if (cloudChild()) await childDo("answer_offer", { mission_id: mission.id, accept });
       else if (!changed(answerOffer(state, mission.id, accept, today()))) return false;
-      const name = childName(mission.childId);
       ui.notice = accept ? missionPlacedText(mission.id) : "Du sa nei takk. Forslaget er trukket tilbake.";
-      await tell(topics(...adultTopics(state)), accept
-        ? { title: `${name} sa ja til motbudet`, body: `${mission.title}: ${formatKr(mission.offerKr)}.`, tags: "handshake" }
-        : { title: `${name} sa nei takk til motbudet`, body: `${mission.title}. Anbudet er trukket.`, tags: "hatched_chick" });
     });
     return;
   }
-  // Varselet til barnet sendes først når svaret er lagret. Avviser databasen svaret, får barnet ikke noe varsel.
   if (action === "approve-mission") {
     const mission = findMission(button.dataset.id);
     if (!mission) return;
     await commit(() => {
       if (!changed(approveMission(state, mission.id, today()))) return false;
       ui.notice = `${mission.title} er godkjent. ${mission.instanceId ? "Det ligger i listen denne uken." : "Det kommer i listen neste uke."}`;
-    }, () => tell([childById(state, mission.childId)?.ntfyTopic], {
-      title: "Du fikk ja til den ekstra oppgaven",
-      body: `${mission.title}: ${formatKr(mission.amountKr)}. ${mission.instanceId ? "Det ligger i listen din nå." : "Det kommer i listen din neste uke."}`,
-      tags: "tada",
-    }));
+    });
     return;
   }
   // Motbud og Avslå åpner feltene for det ene anbudet. Avbryt lukker dem (fra 1.24.1).
@@ -1664,17 +1582,7 @@ async function onAction(button) {
       if (!changed(result)) return false;
       ui.missionReply = null;
       ui.notice = counter ? "Motbudet er sendt." : "Svaret er sendt.";
-    }, () => tell([childById(state, mission.childId)?.ntfyTopic], counter
-      ? {
-        title: "Ny pris på den ekstra oppgaven din",
-        body: `${mission.title}: ${formatKr(mission.offerKr)} i stedet for ${formatKr(mission.priceKr)}.${mission.parentNote ? `\n\n${mission.parentNote}` : ""}\n\nSvar under Ekstra.`,
-        tags: "speech_balloon",
-      }
-      : {
-        title: "Du fikk nei til den ekstra oppgaven",
-        body: `${mission.title}\n\n${mission.parentNote}`,
-        tags: "speech_balloon",
-      }));
+    });
     return;
   }
   if (action === "cancel-mission") {
@@ -1683,11 +1591,7 @@ async function onAction(button) {
     await commit(() => {
       if (!changed(cancelMission(state, mission.id))) return false;
       ui.notice = "Oppdraget er avlyst.";
-    }, () => tell([childById(state, mission.childId)?.ntfyTopic], {
-      title: "Den ekstra oppgaven er avlyst",
-      body: mission.title,
-      tags: "speech_balloon",
-    }));
+    });
     return;
   }
   if (action === "mark-paid") {
@@ -1753,29 +1657,6 @@ async function onAction(button) {
       }
       ui.notice = clear ? "Du bruker foreldrenes tid." : "Påminnelsen er lagret.";
     });
-    return;
-  }
-  if (action === "test-notify") {
-    // Beskjeden og feilen står ved knappen i steg 3, ikke øverst på siden (1.27.0).
-    ui.notePlace = "notify";
-    try {
-      const before = structuredClone(state);
-      // Testvarselet lagrer skjemaet knappen står i, så nye emner er med.
-      if (!applySettingsForm(button.closest("form"))) {
-        render();
-        return;
-      }
-      await persist(before);
-      const sent = await publish(topics(...adultTopics(state), ...childrenOf(state).map((child) => child.ntfyTopic)), {
-        title: "Test fra KryssAv",
-        body: "Varslet virker. Da er telefonen klar.",
-        tags: "hatched_chick",
-      });
-      ui.notice = sent ? "Testvarselet er sendt. Kom det frem?" : "Fant ingen emner, eller ntfy svarte ikke.";
-    } catch (error) {
-      ui.error = error.message || "Varslet ble ikke sendt.";
-    }
-    render();
   }
 }
 
@@ -1807,43 +1688,18 @@ async function saveReview(before, call) {
   remember();
 }
 
-// Varslene sendes først når godkjenningen er lagret.
 async function approveWeek(periodId, thanks) {
-  let messages = [];
   let approval = null;
   await commit(async () => {
     const result = approvePending(state, periodId, today(), new Date().toISOString(), thanks);
     if (!changed(result)) return false;
     approval = result;
     const payout = result.payout;
-    const period = state.periods[payout.periodId];
-    const child = planFor(state, period);
-    const payer = payerName(payout.payer, adultsOf(state));
-    const detail = payout.detail.map((item) => `${item.title}: ${formatKr(item.amountKr)}`).join("\n");
-    const bonus = payout.bonusKr ? `\nBonus: ${formatKr(payout.bonusKr)}` : "";
-    ui.notice = `Godkjent. ${payer} betaler ${formatKr(payout.amountKr)}.`;
-    messages = [
-      [[adultById(state, payout.payer)?.ntfyTopic], {
-        title: `${child.name} skal ha penger`,
-        body: `Godkjent for ${formatRange(period.start, period.end)}.\n\n${detail}${bonus}\n\nÅ betale: ${formatKr(payout.amountKr)}. ${payer} betaler.`,
-        tags: "moneybag",
-      }],
-      // Takken står ikke i varselet. Barnet ser den i appen.
-      [[child.ntfyTopic], {
-        title: "Godkjent",
-        body: `Så fint! Du fikk ${formatKr(payout.amountKr)}.${payout.thanks ? " Åpne appen, du har fått en hilsen." : ""}`,
-        tags: "tada",
-      }],
-    ];
-  }, async () => {
-    for (const [list, message] of messages) await tell(list, message);
-  }, (before) => saveReview(before, () => approveCloud(client, approval.payout, approval.instances.map((item) => item.id))));
+    ui.notice = `Godkjent. ${payerName(payout.payer, adultsOf(state))} betaler ${formatKr(payout.amountKr)}.`;
+  }, null, (before) => saveReview(before, () => approveCloud(client, approval.payout, approval.instances.map((item) => item.id))));
 }
 
-// Varselet til barnet sendes først når tilbakesendingen er lagret.
 async function sendBackItems(periodId, ids, note) {
-  let message = null;
-  let topic = null;
   let sent = null;
   await commit(async () => {
     const result = sendBack(state, periodId, ids, note, today());
@@ -1852,13 +1708,8 @@ async function sendBackItems(periodId, ids, note) {
     const child = planFor(state, state.periods[periodId]);
     const weekItems = state.instances.filter((item) => item.periodId === periodId);
     const names = result.instances.map((item) => occurrenceLabel(item, weekItems, state.chores)).join(", ");
-    const ending = result.missed ? " Uken er over, så dette gir ingen penger." : " Du kan rette det og sende inn på nytt.";
     ui.notice = result.missed ? `${names} er avvist og gir ingen penger.` : `${names} er sendt tilbake til ${child.name}.`;
-    topic = child.ntfyTopic;
-    message = { title: "Se på oppgaven igjen", body: `${result.note}\n\nGjelder: ${names}.${ending}`, tags: "pencil" };
-  }, async () => {
-    if (message) await tell([topic], message);
-  }, (before) => saveReview(before, () => sendBackCloud(client, periodId, sent.ids, sent.note)));
+  }, null, (before) => saveReview(before, () => sendBackCloud(client, periodId, sent.ids, sent.note)));
 }
 
 function confirmSubmit(periodId) {
@@ -2580,12 +2431,6 @@ async function onSubmit(form) {
       ui.missionDraft = null;
       ui.missionFormOpen = false;
       ui.notice = "Forslaget er sendt. En voksen svarer deg.";
-      const { title, problem, solution, priceKr } = checked.mission;
-      await tell(topics(...adultTopics(state)), {
-        title: `Nytt anbud fra ${child.name}`,
-        body: `${title}: ${formatKr(priceKr)}\n\n${problem ? `Problemet: ${problem}\n` : ""}Løsningen: ${solution}\n\nSvar under Godkjenn.`,
-        tags: "bulb",
-      });
     });
     return;
   }
@@ -2746,7 +2591,6 @@ function readFamily(form) {
     adults: adultsOf(state).map((adult) => ({
       id: adult.id,
       name: field(`adultName-${adult.id}`)?.value ?? adult.name,
-      ntfyTopic: field(`adultTopic-${adult.id}`)?.value ?? adult.ntfyTopic,
     })),
     newAdult: field("newAdult")?.value || "",
   };

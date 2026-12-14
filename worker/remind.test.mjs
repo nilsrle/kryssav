@@ -15,7 +15,7 @@ function fakeFetch(status) {
   return { calls, fetchImpl };
 }
 
-test("workeren ber GitHub kjøre påminnelsen på main, uten testvarsel", async () => {
+test("workeren ber GitHub kjøre påminnelsen på main, med test = false", async () => {
   const { calls, fetchImpl } = fakeFetch(204);
   assert.equal(await dispatch({ GITHUB_TOKEN: TOKEN }, fetchImpl), 204);
   assert.equal(calls.length, 1);
@@ -73,9 +73,10 @@ test("cron venter på GitHub og blir rød når GitHub sier nei, og workeren har 
 
 test("workeren og workflowen er enige om navn, input og plan", () => {
   const workflow = readFileSync(new URL(`../.github/workflows/${WORKFLOW}`, import.meta.url), "utf8");
-  // Inputen «test» finnes, er av typen boolean og er av når ingen sier noe annet.
+  // Inputen «test» finnes, er av typen boolean og er av når ingen sier noe annet. Workeren sender den,
+  // og GitHub svarer 422 på et valg workflowen ikke har. Fra 1.29.0 bruker jobben den ikke (ingen FORCE).
   assert.match(workflow, /workflow_dispatch:\n\s+inputs:\n\s+test:\n(?:\s+\w+: .+\n)*?\s+type: boolean\n\s+default: false\n/);
-  assert.match(workflow, /FORCE: \$\{\{ github\.event_name == 'workflow_dispatch' && format\('\{0\}', inputs\.test\) == 'true' && '1' \|\| '0' \}\}/);
+  assert.doesNotMatch(workflow, /FORCE/);
   // En kjøring som henger, holder neste kjøring tilbake (concurrency). Uten en grense stopper GitHub den
   // først etter seks timer. Jobben pusher aldri, så GitHubs token skal ikke ligge igjen på disken.
   const limit = workflow.match(/\n    timeout-minutes: (\d+)\n/);

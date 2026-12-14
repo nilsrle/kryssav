@@ -18,11 +18,11 @@ export const DEFAULT_SETTINGS = {
   autoSubmit: false,
 };
 
-// De voksne i familien: de som betaler og får varsler. Mamma og Nils er standard, også i prøvemodus.
+// De voksne i familien: de som betaler. Mamma og Nils er standard, også i prøvemodus.
 // Id-en står i barnets betaler (payerMode), i ukens payerOverride og i utbetalingens payer.
 export const DEFAULT_ADULTS = [
-  { id: "nils", name: "Nils", ntfyTopic: "", position: 0 },
-  { id: "mor", name: "Mamma", ntfyTopic: "", position: 1 },
+  { id: "nils", name: "Nils", position: 0 },
+  { id: "mor", name: "Mamma", position: 1 },
 ];
 
 // Navnet på hjemmet, som i «Fugl er hos Mamma og Nils denne uken».
@@ -64,7 +64,6 @@ export const DEFAULT_CHILD = {
   payerMode: "nils",
   reminderWeekday: null,
   reminderHour: null,
-  ntfyTopic: "",
 };
 
 // Ikonene en forelder kan velge for en oppgave. Uten valg gjetter appen fra navnet (guessIcon).
@@ -369,7 +368,6 @@ export function normalizeAdult(input = {}, index = 0) {
   return {
     id: ADULT_ID.test(id) ? id : `v-${index + 1}`,
     name: String(input.name || "").trim().slice(0, 40) || "Voksen",
-    ntfyTopic: String(input.ntfyTopic || "").trim(),
     position: Number.isFinite(Number(input.position)) ? Number(input.position) : index,
   };
 }
@@ -382,10 +380,6 @@ export function adultsOf(state) {
 
 export function adultById(state, id) {
   return adultsOf(state).find((adult) => adult.id === id) || null;
-}
-
-export function adultTopics(state) {
-  return adultsOf(state).map((adult) => adult.ntfyTopic).filter(Boolean);
 }
 
 // «hos …» i tekstene. En familie uten navn er «familien».
@@ -421,7 +415,6 @@ export function normalizeChild(input = {}, position = 0) {
     payerMode: PAYER_MODE.test(String(child.payerMode || "")) ? child.payerMode : DEFAULT_CHILD.payerMode,
     reminderWeekday: optionalInt(child.reminderWeekday, 0, 6, 2),
     reminderHour: optionalInt(child.reminderHour, 0, 23, 18),
-    ntfyTopic: String(child.ntfyTopic || "").trim(),
   };
 }
 
@@ -439,7 +432,6 @@ export function upgradeLegacyState(raw) {
     payerMode: old.payerMode,
     reminderWeekday: old.fuglReminderWeekday,
     reminderHour: old.fuglReminderHour,
-    ntfyTopic: old.ntfyFugl,
   });
   const id = child.id;
   const rename = (periodId) => (!periodId || String(periodId).startsWith(`${id}_`) ? periodId : periodKey(id, periodId));
@@ -451,7 +443,7 @@ export function upgradeLegacyState(raw) {
   const dutyChecks = Object.keys(raw.dutyChecks || {}).length ? { [id]: raw.dutyChecks } : {};
   return {
     ...raw,
-    settings: { reminderWeekday: old.reminderWeekday, reminderHour: old.reminderHour, ntfyNils: old.ntfyNils, ntfyMor: old.ntfyMor },
+    settings: { reminderWeekday: old.reminderWeekday, reminderHour: old.reminderHour },
     children: [child],
     chores: Array.isArray(raw.chores) ? raw.chores.map((chore) => ({ ...chore, childId: chore.childId ?? id })) : raw.chores,
     duties: Array.isArray(raw.duties) ? raw.duties.map((duty) => ({ ...duty, childId: duty.childId ?? id })) : raw.duties,
@@ -1659,7 +1651,6 @@ export function updateFamily(state, input = {}) {
     return {
       ...adult,
       name: String(change.name ?? adult.name).trim(),
-      ntfyTopic: String(change.ntfyTopic ?? adult.ntfyTopic).trim(),
       position: index,
     };
   });
@@ -1669,7 +1660,7 @@ export function updateFamily(state, input = {}) {
   if (extra) {
     if (extra.length > 40) return { ok: false, message: "Et navn kan være høyst 40 tegn." };
     if (adults.length >= MAX_ADULTS) return { ok: false, message: `Familien kan ha høyst ${MAX_ADULTS} voksne.` };
-    adults.push({ id: newAdultId(state), name: extra, ntfyTopic: "", position: adults.length });
+    adults.push({ id: newAdultId(state), name: extra, position: adults.length });
   }
   state.familyName = name;
   state.adults = adults.map((adult, index) => normalizeAdult(adult, index));
@@ -1844,8 +1835,8 @@ export function unpaidLabel(days) {
 // Påminnelsen til den som betaler. Er en godkjent utbetaling ikke markert som betalt dagen etter,
 // får den voksne som skal betale, ett varsel om den. Varselet kommer på familiens tid for påminnelser,
 // hvilken som helst ukedag, så ingen får det om natten. sent er utbetalingene som allerede har fått
-// påminnelse. Én melding per voksen, med det hvert barn venter på. En voksen uten varslingsemne får
-// ingen melding, og utbetalingene venter til emnet er lagt inn.
+// påminnelse. Én melding per voksen, med det hvert barn venter på. Fra 1.29.0 sender ingen den (ntfy er
+// fjernet). Regelen blir stående til varsler på telefonen er på plass.
 export function payerReminders(state, today, hour, sent = []) {
   const late = hour - state.settings.reminderHour;
   if (late < 0 || late >= REMINDER_WINDOW_HOURS) return [];
@@ -1859,7 +1850,6 @@ export function payerReminders(state, today, hour, sent = []) {
     byPayer.get(payout.payer).push(payout);
   }
   return [...byPayer].map(([payer, payouts]) => {
-    const topic = adultById(state, payer)?.ntfyTopic || "";
     const owed = new Map();
     for (const payout of payouts) owed.set(payout.childId, (owed.get(payout.childId) || 0) + payout.amountKr);
     const parts = [...owed].map(([childId, kr], index) =>
@@ -1869,7 +1859,6 @@ export function payerReminders(state, today, hour, sent = []) {
     return {
       payer,
       payoutIds: payouts.map((payout) => payout.id),
-      topics: topic ? [topic] : [],
       title: "Ukelønn som ikke er betalt",
       body: `${list}. Trykk «Marker som betalt» i appen når du har betalt.`,
     };
@@ -1956,7 +1945,8 @@ export const REMINDER_WINDOW_HOURS = 3;
 // Påminnelsen kommer på den valgte ukedagen og på ukens siste dag (LOGIC-03), når noe ikke er sendt inn.
 // Den teller bare det som ikke er huket av (LOGIC-02). Er alt huket av, minner den om Fullfør uke.
 // Har familien slått på innsending ved ukeslutt, sendes det som er huket av, inn av seg selv. Da er det
-// ingen påminnelse når alt er huket av.
+// ingen påminnelse når alt er huket av. Fra 1.29.0 sender ingen den (ntfy er fjernet). Regelen blir
+// stående til varsler på telefonen er på plass, og den som sender, velger hvem som får den.
 export function reminderPlan(state, childId, today, hour, weekday, force = false) {
   const settings = state.settings;
   const child = childById(state, childId);
@@ -1973,19 +1963,17 @@ export function reminderPlan(state, childId, today, hour, weekday, force = false
   if (!open.length) return { send: false, reason: "ingen-apne" };
   const left = open.filter((item) => !item.checked).length;
   if (!left && settings?.autoSubmit === true) return { send: false, reason: "sendes-selv" };
-  const topics = [child.ntfyTopic, ...adultTopics(state)].filter(Boolean);
   const start = lastDay ? `Hei ${child.name}! I dag er siste dag i uken.` : `Hei ${child.name}!`;
   let body;
   if (!left) body = `${start} Du har huket av alt. Husk å trykke Fullfør uke.`;
   else if (lastDay) body = `${start} Du har fortsatt ${left} ${left === 1 ? "oppgave" : "oppgaver"}. Husk å trykke Fullfør uke når du er ferdig.`;
   else body = `${start} Du har fortsatt ${left} ${left === 1 ? "oppgave" : "oppgaver"} denne uken. Du rekker det.`;
   return {
-    send: topics.length > 0,
-    reason: topics.length ? "klar" : "ingen-emne",
+    send: true,
+    reason: "klar",
     childId,
     openCount: left,
     lastDay,
-    topics,
     title: lastDay ? "Siste dag i uken" : "En liten påminnelse",
     body,
   };

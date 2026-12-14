@@ -31,8 +31,8 @@ function evilState() {
   assert.equal(proposed.ok, true);
 
   state.familyName = EVIL;
-  for (const child of childrenOf(state)) Object.assign(child, { name: EVIL, ntfyTopic: EVIL });
-  for (const adult of state.adults) Object.assign(adult, { name: EVIL, ntfyTopic: EVIL });
+  for (const child of childrenOf(state)) Object.assign(child, { name: EVIL });
+  for (const adult of state.adults) Object.assign(adult, { name: EVIL });
   for (const chore of state.chores) {
     Object.assign(chore, { title: EVIL, instructions: EVIL, doneCriteria: [EVIL], instructionImage: "javascript:alert(3)" });
   }
@@ -1015,15 +1015,13 @@ test("Mer er en meny med Familien, Barna, Varsler og Konto og personvern, og hve
   assert.ok(menu.includes("Mamma og Nils · 2 voksne"));
   assert.ok(menu.includes('<span class="row-sub">Fugl</span>'));
   // Uten emner er raden for Varsler rød, så forelderen ser at noe mangler.
-  assert.ok(menu.includes('<span class="row-sub warn-text">Ingen får varsler ennå</span>'));
+  assert.ok(menu.includes('<span class="row-sub">Ingen varsler nå</span>'));
   assert.ok(menu.includes("Kontoer, koder, last ned og slett"));
   assert.ok(menu.includes('data-action="logout"') && menu.includes("Innlogget som nils@example.com · Forelder"));
   for (const form of ["save-settings", "add-email", "make-code", "delete-family"]) assert.ok(!menu.includes(`data-form="${form}"`), `Menyen har ikke ${form}`);
   assert.ok(!menu.includes('data-action="more-back"'), "Menyen har ingen Tilbake");
   const local = renderApp(viewModel(state, { ...quiet, mode: "local" }));
   assert.ok(local.includes("Prøvemodus. Lagres bare her.") && !local.includes('data-action="logout"'));
-  state.adults[0].ntfyTopic = "langt-hemmelig-emne";
-  assert.ok(renderApp(viewModel(state, quiet)).includes('<span class="row-sub">På for Nils</span>'));
 
   const page = (morePage) => renderApp(viewModel(state, { ...quiet, morePage }));
   for (const morePage of MORE_PAGES) {
@@ -1041,8 +1039,7 @@ test("Mer er en meny med Familien, Barna, Varsler og Konto og personvern, og hve
   assert.ok(!children.includes('data-form="save-settings"'));
   const notify = page("varsler");
   assert.ok(notify.includes('data-form="save-settings" data-page="varsler"') && notify.includes(">Lagre varsler</button>"));
-  assert.ok(notify.includes('name="reminderHour"') && notify.includes('name="adultTopic-nils"') && !notify.includes('name="familyName"'));
-  assert.ok(notify.includes('data-action="test-notify"'));
+  assert.ok(notify.includes('name="reminderHour"') && !notify.includes('name="familyName"'));
   const account = page("konto");
   assert.ok(account.includes('data-form="add-email"') && account.includes('data-action="export-data"'));
   assert.ok(account.includes('data-form="delete-family"') && account.includes("Bli med i en annen familie med kode"));
@@ -1051,34 +1048,29 @@ test("Mer er en meny med Familien, Barna, Varsler og Konto og personvern, og hve
   assert.ok(page("tull").includes('data-action="more-page" data-page="familien"'));
 });
 
-// 1.27.0: varsler i tre steg, og ett sted for å legge til folk.
-test("Varsler er tre steg: installer ntfy, lag og kopier emnet, send et testvarsel (1.27.0)", () => {
+// 1.29.0: ntfy er fjernet. Varsler har bare tidene for påminnelsen og sier at appen ikke sender varsler nå.
+test("Varsler har ingen ntfy, ingen emner og ikke testvarsel (1.29.0)", () => {
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Mamma og Nils" }, DAY);
   const quiet = { tab: "mer", morePage: "varsler", notice: "", error: "", dbWarning: "" };
   const page = renderApp(viewModel(state, quiet));
-  assert.ok(!page.includes("Avansert"), "Emnene ligger ikke under «Avansert»");
-  assert.ok(page.includes("Ingen får varsler ennå. Følg de tre stegene under."));
-  const steps = page.slice(page.indexOf('<ol class="steps">'), page.indexOf("</ol>"));
-  assert.equal((steps.match(/<li>/g) || []).length, 3);
-  assert.ok(steps.indexOf("Installer ntfy") < steps.indexOf("Lag et emne og abonner på det") && steps.indexOf("Lag et emne") < steps.indexOf("Send et testvarsel"));
-  assert.ok(steps.includes('<a class="tap-link" href="https://ntfy.sh/" target="_blank" rel="noopener noreferrer">'));
-  for (const adult of ["nils", "mor"]) {
-    assert.ok(steps.includes(`<input name="adultTopic-${adult}" value=""`));
-    assert.ok(steps.includes(`data-action="topic" data-field="adultTopic-${adult}">Lag</button>`));
-    assert.ok(steps.includes(`data-action="copy-topic" data-field="adultTopic-${adult}">Kopier</button>`));
+  // Beskjeden er vanlig tekst, ikke rød, fordi ingenting er galt.
+  assert.ok(page.includes('<p>Appen sender ingen varsler nå. Tidene under brukes når varsler på telefonen er på plass.</p>'));
+  for (const gone of ["ntfy", "Emne for", 'data-action="test-notify"', 'data-action="topic"', 'data-action="copy-topic"', 'class="steps"', "adultTopic-"]) {
+    assert.ok(!page.includes(gone), `Varsler har ikke ${gone}`);
   }
-  assert.ok(steps.includes('data-action="test-notify"'), "Testvarselet er steg 3");
   assert.equal((page.match(/data-form="save-settings"/g) || []).length, 1);
-  assert.ok(page.indexOf("</ol>") < page.indexOf('name="reminderWeekday"') && page.indexOf('name="reminderWeekday"') < page.indexOf(">Lagre varsler</button>"));
-  // Beskjeden om testvarselet står ved knappen, ikke øverst.
-  const sent = renderApp(viewModel(state, { ...quiet, notice: "Testvarselet er sendt. Kom det frem?", notePlace: "notify" }));
-  assert.ok(sent.indexOf("Testvarselet er sendt.") > sent.indexOf('data-action="test-notify"'));
-  assert.ok(sent.includes('<div class="note ok placed" role="status">Testvarselet er sendt. Kom det frem?</div>'));
-  state.adults[0].ntfyTopic = "kryssav-0123456789abcdef01";
-  assert.ok(renderApp(viewModel(state, quiet)).includes('value="kryssav-0123456789abcdef01"'));
-  // Barnets emne har også Kopier.
+  assert.ok(page.indexOf('name="reminderWeekday"') < page.indexOf(">Lagre varsler</button>"));
+  // Barneskjemaet har påminnelsen, men ikke noe emne.
   const child = renderApp(viewModel(state, { ...quiet, screen: { type: "child", child: childrenOf(state)[0] } }));
-  assert.ok(child.includes('data-action="copy-topic" data-field="ntfyTopic">Kopier</button>'));
+  assert.ok(child.includes("<h3>Påminnelse</h3>") && child.includes('name="reminderHour"'));
+  assert.ok(child.includes("<span>Dag og tid</span>") && !child.includes("<span>Påminnelse</span>"), "Overskriften står ikke to ganger");
+  assert.ok(!child.includes("ntfy") && !child.includes('name="ntfyTopic"') && !child.includes("Varsel på telefonen"));
+  // Personvernet nevner ikke ntfy eller emner.
+  const account = renderApp(viewModel(state, { ...quiet, morePage: "konto" }));
+  assert.ok(!account.includes("ntfy") && !account.includes("emne"));
+  // Barnet ser at appen ikke sender varsler nå.
+  const kid = renderApp(viewModel(state, { tab: "meg", role: "child", notice: "", error: "", dbWarning: "" }));
+  assert.ok(kid.includes("Appen sender ingen varsler nå. Tiden du velger, brukes når de kommer."));
 });
 
 test("Konto samler alle måter å legge til folk på: e-post, tall og kode, og viser hvem som er med (1.27.0)", () => {
@@ -1118,7 +1110,7 @@ test("Konto samler alle måter å legge til folk på: e-post, tall og kode, og v
   const { state: evil } = evilState();
   const extra = { codeLogin: true, codeMembers: [{ userId: EVIL, childId: EVIL, role: "child", since: "2026-12-05" }], joinCode: { code: EVIL, role: "parent", label: EVIL, until: EVIL }, paired: { childName: EVIL, count: 0 }, invite: "ola@example.com" };
   for (const addWay of ADD_WAYS) assertSafe(renderApp(viewModel(evil, { tab: "mer", morePage: "konto", addWay, ...extra })), `Konto ${addWay}`);
-  assertSafe(renderApp(viewModel(evil, { tab: "mer", morePage: "varsler", notePlace: "notify" })), "Varsler med beskjed ved knappen");
+  assertSafe(renderApp(viewModel(evil, { tab: "mer", morePage: "varsler" })), "Varsler");
 });
 
 test("Små rettelser for de voksne: kort tekst i feltet, lenken er stor nok, og forhåndsvisningen sier det én gang (1.23.5)", () => {
@@ -1294,8 +1286,6 @@ test("Barneskjemaet spør om første og siste dag og skriver hvordan uken blir (
   assert.ok(editor.includes('data-today="2026-12-15"'));
   assert.match(editor, /<summary>Flere valg<span class="summary-sub">Bonus 50\s?kr når 3 oppgaver er godkjent<\/span><\/summary>/);
   assert.ok(renderApp(viewModel(state, { ...quiet, screen: { type: "child", child: { ...child, bonusAmount: 0 } } })).includes('<span class="summary-sub">Ingen bonus</span>'));
-  // Barnets emne står bak en lukket linje som sier om det er satt opp.
-  assert.match(editor, /<summary>Varsel på telefonen til [^<]+<span class="summary-sub">(Ikke satt opp|Satt opp med et emne i ntfy)<\/span><\/summary>/);
   // En plan med en annen lengde enn valgene beholdes.
   const odd = renderApp(viewModel(state, { ...quiet, screen: { type: "child", child: { ...child, cycleDays: 10, stayDays: 3 } } }));
   assert.ok(odd.includes('<option value="10" selected>Hver 10. dag</option>'));

@@ -1,5 +1,5 @@
--- Invitasjoner som må godtas (SEC-06), varsel når en forelder fjernes, og sletting av et barn og en hel
--- familie (1.11.0). Sol oppretter familien Himmel med barnet Komet og legger til Nova. Måne blir invitert
+-- Invitasjoner som må godtas (SEC-06), at en forelder kan fjernes, og sletting av et barn og en hel
+-- familie (1.11.0). Fra 1.29.0 sender databasen ingen varsler, så test.ntfy skal være tom. Sol oppretter familien Himmel med barnet Komet og legger til Nova. Måne blir invitert
 -- som forelder. Nova har en konto med e-post og en telefon som logget inn med kode.
 
 create temporary table himmel (navn text primary key, verdi text);
@@ -33,7 +33,6 @@ select test.login('dddddddd-0000-0000-0000-000000000001');
 insert into himmel values ('familie', public.create_family('Himmel', 'Sol', 'Komet'));
 insert into himmel select 'komet', id from public.children;
 insert into himmel select 'sol', id from public.adults;
-update public.adults set ntfy_topic = 'himmel-sol';
 insert into public.children (id, family_id, name, position, anchor_date, cycle_days, stay_days, payer_mode)
   select 'himmel-nova', (select verdi from himmel where navn = 'familie'), 'Nova', 1, d, 7, 6, (select verdi from himmel where navn = 'sol') from dag;
 insert into public.chores (id, family_id, child_id, title, amount_kr, position) values
@@ -172,21 +171,17 @@ select test.ok(not (public.redeem_code((select verdi from himmel where navn = 'k
 reset role;
 select test.logout();
 
--- Sol fjerner Måne. De voksne med emne får varsel med navnet, ikke e-posten.
+-- Sol fjerner Måne. Fra 1.29.0 sendes ikke noe varsel om det.
 delete from test.ntfy;
 set role authenticated;
 select test.login('dddddddd-0000-0000-0000-000000000001');
 delete from public.allowed_emails where email = 'mane@himmel.no';
 reset role;
 select test.logout();
-select test.ok((select count(*) from test.ntfy) = 1, 'Ett varsel når en forelder fjernes');
-select test.ok((select body ->> 'topic' from test.ntfy) = 'himmel-sol', 'Varselet går til de voksne med emne');
-select test.ok((select body ->> 'title' from test.ntfy) = 'En forelder er fjernet', 'Varselet sier at en forelder er fjernet');
-select test.ok((select body ->> 'message' from test.ntfy) like 'Måne er ikke lenger forelder i Himmel. Endret av Sol.%', 'Varselet sier hvem og av hvem');
-select test.ok((select body ->> 'message' not like '%@%' from test.ntfy), 'Varselet har ingen e-post');
+select test.ok((select count(*) from test.ntfy) = 0, 'Ingen varsel når en forelder fjernes (1.29.0)');
 select test.ok(not exists (select 1 from public.members where user_id = 'dddddddd-0000-0000-0000-000000000002'), 'Måne er ikke med lenger');
 
--- Å gjøre en forelder til barn varsler også.
+-- En forelder kan gjøres til barn.
 delete from test.ntfy;
 insert into public.allowed_emails (family_id, email, role, display_name)
   values ((select verdi from himmel where navn = 'familie'), 'mane@himmel.no', 'parent', 'Måne');
@@ -196,7 +191,8 @@ update public.allowed_emails set role = 'child', child_id = (select verdi from h
 update public.allowed_emails set display_name = 'Måne B' where email = 'mane@himmel.no';
 reset role;
 select test.logout();
-select test.ok((select count(*) from test.ntfy) = 1, 'Ett varsel når en forelder blir barn, ingen når navnet endres');
+select test.ok((select role from public.allowed_emails where email = 'mane@himmel.no') = 'child', 'Måne er gjort til barn');
+select test.ok((select count(*) from test.ntfy) = 0, 'Ingen varsel når en forelder blir barn (1.29.0)');
 
 -- Sol sletter hele familien. Navnet må skrives. Fra 1.12.0 står familien i sju dager, og en forelder kan angre.
 delete from test.ntfy;
@@ -230,11 +226,7 @@ select test.ok(exists (select 1 from public.periods where family_id = (select ve
 select test.ok(not exists (select 1 from public.members where family_id = (select verdi from himmel where navn = 'familie')), 'Ingen er med i familien imens');
 select test.ok((select count(*) from public.deleted_members where family_id = (select verdi from himmel where navn = 'familie')) = 1, 'Medlemskapet til Sol er tatt vare på');
 select test.ok(not exists (select 1 from public.join_codes where family_id = (select verdi from himmel where navn = 'familie')), 'Kodene er slettet');
-select test.ok((select count(*) from test.ntfy) = 1, 'Ett varsel når familien slettes');
-select test.ok((select body ->> 'topic' from test.ntfy) = 'himmel-sol', 'Varselet går til de voksne med emne');
-select test.ok((select body ->> 'title' from test.ntfy) = 'Familien er slettet', 'Varselet sier at familien er slettet');
-select test.ok((select body ->> 'message' from test.ntfy) like 'Himmel er slettet av Sol. Alt slettes for godt om sju dager.%',
-  'Varselet sier hvem som slettet og når alt er borte');
+select test.ok((select count(*) from test.ntfy) = 0, 'Ingen varsel når familien slettes (1.29.0)');
 
 -- Måne er invitert, men var ikke med. Hun ser ikke invitasjonen og kan verken bli med eller angre.
 set role authenticated;
@@ -246,7 +238,7 @@ select test.throws_with($$select public.restore_family((select verdi from himmel
 reset role;
 select test.logout();
 
--- Sol angrer. Alt er som før, og de voksne får vite det.
+-- Sol angrer. Alt er som før.
 delete from test.ntfy;
 set role authenticated;
 select test.login('dddddddd-0000-0000-0000-000000000001');
@@ -261,8 +253,7 @@ reset role;
 select test.logout();
 select test.ok((select deleted_at is null and deleted_by is null from public.families where id = (select verdi from himmel where navn = 'familie')), 'Familien er ikke merket som slettet');
 select test.ok(not exists (select 1 from public.deleted_members where family_id = (select verdi from himmel where navn = 'familie')), 'Medlemskapene er flyttet tilbake');
-select test.ok((select count(*) from test.ntfy) = 1, 'Ett varsel når familien hentes tilbake');
-select test.ok((select body ->> 'message' from test.ntfy) like 'Himmel er hentet tilbake av Sol.%', 'Varselet sier hvem som hentet den tilbake');
+select test.ok((select count(*) from test.ntfy) = 0, 'Ingen varsel når familien hentes tilbake (1.29.0)');
 
 -- Sol sletter igjen. Etter sju dager er det for sent å angre, og påminnelsen sletter alt for godt.
 delete from test.ntfy;
@@ -295,7 +286,7 @@ select test.ok(not exists (select 1 from public.allowed_emails where family_id =
 select test.ok(not exists (select 1 from public.members where family_id = (select verdi from himmel where navn = 'familie')), 'Medlemskapene er slettet');
 select test.ok(not exists (select 1 from public.deleted_members where family_id = (select verdi from himmel where navn = 'familie')), 'De lagrede medlemskapene er slettet');
 select test.ok(not exists (select 1 from public.join_codes where family_id = (select verdi from himmel where navn = 'familie')), 'Kodene er slettet');
-select test.ok((select count(*) from test.ntfy) = 1, 'Bare varselet om slettingen, ikke ett om hver forelder');
+select test.ok((select count(*) from test.ntfy) = 0, 'Ingen varsel når familien slettes for godt (1.29.0)');
 select test.ok(exists (select 1 from public.families where id = 'f-1'), 'De andre familiene er der fortsatt');
 
 -- Sol lager familien Sky og sletter den. Den står fortsatt etter at schema.sql er kjørt på nytt

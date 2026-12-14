@@ -40,7 +40,7 @@ export async function dispatch(env, fetchImpl = fetch) {
       "User-Agent": "kryssav-paminnelse",
       "X-GitHub-Api-Version": "2022-11-28",
     },
-    // test = false: en vanlig kjøring som følger tidene familiene har valgt. Aldri testvarsel herfra.
+    // test = false. Fra 1.29.0 bruker jobben ikke valget, men workflowen har det fortsatt, så det sendes.
     body: JSON.stringify({ ref: "main", inputs: { test: "false" } }),
   });
   if (!response.ok) throw new Error(`GitHub svarte ${response.status}. ${hintFor(response.status)}`);

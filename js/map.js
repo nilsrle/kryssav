@@ -33,7 +33,6 @@ export function adultToRow(adult) {
   return {
     id: value.id,
     name: value.name,
-    ntfy_topic: value.ntfyTopic,
     position: value.position,
   };
 }
@@ -42,7 +41,6 @@ export function adultFromRow(row, index = 0) {
   return normalizeAdult({
     id: row.id,
     name: row.name,
-    ntfyTopic: row.ntfy_topic,
     position: row.position ?? index,
   }, index);
 }
@@ -61,7 +59,6 @@ export function childToRow(child) {
     payer_mode: value.payerMode,
     reminder_weekday: value.reminderWeekday,
     reminder_hour: value.reminderHour,
-    ntfy_topic: value.ntfyTopic,
   };
 }
 
@@ -78,7 +75,6 @@ export function childFromRow(row, index = 0) {
     payerMode: row.payer_mode,
     reminderWeekday: row.reminder_weekday,
     reminderHour: row.reminder_hour,
-    ntfyTopic: row.ntfy_topic,
   }, index);
 }
 

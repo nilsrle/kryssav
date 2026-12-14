@@ -59,14 +59,13 @@ De tre første gir mest for minst. F-01 og F-02 retter også de to logiske feile
 
 ## F-03 · Varsler i appen (Web Push) og tall på ikonet
 
-**Hvorfor:** I dag går varslene gjennom ntfy. Hver person må installere ntfy-appen og abonnere på et emne. Varslene går i klartekst gjennom den offentlige ntfy.sh, med navn og beløp, og emnet er det eneste vernet (SEC-07). Nettlesere kan nå sende varsler fra en installert nettapp. På iPhone og iPad fungerer det fra iOS 16.4, men bare når appen er lagt til på Hjem-skjermen. Tall på app-ikonet (Badging API) følger med. Safari 18.4 gjorde varslene enklere å sende.
+**Hvorfor:** Til og med 1.28.1 gikk varslene gjennom ntfy. Hver person måtte installere ntfy-appen og abonnere på et emne, og ingen tok det i bruk. Fra 1.29.0 er ntfy fjernet, og appen sender ingen varsler. Nettlesere kan nå sende varsler fra en installert nettapp. På iPhone og iPad fungerer det fra iOS 16.4, men bare når appen er lagt til på Hjem-skjermen. Tall på app-ikonet (Badging API) følger med. Safari 18.4 gjorde varslene enklere å sende.
 
 **Hva:**
 
 - «Slå på varsler» i appen. Abonnementet lagres per telefon i databasen, knyttet til personen.
 - Påminnelsen og varslene om godkjenning, tilbakesending og oppdrag sendes som Web Push.
 - Tall på ikonet: antall oppgaver som ikke er huket av for barnet, antall uker som venter for forelderen.
-- Behold ntfy som reserve en stund.
 
 **Vær obs på:** Det trenger nøkler for Web Push (VAPID). Den private nøkkelen skal bare ligge i GitHub Actions eller Cloudflare, aldri i appen. Sjekk hvordan nettapper på Hjem-skjermen fungerer i EU før dere bytter.
 
