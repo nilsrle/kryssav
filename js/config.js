@@ -11,10 +11,11 @@
 // vapidPublicKey er den offentlige nøkkelen for varsler på telefonen (1.30.0). Lag nøklene med
 // `node scripts/vapid-keys.mjs`. Den private nøkkelen legges bare i Supabase → Edge Functions → Secrets.
 // Tom streng betyr at varsler ikke er satt opp. Se README under «Varsler på telefonen».
+// Nøkkelen her hører sammen med VAPID_PRIVATE_KEY i Supabase. Byttes den ene, må den andre byttes også.
 window.KRYSSAV_CONFIG = {
   supabaseUrl: "https://qjkeohhskmhglyeozoxo.supabase.co",
   supabaseAnonKey: "sb_publishable_UveDfzoDHSjepCYntsyW5w_WRDCAaHd",
   codeLogin: true,
   turnstileSiteKey: "0x4AAAAAAGhD04jTkiWrs0W0",
-  vapidPublicKey: "",
+  vapidPublicKey: "BGwkEhUcjgF97dnf2KjJBU1r27oXaTkfpsc8ICQoTiDcMqiKtNvIIALc5OHUv9aSipVkRZkbU2EBTCSX59nTVMo",
 };
