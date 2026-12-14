@@ -1,5 +1,32 @@
 # Endringslogg
 
+## 1.32.0 – 2026-12-14
+
+Varsler på telefonen, versjon 3: påminnelsen kommer som varsel. Brukeren sa ja: «Vil du at jeg skal starte versjon 3, der påminnelsen sendes som push-varsel?» – «ja». **Databasen er 1.32.0. Legg ut `send-push` på nytt, kjør så `supabase/schema.sql`, og publiser appen til slutt.**
+
+- **Påminnelsen.**
+  - Barnet får påminnelsen som varsel på sin egen telefon, på dagen og klokkeslettet som gjelder for barnet, og på siste dag i uken, når noe ikke er sendt inn. Tekstene er de samme som før ntfy ble fjernet: «En liten påminnelse» eller «Siste dag i uken». Et trykk åpner Oppgaver. Søsken og de voksne får den ikke.
+  - Er en ukelønn ikke markert som betalt dagen etter, får alle de voksne med varsler en påminnelse på familiens tid: «Ukelønn som ikke er betalt» / «Ola venter på 120 kr. Nils skal betale. Trykk «Marker som betalt» i appen når pengene er sendt.». Navnet på den som betaler, står bare når familien har mer enn én voksen. Et trykk åpner Godkjenn.
+  - Hver påminnelse kommer høyst én gang. Har barnet ikke slått på varsler, merkes den ikke, så barnet får den hvis varsler slås på senere samme dag.
+- **Appen.**
+  - «Påminnelsen sendes ikke ennå» er borte. Under Mer → Varsler står hvem som får påminnelsen og når. Barnet ser at den kommer som varsel når varsler er på.
+  - Teksten om varsler sier at de voksne også får varsel når en ukelønn ikke er betalt dagen etter, og at barnet får en påminnelse når det har noe igjen i uken.
+  - Den gule stripen når påminnelsen ikke har kjørt på tre timer, sier også at påminnelser ikke sendes før den kjører igjen.
+- **Databasen (1.32.0).**
+  - `queue_reminders(p_items)` er bare for `service_role`. Den merker påminnelsen i `reminder_log` eller `pay_reminders` og legger varselet i kø i samme transaksjon, så den kommer høyst én gang, også når to kjøringer overlapper. Den hopper over slettede familier, barn og utbetalinger i andre familier, utbetalinger som er betalt, og en dag som ikke er i dag eller i går. Den godtar høyst 1000 påminnelser.
+- **Påminnelsesjobben** (`scripts/remind.mjs`).
+  - Leser tabellene igjen, med bare kolonnene som trengs, regner ut påminnelsene med `reminderPlan` og `payerReminders`, og gir dem til `queue_reminders`.
+  - Ber `send-push` sende køen hver gang den kjører. Det som ligger igjen etter en feil, sendes neste gang.
+  - En secret-nøkkel (`sb_secret_...`) sendes bare i `apikey`, slik Supabase vil ha den. En eldre `service_role`-nøkkel sendes i begge hodene, som før.
+  - Loggen har bare tall: familier og barn, påminnelser i kø, og varsler sendt, feilet og fjernet.
+  - Svarer `send-push` 401 eller 403, er den ikke lagt ut på nytt. Da blir kjøringen rød med beskjed om det. Med en database eldre enn 1.32.0 blir det en gul advarsel, og ingenting merkes.
+- **Sendefunksjonen** (`send-push`). Godtar også service-nøkkelen fra påminnelsesjobben, i `apikey` eller `Authorization`. Den sammenlignes med nøklene Supabase gir funksjonen, med SHA-256 og på konstant tid. Innloggede brukere sjekkes som før. **Må legges ut på nytt.**
+- **Personvern.** Erklæringen og listen under Konto og personvern sier at databasen lagrer hvilke dager påminnelsen ble sendt til et barn, og når de voksne fikk påminnelse om en utbetaling.
+- **Service worker.** Cache `kryssav-v54` og `?v=54`.
+- **Rekkefølgen.** Legg ut `send-push` først, kjør så `schema.sql`, og publiser appen. Publiseres appen før `schema.sql` er kjørt, sier påminnelsesjobben i loggen at påminnelsene ikke er sendt, og foreldrene får en gul stripe. Er `send-push` ikke lagt ut på nytt, blir kjøringen rød. 1.31.0 av appen virker med den nye databasen.
+- **Nøkkelen.** Supabase slutter å godta den eldre `service_role`-nøkkelen i løpet av 2026. Bytt `SUPABASE_SERVICE_ROLE_KEY` i GitHub til en secret-nøkkel før det.
+- Testene: `supabase/test/19-paminnelse-som-varsel.sql` (merking, mottakere, høyst én gang, andre familier, grensene og tilgang), nye sjekker i `01-tilgang.sql` og `99-etter-ny-kjoring.sql`, `scripts/remind.test.mjs` skrevet på nytt, og nye sjekker i `scripts/push.test.mjs`, `scripts/rest.test.mjs`, `js/logic.test.js`, `js/render.test.js` og `js/storage.test.js`.
+
 ## 1.31.0 – 2026-12-14
 
 Varsler på telefonen, versjon 2: varsler til barna. Brukeren sa ja: «Vil du at jeg starter på versjon 2, varsler til barna?» – «ja». **Databasen er 1.31.0. Kjør `supabase/schema.sql` etter at appen er publisert.** Sendefunksjonen `send-push` er den samme som i 1.30.0.

@@ -222,13 +222,13 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(olderVersion("1.7.0", "1.7.0"), false);
   assert.equal(olderVersion("1.10.0", "1.7.0"), false);
   assert.equal(olderVersion("2.0", "1.7.0"), false);
-  assert.equal(databaseWarning("1.31.0"), "");
   assert.equal(databaseWarning("1.32.0"), "");
+  assert.equal(databaseWarning("1.33.0"), "");
   assert.equal(databaseWarning(null), "");
-  // 1.31.0 legger varsler til barna i kø. En database på 1.30.0 må kjøre schema.sql på nytt.
-  assert.match(databaseWarning("1.30.0"), /på versjon 1\.30\.0.*trenger 1\.31\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.25.0"), /på versjon 1\.25\.0.*trenger 1\.31\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.31\.0/);
+  // 1.32.0 sender påminnelsen som varsel (queue_reminders). En database på 1.31.0 må kjøre schema.sql på nytt.
+  assert.match(databaseWarning("1.31.0"), /på versjon 1\.31\.0.*trenger 1\.32\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.25.0"), /på versjon 1\.25\.0.*trenger 1\.32\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.32\.0/);
   assert.match(databaseWarning(""), /eldre enn 1\.7\.0/);
 
   const answer = (result) => ({ from: () => ({ select: () => ({ limit: async () => result }) }) });
@@ -254,7 +254,7 @@ test("foreldrene får beskjed når påminnelsen ikke har kjørt på tre timer (O
   assert.equal(reminderWarning({ reminderRanAt: hoursAgo(3) }, now), "", "Akkurat tre timer er ikke for gammelt");
   assert.equal(
     reminderWarning({ reminderRanAt: "2026-12-05T13:08:00Z" }, now),
-    "Påminnelsen har ikke kjørt siden 5. desember kl. 14.08. Uker som er over, lukkes ikke før den kjører igjen eller barnet åpner appen.",
+    "Påminnelsen har ikke kjørt siden 5. desember kl. 14.08. Påminnelser sendes ikke før den kjører igjen. Uker som er over, lukkes ikke før den kjører igjen eller barnet åpner appen.",
   );
   // En database som ikke vet det ennå (eldre enn 1.14.0, eller påminnelsen har aldri kjørt), gir ingen beskjed.
   assert.equal(reminderWarning({ reminderRanAt: null }, now), "");

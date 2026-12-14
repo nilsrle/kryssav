@@ -73,7 +73,7 @@ select test.ok((select status from public.chore_instances where child_id = 'lise
 select test.ok((select count(*) from public.goals where family_id <> 'f-6') = 3
     and (select count(*) from public.goals where family_id <> 'f-6' and ended_at is null) = 2,
   'Sparemålene er beholdt');
-select test.ok((select count(*) from public.pay_reminders) = 1, 'Loggen for betaling er beholdt');
+select test.ok((select count(*) from public.pay_reminders where family_id <> 'f-19') = 1, 'Loggen for betaling er beholdt');
 
 -- Ingen varsler og grenser fra 10-varsler-og-grenser.sql. Fra 1.29.0 har ingen tabell emner for ntfy.
 select test.ok((select array_agg(name order by position) from public.adults where family_id = 'f-6') = array['Mor', 'Far', 'Bestefar'],
@@ -135,4 +135,11 @@ select test.ok(not exists (select 1 from pg_constraint where conname = 'push_out
 select test.ok((select count(*) from pg_trigger where tgname = 'push_mission_answer') = 1, 'Varselet om svar på anbud finnes én gang');
 select test.ok(not has_function_privilege('authenticated', 'public.queue_child_push(text, text, text, text)', 'execute'),
   'Varsler til barna kan fortsatt bare legges i kø av databasen');
-select test.ok((select version from public.schema_version) = '1.31.0', 'Databasen er 1.31.0');
+-- Påminnelsen som varsel (1.32.0) fra 19-paminnelse-som-varsel.sql: merkene står, og bare påminnelsesjobben
+-- kan legge påminnelser i køen.
+select test.ok((select count(*) from public.reminder_log where family_id = 'f-19') = 2, 'Påminnelsene til Liv og Odd er fortsatt merket');
+select test.ok((select count(*) from public.pay_reminders where family_id = 'f-19') = 3, 'Påminnelsene om betaling er fortsatt merket');
+select test.ok(not has_function_privilege('authenticated', 'public.queue_reminders(jsonb)', 'execute'),
+  'Påminnelsene kan fortsatt bare legges i kø av påminnelsesjobben');
+select test.ok(has_function_privilege('service_role', 'public.queue_reminders(jsonb)', 'execute'), 'Påminnelsesjobben kan fortsatt kalle queue_reminders');
+select test.ok((select version from public.schema_version) = '1.32.0', 'Databasen er 1.32.0');

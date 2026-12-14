@@ -380,7 +380,7 @@ export const OUTDATED_DATABASE = "Databasen er ikke oppdatert til denne versjone
 
 // Versjonen av supabase/schema.sql som denne versjonen av appen trenger. Den samme står nederst i
 // schema.sql. js/storage.test.js sjekker at de er like.
-export const DB_VERSION = "1.31.0";
+export const DB_VERSION = "1.32.0";
 
 // Versjonen i databasen og når påminnelsen kjørte sist (reminderRanAt, fra 1.14.0). version "" betyr at
 // tabellen mangler (eldre enn 1.7.0), og null at den ikke kunne leses. reminderRanAt er null når
@@ -425,8 +425,9 @@ export function databaseWarning(version, wanted = DB_VERSION) {
 }
 
 // OPS-03: påminnelsen lagrer hver gang den har kjørt (fra 1.14.0). Den skal kjøre to ganger i timen.
-// Har den ikke kjørt på tre timer, får foreldrene beskjed. Fra 1.29.0 sender den ingen varsler, men den
-// lukker uker som er over (maintain_periods), også når barnet ikke åpner appen.
+// Har den ikke kjørt på tre timer, får foreldrene beskjed. Den lukker uker som er over
+// (maintain_periods), også når barnet ikke åpner appen. Fra 1.32.0 sender den påminnelsene som
+// varsler (queue_reminders og send-push).
 // Tom når den har kjørt nylig, eller når databasen ikke vet det ennå.
 export const REMINDER_STALE_HOURS = 3;
 
@@ -434,7 +435,7 @@ export function reminderWarning(info, now = new Date()) {
   const ran = Date.parse(info?.reminderRanAt || "");
   if (!Number.isFinite(ran)) return "";
   if (now.getTime() - ran <= REMINDER_STALE_HOURS * 60 * 60 * 1000) return "";
-  return `Påminnelsen har ikke kjørt siden ${formatMoment(info.reminderRanAt)}. Uker som er over, lukkes ikke før den kjører igjen eller barnet åpner appen.`;
+  return `Påminnelsen har ikke kjørt siden ${formatMoment(info.reminderRanAt)}. Påminnelser sendes ikke før den kjører igjen. Uker som er over, lukkes ikke før den kjører igjen eller barnet åpner appen.`;
 }
 
 // Supabase gir høyst max_rows rader per svar (1000 som standard) og sier ikke fra når resten mangler.

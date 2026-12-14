@@ -36,6 +36,47 @@ function namedKey(env, list, legacy) {
   return env(legacy) || "";
 }
 
+// Alle de hemmelige nøklene funksjonen kjenner: de nye (SUPABASE_SECRET_KEYS, én per navn) og den eldre
+// service_role. Påminnelsesjobben bruker en av dem (fra 1.32.0).
+function secretKeys(env) {
+  const keys = [];
+  try {
+    const named = JSON.parse(env("SUPABASE_SECRET_KEYS") || "{}");
+    if (named && typeof named === "object") keys.push(...Object.values(named).filter((value) => typeof value === "string" && value));
+  } catch {
+    // Ikke JSON. Da finnes bare den eldre nøkkelen.
+  }
+  const legacy = env("SUPABASE_SERVICE_ROLE_KEY") || "";
+  if (legacy) keys.push(legacy);
+  return keys;
+}
+
+// Sammenligner sha256 av verdiene, så tiden ikke sier hvor mye av nøkkelen som var riktig.
+async function sameSecret(given, wanted) {
+  const encode = (text) => new TextEncoder().encode(text);
+  const [a, b] = await Promise.all([given, wanted].map((text) => crypto.subtle.digest("SHA-256", encode(text))));
+  const x = new Uint8Array(a);
+  const y = new Uint8Array(b);
+  let diff = 0;
+  for (let index = 0; index < x.length; index += 1) diff |= x[index] ^ y[index];
+  return diff === 0;
+}
+
+// Kalles funksjonen med en hemmelig nøkkel? Den nye står bare i apikey. Den eldre service_role kan også stå
+// i Authorization.
+async function calledWithSecret(request, env) {
+  const given = [request.headers.get("apikey") || ""];
+  const bearer = /^Bearer (\S+)$/.exec(request.headers.get("authorization") || "");
+  if (bearer) given.push(bearer[1]);
+  const keys = secretKeys(env);
+  for (const value of given.filter((text) => text.length >= 20)) {
+    for (const wanted of keys) {
+      if (await sameSecret(value, wanted)) return true;
+    }
+  }
+  return false;
+}
+
 // Den nye hemmelige nøkkelen (sb_secret_) sendes bare i apikey. Den eldre service_role er en JWT og sendes i begge.
 function keyHeaders(key) {
   const headers = { apikey: key, "Content-Type": "application/json" };
@@ -66,12 +107,15 @@ export function createHandler({ env, fetch: fetcher = fetch, log = console.log, 
     const secret = namedKey(env, "SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
     if (!base || !secret) return reply(500, { error: "mangler SUPABASE_URL eller nøkkelen" });
 
-    // Bare en innlogget bruker kan sette i gang en sending. Supabase Auth sjekker innloggingen.
-    const authorization = request.headers.get("authorization") || "";
-    if (!/^Bearer eyJ[\w-]*\.[\w-]+\.[\w-]+$/.test(authorization)) return reply(401, { error: "logg inn først" });
-    const apikey = namedKey(env, "SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY") || request.headers.get("apikey") || "";
-    const user = await fetcher(`${base}/auth/v1/user`, { headers: { apikey, Authorization: authorization } }).catch(() => null);
-    if (!user || !user.ok) return reply(401, { error: "logg inn først" });
+    // Bare en innlogget bruker eller påminnelsesjobben (en hemmelig nøkkel, fra 1.32.0) kan sette i gang en
+    // sending. Supabase Auth sjekker innloggingen.
+    if (!(await calledWithSecret(request, env))) {
+      const authorization = request.headers.get("authorization") || "";
+      if (!/^Bearer eyJ[\w-]*\.[\w-]+\.[\w-]+$/.test(authorization)) return reply(401, { error: "logg inn først" });
+      const apikey = namedKey(env, "SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY") || request.headers.get("apikey") || "";
+      const user = await fetcher(`${base}/auth/v1/user`, { headers: { apikey, Authorization: authorization } }).catch(() => null);
+      if (!user || !user.ok) return reply(401, { error: "logg inn først" });
+    }
 
     let keys;
     try {
