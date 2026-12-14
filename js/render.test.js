@@ -250,20 +250,27 @@ test("barnet logger inn med kode, og foreldrene lager koder og ser telefonene", 
   assert.ok(phone.includes("Innlogget uten e-post"));
   assert.ok(!phone.includes('data-form="create-family"'), "En telefon uten e-post kan ikke opprette en familie");
 
-  // Forelderen lager en kode for et barn eller en voksen, og ser telefonene som er med.
-  const mer = renderApp(viewModel(state, {
+  // Forelderen lager en kode for en voksen under Konto, og ser telefonene som er med.
+  const codeMembers = [{ userId: "u-1", childId: "fugl", role: "child", since: "2026-12-05" }];
+  const mer = renderApp(viewModel(state, { tab: "mer", morePage: "konto", addWay: "code", ...quiet, codeLogin: true, codeMembers }));
+  assert.ok(mer.includes('data-form="make-code"') && mer.includes('<input type="hidden" name="who" value="parent">'));
+  assert.ok(!mer.includes('name="who" value="fugl"') && !mer.includes("<select"), "Koden under Konto er bare for en voksen (1.34.0)");
+  assert.ok(mer.includes('data-action="remove-code-member" data-user="u-1"') && mer.includes("Med siden 5. desember 2026"));
+  // Koden for et barn lages på kortet «Telefonen til …» under Barna (fra 1.34.0).
+  const kid = renderApp(viewModel(state, {
     tab: "mer",
-    morePage: "konto",
+    morePage: "barna",
+    screen: { type: "child", child: childrenOf(state)[0] },
     addWay: "code",
     ...quiet,
     codeLogin: true,
+    codeMembers,
     joinCode: { code: "ABCDE-12345", role: "child", label: "Fugl", until: "18:15" },
-    codeMembers: [{ userId: "u-1", childId: "fugl", since: "2026-12-05" }],
   }));
-  assert.ok(mer.includes('data-form="make-code"') && mer.includes('<option value="parent">En voksen</option>'));
-  assert.ok(mer.includes(">ABCDE-12345<") && mer.includes("Gjelder til kl. 18:15"));
-  assert.ok(mer.includes("telefonen til Fugl, trykk «Jeg er barn» og «Har du fått en kode?»"));
-  assert.ok(mer.includes('data-action="remove-code-member" data-user="u-1"') && mer.includes("Med siden 5. desember 2026"));
+  assert.ok(kid.includes('<input type="hidden" name="who" value="fugl">') && kid.includes(">Lag en kode for Fugl</button>"));
+  assert.ok(kid.includes(">ABCDE-12345<") && kid.includes("Gjelder til kl. 18:15"));
+  assert.ok(kid.includes("telefonen til Fugl, trykk «Jeg er barn» og «Har du fått en kode?»"));
+  assert.ok(kid.includes('data-action="remove-code-member" data-user="u-1" data-name="Fugl"'));
   assert.ok(mer.includes("Bli med i en annen familie med kode"));
   assert.ok(!mer.includes('data-form="switch-family"'), "Valget vises bare for den som er med i flere familier");
   assert.ok(!mer.includes("Opprett en ny familie"));
@@ -272,8 +279,7 @@ test("barnet logger inn med kode, og foreldrene lager koder og ser telefonene", 
   assert.ok(adultCode.includes("Den voksne logger inn med e-post eller Google"));
   // SEC-11: en kode for en voksen har en advarsel. En kode for et barn har det ikke.
   assert.ok(adultCode.includes("Den som skriver koden, blir forelder"));
-  const childCode = renderApp(viewModel(state, { tab: "mer", morePage: "konto", addWay: "code", ...quiet, joinCode: { code: "ABCDE-12345", role: "child", label: "Fugl", until: "18:15" } }));
-  assert.ok(!childCode.includes("Den som skriver koden, blir forelder"));
+  assert.ok(!kid.includes("Den som skriver koden, blir forelder"));
 
   // Den som er med i flere familier, bytter på Mer eller Meg.
   const families = [{ id: "f-1", name: "Familie", role: "parent" }, { id: "f-2", name: "Berg", role: "child" }];
@@ -415,7 +421,7 @@ test("den som ikke er med i en familie, får en velkomst og kan starte en famili
   assert.ok(open.includes("Innlogget som kim@example.com"));
   assert.ok(open.includes('<form class="card stack" data-form="create-family">') && open.includes("<h2>Start en ny familie</h2>"));
   assert.ok(open.indexOf('data-form="create-family"') < open.indexOf("<h2>Bli med i en familie</h2>"), "Ny familie først");
-  assert.ok(open.includes("legge inn <strong>kim@example.com</strong> under Mer → Konto og personvern"));
+  assert.ok(open.includes("legge inn <strong>kim@example.com</strong> i KryssAv. Da kommer det en invitasjon her."));
   assert.ok(open.includes('data-action="recheck"') && open.includes('data-form="join-code"'));
   assert.ok(!open.includes("ikke åpnet for nye familier"));
   assert.ok(!open.includes('role="alert"'), "Ingen feil bare fordi kontoen er ny");
@@ -783,7 +789,7 @@ test("telefonen til barnet viser tallet og spør om familien stemmer", () => {
   const waiting = renderApp(viewModel(state, { ...quiet, pairing: { number: "048213", until: "18:15", status: "waiting" } }));
   assert.ok(waiting.includes('<p class="pair-number" aria-label="Tallet er 0 4 8 2 1 3">048 213</p>'));
   assert.ok(waiting.includes("Venter på en voksen") && waiting.includes("Tallet gjelder til kl. 18:15."));
-  assert.ok(waiting.includes("under Mer → Konto og personvern"));
+  assert.ok(waiting.includes("skriver tallet under Mer → Barna."), "Tallet skrives på kortet til barnet (1.34.0)");
   assert.ok(waiting.includes('data-action="new-pairing">Nytt tall</button>') && waiting.includes('data-form="join-code"'));
   assert.ok(!waiting.includes('data-action="confirm-pairing"'), "Ingen ja før en voksen har skrevet tallet");
 
@@ -808,23 +814,30 @@ test("telefonen til barnet viser tallet og spør om familien stemmer", () => {
   }
 });
 
-test("forelderen skriver tallet og velger barnet under Mer", () => {
+test("forelderen skriver tallet på kortet til barnet under Barna (1.34.0)", () => {
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
-  const quiet = { tab: "mer", morePage: "konto", notice: "", error: "", dbWarning: "", email: "nils@example.com" };
+  const child = childrenOf(state)[0];
+  const quiet = { tab: "mer", morePage: "barna", screen: { type: "child", child }, notice: "", error: "", dbWarning: "", email: "nils@example.com" };
   const without = renderApp(viewModel(state, { ...quiet, addWay: "number" }));
   assert.ok(!without.includes('data-form="pair-phone"') && !without.includes('data-way="number"'), "Bare når innlogging uten e-post er slått på");
-  assert.ok(without.includes('data-form="add-email"'), "Uten tallet gir «Med tall» e-post");
+  assert.ok(!without.includes('data-form="add-email"') && !without.includes('data-form="make-code"'), "Et ukjent valg gir ingen skjema");
   const mer = renderApp(viewModel(state, { ...quiet, codeLogin: true, addWay: "number" }));
   assert.ok(mer.includes('<form class="stack" data-form="pair-phone">'));
-  assert.ok(mer.includes('<input name="number" required inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="123 456">'));
-  for (const child of childrenOf(state)) assert.ok(mer.includes(`<option value="${child.id}">${child.name}</option>`));
+  assert.ok(mer.includes(`<input type="hidden" name="childId" value="${child.id}">`), "Barnet er valgt");
+  assert.ok(mer.includes(`<span>Tallet på telefonen til ${child.name}</span><input name="number" required inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="123 456">`));
+  const card = mer.slice(mer.indexOf('id="child-phone"'), mer.indexOf("</section>", mer.indexOf('id="child-phone"')));
+  assert.ok(card.includes('data-form="pair-phone"') && !card.includes("<select"), "Ingen «Hvilket barn?»");
   assert.ok(mer.indexOf('data-way="number"') < mer.indexOf('data-way="code"'), "Tallet før koden");
   assert.ok(!mer.includes('data-form="make-code"') && !mer.includes('data-form="add-email"'), "Bare ett skjema om gangen");
   assert.ok(!mer.includes("Nå står familien på telefonen"));
   const paired = renderApp(viewModel(state, { ...quiet, codeLogin: true, addWay: "number", paired: { childName: "Mia", count: 0 } }));
   assert.ok(paired.includes("Nå står familien på telefonen til <strong>Mia</strong>. Trykk «Ja, det stemmer» der."));
+  assert.ok(paired.includes("Når det er gjort, kommer telefonen i listen over."));
+  // Under Konto er tallet borte. Det er bare for et barn.
+  const account = renderApp(viewModel(state, { ...quiet, screen: null, morePage: "konto", codeLogin: true, addWay: "number" }));
+  assert.ok(!account.includes('data-form="pair-phone"') && !account.includes('data-way="number"'));
   const { state: evil } = evilState();
-  assertSafe(renderApp(viewModel(evil, { tab: "mer", morePage: "konto", addWay: "number", codeLogin: true, paired: { childName: EVIL, count: 0 } })), "tall under Mer");
+  assertSafe(renderApp(viewModel(evil, { tab: "mer", screen: { type: "child", child: childrenOf(evil)[0] }, addWay: "number", codeLogin: true, paired: { childName: EVIL, count: 0 } })), "tall under Barna");
 });
 
 // 1.23.0: knappen for å sende inn frister ikke midt i uken og dekker ikke listen.
@@ -1036,7 +1049,9 @@ test("Mer er en meny med Familien, Barna, Varsler og Konto og personvern, og hve
     assert.ok(html.includes(`<div class="more-page" data-page="${morePage}">`));
     assert.ok(html.includes('<button class="text-btn" type="button" data-action="more-back">Tilbake til Mer</button>'));
     assert.ok((html.match(/data-form="save-settings"/g) || []).length <= 1, `${morePage} har høyst én Lagre for innstillingene`);
-    assert.ok(!html.includes('data-action="more-page"'), "Siden viser ikke menyen");
+    // Siden viser ikke menyen. Konto har bare «Gå til Barna», der et barn kobles til (1.34.0).
+    const links = [...html.matchAll(/data-action="more-page" data-page="([a-z]+)"/g)].map((match) => match[1]);
+    assert.deepEqual(links, morePage === "konto" ? ["barna"] : [], "Siden viser ikke menyen");
   }
   const family = page("familien");
   assert.ok(family.includes('data-form="save-settings" data-page="familien"') && family.includes(">Lagre familien</button>"));
@@ -1164,38 +1179,42 @@ test("Varsler på telefonen: én knapp for å slå på, testvarsel og av når de
   assert.ok(help.includes("kryptert"));
 });
 
-test("Konto samler alle måter å legge til folk på: e-post, tall og kode, og viser hvem som er med (1.27.0)", () => {
+test("Konto viser hvem som er med, og legger til en voksen med e-post eller kode (1.27.0, 1.34.0)", () => {
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Mamma og Nils" }, DAY);
   state.allowedEmails = [{ email: "nils@example.com", role: "parent", displayName: "Nils", childId: null }];
   const codeMembers = [{ userId: "u-1", childId: "fugl", role: "child", since: "2026-12-05" }, { userId: "u-2", childId: null, role: "parent", since: "2026-12-06" }];
   const quiet = { tab: "mer", morePage: "konto", notice: "", error: "", dbWarning: "", email: "nils@example.com", codeLogin: true, codeMembers };
   const page = (addWay) => renderApp(viewModel(state, { ...quiet, addWay }));
   const first = page(null);
-  // Hvem er med: kontoene og telefonene i én liste, før skjemaene.
-  assert.ok(first.indexOf("<h4>Hvem er med</h4>") < first.indexOf("Nils · forelder") && first.indexOf("Nils · forelder") < first.indexOf("<h4>Legg til en person</h4>"));
-  assert.ok(first.includes('<p class="tiny" id="add-person">Hvordan skal personen logge inn?</p>'));
+  // Hvem er med: kontoene og telefonene i én liste, også barnas, før skjemaene.
+  assert.ok(first.indexOf("<h4>Hvem er med</h4>") < first.indexOf("Nils · forelder") && first.indexOf("Nils · forelder") < first.indexOf("<h4>Legg til en voksen</h4>"));
+  assert.ok(!first.includes("Legg til en person"));
+  assert.ok(first.includes('<p class="tiny" id="add-person">Hvordan skal den voksne logge inn?</p>'));
   assert.ok(first.includes("Fugl · med kode eller tall") && first.includes("En voksen · med kode eller tall"));
   assert.ok(first.includes('data-user="u-2" data-name="en voksen"'), "En voksen er ikke «Ukjent barn»");
   assert.ok(!first.includes("Ukjent barn"));
-  // Tre valg, og e-post er valgt først.
+  // Et barn kobles til under Barna.
+  assert.ok(first.includes("Et barn kobler du til under Barna. Trykk på barnet der."));
+  assert.ok(first.includes('<button class="text-btn" type="button" data-action="more-page" data-page="barna">Gå til Barna</button>'));
+  // To valg, og e-post er valgt først. Tallet er bare for et barn.
   const buttons = [...first.matchAll(/data-action="add-way" data-way="([a-z]+)" aria-pressed="(true|false)">([^<]+)</g)].map((match) => [match[1], match[2], match[3]]);
-  assert.deepEqual(buttons, [["email", "true", "E-post"], ["number", "false", "Tall"], ["code", "false", "Kode"]]);
+  assert.deepEqual(buttons, [["email", "true", "E-post"], ["code", "false", "Kode"]]);
   assert.ok(first.includes('role="group" aria-labelledby="add-person"'));
   const forms = { email: "add-email", number: "pair-phone", code: "make-code" };
-  for (const way of ADD_WAYS) {
+  for (const [way, shown] of [["email", "email"], ["code", "code"], ["number", "email"], ["tull", "email"]]) {
     const html = page(way);
-    for (const [other, form] of Object.entries(forms)) assert.equal(html.includes(`data-form="${form}"`), other === way, `${way}: ${form}`);
-    assert.ok(html.includes(`data-way="${way}" aria-pressed="true"`));
+    for (const [other, form] of Object.entries(forms)) assert.equal(html.includes(`data-form="${form}"`), other === shown, `${way}: ${form}`);
+    assert.ok(html.includes(`data-way="${shown}" aria-pressed="true"`));
   }
-  assert.ok(page("number").includes("For et barn uten e-post."));
-  assert.ok(page("code").includes("En kode kan brukes én gang."));
+  assert.ok(page("code").includes("Koden kan brukes én gang og gjelder i 5 minutter. Den som bruker den, blir forelder."));
+  assert.ok(page("code").includes(">Lag en kode for en voksen</button>"));
   assert.ok(page("email").includes("KryssAv sender ingen e-post"));
-  // Ukjent valg gir e-post.
-  assert.ok(page("tull").includes('data-form="add-email"'));
   // Resultatet står under skjemaet det kom fra.
-  const code = renderApp(viewModel(state, { ...quiet, addWay: "code", joinCode: { code: "ABCDE-12345", role: "child", label: "Fugl", until: "18:15" } }));
+  const code = renderApp(viewModel(state, { ...quiet, addWay: "code", joinCode: { code: "ABCDE-12345", role: "parent", label: "en voksen", until: "18:15" } }));
   assert.ok(code.indexOf('data-form="make-code"') < code.indexOf(">ABCDE-12345<"));
-  assert.ok(renderApp(viewModel(state, { ...quiet, addWay: "number", paired: { childName: "Fugl", count: 1 } })).includes("Telefonen kommer under «Hvem er med» når det er gjort."));
+  // Forklaringen sier hvor barna kobles til.
+  assert.ok(first.includes("Her legger du til en voksen. Et barn kobler du til under Mer → Barna"));
+  assert.ok(!first.includes("En kode for et barn gjelder i 15 minutter"));
 
   // Fritekst blir tekst i alle valgene.
   const { state: evil } = evilState();
@@ -1431,13 +1450,13 @@ test("Små rettelser: hverdagsplikter, de voksne og e-postskjemaet (1.28.1)", ()
   assert.match(form, /<input id="new-adult" name="newAdult"[^>]*>\s*<button class="ghost" type="button" data-action="add-adult">Legg til<\/button>/);
   assert.equal((form.match(/type="submit"/g) || []).length, 1, "Enter i et felt gir «Lagre familien»");
   assert.ok(!form.includes("Skriv navnet og trykk Lagre"));
-  // 16: e-postskjemaet har etiketter, og «Hvilket barn?» er skjult til rollen er Barn.
+  // 16: e-postskjemaet har etiketter. Fra 1.34.0 er det bare for en voksen, uten Rolle og «Hvilket barn?».
   const account = renderApp(viewModel(state, { ...quiet, tab: "mer", morePage: "konto", addWay: "email" }));
   const mail = account.slice(account.indexOf('data-form="add-email"'), account.indexOf("</form>", account.indexOf('data-form="add-email"')));
   assert.ok(mail.includes('<label class="field"><span>E-post</span><input name="email" type="email" required'));
   assert.ok(mail.includes("<span>Navn (valgfritt)</span>"));
-  assert.ok(mail.includes('<label class="field"><span>Rolle</span><select name="role">'));
-  assert.ok(mail.includes('<label class="field child-pick" hidden><span>Hvilket barn?</span>'));
+  assert.ok(mail.includes('<input type="hidden" name="role" value="parent">'));
+  assert.ok(!mail.includes("<select") && !mail.includes("Hvilket barn?"));
   assert.ok(!mail.includes("aria-label="), "Etikettene står synlig, ikke bare for skjermleseren");
 });
 
@@ -1484,4 +1503,90 @@ test("F-01: pausen velges under barnet, og barnet og de voksne ser den", () => {
   assert.match(weeks, /Hos Mamma og Nils · pause til 1\. januar/);
   const children = renderApp(viewModel(state, { ...quiet, tab: "mer", morePage: "barna" }));
   assert.match(children, /Pause til 1\. januar/);
+});
+
+// 1.34.0: et barn kobles til der barnet står. Kortet «Telefonen til …» under Mer → Barna viser kontoene og
+// telefonene til barnet, og legger til en ny med barnet valgt. Rett etter et nytt barn spør det om telefonen.
+test("Telefonen til barnet: kortet under Barna kobler til e-post, tall eller kode med barnet valgt (1.34.0)", () => {
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Mamma og Nils" }, DAY);
+  const fugl = childrenOf(state)[0];
+  state.children.push({ ...fugl, id: "per", name: "Per" });
+  state.allowedEmails = [
+    { email: "nils@example.com", role: "parent", displayName: "Nils", childId: null },
+    { email: "fugl@example.com", role: "child", displayName: "Fugl", childId: "fugl" },
+    { email: "per@example.com", role: "child", displayName: "Per", childId: "per" },
+  ];
+  const codeMembers = [{ userId: "u-1", childId: "fugl", role: "child", since: "2026-12-05" }, { userId: "u-2", childId: "per", role: "child", since: "2026-12-06" }, { userId: "u-3", childId: null, role: "parent", since: "2026-12-07" }];
+  const quiet = { tab: "mer", morePage: "barna", notice: "", error: "", dbWarning: "", email: "nils@example.com" };
+  const screen = (child, extra = {}) => renderApp(viewModel(state, { ...quiet, ...extra, screen: { type: "child", child, ...(extra.screen || {}) } }));
+  const cardOf = (html) => html.slice(html.indexOf('id="child-phone"'), html.indexOf("</section>", html.indexOf('id="child-phone"')));
+
+  // Uten konto: kortet sier det, og ingen skjema står åpent før en måte er valgt.
+  const empty = screen({ ...fugl }, {});
+  const none = cardOf(renderApp(viewModel({ ...state, allowedEmails: [] }, { ...quiet, screen: { type: "child", child: fugl } })));
+  assert.ok(none.includes("<h3>Telefonen til Fugl</h3>") && none.includes("Ingen telefon er koblet til Fugl ennå."));
+  assert.ok(none.includes('<p class="tiny" id="child-way">Hvordan skal Fugl logge inn?</p>'));
+  assert.ok(!none.includes("<form"), "Ingen skjema før en måte er valgt");
+  const ways = (html) => [...html.matchAll(/data-action="add-way" data-way="([a-z]+)" aria-pressed="(true|false)"/g)].map((match) => `${match[1]}:${match[2]}`);
+  assert.deepEqual(ways(none), ["email:false", "code:false"], "Tallet bare med codeLogin");
+  assert.deepEqual(ways(cardOf(screen(fugl, { codeLogin: true }))), ["email:false", "number:false", "code:false"]);
+
+  // Med konto: bare kontoene og telefonene til dette barnet.
+  const card = cardOf(screen(fugl, { codeMembers }));
+  assert.ok(card.includes("fugl@example.com") && !card.includes("per@example.com") && !card.includes("nils@example.com"));
+  assert.ok(card.includes('data-action="share-invite" data-email="fugl@example.com"') && card.includes('data-action="delete-email" data-email="fugl@example.com"'));
+  assert.ok(card.includes('data-action="remove-code-member" data-user="u-1" data-name="Fugl"') && !card.includes('data-user="u-2"') && !card.includes('data-user="u-3"'));
+  assert.ok(!card.includes("Ingen telefon er koblet til"));
+  assert.ok(cardOf(screen({ ...fugl, id: "per", name: "Per" }, { codeMembers })).includes("per@example.com"));
+
+  // E-post: barnet, rollen og navnet står i skjulte felt. Bare adressen skrives.
+  const mail = cardOf(screen(fugl, { addWay: "email" }));
+  assert.ok(mail.includes('<input type="hidden" name="role" value="child">'));
+  assert.ok(mail.includes('<input type="hidden" name="childId" value="fugl">'));
+  assert.ok(mail.includes('<input type="hidden" name="displayName" value="Fugl">'));
+  assert.ok(mail.includes("<span>E-posten til Fugl</span><input name=\"email\" type=\"email\" required"));
+  assert.ok(!mail.includes("<select"), "Ingen Rolle og ingen «Hvilket barn?»");
+  assert.ok(mail.includes('data-way="email" aria-pressed="true"'));
+  const invited = cardOf(screen(fugl, { addWay: "email", invite: "fugl@example.com", canShare: true }));
+  assert.ok(invited.indexOf('data-form="add-email"') < invited.indexOf("<strong>Fugl</strong> er lagt inn."));
+  assert.ok(invited.includes('<button class="primary" type="button" data-action="share-invite" data-email="fugl@example.com">Del invitasjonen</button>'));
+  assert.ok(cardOf(screen(fugl, { addWay: "code" })).includes('<input type="hidden" name="who" value="fugl">'));
+
+  // Feil og beskjeder fra kortet står på kortet, ikke øverst.
+  const placed = screen(fugl, { addWay: "email", error: "Skriv en ekte e-postadresse.", notePlace: "child-phone" });
+  assert.ok(cardOf(placed).includes('<div class="note placed" role="alert">Skriv en ekte e-postadresse.</div>'));
+  assert.equal((placed.match(/Skriv en ekte e-postadresse\./g) || []).length, 1);
+  assert.ok(cardOf(placed).indexOf('data-form="add-email"') < cardOf(placed).indexOf("note placed"));
+  assert.ok(placed.includes('data-notes="child-phone"'));
+
+  // Rett etter et nytt barn: spørsmålet står øverst, før skjemaet, med «Senere».
+  const fresh = screen(fugl, { screen: { fresh: true } });
+  assert.ok(fresh.includes("<h3>Skal Fugl ha appen på sin egen telefon?</h3>"));
+  assert.ok(fresh.indexOf('id="child-phone"') < fresh.indexOf('data-form="save-child"'));
+  assert.equal((fresh.match(/id="child-phone"/g) || []).length, 1, "Kortet står én gang");
+  assert.ok(fresh.includes('<button class="text-btn" type="button" data-action="close-screen">Senere</button>'));
+  assert.ok(!cardOf(screen(fugl, { screen: { fresh: true }, addWay: "email" })).includes(">Senere</button>"), "Med en valgt måte er Tilbake nok");
+  // Ellers står kortet etter skjemaet, før pausen.
+  assert.ok(empty.indexOf('data-form="save-child"') < empty.indexOf('id="child-phone"') && empty.indexOf('id="child-phone"') < empty.indexOf('data-form="save-pause"'));
+  assert.ok(!empty.includes(">Senere</button>"));
+
+  // Ikke for et nytt barn som ikke er lagret, og ikke i prøvemodus.
+  assert.ok(!renderApp(viewModel(state, { ...quiet, screen: { type: "child", child: null } })).includes('id="child-phone"'));
+  assert.ok(!renderApp(viewModel(state, { ...quiet, mode: "local", screen: { type: "child", child: fugl } })).includes('id="child-phone"'));
+
+  // Barna sier hvor telefonen kobles til, men bare når appen er koblet på.
+  assert.ok(renderApp(viewModel(state, quiet)).includes("Trykk på et barn for å koble til telefonen til barnet, med e-post eller en kode."));
+  assert.ok(renderApp(viewModel(state, { ...quiet, codeLogin: true })).includes("med e-post, et tall eller en kode."));
+  assert.ok(!renderApp(viewModel(state, { ...quiet, mode: "local" })).includes("Trykk på et barn for å koble til"));
+
+  // Fritekst blir tekst på kortet.
+  const { state: evil } = evilState();
+  const child = childrenOf(evil)[0];
+  evil.allowedEmails.push({ email: EVIL, role: "child", displayName: EVIL, childId: child.id });
+  const extra = { codeLogin: true, codeMembers: [{ userId: EVIL, childId: child.id, role: "child", since: "2026-12-05" }], joinCode: { code: EVIL, role: "child", label: EVIL, until: EVIL }, paired: { childName: EVIL, count: 0 }, invite: EVIL };
+  for (const addWay of [null, ...ADD_WAYS]) {
+    for (const fresh of [false, true]) {
+      assertSafe(renderApp(viewModel(evil, { tab: "mer", addWay, ...extra, notePlace: "child-phone", screen: { type: "child", child, fresh } })), `Telefonen til barnet ${addWay} ${fresh}`);
+    }
+  }
 });

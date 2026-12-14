@@ -125,7 +125,8 @@ const ui = {
   missionReply: null,
   // Siden under Mer som er åpen: "familien", "barna", "varsler" eller "konto". null er menyen (1.26.0).
   morePage: null,
-  // Hvordan en person legges til under Mer → Konto og personvern: "email", "number" eller "code" (1.27.0). null er e-post.
+  // Hvordan en person legges til: "email", "number" eller "code" (1.27.0). Et barn under Mer → Barna, en voksen under
+  // Mer → Konto og personvern (fra 1.34.0). null er e-post for en voksen, og ingen valgt måte for et barn.
   addWay: null,
   // Stedet der neste feil eller beskjed skal stå, i stedet for øverst, for eksempel "reminder" (1.23.1).
   // Nullstilles ved hvert trykk og hver innsending, så en senere beskjed aldri havner på feil sted.
@@ -1109,7 +1110,7 @@ async function refreshMemberBody() {
       state = null;
       baseline = null;
       ui.authView = "denied";
-      ui.error = `${ui.email || "Kontoen"} er ikke koblet til et barn ennå. En forelder må velge barnet under Mer → Konto og personvern.`;
+      ui.error = `${ui.email || "Kontoen"} er ikke koblet til et barn ennå. En forelder kobler den til under Mer → Barna.`;
       render();
       return;
     }
@@ -1300,7 +1301,8 @@ document.addEventListener("click", (event) => {
   const openActions = ["login", "login-step", "resend-code", "recheck", "logout", "install", "accept-invite", "decline-invite", "restore-family",
     "start-pairing", "new-pairing", "confirm-pairing", "decline-pairing"];
   if (!state && !openActions.includes(button.dataset.action)) return;
-  ui.notePlace = null;
+  // Et kort med data-notes viser feil og beskjeder selv, ved knappene sine (1.34.0).
+  ui.notePlace = button.closest("[data-notes]")?.dataset.notes || null;
   onAction(button);
 });
 
@@ -1308,7 +1310,7 @@ document.addEventListener("submit", (event) => {
   const form = event.target.closest("form[data-form]");
   if (!form) return;
   event.preventDefault();
-  ui.notePlace = null;
+  ui.notePlace = form.closest("[data-notes]")?.dataset.notes || null;
   onSubmit(form);
 });
 
@@ -1351,11 +1353,6 @@ document.addEventListener("change", async (event) => {
   const target = event.target;
   if (target.name === "eget" && target.form) {
     target.form.classList.toggle("is-area", target.checked);
-  }
-  // «Hvilket barn?» står bare når rollen er Barn (fra 1.28.1).
-  if (target.name === "role" && target.form?.dataset.form === "add-email") {
-    const pick = target.form.querySelector(".child-pick");
-    if (pick) pick.hidden = target.value !== "child";
   }
   if (target.type === "file" && target.form?.dataset.form === "save-chore") {
     const file = target.files?.[0];
@@ -1585,6 +1582,8 @@ async function onAction(button) {
   }
   if (action === "close-screen") {
     ui.screen = null;
+    // «Senere» står på kortet for telefonen, men beskjeden skal stå øverst på siden under.
+    Object.assign(ui, { addWay: null, joinCode: null, invite: null, paired: null, notePlace: null });
     render();
     return;
   }
@@ -1666,13 +1665,10 @@ async function onAction(button) {
     window.scrollTo(0, 0);
     return;
   }
-  if (action === "edit-child") {
-    ui.screen = { type: "child", child: childById(state, button.dataset.id) };
-    render();
-    return;
-  }
-  if (action === "new-child") {
-    ui.screen = { type: "child", child: null };
+  if (action === "edit-child" || action === "new-child") {
+    ui.screen = { type: "child", child: action === "edit-child" ? childById(state, button.dataset.id) : null };
+    // Kortet «Telefonen til …» starter uten valgt måte, og uten koden, invitasjonen eller tallet fra et annet barn.
+    Object.assign(ui, { addWay: null, joinCode: null, invite: null, paired: null });
     render();
     return;
   }
@@ -2494,13 +2490,14 @@ async function offerPairing(form) {
 // Til telefonen har sagt ja, ser appen etter den i listen hvert fjerde sekund, i høyst fem minutter.
 function watchPairedPhone(paired, tries = 0) {
   setTimeout(async () => {
-    if (ui.paired !== paired || ui.tab !== "mer" || ui.morePage !== "konto" || !session || !client) return;
+    // Tallet skrives inn på kortet «Telefonen til …» under Barna (fra 1.34.0).
+    if (ui.paired !== paired || ui.tab !== "mer" || ui.screen?.type !== "child" || !session || !client) return;
     if (!document.hidden) {
       await loadCodeMembers();
       if (ui.paired !== paired) return;
       if (ui.codeMembers.length > paired.count) {
         Object.assign(ui, { paired: null, notice: `Telefonen til ${paired.childName} er koblet til.` });
-        if (!ui.busy && !typing() && !ui.screen) render();
+        if (!ui.busy && !typing()) render();
         return;
       }
     }
@@ -2833,13 +2830,27 @@ async function onSubmit(form) {
     return;
   }
   if (kind === "save-child") {
+    let added = null;
     await commit(() => {
       const result = upsertChild(state, readChildForm(form));
       if (!changed(result)) return false;
       chooseChild(result.child.id);
       ui.screen = null;
       ui.notice = form.dataset.id ? `${result.child.name} er lagret.` : `${result.child.name} er lagt til. Legg inn oppgaver under Oppgaver.`;
+      if (!form.dataset.id && mode === "cloud") added = result.child;
+    }, () => {
+      // Barnet er lagret. Skjermen står åpen og spør om barnet skal ha appen på sin egen telefon (1.34.0).
+      if (added) {
+        ui.screen = { type: "child", child: childById(state, added.id) || added, fresh: true };
+        Object.assign(ui, { addWay: null, joinCode: null, invite: null, paired: null });
+      }
     });
+    if (added && ui.screen?.fresh) {
+      window.scrollTo(0, 0);
+      const head = root.querySelector("#child-phone h3");
+      head?.setAttribute("tabindex", "-1");
+      head?.focus({ preventScroll: true });
+    }
     return;
   }
   // Pause eller ferieuke for et barn (F-01). Barnet får uken på pause neste gang listen lages.
@@ -2876,9 +2887,17 @@ async function onSubmit(form) {
         ui.error = "Du kan ikke gjøre din egen konto til en barnekonto. Be en annen forelder gjøre det.";
         return false;
       }
-      const childId = role === "child" ? form.childId?.value || childrenOf(state)[0]?.id || null : null;
+      const childId = role === "child" ? form.childId?.value || null : null;
       if (role === "child" && !childById(state, childId)) {
-        ui.error = "Legg til barnet under Barna først, og velg det her.";
+        ui.error = "Fant ikke barnet. Gå tilbake til Barna og prøv igjen.";
+        return false;
+      }
+      // En forelder blir ikke barn, og et barn blir ikke forelder, fordi e-posten skrives på feil sted (1.34.0).
+      const existing = state.allowedEmails.find((item) => item.email === email);
+      if (existing && existing.role !== role) {
+        ui.error = existing.role === "parent"
+          ? `${email} er allerede forelder i familien. Skal den bli en barnekonto, fjern den først under Konto og personvern.`
+          : `${email} er allerede en barnekonto. Skal den bli forelder, fjern den først under Konto og personvern.`;
         return false;
       }
       const displayName = form.displayName.value.trim();

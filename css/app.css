@@ -1121,7 +1121,6 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 .adult > .field, [data-form="add-duty"] > label { margin-bottom: 0; }
 .adult .add-row, [data-form="add-duty"] .add-row { margin-bottom: 0; }
 .adult .add-row input, [data-form="add-duty"] .add-row input { flex: 1 1 auto; min-width: 0; }
-.child-pick[hidden] { display: none; }
 
 /* «Slett oppgaven» og «Slett plikten» er en liten rød lenke under Lagre, ikke en like stor knapp (fra 1.28.0). */
 .text-btn.delete-link { justify-self: start; color: var(--color-danger); }
