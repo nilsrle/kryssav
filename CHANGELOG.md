@@ -1,5 +1,32 @@
 # Endringslogg
 
+## 1.33.0 – 2026-12-14
+
+Pause eller ferieuke for et barn (F-01). Brukeren valgte det fra listen over hva som er neste: «1». **Databasen er 1.33.0. Kjør `supabase/schema.sql` før appen publiseres.**
+
+- **Appen for de voksne.**
+  - Mer → Barna → barnet har et nytt kort, «Pause». Velg «Fra» og «Til og med» blant ukene barnet er hos dere, og trykk «Sett på pause». En pause kan vare i høyst et år.
+  - «Avslutt pausen nå» tar bort pausen fra og med uken som pågår. «Ta bort pausen» fjerner en pause som ikke har startet.
+  - Under Barna står «Pause til 27. desember» eller «Pause fra … til …» på barnet. Under Uker står «Pause» på uken, og «Ingen oppgaver og ingen påminnelse denne uken.».
+- **Appen for barnet.**
+  - Øverst står «Pause til …». Listen har kortet «Pause denne uken»: «Streaken din står stille til pausen er over.» Barnet kan ikke velge oppgaver.
+  - Har barnet huket av noe før pausen, kan det fortsatt sende det inn.
+  - Meg sier «Pause denne uken. Streaken står stille.», og bonusen vises ikke.
+- **Reglene.**
+  - En uke på pause har ingen oppgaver og gir ingen påminnelse til barnet. Den verken teller eller bryter uker på rad.
+  - Settes pausen midt i uken, blir det som er huket av, sendt inn eller godkjent, stående, og det samme gjør egne oppdrag. Det som ikke er huket av, forsvinner. Tas pausen bort, kommer det tilbake.
+  - Et oppdrag som godkjennes under pausen, venter til første uke uten pause.
+  - En uke som er over, endres ikke når pausen endres.
+  - Påminnelsen om betaling går som før.
+- **Databasen (1.33.0).**
+  - `children.pause_from` og `pause_until`, med regelen `children_pause_check` (begge eller ingen, slutt etter start, høyst 366 dager).
+  - `periods.paused`. `maintain_periods` setter den bare på en uke som ikke er stengt, tømmer kravene og fjerner åpne oppgaver som ikke er huket av, og hopper over nye oppgaver og oppdrag. En ny kjøring endrer ingenting.
+  - `child_action('pick')` avviser en uke på pause. `answer_offer` legger ikke oppdraget i en uke på pause. Et barn kan ikke endre `paused`.
+- **Personvern.** Erklæringen og listen under Konto og personvern sier at appen lagrer hvilke uker barnet har pause.
+- **Service worker.** Cache `kryssav-v55` og `?v=55`.
+- **Rekkefølgen.** Kjør `schema.sql` først, og publiser appen etterpå. Publiseres appen først, sier den at databasen er for gammel når en forelder lagrer. 1.32.0 av appen virker med den nye databasen.
+- Testene: `supabase/test/20-pause.sql` (regelen, vedlikeholdet, valg, oppdrag, tilgang og at en ny kjøring ikke skriver), nye sjekker i `99-etter-ny-kjoring.sql`, og nye tester i `js/logic.test.js`, `js/render.test.js`, `js/storage.test.js` og `scripts/remind.test.mjs`.
+
 ## 1.32.0 – 2026-12-14
 
 Varsler på telefonen, versjon 3: påminnelsen kommer som varsel. Brukeren sa ja: «Vil du at jeg skal starte versjon 3, der påminnelsen sendes som push-varsel?» – «ja». **Databasen er 1.32.0. Legg ut `send-push` på nytt, kjør så `supabase/schema.sql`, og publiser appen til slutt.**

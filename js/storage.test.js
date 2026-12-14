@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { approveMission, approvePending, blankState as freshState, counterMission, deleteChore, endGoal, materialize, proposeMission, removeAdult, sendBack, setChildReminder, setGoal, submitWeek, toggleDuty, toggleInstance, updateFamily, updateSettings, upsertChild, upsertChore } from "./logic.js";
+import { approveMission, approvePending, blankState as freshState, counterMission, deleteChore, endGoal, materialize, proposeMission, removeAdult, sendBack, setChildReminder, setGoal, setPause, submitWeek, toggleDuty, toggleInstance, updateFamily, updateSettings, upsertChild, upsertChore } from "./logic.js";
 import { EXPORT_FORMAT, exportFamily, payoutsCsv, stateFromTables, tablesFromState } from "./map.js";
 import { readFileSync } from "node:fs";
 import { DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING } from "./storage.js";
@@ -222,13 +222,13 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(olderVersion("1.7.0", "1.7.0"), false);
   assert.equal(olderVersion("1.10.0", "1.7.0"), false);
   assert.equal(olderVersion("2.0", "1.7.0"), false);
-  assert.equal(databaseWarning("1.32.0"), "");
   assert.equal(databaseWarning("1.33.0"), "");
+  assert.equal(databaseWarning("1.34.0"), "");
   assert.equal(databaseWarning(null), "");
-  // 1.32.0 sender påminnelsen som varsel (queue_reminders). En database på 1.31.0 må kjøre schema.sql på nytt.
-  assert.match(databaseWarning("1.31.0"), /på versjon 1\.31\.0.*trenger 1\.32\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.25.0"), /på versjon 1\.25\.0.*trenger 1\.32\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.32\.0/);
+  // 1.33.0 har pause for et barn (F-01). En database på 1.32.0 mangler kolonnene og må kjøre schema.sql på nytt.
+  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.33\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.25.0"), /på versjon 1\.25\.0.*trenger 1\.33\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.33\.0/);
   assert.match(databaseWarning(""), /eldre enn 1\.7\.0/);
 
   const answer = (result) => ({ from: () => ({ select: () => ({ limit: async () => result }) }) });
@@ -862,6 +862,33 @@ test("to foreldre endrer hvert sitt felt fra samme skjermbilde, og begge endring
   const family = db.families.get("f-1");
   assert.equal(family.reminder_hour, 20);
   assert.equal(family.name, "Familien Berg");
+});
+
+test("F-01: pausen lagres på barnet, og flagget på uken, bare med kolonnene som er endret", async () => {
+  const base = familyState("2026-12-02");
+  const { client, db } = memoryDb(base);
+  const next = structuredClone(base);
+  assert.equal(setPause(next, "fugl", "2026-11-27", "2026-12-04", "2026-12-02").ok, true);
+  materialize(next, "2026-12-02");
+  const tables = tablesFromState(next);
+  assert.equal(tables.children[0].pause_from, "2026-11-27");
+  assert.equal(tables.children[0].pause_until, "2026-12-04");
+  assert.equal(tables.periods.find((row) => row.id === "fugl_2026-11-27").paused, true);
+
+  await saveCloud(client, base, next);
+  assert.equal(db.children.get("fugl").pause_from, "2026-11-27");
+  assert.equal(db.children.get("fugl").pause_until, "2026-12-04");
+  assert.equal(db.periods.get("fugl_2026-11-27").paused, true);
+  assert.equal([...db.chore_instances.values()].filter((row) => row.period_id === "fugl_2026-11-27").length, 0);
+
+  // Tilbake fra tabellene er pausen den samme.
+  const back = stateFromTables({ children: [db.children.get("fugl")], periods: [db.periods.get("fugl_2026-11-27")] });
+  assert.equal(back.children[0].pauseFrom, "2026-11-27");
+  assert.equal(back.children[0].pauseUntil, "2026-12-04");
+  assert.equal(back.periods["fugl_2026-11-27"].paused, true);
+  // Eldre rader uten kolonnene gir ingen pause.
+  const old = stateFromTables({ children: [{ id: "fugl", name: "Fugl", anchor_date: "2026-11-27", cycle_days: 14, stay_days: 7 }], periods: [] });
+  assert.equal(old.children[0].pauseFrom, null);
 });
 
 // En falsk Supabase for refreshRows og loadTables. rows er tabellene i databasen, calls det appen spurte om.

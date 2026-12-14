@@ -14,6 +14,9 @@ import {
   effectiveReminder,
   formatDate,
   formatShortDate,
+  pauseOf,
+  pauseWeeks,
+  pausedOn,
   formatKr,
   formatMoment,
   formatRange,
@@ -80,7 +83,24 @@ const STATUS = {
   delvis: "Delvis",
   "ikke-fullfort": "Ikke fullført",
   tom: "Ingen oppgaver",
+  pause: "Pause",
 };
+
+// Om uken er på pause (F-01). En uke som pågår, følger pausen på barnet. En stengt uke viser det som ble lagret.
+function weekPaused(state, child, meta) {
+  if (!child || !meta) return false;
+  const period = state?.periods?.[meta.id];
+  return period?.closed ? Boolean(period.paused) : pausedOn(child, meta.start);
+}
+
+// «Pause til 3. januar» når uken i dag er på pause, ellers «Pause fra 21. desember til 3. januar». Tom uten pause.
+function pauseLine(child, today) {
+  const pause = pauseOf(child, today);
+  if (!pause) return "";
+  return pause.now
+    ? `Pause til ${formatShortDate(pause.until)}`
+    : `Pause fra ${formatShortDate(pause.from)} til ${formatShortDate(pause.until)}`;
+}
 
 // En «?» ved en overskrift. app.js viser og skjuler forklaringen uten å tegne siden på nytt,
 // så det som er skrevet i et skjema, blir stående. ui.helpOpen husker hvilke som er åpne.
@@ -631,7 +651,8 @@ function childWeekLine(vm) {
   if (!current || !isHere(today, child)) {
     return weekBanner(child, today, "child", homeName(state), state).replace('class="banner', 'class="banner compact');
   }
-  const when = state.periods?.[current.id]?.closed ? "Uken er sendt inn" : deadlineText(today, current.end);
+  const when = weekPaused(state, child, current) ? pauseLine(child, today) || "Pause denne uken"
+    : state.periods?.[current.id]?.closed ? "Uken er sendt inn" : deadlineText(today, current.end);
   const many = (vm.families || []).length > 1;
   return `<p class="week-line">${e(many ? `Hos ${homeName(state)} · ${when.charAt(0).toLowerCase()}${when.slice(1)}` : when)}</p>`;
 }
@@ -790,7 +811,8 @@ function childMine(vm) {
   const bird = birdProgress(streak.completedWeeks);
   const bonus = bonusProgress(state, current, child);
   const missed = current ? state.instances.filter((item) => item.periodId === current.id && item.status === "missed") : [];
-  const failed = current?.closed && missed.length > 0;
+  const failed = current?.closed && missed.length > 0 && !current.paused;
+  const paused = meta ? weekPaused(state, child, meta) : false;
   // Fuglen og neste antrekk først, så lommeboken. Første dag møter barnet et mål, ikke en null.
   const goal = !bird.next ? "Alle antrekkene er låst opp."
     : streak.completedWeeks === 0 ? `Første hele uke gir fuglen et nytt antrekk: ${bird.next.name}.`
@@ -804,6 +826,7 @@ function childMine(vm) {
     : `<p class="tiny">${streak.completedWeeks === 1 ? "1 hel uke" : `${streak.completedWeeks} hele uker`} totalt. Neste hele uke starter en ny rekke.</p>`;
   // Det som gjelder streaken denne uken, står ved fuglen (før 1.23.0 i «Slik virker uken» på Meg).
   const streakNotes = [
+    paused ? "Pause denne uken. Streaken står stille." : "",
     streak.pendingWouldQualify ? "Streaken oppdateres når uken er godkjent." : "",
     failed ? "Denne uken ble ikke hel, så streaken starter på nytt." : "",
   ].filter(Boolean).map((line) => `<p class="tiny">${e(line)}</p>`).join("");
@@ -817,7 +840,7 @@ function childMine(vm) {
         <p class="tiny">${e(goal)}</p>
         ${run}
         ${streakNotes}
-        ${bonusBlock(bonus, 0)}
+        ${paused ? "" : bonusBlock(bonus, 0)}
       </div>
     </section>
     ${childWalletCard(wallet, vm)}
@@ -1017,12 +1040,18 @@ function childLists(vm, current, open, pending, missed, approved) {
   const left = open.length - checked.length;
   // «Neste» er den første oppgaven i listen som ikke er huket av.
   const next = closed || vm.reorder ? null : open.find((item) => !item.checked);
-  const choices = !closed ? choiceSection(vm.state, current) : "";
+  // En uke på pause har ingen valg og ingen nye oppgaver (F-01). Det barnet alt har huket av, kan sendes inn.
+  const paused = weekPaused(vm.state, vm.child, current);
+  const choices = !closed && !paused ? choiceSection(vm.state, current) : "";
   const empty = !open.length && !pending.length && !missed.length && !approved.length && !choices;
+  const pauseCard = paused ? `<section class="card empty-card pause-card"><p><strong>Pause denne uken</strong></p><p class="tiny">${
+    open.some((item) => item.checked) ? "Det du har huket av, kan du fortsatt sende inn. " : ""
+  }Streaken din står stille til pausen er over.</p></section>` : "";
   return {
     side: weekProgress(vm, open, pending, missed, approved),
     main: `
-    ${empty ? `<section class="card empty-card"><p><strong>Ingen oppgaver denne uken</strong></p><p class="tiny">Spør en voksen hvis du savner noe.</p></section>` : ""}
+    ${pauseCard}
+    ${empty && !paused ? `<section class="card empty-card"><p><strong>Ingen oppgaver denne uken</strong></p><p class="tiny">Spør en voksen hvis du savner noe.</p></section>` : ""}
     ${copyRows(open, vm.state).map((row) => choreRow(row, vm, !vm.preview, row.includes(next))).join("")}
     ${reorderButton(vm, open, closed)}
     ${choices}
@@ -1288,7 +1317,9 @@ function childCards(vm, many) {
     const waiting = vm.state.instances.filter((item) => item.childId === child.id && item.status === "pending").length;
     // På Penger står beløpet stort i lommeboken rett under, så kortet viser det ikke (fra 1.28.0).
     const owed = vm.tab === "penger" ? 0 : walletFor(vm.state, child.id, vm.today).owed;
-    const where = current
+    const where = current && weekPaused(vm.state, child, current)
+      ? `Hos ${homeName(vm.state)} · ${pauseLine(child, vm.today).replace("Pause", "pause") || "pause denne uken"}`
+      : current
       ? `Hos ${homeName(vm.state)} · ${period?.closed ? "sendt inn" : deadlineText(vm.today, current.end).replace("Siste dag", "siste dag")}`
       : vm.today < child.anchorDate ? `Første uke starter ${dayLabel(child.anchorDate)}`
       : `Ikke hos ${homeName(vm.state)} nå · neste uke starter ${dayLabel(nextPeriodStart(vm.today, child))}`;
@@ -1322,7 +1353,8 @@ function weekOverview(vm) {
   const left = items.filter((item) => stateOf(item) === "left").length;
   const done = items.filter((item) => ["checked", "pending", "approved"].includes(stateOf(item))).length;
   const total = items.filter((item) => item.status !== "missed").length;
-  const when = period?.closed ? "Uken er sendt inn" : deadlineText(vm.today, current.end);
+  const paused = weekPaused(vm.state, child, current);
+  const when = paused ? "Pause denne uken" : period?.closed ? "Uken er sendt inn" : deadlineText(vm.today, current.end);
   const summary = !items.length ? "" : left ? `${left} ${left === 1 ? "oppgave gjenstår" : "oppgaver gjenstår"}` : period?.closed ? "Ingenting gjenstår." : "Alt er huket av.";
   return `
     <section class="card week-overview">
@@ -1336,7 +1368,7 @@ function weekOverview(vm) {
             const look = status === "left" ? "" : status === "missed" ? "missed" : "done";
             return `<li class="week-item ${look}"><span class="mini-box" aria-hidden="true"></span><span class="week-title">${e(occurrenceLabel(item, week, vm.state.chores))}</span><span class="week-status">${e(WEEK_STATUS[status] || "")}</span></li>`;
           }).join("")}
-        </ul>` : `<p class="empty">Ingen oppgaver denne uken.</p>`}
+        </ul>` : `<p class="empty">${paused ? "Ingen oppgaver og ingen påminnelse denne uken." : "Ingen oppgaver denne uken."}</p>`}
     </section>`;
 }
 
@@ -1619,7 +1651,36 @@ function childEditor(child, vm) {
       <p class="tiny">Barnet kan også velge sin egen tid under Meg.</p>
       <button class="primary" type="submit">${isNew ? "Legg til barnet" : "Lagre"}</button>
     </form>
+    ${isNew ? "" : pauseCard(child, vm)}
     ${isNew ? "" : deleteChildCard(child, vm)}`;
+}
+
+// Pause eller ferieuke for et barn (F-01). Forelderen velger første og siste uke blant ukene barnet er hos
+// dere, fra uken som pågår. Eget skjema, så pausen kan endres uten å lagre resten av barnet.
+function pauseCard(child, vm) {
+  const weeks = pauseWeeks(child, vm.today, 26);
+  if (!weeks.length) return "";
+  const pause = pauseOf(child, vm.today);
+  const from = weeks.some((week) => week.start === pause?.from) ? pause.from : weeks[0].start;
+  const until = weeks.some((week) => week.end === pause?.until) ? pause.until : weeks[0].end;
+  // Bare datoen, så valget får plass på en smal telefon: første dag i uken under Fra, siste dag under Til.
+  const option = (value, selected) => `<option value="${e(value)}" ${value === selected ? "selected" : ""}>${e(formatShortDate(value))}</option>`;
+  return `
+    <form class="card stack" data-form="save-pause" data-id="${e(child.id)}">
+      ${helpTitle("Pause", "pause", vm)}
+      ${helpBox("pause", vm, [
+        "En uke på pause har ingen oppgaver og ingen påminnelse. Den verken teller eller bryter streaken.",
+        "Settes pausen midt i en uke, forsvinner det barnet ikke har huket av. Det som er huket av, sendt inn eller godkjent, blir.",
+        "Ekstra oppgaver dere har sagt ja til, venter til neste uke uten pause.",
+      ])}
+      <p class="tiny" id="pause-now">${e(pauseLine(child, vm.today) ? `${pauseLine(child, vm.today)}.` : `${child.name} har ingen pause. Velg ukene ${child.name} er hos dere, men har fri.`)}</p>
+      <div class="field-pair">
+        <label class="field"><span>Fra</span><select name="pauseFrom" aria-describedby="pause-now">${weeks.map((week) => option(week.start, from)).join("")}</select></label>
+        <label class="field"><span>Til og med</span><select name="pauseUntil" aria-describedby="pause-now">${weeks.map((week) => option(week.end, until)).join("")}</select></label>
+      </div>
+      <button class="ghost" type="submit">${pause ? "Lagre pausen" : "Sett på pause"}</button>
+      ${pause ? `<button class="text-btn" type="button" data-action="end-pause" data-id="${e(child.id)}">${pause.now ? "Avslutt pausen nå" : "Ta bort pausen"}</button>` : ""}
+    </form>`;
 }
 
 // Sletter barnet med alt som er barnets. Det siste barnet slettes sammen med hele familien.
@@ -1955,7 +2016,7 @@ function childrenPage(vm) {
       ${children.map((child) => `
         <div class="edit-row">
           <button class="edit-main" type="button" data-action="edit-child" data-id="${e(child.id)}">
-            <span>${e(child.name)}</span><span class="tiny">Bonus ${e(formatKr(child.bonusAmount))} for ${child.bonusChores} godkjente</span><span class="chevron" aria-hidden="true">✎</span>
+            <span>${e(child.name)}</span><span class="tiny">${e(pauseLine(child, vm.today) || `Bonus ${formatKr(child.bonusAmount)} for ${child.bonusChores} godkjente`)}</span><span class="chevron" aria-hidden="true">✎</span>
           </button>
         </div>`).join("")}
       <button class="ghost" type="button" data-action="new-child">Legg til barn</button>
@@ -2163,7 +2224,7 @@ function privacyDetails(vm) {
         <li>Familiens navn og de voksnes navn.</li>
         <li>E-postadressene i familielisten, og hvem som er forelder og barn. Supabase lagrer også e-posten til den som logger inn.</li>
         <li>For telefoner som logget inn med kode: en konto uten e-post, hvilket barn den er, og når den ble med. Kodene lagres bare som en hash, sammen med hvem som laget og brukte dem, og ryddes bort når de er over et døgn gamle. Det samme gjelder feil forsøk på å bruke en kode eller et tall. Et tall for å koble til en telefon lagres også bare som en hash, og slettes når telefonen har svart, eller når det har gått ut.</li>
-        <li>For hvert barn: navnet, hvilke uker barnet er hos ${e(home)}, bonusen, hvem som betaler, tiden for påminnelsen og hvilke dager den ble sendt.</li>
+        <li>For hvert barn: navnet, hvilke uker barnet er hos ${e(home)}, hvilke uker barnet har pause, bonusen, hvem som betaler, tiden for påminnelsen og hvilke dager den ble sendt.</li>
         <li>Oppgavene og pliktene, med beløp, forklaringer og bilder.</li>
         <li>For hver uke: hva barnet har huket av, når uken ble sendt inn, beskjeder og hva som ble godkjent.</li>
         <li>Anbudene barna har sendt, og svarene.</li>

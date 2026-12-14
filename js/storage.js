@@ -80,6 +80,7 @@ export function hydrate(raw) {
       requirements_frozen: period.requirementsFrozen || period.requirements_frozen,
       menu_created: period.menuCreated || period.menu_created,
       closed: period.closed,
+      paused: period.paused,
     });
     state.periods[normalized.id] = normalized;
   }
@@ -380,7 +381,7 @@ export const OUTDATED_DATABASE = "Databasen er ikke oppdatert til denne versjone
 
 // Versjonen av supabase/schema.sql som denne versjonen av appen trenger. Den samme står nederst i
 // schema.sql. js/storage.test.js sjekker at de er like.
-export const DB_VERSION = "1.32.0";
+export const DB_VERSION = "1.33.0";
 
 // Versjonen i databasen og når påminnelsen kjørte sist (reminderRanAt, fra 1.14.0). version "" betyr at
 // tabellen mangler (eldre enn 1.7.0), og null at den ikke kunne leses. reminderRanAt er null når

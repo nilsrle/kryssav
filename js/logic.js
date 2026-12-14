@@ -64,7 +64,12 @@ export const DEFAULT_CHILD = {
   payerMode: "nils",
   reminderWeekday: null,
   reminderHour: null,
+  pauseFrom: null,
+  pauseUntil: null,
 };
+
+// Den lengste pausen en forelder kan sette for et barn (F-01), i dager fra første til siste dag.
+export const MAX_PAUSE_DAYS = 366;
 
 // Ikonene en forelder kan velge for en oppgave. Uten valg gjetter appen fra navnet (guessIcon).
 export const CHORE_ICONS = [
@@ -392,6 +397,31 @@ function optionalInt(value, min, max, fallback) {
   return clampInt(value, min, max, fallback);
 }
 
+// En dato som finnes, skrevet som 2026-12-21. «2026-02-30» er ikke en dato.
+export function isIsoDate(value) {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && addDays(value, 0) === value;
+}
+
+// Pausen til et barn (F-01): første og siste dag, eller ingen. Begge eller ingen, og høyst et år.
+function normalizePause(from, until) {
+  if (!isIsoDate(from) || !isIsoDate(until)) return { from: null, until: null };
+  if (until < from || diffDays(from, until) > MAX_PAUSE_DAYS) return { from: null, until: null };
+  return { from, until };
+}
+
+// En uke er på pause når den begynner innenfor pausen. pauseUntil er siste dag i den siste uken.
+// maintain_periods i supabase/schema.sql bruker samme regel. Endres den, må begge endres.
+export function pausedOn(child, start) {
+  return Boolean(child?.pauseFrom && child.pauseUntil && start && child.pauseFrom <= start && start <= child.pauseUntil);
+}
+
+// Pausen som gjelder nå eller kommer, eller null når den er over. now sier om uken i dag er på pause.
+export function pauseOf(child, today) {
+  if (!child?.pauseFrom || !child.pauseUntil || child.pauseUntil < today) return null;
+  const week = periodForDate(today, child);
+  return { from: child.pauseFrom, until: child.pauseUntil, now: Boolean(week && pausedOn(child, week.start)) };
+}
+
 // Valgene for hvem som betaler: én voksen hver uke, eller etter tur med en av dem først.
 export function payerModes(adults = DEFAULT_ADULTS) {
   const fixed = adults.map((adult) => ({ value: adult.id, label: `Alltid ${adult.name}` }));
@@ -403,6 +433,7 @@ export function payerModes(adults = DEFAULT_ADULTS) {
 export function normalizeChild(input = {}, position = 0) {
   const child = { ...DEFAULT_CHILD, ...input };
   const cycleDays = clampInt(child.cycleDays, 2, 60, DEFAULT_CHILD.cycleDays);
+  const pause = normalizePause(child.pauseFrom, child.pauseUntil);
   return {
     id: String(child.id || "").trim() || DEFAULT_CHILD.id,
     name: String(child.name || "").trim().slice(0, 40) || "Barn",
@@ -415,6 +446,8 @@ export function normalizeChild(input = {}, position = 0) {
     payerMode: PAYER_MODE.test(String(child.payerMode || "")) ? child.payerMode : DEFAULT_CHILD.payerMode,
     reminderWeekday: optionalInt(child.reminderWeekday, 0, 6, 2),
     reminderHour: optionalInt(child.reminderHour, 0, 23, 18),
+    pauseFrom: pause.from,
+    pauseUntil: pause.until,
   };
 }
 
@@ -777,6 +810,7 @@ function emptyPeriod(meta) {
     requirementsFrozen: false,
     menuCreated: false,
     closed: false,
+    paused: false,
   };
 }
 
@@ -911,6 +945,21 @@ function readyToSubmit(instance) {
   return instance.checked && instance.doneCriteria.every((item) => instance.criteriaDone.includes(item));
 }
 
+// En uke på pause (F-01) lager ingen oppgaver og får ingen ekstra oppgaver, og den har ingen krav.
+// Det barnet ikke har huket av, fjernes, og det samme gjør felles oppgaver et søsken har tatt. Det barnet
+// har huket av, sendt inn eller fått godkjent, blir, og det gjør også ekstra oppgaver som alt ligger i uken.
+// Tas pausen bort mens uken er åpen, lager materialize oppgavene igjen. maintain_periods gjør det samme.
+function pauseWeek(state, period, today) {
+  if (!period.requirementsFrozen) period.requirements = { fixedIds: [], groups: [] };
+  state.instances = state.instances.filter(
+    (item) =>
+      item.periodId !== period.id ||
+      item.missionId ||
+      !((item.status === "open" && !item.checked) || item.status === "taken"),
+  );
+  if (today > period.end) forfeitOpen(state, period);
+}
+
 // Dagen etter siste dag stenges uken. Det som er åpent, blir «Ikke gjort» og gir ingen penger.
 // Har familien slått på autoSubmit, sendes det som er huket av, inn som om barnet trykket på siste dag.
 // maintain_periods i supabase/schema.sql gjør det samme. Endres regelen, må begge endres.
@@ -958,7 +1007,14 @@ function materializeChild(state, child, today) {
   for (const meta of metas) {
     if (meta.start > today) continue;
     const period = state.periods[meta.id];
+    // Pausen settes på uken mens den pågår. Når uken er over, står den fast, så historikken ikke endrer
+    // seg om pausen endres senere.
+    if (!period.closed && today <= period.end) period.paused = pausedOn(child, period.start);
     if (period.closed && period.requirementsFrozen && !withOpen.has(period.id)) continue;
+    if (period.paused && !period.closed) {
+      pauseWeek(state, period, today);
+      continue;
+    }
     const openNow = period.start <= today && period.end >= today;
     if (!period.requirementsFrozen) syncRequirements(state, period, today);
     if (!period.closed && (!period.menuCreated || openNow)) {
@@ -1074,6 +1130,8 @@ export function streakInfo(state, today, childId = null) {
   const index = indexInstances(state);
   for (const period of periods) {
     if (period.start > today) continue;
+    // En uke på pause verken teller eller bryter rekken (F-01).
+    if (period.paused) continue;
     const qualifies = periodQualifies(state, period, index);
     if (qualifies) {
       streak += 1;
@@ -1190,6 +1248,7 @@ export function pickChore(state, periodId, choreId) {
   const group = groupsOf(chores).find((item) => item.name === groupName);
   if (!group) return { ok: false, message: "Oppgaven er ikke et valg." };
   if (period.closed) return { ok: false, message: "Uken er stengt." };
+  if (period.paused) return { ok: false, message: "Uken er på pause." };
   if (state.instances.some((item) => item.periodId === periodId && item.choreId === choreId)) {
     return { ok: false, message: "Den er allerede valgt." };
   }
@@ -1722,6 +1781,38 @@ export function upsertChild(state, input) {
   return { ok: true, child };
 }
 
+// Setter eller tar bort pausen for et barn (F-01). from er første dag i den første uken på pause, until er
+// siste dag i den siste. Uten from tas pausen bort. Uker som er over, endres ikke (se materializeChild).
+export function setPause(state, childId, from, until, today) {
+  const child = childById(state, childId);
+  if (!child) return { ok: false, message: "Fant ikke barnet." };
+  let pause = { pauseFrom: null, pauseUntil: null };
+  if (from) {
+    if (!isIsoDate(from) || !isIsoDate(until)) return { ok: false, message: "Velg når pausen starter og slutter." };
+    if (until < from) return { ok: false, message: "Pausen kan ikke slutte før den starter." };
+    if (diffDays(from, until) > MAX_PAUSE_DAYS) return { ok: false, message: "En pause kan vare i høyst et år." };
+    if (today && until < today) return { ok: false, message: "Den uken er allerede over." };
+    pause = { pauseFrom: from, pauseUntil: until };
+  }
+  const updated = normalizeChild({ ...child, ...pause }, child.position);
+  state.children = state.children.map((item) => (item.id === child.id ? updated : item));
+  return { ok: true, child: updated };
+}
+
+// Ukene en forelder kan velge når pausen begynner og slutter: uken som pågår, og de neste. Ukene i det
+// andre hjemmet er ikke med. Uten count er det tolv uker.
+export function pauseWeeks(child, today, count = 12) {
+  if (!child) return [];
+  const first = Math.max(0, periodIndexForDate(today, child));
+  const weeks = [];
+  for (let index = first; weeks.length < count; index += 1) {
+    const week = periodFromIndex(index, child);
+    if (week.end < today) continue;
+    weeks.push(week);
+  }
+  return weeks;
+}
+
 // Sletter barnet med alt som er barnets: oppgavene og pliktene bare barnet har, ukene, pengene,
 // anbudene, sparemålene, avhukingene og barnekontoene. Det siste barnet kan ikke slettes, da slettes
 // hele familien. En felles oppgave barnet hadde tatt i en uke som ikke er stengt, blir ledig igjen.
@@ -1920,6 +2011,7 @@ export function periodSummaries(state, today, childId = null) {
       const qualifies = periodQualifies(state, period, index);
       let status = "pagar";
       if (period.start > today) status = "kommer";
+      else if (period.paused && !instances.some((item) => item.status === "pending")) status = "pause";
       else if (qualifies) status = "fullfort";
       else if (instances.some((item) => item.status === "pending")) status = "venter";
       else if (periodIsEmpty(state, period, index)) status = "tom";
@@ -1957,6 +2049,9 @@ export function reminderPlan(state, childId, today, hour, weekday, force = false
   const when = effectiveReminder(settings, child);
   const period = periodForDate(today, child);
   if (!period) return { send: false, reason: "ikke-hos-oss" };
+  // En uke på pause gir ingen påminnelse (F-01). Påminnelsesjobben ser barnet, ikke ukene, så det er
+  // pausen på barnet som avgjør.
+  if (pausedOn(child, period.start)) return { send: false, reason: "pause" };
   if (!force && state.reminderLog.includes(reminderKey(childId, today))) return { send: false, reason: "allerede-sendt" };
   const late = hour - when.hour;
   const lastDay = today === period.end;
@@ -2107,7 +2202,8 @@ function missionInstance(mission, period) {
 
 // Legger godkjente oppdrag som ikke har fått en uke ennå, i barnets åpne uke.
 function placeMissions(state, childId, period) {
-  if (!period || period.closed) return;
+  // En uke på pause får ingen ekstra oppgaver. De venter til neste uke uten pause (F-01).
+  if (!period || period.closed || period.paused) return;
   for (const mission of state.missions || []) {
     if (mission.childId !== childId || mission.status !== "accepted" || mission.instanceId) continue;
     const id = instanceId(period.id, mission.id);
@@ -2120,7 +2216,7 @@ function placeNow(state, childId, today) {
   const child = childById(state, childId);
   if (!child || !today) return;
   const meta = periodForDate(today, child);
-  if (!meta || !state.periods[meta.id] || today < meta.start) return;
+  if (!meta || !state.periods[meta.id] || today < meta.start || pausedOn(child, meta.start)) return;
   placeMissions(state, childId, state.periods[meta.id]);
 }
 

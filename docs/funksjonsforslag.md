@@ -14,9 +14,9 @@ Størrelse:
 
 | ID | Forslag | Størrelse | Henger sammen med |
 | --- | --- | --- | --- |
-| F-01 | Pause eller ferieuke for et barn | M | LOGIC-01 |
+| F-01 | Pause eller ferieuke for et barn | M | Bygget i 1.33.0 |
 | F-02 | Påminnelse siste dag: «Husk å sende inn» | S | Bygget i 1.18.0 |
-| F-03 | Varsler i appen (Web Push) og tall på ikonet | L | SEC-07 |
+| F-03 | Varsler i appen (Web Push) og tall på ikonet | L | Bygget i 1.30.0–1.32.0, unntatt tallet på ikonet |
 | F-04 | Bruke, spare og gi, og rente fra foreldrene | M | Sparemålet (P-12) |
 | F-05 | Faste ukepenger ved siden av betalte oppgaver | M | Forskning, se under |
 | F-06 | Bilder og opplesning for barn som ikke leser ennå | S–M | Universell utforming |
@@ -31,6 +31,8 @@ De tre første gir mest for minst. F-01 og F-02 retter også de to logiske feile
 ---
 
 ## F-01 · Pause eller ferieuke for et barn
+
+**Status:** Bygget i 1.33.0. En forelder velger ukene under Mer → Barna → barnet → Pause.
 
 **Hvorfor:** I dag nullstilles streaken når en uke er tom (LOGIC-01). Barn i to hjem har ferier, besøk og uker med en annen plan. En app for gjøremål har fått klager fra foreldre fordi streaken brøt mens barnet var borte. En annen app lar foreldrene sette én person på pause mens den er i et annet hjem.
 
@@ -58,6 +60,8 @@ De tre første gir mest for minst. F-01 og F-02 retter også de to logiske feile
 **Kilder:** Ingen. Dette følger av funnene i koden.
 
 ## F-03 · Varsler i appen (Web Push) og tall på ikonet
+
+**Status:** Varslene er bygget i 1.30.0 (de voksne), 1.31.0 (barnet) og 1.32.0 (påminnelsen). Tallet på ikonet gjenstår.
 
 **Hvorfor:** Til og med 1.28.1 gikk varslene gjennom ntfy. Hver person måtte installere ntfy-appen og abonnere på et emne, og ingen tok det i bruk. Fra 1.29.0 er ntfy fjernet, og appen sender ingen varsler. Nettlesere kan nå sende varsler fra en installert nettapp. På iPhone og iPad fungerer det fra iOS 16.4, men bare når appen er lagt til på Hjem-skjermen. Tall på app-ikonet (Badging API) følger med. Safari 18.4 gjorde varslene enklere å sende.
 

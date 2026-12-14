@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, materialize, proposeMission, rejectMission, setGoal, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
+import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, materialize, proposeMission, rejectMission, setGoal, setPause, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
 import { ADD_WAYS, HISTORY_SHOWN, MORE_PAGES, earnedBoxes, escapeHtml, inviteMessage, moreChoices, planText, renderApp, renderFramed, resendLabel, weekLine } from "./render.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
@@ -1439,4 +1439,49 @@ test("Små rettelser: hverdagsplikter, de voksne og e-postskjemaet (1.28.1)", ()
   assert.ok(mail.includes('<label class="field"><span>Rolle</span><select name="role">'));
   assert.ok(mail.includes('<label class="field child-pick" hidden><span>Hvilket barn?</span>'));
   assert.ok(!mail.includes("aria-label="), "Etikettene står synlig, ikke bare for skjermleseren");
+});
+
+test("F-01: pausen velges under barnet, og barnet og de voksne ser den", () => {
+  const quiet = { notice: "", error: "", dbWarning: "" };
+  const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Mamma og Nils" }, DAY);
+  const editor = renderApp(viewModel(state, { ...quiet, tab: "mer", screen: { type: "child", child: childrenOf(state)[0] } }));
+  assert.match(editor, /data-form="save-pause"/);
+  assert.match(editor, /Fugl har ingen pause\./);
+  assert.match(editor, /Sett på pause/);
+  assert.ok(!editor.includes('data-action="end-pause"'));
+  assert.ok(!renderApp(viewModel(state, { ...quiet, tab: "mer", screen: { type: "child", child: null } })).includes("save-pause"));
+
+  // En pause som kommer: står under Barna med første og siste dag.
+  setPause(state, "fugl", "2026-12-25", "2027-01-01", DAY);
+  const later = renderApp(viewModel(state, { ...quiet, tab: "mer", morePage: "barna" }));
+  assert.match(later, /Pause fra 25\. desember til 1\. januar/);
+  const planned = renderApp(viewModel(state, { ...quiet, tab: "mer", screen: { type: "child", child: childrenOf(state)[0] } }));
+  assert.match(planned, /<option value="2026-12-25" selected>/);
+  assert.match(planned, /<option value="2027-01-01" selected>/);
+  assert.match(planned, /Ta bort pausen/);
+
+  // Pause fra uken som pågår.
+  setPause(state, "fugl", "2026-12-11", "2027-01-01", DAY);
+  materialize(state, DAY);
+  const now = renderApp(viewModel(state, { ...quiet, tab: "mer", screen: { type: "child", child: childrenOf(state)[0] } }));
+  assert.match(now, /Pause til 1\. januar\./);
+  assert.match(now, /Avslutt pausen nå/);
+
+  // Barnet ser «Pause denne uken», ingen valg og at streaken står stille.
+  const tasks = renderApp(viewModel(state, { ...quiet, role: "child", tab: "oppgaver" }));
+  assert.match(tasks, /Pause denne uken/);
+  assert.match(tasks, /Streaken din står stille til pausen er over/);
+  assert.ok(!tasks.includes("Ingen oppgaver denne uken"));
+  assert.ok(!tasks.includes('data-action="pick"'));
+  const mine = renderApp(viewModel(state, { ...quiet, role: "child", tab: "meg" }));
+  assert.match(mine, /Pause denne uken\. Streaken står stille\./);
+
+  // De voksne ser den under Uker, på kortet for barnet og under Barna.
+  const weeks = renderApp(viewModel(state, { ...quiet, tab: "uker" }));
+  assert.match(weeks, /Pause denne uken/);
+  assert.match(weeks, /Ingen oppgaver og ingen påminnelse denne uken\./);
+  assert.match(weeks, /<span class="row-sub">Pause<\/span>/);
+  assert.match(weeks, /Hos Mamma og Nils · pause til 1\. januar/);
+  const children = renderApp(viewModel(state, { ...quiet, tab: "mer", morePage: "barna" }));
+  assert.match(children, /Pause til 1\. januar/);
 });
