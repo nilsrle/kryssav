@@ -1773,8 +1773,12 @@ export function upsertChild(state, input) {
   if (!existing && children.length >= LIMITS.children) {
     return { ok: false, message: `Familien kan ha høyst ${LIMITS.children} barn.` };
   }
+  const { bonusEnabled, ...fields } = input;
+  const bonus = bonusEnabled === false && (!existing || (existing.bonusAmount > 0 && existing.bonusChores > 0))
+    ? { bonusAmount: 0, bonusChores: 0 }
+    : {};
   const child = normalizeChild(
-    { ...(existing || {}), ...input, id: existing?.id || (input.id && !childById(state, input.id) ? input.id : newChildId(state)), name },
+    { bonusAmount: 0, bonusChores: 0, ...existing, ...fields, ...bonus, id: existing?.id || (input.id && !childById(state, input.id) ? input.id : newChildId(state)), name },
     existing ? existing.position : children.length,
   );
   state.children = existing ? children.map((item) => (item.id === child.id ? child : item)) : [...children, child];

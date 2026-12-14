@@ -932,6 +932,22 @@ test("påminnelse per barn med egen logg", () => {
   assert.equal(reminderPlan(state, "ukjent", "2026-12-01", 19, 2).reason, "ukjent-barn");
 });
 
+test("nye barn har bonus av, og en lagret bonus endres bare når forelderen velger det", () => {
+  const state = blankState("2026-12-14");
+  const newChild = upsertChild(state, { name: "Lise", bonusEnabled: false }).child;
+  assert.deepEqual([newChild.bonusAmount, newChild.bonusChores], [0, 0]);
+  const defaultChild = upsertChild(state, { name: "Per" }).child;
+  assert.deepEqual([defaultChild.bonusAmount, defaultChild.bonusChores], [0, 0]);
+  const enabled = upsertChild(state, { ...newChild, bonusEnabled: true, bonusAmount: 75, bonusChores: 4 }).child;
+  const renamed = upsertChild(state, { id: enabled.id, name: "Lise Marie" }).child;
+  assert.deepEqual([renamed.bonusAmount, renamed.bonusChores], [75, 4]);
+  const disabled = upsertChild(state, { id: enabled.id, name: renamed.name, bonusEnabled: false }).child;
+  assert.deepEqual([disabled.bonusAmount, disabled.bonusChores], [0, 0]);
+  const legacy = upsertChild(state, { id: disabled.id, name: disabled.name, bonusAmount: 40, bonusChores: 0 }).child;
+  const kept = upsertChild(state, { id: legacy.id, name: legacy.name, bonusEnabled: false }).child;
+  assert.deepEqual([kept.bonusAmount, kept.bonusChores], [40, 0]);
+});
+
 test("barnet trenger et navn, og et nytt barn får en ny id", () => {
   const state = blankState();
   assert.equal(upsertChild(state, { name: " " }).ok, false);

@@ -50,7 +50,7 @@ Samme navn to ganger er to egne oppgaver. Under Oppgaver ser foreldrene like kop
 
 Foreldre kan endre beløpene. Beløpet som gjelder, er det som sto på oppgaven da den ble sendt inn. Senere endringer gjelder åpne oppgaver og fremtidige uker, ikke det som allerede er sendt inn eller godkjent.
 
-Bonus: når et valgt antall oppgaver er godkjent i samme uke, legges et bonusbeløp på. Standard er 50 kr når 3 oppgaver er godkjent. Bonusen gis én gang per uke. Både antall og beløp kan endres. Det finnes ingen pengebonus for flere uker på rad.
+Bonus: når et valgt antall oppgaver er godkjent i samme uke, legges et bonusbeløp på. Bonus er av som standard for nye barn, også når en familie opprettes. Slå på «Bruk ukebonus» under Betaling på barnet. Forslaget er 50 kr når 3 oppgaver er godkjent. Bonusen gis én gang per uke. Både antall og beløp kan endres. Det finnes ingen pengebonus for flere uker på rad.
 
 Bonusen settes for hvert barn.
 
