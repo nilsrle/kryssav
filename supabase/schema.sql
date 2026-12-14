@@ -430,6 +430,12 @@ create table if not exists public.deleted_members (
 
 alter table public.families enable row level security;
 alter table public.deleted_members enable row level security;
+-- Kontoen kobles eksplisitt til en forelder. Bare foreldre kan lese adults. Koblingen gir ingen tilgang.
+alter table public.adults add column if not exists account_ref text;
+alter table public.adults drop constraint if exists adults_account_ref_check;
+alter table public.adults add constraint adults_account_ref_check check (account_ref is null or
+  (length(account_ref) <= 260 and (account_ref like 'email:%@%' or account_ref ~ '^code:[0-9a-f-]{36}$')));
+create unique index if not exists adults_family_account_ref on public.adults (family_id, account_ref) where account_ref is not null;
 alter table public.adults enable row level security;
 alter table public.allowed_emails enable row level security;
 alter table public.members enable row level security;
@@ -2895,7 +2901,8 @@ begin
   end if;
 
   insert into public.families (id, name, created_by) values (fam, f_name, uid);
-  insert into public.adults (family_id, id, name, position) values (fam, adult_id, a_name, 0);
+  insert into public.adults (family_id, id, name, position, account_ref)
+    values (fam, adult_id, a_name, 0, 'email:' || lower(user_email));
   insert into public.children (id, family_id, name, position, anchor_date, cycle_days, stay_days, payer_mode)
     values (kid, fam, c_name, 0, (now() at time zone 'Europe/Oslo')::date, 7, 6, adult_id);
   insert into public.allowed_emails (family_id, email, role, display_name) values (fam, user_email, 'parent', a_name);
@@ -3644,6 +3651,6 @@ drop function if exists public.format_range(date, date);
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.34.2')
+  values (true, '1.35.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 

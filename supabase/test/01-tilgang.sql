@@ -113,6 +113,9 @@ select test.ok((select reminder_hour from public.families where id = 'f-1') = 20
 update public.families set reminder_hour = 18 where id = 'f-1';
 select test.ok((select count(*) from public.settings) = 0, 'Ingen leser de gamle innstillingene direkte');
 select test.ok((select array_agg(name order by position) from public.adults) = array['Nils', 'Mamma'], 'Nils ser de voksne i familien');
+update public.adults set account_ref = 'email:nils@example.no' where family_id = 'f-1' and id = 'nils';
+select test.ok((select account_ref from public.adults where id = 'nils') = 'email:nils@example.no', 'Forelderen kan koble en konto til betalingsoppsettet');
+select test.throws($$update public.adults set account_ref = 'email:nils@example.no' where family_id = 'f-1' and id = 'mor'$$, 'En appkonto kan bare kobles til én foreldrerad i familien');
 -- Fra 1.29.0 er ntfy fjernet. Ingen tabell har emner lenger.
 select test.ok(not exists (select 1 from information_schema.columns where table_schema = 'public' and column_name like 'ntfy%'),
   'Ingen kolonne for ntfy finnes');
@@ -157,6 +160,7 @@ update public.families set reminder_hour = 3 where id = 'f-1';
 select test.ok((select reminder_hour from public.families where id = 'f-1') = 18, 'Fugl kan ikke endre familiens innstillinger');
 select test.throws($$insert into public.families (id, name) values ('juks', 'Juks')$$, 'Fugl lager en familie');
 -- SEC-02: bare foreldrene ser de voksne.
+select test.ok((select count(account_ref) from public.adults) = 0, 'Fugl ser ikke foreldrenes kontokoblinger');
 select test.ok((select count(*) from public.adults) = 0, 'Fugl ser ikke de voksne');
 update public.adults set name = 'Juks' where id = 'nils';
 select test.throws($$insert into public.adults (family_id, id, name) values ('f-1', 'juks', 'Juks')$$, 'Fugl legger til en voksen');

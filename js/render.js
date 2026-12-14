@@ -380,7 +380,7 @@ function joinOtherFamily(vm) {
   return `
     <details class="card advanced join">
       <summary>Bli med i en annen familie med kode</summary>
-      <p class="tiny">En voksen i den andre familien lager koden under Mer → Konto og personvern.</p>
+      <p class="tiny">En voksen i den andre familien lager koden under Mer → Familien → Foreldre.</p>
       ${joinCodeForm("Bli med")}
     </details>`;
 }
@@ -516,7 +516,7 @@ function phoneView(vm, bottom) {
     body = `
       <h1 tabindex="-1">Vis tallet til en voksen</h1>
       <p class="pair-number" aria-label="Tallet er ${e(digits.replace(/ /g, "").split("").join(" "))}">${e(digits)}</p>
-      <p>En voksen i familien åpner KryssAv og skriver tallet under Mer → Barna.</p>
+      <p>En voksen i familien åpner KryssAv og skriver tallet under Mer → Familien → Barn.</p>
       ${loginNotes(vm)}
       <p class="tiny pair-wait">Venter på en voksen …${pairing.until ? ` Tallet gjelder til kl. ${e(pairing.until)}.` : ""}</p>
       <button class="text-btn" type="button" data-action="new-pairing">Nytt tall</button>
@@ -672,7 +672,7 @@ const DOCK_ICONS = {
 
 function childView(vm) {
   if (!vm.child) {
-    return `<main class="login">${birdMarkup("base", "calm")}<h1>Ingen barn ennå</h1><p>En forelder må legge til et barn under Mer → Barna.</p></main>`;
+    return `<main class="login">${birdMarkup("base", "calm")}<h1>Ingen barn ennå</h1><p>En forelder må legge til et barn under Mer → Familien → Barn.</p></main>`;
   }
   const tab = vm.tab === "meg" || vm.tab === "oppdrag" ? vm.tab : "oppgaver";
   const page = tab === "meg" ? childMine(vm) : tab === "oppdrag" ? childMissions(vm) : childTasks(vm);
@@ -1462,7 +1462,7 @@ function choresTab(vm) {
       <form class="add-row add-chore" data-form="add-chore">
         <input name="title" placeholder="Ny oppgave" maxlength="80" required aria-label="Ny oppgave">
         <span class="add-tail">
-          <input class="amount-input" name="amount" inputmode="numeric" value="40" aria-label="Kroner">
+          <input class="amount-input" name="amount" inputmode="numeric" required placeholder="Kroner" aria-label="Kroner">
           <button class="ghost" type="submit">Legg til</button>
         </span>
       </form>
@@ -1583,7 +1583,7 @@ function choreEditor(chore, vm) {
       <h3>${isNew ? "Ny oppgave" : "Rediger oppgave"}</h3>
       <label class="field"><span>Navn</span><input name="title" required maxlength="80" value="${e(chore?.title || "")}"></label>
       <div class="field-pair">
-        <label class="field"><span>Kroner per gang</span><input name="amount" inputmode="numeric" required value="${chore?.amountKr ?? 40}"></label>
+        <label class="field"><span>Kroner per gang</span><input name="amount" inputmode="numeric" required value="${chore?.amountKr ?? ""}"></label>
         <label class="field"><span>Ganger per uke</span><input name="times" inputmode="numeric" required value="${times}" aria-describedby="times-hint"></label>
       </div>
       <p class="tiny" id="times-hint">Hver gang er en egen boks for barnet og godkjennes for seg. Høyst ${MAX_TIMES}.</p>
@@ -1707,7 +1707,7 @@ function childEditor(child, vm) {
     ${isNew ? "" : deleteChildCard(child, vm)}`;
 }
 
-// Telefonen til barnet (1.34.0). Et barn kobles til der barnet står, under Mer → Barna, og ikke under Konto og
+// Telefonen til barnet (1.34.0). Et barn kobles til der barnet står, under Mer → Familien → Barn, og ikke under Konto og
 // personvern. Kortet viser kontoene og telefonene som hører til barnet, og legger til en ny med barnet valgt.
 // Skjemaene er de samme som før (add-email, pair-phone og make-code), med barnet i skjulte felt. Rett etter at
 // barnet er lagt til (vm.screen.fresh), spør kortet om barnet skal ha appen på sin egen telefon.
@@ -2051,14 +2051,13 @@ export function weekLine(state, period, instances, status) {
   return [STATUS[status] || status, counts.join(", "), approvedKr ? `${formatKr(approvedKr)} godkjent` : ""].filter(Boolean).join(" · ");
 }
 
-// Mer er en meny med fire sider fra 1.26.0: Familien, Barna, Varsler og Konto og personvern.
-// Hver side er kort og har høyst én Lagre. ui.morePage sier hvilken side som er åpen. null er menyen.
-export const MORE_PAGES = ["familien", "barna", "varsler", "konto"];
+// Mer har Familien, Varsler og Konto og personvern. null i ui.morePage viser menyen.
+export const MORE_PAGES = ["familien", "varsler", "konto"];
 
 function settingsTab(vm) {
   const page = MORE_PAGES.includes(vm.morePage) ? vm.morePage : null;
   if (!page) return moreMenu(vm);
-  const body = page === "familien" ? familyPage(vm) : page === "barna" ? childrenPage(vm) : page === "varsler" ? notifyPage(vm) : accountPage(vm);
+  const body = page === "familien" ? familyPage(vm) : page === "varsler" ? notifyPage(vm) : accountPage(vm);
   return `
     <div class="more-page" data-page="${page}">
       <button class="text-btn" type="button" data-action="more-back">Tilbake til Mer</button>
@@ -2071,10 +2070,9 @@ function moreMenu(vm) {
   const adults = adultsOf(vm.state);
   const children = vm.children || [];
   const rows = [
-    ["familien", "Familien", `${vm.state.familyName || "Uten navn"} · ${adults.length === 1 ? "1 voksen" : `${adults.length} voksne`}`],
-    ["barna", "Barna", children.length ? listNames(children.map((child) => child.name)) : "Ingen barn ennå"],
+    ["familien", "Familien", `${vm.state.familyName || "Uten navn"} · ${adults.length === 1 ? "1 forelder" : `${adults.length} foreldre`} · ${children.length} barn`],
     ["varsler", "Varsler", pushStatusLine(vm.push?.offer || "local")],
-    ["konto", "Konto og personvern", vm.mode === "cloud" ? "Kontoer, koder, last ned og slett" : "Prøvemodus. Lagres bare her."],
+    ["konto", "Konto og personvern", vm.mode === "cloud" ? "Personvern, last ned og slett" : "Prøvemodus. Lagres bare her."],
   ];
   return `
     ${familySwitcher(vm)}
@@ -2090,42 +2088,88 @@ function moreMenu(vm) {
   `;
 }
 
+function parentAccounts(vm) {
+  const emails = (vm.state.allowedEmails || []).filter((person) => person.role === "parent").map((person) => ({
+    key: `email:${person.email.toLowerCase()}`,
+    label: person.email,
+    person,
+    access: sameEmail(person.email, vm.email) || vm.parentEmails?.includes(person.email.toLowerCase())
+      ? "Har tilgang" : vm.parentEmails ? "Invitert" : "Invitasjon registrert",
+  }));
+  const codes = (vm.codeMembers || []).filter((device) => device.role === "parent").map((device) => ({
+    key: `code:${device.userId}`,
+    label: `Kodekonto fra ${formatDate(device.since)} · ${device.userId.slice(-6)}`,
+    device,
+    access: "Har tilgang",
+  }));
+  return [...emails, ...codes];
+}
+
+function parentAccessActions(account, vm) {
+  if (account.device) return `<button class="text-btn" type="button" data-action="remove-code-member" data-user="${e(account.device.userId)}" data-name="forelderen med kode">Fjern tilgang</button>`;
+  const { email, displayName } = account.person;
+  if (sameEmail(email, vm.email)) return "";
+  return `<button class="text-btn" type="button" data-action="share-invite" data-email="${e(email)}" aria-label="Del invitasjonen til ${e(displayName || email)}">Del invitasjon</button>
+    <button class="text-btn" type="button" data-action="delete-email" data-email="${e(email)}" aria-label="Fjern tilgang for ${e(displayName || email)}">Fjern tilgang</button>`;
+}
+
 function familyPage(vm) {
-  const settings = vm.state.settings;
   const adults = adultsOf(vm.state);
+  const accounts = vm.mode === "cloud" ? parentAccounts(vm) : [];
+  const linked = new Map(adults.filter((adult) => adult.accountRef).map((adult) => [adult.accountRef, adult.id]));
+  const weeks = (vm.children || []).flatMap((child) => {
+    const current = periodForDate(vm.today, child);
+    if (!current || weekPaused(vm.state, child, current)) return [];
+    return [{ child, payer: payerFor(vm.state.periods[current.id] || current, child, adults) }];
+  });
+  const unlinked = accounts.filter((account) => !linked.has(account.key));
+  const inviteAdult = adults.find((adult) => adult.id === vm.inviteAdultId);
   return `
+    <h3>Familien</h3>
+    <form class="card stack" data-form="save-settings" data-page="foreldre">
+      <h3>Foreldre</h3>
+      <p class="tiny">Hvem som betaler, velger du på barnet. En konto kobles til en forelder her. Det endrer hvem kontoen vises ved, ikke hvem som kan logge inn.</p>
+      ${adults.map((adult) => {
+        const account = accounts.find((item) => item.key === adult.accountRef);
+        const payingFor = weeks.filter((week) => week.payer === adult.id).map((week) => week.child.name);
+        return `<div class="adult stack">
+          <label class="field"><span>Navn på forelderen</span><input name="adultName-${e(adult.id)}" required maxlength="40" value="${e(adult.name)}"></label>
+          <p class="tiny">Betaling: ${payingFor.length ? `Betaler denne uken for ${e(listNames(payingFor))}.` : "Ingen barn satt opp med denne forelderen som betaler denne uken."}</p>
+          ${vm.mode === "cloud" ? `<p class="tiny">App-tilgang: ${account ? `${e(account.access)} · ${e(account.label)}` : "Ingen konto koblet til"}.</p>
+            ${unlinked.length || account ? `<label class="field"><span>Koble appkonto til ${e(adult.name)}</span>
+              <select name="adultAccount-${e(adult.id)}"><option value="">Ingen kobling</option>
+                ${accounts.filter((item) => !linked.has(item.key) || linked.get(item.key) === adult.id).map((item) => `<option value="${e(item.key)}"${item === account ? " selected" : ""}>${e(item.label)}</option>`).join("")}
+              </select></label>` : ""}
+            ${account ? parentAccessActions(account, vm) : `<button class="text-btn" type="button" data-action="invite-parent" data-id="${e(adult.id)}">Inviter ${e(adult.name)} til appen</button>`}`
+            : `<p class="tiny">App-tilgang: Prøvemodus.</p>`}
+          ${adults.length > 1 ? `<button class="text-btn" type="button" data-action="remove-adult" data-id="${e(adult.id)}">Fjern ${e(adult.name)} fra betalingsoppsettet</button>` : ""}
+        </div>`;
+      }).join("")}
+      <label class="field" for="new-adult"><span>Navn på ny forelder</span></label>
+      <div class="add-row"><input id="new-adult" name="newAdult" maxlength="40" autocomplete="off"><button class="ghost" type="button" data-action="add-adult">Legg til forelder</button></div>
+      <button class="primary" type="submit">Lagre foreldre</button>
+    </form>
+    ${inviteAdult ? parentInvitation(vm, inviteAdult) : ""}
+    ${unlinked.length ? `<section class="card stack"><h3>Foreldrekontoer uten kobling</h3>
+      <p class="tiny">Velg riktig konto på foreldreraden over og lagre. Kontoene beholder tilgangen sin.</p>
+      ${unlinked.map((account) => `<div class="row"><span>${e(account.label)} · ${e(account.access)}</span><span class="row-actions">${parentAccessActions(account, vm)}</span></div>`).join("")}
+    </section>` : ""}
+    ${childrenPage(vm)}
     <form class="card stack" data-form="save-settings" data-page="familien">
-      ${helpTitle("Familien", "familien", vm)}
-      ${helpBox("familien", vm, [`Navnet står i barnas uke, for eksempel «${vm.children?.[0]?.name || "Barnet"} er hos ${homeName(vm.state)} denne uken».`, "De voksne betaler ukeslønnen. Hvem som betaler for hvert barn, velger du på barnet."])}
-      <label class="field"><span>Navn</span><input name="familyName" required maxlength="60" value="${e(vm.state.familyName || "")}" placeholder="For eksempel Mamma og Per"></label>
-      <h3>Voksne</h3>
-      ${adults.map((adult) => `
-        <div class="adult">
-          <label class="field" for="adult-${e(adult.id)}"><span>Navn på den voksne</span></label>
-          <div class="add-row">
-            <input id="adult-${e(adult.id)}" name="adultName-${e(adult.id)}" required maxlength="40" value="${e(adult.name)}">
-            ${adults.length > 1 ? `<button class="text-btn" type="button" data-action="remove-adult" data-id="${e(adult.id)}" aria-label="Fjern ${e(adult.name)}">Fjern</button>` : ""}
-          </div>
-        </div>`).join("")}
-      <div class="adult">
-        <label class="field" for="new-adult"><span>Ny voksen</span></label>
-        <div class="add-row">
-          <input id="new-adult" name="newAdult" maxlength="40" placeholder="Navn" autocomplete="off">
-          <button class="ghost" type="button" data-action="add-adult">Legg til</button>
-        </div>
-      </div>
-      <h3>Ukeslutt</h3>
-      <label class="checkline"><input name="autoSubmit" type="checkbox" aria-describedby="auto-submit-help" ${settings.autoSubmit ? "checked" : ""}> Ved ukeslutt: send inn det som er huket av</label>
-      <p class="tiny" id="auto-submit-help">Av: Glemmer barnet å trykke Fullfør uke, stenges hele uken og gir 0 kr. På: Det som er huket av, sendes inn på siste dag og venter på godkjenning. Resten gir 0 kr.</p>
-      <button class="primary" type="submit">Lagre familien</button>
+      <h3>Felles innstillinger</h3>
+      <label class="field"><span>Familienavn</span><input name="familyName" required maxlength="60" value="${e(vm.state.familyName || "")}" placeholder="For eksempel Mamma og Per"></label>
+      <label class="checkline"><input name="autoSubmit" type="checkbox" aria-describedby="auto-submit-help" ${vm.state.settings.autoSubmit ? "checked" : ""}> Ved ukeslutt: send inn det som er huket av</label>
+      <p class="tiny" id="auto-submit-help">På: Det som er huket av, sendes til godkjenning ved ukeslutt. Av: Hvis barnet ikke sender inn uken, stenges den og gir 0 kr.</p>
+      <button class="primary" type="submit">Lagre felles innstillinger</button>
     </form>`;
 }
 
 function childrenPage(vm) {
   const children = vm.children || [];
+  const unlinked = (vm.state.allowedEmails || []).filter((person) => person.role === "child" && !children.some((child) => child.id === person.childId));
   return `
     <section class="card">
-      ${helpTitle("Barna", "barna", vm)}
+      ${helpTitle("Barn", "barna", vm)}
       ${helpBox("barna", vm, [
         "Hvert barn har egen ukeplan, bonus, betaler og påminnelse. Barna ser bare sine egne oppgaver og penger.",
         vm.mode === "cloud" ? `Trykk på et barn for å koble til telefonen til barnet, med e-post${vm.codeLogin ? ", et tall" : ""} eller en kode.` : "",
@@ -2138,6 +2182,7 @@ function childrenPage(vm) {
           </button>
         </div>`).join("")}
       <button class="ghost" type="button" data-action="new-child">Legg til barn</button>
+      ${unlinked.length ? `<h4>Barnekontoer uten kobling</h4>${unlinked.map((person) => `<div class="row"><span>${e(person.email)}</span><button class="text-btn" type="button" data-action="delete-email" data-email="${e(person.email)}">Fjern tilgang</button></div>`).join("")}` : ""}
     </section>`;
 }
 
@@ -2235,59 +2280,35 @@ function addWays(vm) {
 // En voksen legges til med e-post eller kode. Tallet er bare for et barn (offer_pairing trenger barnet).
 const ACCOUNT_WAYS = ["email", "code"];
 
-// «Hvem er med» viser alle kontoene i familien. Under «Legg til en voksen» legges bare voksne til. Et barn
-// kobles til på kortet «Telefonen til …» under Mer → Barna (fra 1.34.0), så det bare finnes ett sted for det.
-function peopleSection(vm) {
-  const emails = vm.state.allowedEmails || [];
-  const who = (person) => {
-    if (person.role !== "child") return "forelder";
-    return person.childId ? `barn · ${childName(vm.state, person.childId)}` : "barn · ikke koblet til et barn";
-  };
-  // En voksen som kom inn med kode, har ikke noe barn. Før 1.27.0 sto det «Ukjent barn».
-  const phoneName = (device) => (device.role === "parent" ? "En voksen" : childName(vm.state, device.childId) || "Ukjent barn");
+function parentInvitation(vm, adult) {
   const way = vm.addWay === "code" ? "code" : "email";
-  const intro = {
-    email: "Den voksne logger inn med e-post eller Google og svarer ja på invitasjonen. KryssAv sender ingen e-post, så du deler invitasjonen selv etterpå.",
-    code: "Koden kan brukes én gang og gjelder i 5 minutter. Den som bruker den, blir forelder.",
-  }[way];
-  const form = {
-    email: `
-      <form class="stack" data-form="add-email">
-        <input type="hidden" name="role" value="parent">
-        <label class="field"><span>E-post</span><input name="email" type="email" required autocomplete="off" spellcheck="false" placeholder="navn@eksempel.no"></label>
-        <label class="field"><span>Navn (valgfritt)</span><input name="displayName" maxlength="${LIMITS.accountNameChars}" placeholder="For eksempel Mamma"></label>
-        <button class="ghost" type="submit">Legg til</button>
-      </form>
-      ${inviteBox(vm)}`,
-    code: `
-      <form class="stack" data-form="make-code">
-        <input type="hidden" name="who" value="parent">
-        <button class="ghost" type="submit">Lag en kode for en voksen</button>
-      </form>
-      ${joinCodeBox(vm)}`,
-  }[way];
   return `
-    <h4>Hvem er med</h4>
-    ${emails.map((person) => `<div class="row"><span>${e(person.displayName || person.email)} · ${e(who(person))}<br><span class="tiny">${e(person.email)}</span></span><span class="row-actions">${sameEmail(person.email, vm.email) ? "" : `<button class="tiny-btn" type="button" data-action="share-invite" data-email="${e(person.email)}" aria-label="Del invitasjonen til ${e(person.displayName || person.email)}">Del</button>`}<button class="tiny-btn" type="button" data-action="delete-email" data-email="${e(person.email)}">Fjern</button></span></div>`).join("")}
-    ${(vm.codeMembers || []).map((device) => `<div class="row"><span>${e(phoneName(device))} · med kode eller tall<br><span class="tiny">Med siden ${e(formatDate(device.since))}</span></span><button class="tiny-btn" type="button" data-action="remove-code-member" data-user="${e(device.userId)}" data-name="${e(device.role === "parent" ? "en voksen" : childName(vm.state, device.childId) || "")}">Fjern</button></div>`).join("")}
-    <h4>Legg til en voksen</h4>
-    <p class="tiny">Et barn kobler du til under Barna. Trykk på barnet der.</p>
-    <button class="text-btn" type="button" data-action="more-page" data-page="barna">Gå til Barna</button>
-    <p class="tiny" id="add-person">Hvordan skal den voksne logge inn?</p>
-    <div class="way-choice" role="group" aria-labelledby="add-person">
-      ${ACCOUNT_WAYS.map((item) => `<button class="ghost" type="button" data-action="add-way" data-way="${item}" aria-pressed="${item === way ? "true" : "false"}">${ADD_WAY_LABELS[item]}</button>`).join("")}
-    </div>
-    <p class="tiny">${intro}</p>
-    ${form}`;
+    <section class="card stack" id="parent-invitation">
+      <h3>Inviter ${e(adult.name)} til appen</h3>
+      <div class="way-choice" role="group" aria-label="Hvordan skal forelderen logge inn?">
+        ${ACCOUNT_WAYS.map((item) => `<button class="ghost" type="button" data-action="add-way" data-way="${item}" aria-pressed="${item === way}">${ADD_WAY_LABELS[item]}</button>`).join("")}
+      </div>
+      ${way === "email" ? `<p class="tiny">Del invitasjonen etterpå. Forelderen logger inn med e-post eller Google og godtar den.</p>
+        <form class="stack" data-form="add-email">
+          <input type="hidden" name="role" value="parent">
+          <input type="hidden" name="adultId" value="${e(adult.id)}">
+          <label class="field"><span>E-post</span><input name="email" type="email" required autocomplete="off" spellcheck="false"></label>
+          <button class="ghost" type="submit">Lag invitasjon</button>
+        </form>${inviteBox(vm)}` : `<p class="tiny">Koden kan brukes én gang og gjelder i fem minutter. Forelderen logger inn med e-post før koden brukes. Oppdater kontolisten etterpå, og koble e-postkontoen på foreldreraden.</p>
+        <form class="stack" data-form="make-code">
+          <input type="hidden" name="who" value="parent">
+          <button class="ghost" type="submit">Lag foreldrekode</button>
+        </form>${joinCodeBox(vm)}
+        <button class="text-btn" type="button" data-action="refresh-family-accounts">Oppdater kontolisten</button>`}
+    </section>`;
 }
 
 function accountPage(vm) {
   return `
     <section class="card">
-      ${helpTitle("Konto og personvern", "kontoer", vm)}
-      ${helpBox("kontoer", vm, ["Bare kontoene i listen kommer inn. Den du legger inn, får en invitasjon og må si ja når de logger inn.", "Her legger du til en voksen. Et barn kobler du til under Mer → Barna: trykk på barnet, og velg hvordan barnet skal logge inn.", "Med kode lager du en kode for en voksen. Den gjelder i 5 minutter og kan brukes én gang. Den som bruker den, blir forelder."])}
+      <h3>Konto og personvern</h3>
       ${accountLine(vm)}
-      ${vm.mode === "cloud" ? peopleSection(vm) : `<p class="tiny">Kontoene settes opp når Supabase er koblet på.</p>`}
+      <button class="text-btn" type="button" data-action="more-page" data-page="familien">Administrer tilganger under Familien</button>
       <h4>Personvern</h4>
       <p class="tiny">Appen har ingen reklame og ingen analyseverktøy. Dataene lagres i Supabase, i Irland (EU). Skriften og Supabase-biblioteket ligger sammen med appen på GitHub Pages. Når sjekken mot roboter er på, ser Cloudflare Turnstile innloggingen.</p>
       ${privacyDetails(vm)}
@@ -2340,7 +2361,7 @@ function privacyDetails(vm) {
         <li>Utbetalingene, med takken og om de er betalt, og når de voksne fikk påminnelse om dem.</li>
         <li>For voksne og barn som har slått på varsler: adressen telefonen får varsler på, og nøklene som krypterer dem. Den slettes når varsler slås av, ved utlogging, og når telefonen ikke tar imot varsler lenger.</li>
       </ul>
-      <p class="tiny">Alt ligger i Supabase. Søsken ser ikke hverandres oppgaver, penger, anbud eller sparemål. Kontoer fjernes over. Et barn slettes under Barna, og hele familien nederst her.</p>
+      <p class="tiny">Alt ligger i Supabase. Søsken ser ikke hverandres oppgaver, penger, anbud eller sparemål. Kontoer og barn administreres under Familien, og hele familien nederst her.</p>
     </details>`;
 }
 

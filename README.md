@@ -28,7 +28,7 @@ Hvert barn har en ukeplan: første dag, hvor mange dager oppholdet varer, og hvo
 
 En uke teller som «her» på ankomstdagen og på avreisedagen. Dagene imellom er barnet et annet sted. Appen sier om barnet er her, og når neste uke starter.
 
-Startdato, lengde på oppholdet og avstanden mellom ukene kan endres for hvert barn under Mer → Barna. Søsken kan ha ulik plan, for eksempel en uke hver uke for det ene og annenhver uke for det andre.
+Startdato, lengde på oppholdet og avstanden mellom ukene kan endres for hvert barn under Mer → Familien → Barn. Søsken kan ha ulik plan, for eksempel en uke hver uke for det ene og annenhver uke for det andre.
 
 ### Penger
 
@@ -62,7 +62,7 @@ Sparemål: barnet har ett sparemål om gangen. Det som teller, er det barnet har
 
 ### Flere barn og felles oppgaver
 
-- Legg til et barn under Mer → Barna. Barnet får navn, ukeplan, bonus, hvem som betaler og tid for påminnelse.
+- Legg til et barn under Mer → Familien → Barn. Barnet får navn, ukeplan, bonus, hvem som betaler og tid for påminnelse.
 - En oppgave er for ett barn eller felles. Velg det under «Hvem gjør den?» når du redigerer oppgaven. Nye oppgaver hører til barnet som er valgt øverst.
 - En felles oppgave står hos alle barna som har uke. Barnet som huker den av først, tar den. Den forsvinner da fra søsknenes liste, og bare det barnet får pengene.
 - Angrer barnet og fjerner haken, kommer oppgaven tilbake hos søsknene, så lenge uken deres ikke er sendt inn eller over.
@@ -74,7 +74,7 @@ Sparemål: barnet har ett sparemål om gangen. Det som teller, er det barnet har
 
 ### Pause eller ferieuke
 
-Fra 1.33.0 kan en forelder sette et barn på pause, for eksempel i en ferie eller når barnet er borte. Det gjøres under Mer → Barna, på barnet, i kortet «Pause». Forelderen velger første og siste dag blant ukene barnet er hos dere, fra uken som pågår og et halvt år frem.
+Fra 1.33.0 kan en forelder sette et barn på pause, for eksempel i en ferie eller når barnet er borte. Det gjøres under Mer → Familien → Barn, på barnet, i kortet «Pause». Forelderen velger første og siste dag blant ukene barnet er hos dere, fra uken som pågår og et halvt år frem.
 
 - En uke på pause har ingen oppgaver, ingen valg og ingen påminnelse. Den verken teller eller bryter streaken.
 - Settes pausen midt i en uke, forsvinner det barnet ikke har huket av. Det som er huket av, sendt inn eller godkjent, blir, og det kan sendes inn som vanlig. Ekstra oppgaver som alt ligger i uken, blir også.
@@ -121,6 +121,14 @@ To voksne kan se på den samme uken fra hver sin telefon. Den som lagrer først,
 Penger skrives først når en forelder godkjenner. Barnet ser det i appen, med takken fra forelderen. Barnet får ikke varsel på telefonen om godkjenningen ennå. Det kommer i neste versjon av varsler, og takken skal aldri stå i et varsel. Foreldre ser ubetalte beløp under Godkjenn og Penger og kan markere dem som betalt.
 
 Under **Uker** viser både ukesammendraget og detaljene hva barnet har huket av og hva som gjenstår før uken sendes inn.
+
+### Familien
+
+Under **Mer → Familien** finner du **Foreldre**, **Barn** og **Felles innstillinger**. Foreldreraden viser hvilke barn forelderen betaler for denne uken, og status for en eventuelt koblet appkonto. På raden kan du invitere en forelder eller koble en eksisterende e-post- eller kodekonto. Ved kodeinvitasjon logger forelderen inn med e-post og bruker koden. Oppdater kontolisten etterpå for å koble e-postkontoen. Kontokobling endrer ingen tilgang. Eksisterende kontoer uten kobling vises på samme side, og kobles ved å velge riktig konto på foreldreraden.
+
+Trykk på et barn under **Barn** for å velge betaler, endre ukeplan eller bonus og koble til barnets telefon. Familienavn og ukeslutt ligger under **Felles innstillinger**. Du kan fortsatt velge barn direkte i **Oppgaver**, **Uker** og **Penger**.
+
+Når du legger til en oppgave, starter beløpsfeltet tomt. Velg beløpet selv før du legger til oppgaven.
 
 ### Slik henger beløpene sammen
 
@@ -255,8 +263,8 @@ Publishable-nøkkelen og den eldre anon-nøkkelen er laget for å ligge i nettle
      values ('f-1', 'din.adresse@example.com', 'parent', 'Nils');
    ```
 
-   Logg inn i appen med den adressen og trykk «Bli med». Fra 1.19.0 legger `schema.sql` ikke inn eksempeladresser. Det første barnet heter Fugl og starter i dag med én uke om gangen. Navnet og ukeplanen endres under Mer → Barna.
-4. Du kan også legge til adressene senere i appen når du selv er logget inn som forelder: en voksen under Mer → Konto og personvern, og et barn under Mer → Barna → barnet, på kortet «Telefonen til …» (fra 1.34.0). Der er barnet valgt, så kontoen er koblet til barnet med en gang. Har familien bare ett barn, kobles en barnekonto uten barn til det barnet når `schema.sql` kjøres. Fra 1.11.0 blir ingen med av seg selv. Den som står i listen, ser «Invitasjon» når den logger inn, og trykker «Bli med» eller «Nei takk». «Nei takk» fjerner e-posten fra listen. KryssAv sender ingen e-post når du legger inn en adresse. Fra 1.22.0 kommer det derfor en boks rett under skjemaet med **Del invitasjonen** (delingsmenyen på telefonen: SMS, Messenger, e-post og så videre), **Kopier teksten** og **Send på e-post**. Teksten sier hvem som er lagt inn, i hvilken familie, hva de skal trykke, og hvilken e-post de skal logge inn med, og lenken til appen følger med. Hver e-post i listen har også **Del**, unntatt din egen. Fjerner du en e-post, mister den kontoen tilgangen med en gang. Appen spør først. Du kan ikke fjerne din egen konto eller gjøre den til en barnekonto. Det må den andre forelderen gjøre, så familien alltid har minst én forelder. Fra 1.34.0 bytter ingen e-post rolle i appen: fjern den først, og legg den inn på nytt på riktig sted. I SQL Editor kan du fortsatt endre alt.
+   Logg inn i appen med den adressen og trykk «Bli med». Fra 1.19.0 legger `schema.sql` ikke inn eksempeladresser. Det første barnet heter Fugl og starter i dag med én uke om gangen. Navnet og ukeplanen endres under Mer → Familien → Barn.
+4. Du kan også legge til adressene senere i appen når du selv er logget inn som forelder: en voksen under Mer → Konto og personvern, og et barn under Mer → Familien → Barn → barnet, på kortet «Telefonen til …» (fra 1.34.0). Der er barnet valgt, så kontoen er koblet til barnet med en gang. Har familien bare ett barn, kobles en barnekonto uten barn til det barnet når `schema.sql` kjøres. Fra 1.11.0 blir ingen med av seg selv. Den som står i listen, ser «Invitasjon» når den logger inn, og trykker «Bli med» eller «Nei takk». «Nei takk» fjerner e-posten fra listen. KryssAv sender ingen e-post når du legger inn en adresse. Fra 1.22.0 kommer det derfor en boks rett under skjemaet med **Del invitasjonen** (delingsmenyen på telefonen: SMS, Messenger, e-post og så videre), **Kopier teksten** og **Send på e-post**. Teksten sier hvem som er lagt inn, i hvilken familie, hva de skal trykke, og hvilken e-post de skal logge inn med, og lenken til appen følger med. Hver e-post i listen har også **Del**, unntatt din egen. Fjerner du en e-post, mister den kontoen tilgangen med en gang. Appen spør først. Du kan ikke fjerne din egen konto eller gjøre den til en barnekonto. Det må den andre forelderen gjøre, så familien alltid har minst én forelder. Fra 1.34.0 bytter ingen e-post rolle i appen: fjern den først, og legg den inn på nytt på riktig sted. I SQL Editor kan du fortsatt endre alt.
 5. Kjør `supabase/schema.sql` på nytt hvis du allerede har kjørt en eldre utgave. Filen kan kjøres flere ganger. Den endrer ikke oppgaver, beløp, uker, godkjenninger eller utbetalinger som finnes. Standardoppgavene legges bare inn første gang. Når en ny versjon endrer databasen, sier `CHANGELOG.md` at filen må kjøres på nytt, og når. Kjør den da i Supabase → SQL Editor. GitHub Pages oppdaterer bare nettsiden, ikke databasen. Til det er gjort, sier appen at databasen ikke er oppdatert.
 6. Fra versjon 1.1.0 kan familien ha flere barn. Første gang den nye filen kjøres, lages barnet Fugl av de gamle innstillingene: ukeplan, bonus, betaler, Fugls påminnelse og Fugls emne. Alle oppgaver, plikter, uker, godkjenninger og utbetalinger blir Fugls. Ukene får ny id med barnet foran, for eksempel `fugl_2027-01-01`. Utbetalingene beholder sin id og følger med.
    Fra versjon 1.4.0 kan databasen ha flere familier. Første gang den nye filen kjøres, blir alt dere har, familien «Mamma og Nils» med id `f-1`. Påminnelsen og emnene til Mamma og Nils flyttes dit fra innstillingene. Appen ser lik ut for dere. En ny familie lages foreløpig i SQL Editor, som vist under.
@@ -278,7 +286,7 @@ Publishable-nøkkelen og den eldre anon-nøkkelen er laget for å ligge i nettle
    Fra versjon 1.31.0 får barna varsler. `push_outbox` har kolonnen `child_id`, og den interne `queue_child_push` legger et varsel i kø til barnet når en voksen godkjenner uken (`approve_week`), sender en oppgave tilbake (`send_back`) eller svarer på et anbud (triggeren `push_mission_answer`). Kjør `schema.sql` etter at appen er publisert. 1.31.0 av appen virker med databasen 1.30.0, men viser en gul stripe hos de voksne, og barna får ingen varsler før `schema.sql` er kjørt. 1.30.0 av appen virker med den nye databasen.
    Fra versjon 1.32.0 kommer påminnelsen som varsel. Påminnelsesjobben regner ut hvem som skal ha en påminnelse, og gir listen til `queue_reminders`. Bare `service_role` kan kalle den. Den merker påminnelsen (`reminder_log` eller `pay_reminders`) og legger varselet i køen i samme transaksjon. Så ber jobben `send-push` sende køen, med service-nøkkelen. Gjør dette i denne rekkefølgen: legg ut `send-push` på nytt fra `supabase/functions/send-push/` (den godtar nå service-nøkkelen), kjør `schema.sql`, og publiser appen. Publiseres appen først, sier påminnelsesjobben i loggen at påminnelsene ikke er sendt, og foreldrene får en gul stripe til `schema.sql` er kjørt. Er `send-push` ikke lagt ut på nytt, blir kjøringen rød med beskjed om det. 1.31.0 av appen virker med den nye databasen.
    Fra versjon 1.33.1 kan en forelder legge til et barn igjen. Fra 1.20.0 til 1.33.0 avviste databasen et nytt barn fra appen med «new row violates row-level security policy for table children» (RLS-01). Regelen for å lese `children` slipper nå en forelder i familien gjennom før den slår opp barnet. Kjør `schema.sql` **før** appen publiseres. Med en eldre database får foreldrene beskjed om at databasen ikke er oppdatert. 1.33.0 av appen virker med den nye databasen.
-   Fra versjon 1.34.0 kobles et barn til under Mer → Barna → barnet, og Konto og personvern legger bare til voksne. Databasen er den samme som i 1.33.1, så `schema.sql` trenger ikke kjøres.
+   Fra versjon 1.34.0 kobles et barn til under Mer → Familien → Barn → barnet, og Konto og personvern legger bare til voksne. Databasen er den samme som i 1.33.1, så `schema.sql` trenger ikke kjøres.
 
    Fra versjon 1.33.0 kan et barn ha pause (F-01). `children` har kolonnene `pause_from` og `pause_until`, og `periods` har `paused`. `maintain_periods` setter pausen på uken som pågår, og lager ingen oppgaver i den. `child_action('pick')` avviser en uke på pause, og et barn kan ikke endre `paused`. Kjør `schema.sql` **før** appen publiseres. Appen lagrer de nye kolonnene, så med en eldre database får foreldrene beskjed om at databasen ikke er oppdatert når de lagrer. 1.32.0 av appen virker med den nye databasen, men ser ikke pausen.
    Fra versjon 1.29.0 er ntfy fjernet. `schema.sql` sletter kolonnene med emner (`ntfy_topic`, `ntfy_nils`, `ntfy_mor`, `ntfy_fugl`), kolonnen `schema_version.notify` og funksjonene som sendte varsler. Ingen familie hadde fylt inn et emne, så ingen data går tapt. Publiser appen **før** du kjører `schema.sql`. 1.29.0 av appen virker med den gamle databasen, men viser en gul stripe til `schema.sql` er kjørt. En eldre app som fortsatt er åpen etter at `schema.sql` er kjørt, kan ikke lagre et nytt barn eller en ny voksen før den er lastet på nytt. pg_net blir stående hvis den er slått på, men brukes ikke.
@@ -312,7 +320,7 @@ Etter dette må alle logge inn. Prøvedata fra telefonen blir ikke kopiert over.
 
 ### Nye familier og koder
 
-Fra 1.10.0 kan en forelder lage en kode for et barn eller en voksen. Fra 1.34.0 lages en kode for et barn under Mer → Barna → barnet, og en kode for en voksen under Mer → Konto og personvern. Koden har 10 tegn, for eksempel `7K3QM-X9P2D`, og kan brukes én gang. En kode for et barn gjelder i 15 minutter. En kode for en voksen gjelder i 5 minutter, fordi den som bruker den, blir forelder og ser alt. Appen spør derfor før den lager en slik kode, og viser den med en advarsel. Når en voksen kommer inn med kode, får de andre voksne varsel. En e-post som står som barn i familien, kan ikke bruke en kode for en voksen. Koden lagres bare som en hash. Den som har logget inn, skriver koden der appen sier «Har du fått en kode?», eller under Mer → Konto og personvern eller Meg → Innstillinger → «Bli med i en annen familie med kode».
+Fra 1.10.0 kan en forelder lage en kode for et barn eller en voksen. Fra 1.34.0 lages en kode for et barn under Mer → Familien → Barn → barnet, og en kode for en voksen under Mer → Konto og personvern. Koden har 10 tegn, for eksempel `7K3QM-X9P2D`, og kan brukes én gang. En kode for et barn gjelder i 15 minutter. En kode for en voksen gjelder i 5 minutter, fordi den som bruker den, blir forelder og ser alt. Appen spør derfor før den lager en slik kode, og viser den med en advarsel. Når en voksen kommer inn med kode, får de andre voksne varsel. En e-post som står som barn i familien, kan ikke bruke en kode for en voksen. Koden lagres bare som en hash. Den som har logget inn, skriver koden der appen sier «Har du fått en kode?», eller under Mer → Konto og personvern eller Meg → Innstillinger → «Bli med i en annen familie med kode».
 
 - En voksen logger inn med e-post eller Google først. E-posten havner i familielisten, og kan fjernes der som før.
 - Et barn med e-post gjør det samme.
@@ -328,7 +336,7 @@ Fra 1.10.0 kan en forelder lage en kode for et barn eller en voksen. Fra 1.34.0 
 Barnet trenger ikke vente på en kode. Slik gjør dere:
 
 1. På telefonen til barnet: trykk **Jeg er barn** og **Vis et tall**. Telefonen viser et tall med seks sifre, for eksempel `048 213`.
-2. På telefonen til en forelder: Mer → Barna → barnet → «Telefonen til Mia» → **Tall**. Skriv tallet og trykk **Koble til**. Barnet er valgt allerede (fra 1.34.0).
+2. På telefonen til en forelder: Mer → Familien → Barn → barnet → «Telefonen til Mia» → **Tall**. Skriv tallet og trykk **Koble til**. Barnet er valgt allerede (fra 1.34.0).
 3. Telefonen til barnet viser «Kari vil koble telefonen til Familien Berg som Mia». Trykk **Ja, det stemmer**. Da er telefonen med, og den står på kortet til barnet og under «Hvem er med» hos forelderen.
 
 Tallet gjelder i 10 minutter. Etter at en forelder har skrevet det, har telefonen minst 5 minutter på å si ja. «Nytt tall» gir et nytt. Kjenner barnet ikke familien eller navnet, trykker det **Nei**. Da får telefonen et nytt tall, og familien som skrev tallet, får ikke telefonen. Det er derfor telefonen må si ja: et tall med seks sifre kan gjettes, men den som gjetter, kommer ikke inn uten at noen trykker «Ja» på telefonen til barnet. Databasen har bare en hash av tallet. Koden fra 1.10.0 virker fortsatt, under «Har du fått en kode?».
@@ -362,7 +370,7 @@ Vil du slå det av igjen, gjør det i motsatt rekkefølge: først Supabase, så 
 
 ### Slette et barn eller hele familien
 
-- Et barn: Mer → Barna, trykk på barnet og «Slett …» nederst. Ukene, utbetalingene, anbudene, sparemålene, kontoene og oppgavene bare barnet har, slettes. Felles oppgaver blir. Har barnet tatt en felles oppgave i en uke som ikke er stengt, blir den ledig for søsknene igjen. Det siste barnet kan ikke slettes alene.
+- Et barn: Mer → Familien → Barn, trykk på barnet og «Slett …» nederst. Ukene, utbetalingene, anbudene, sparemålene, kontoene og oppgavene bare barnet har, slettes. Felles oppgaver blir. Har barnet tatt en felles oppgave i en uke som ikke er stengt, blir den ledig for søsknene igjen. Det siste barnet kan ikke slettes alene.
 - Hele familien: Mer → Konto og personvern → «Slett hele familien». Skriv familiens navn. Fra 1.12.0 kommer ingen inn i familien lenger, og kodene slettes. I sju dager ser foreldrene «Slettet familie» med «Angre sletting» når de logger inn. Den som trykker, henter tilbake familien med alle som var med. Etter sju dager slettes alt for godt, også kontoene i familien. Det skjer neste gang noen logger inn eller påminnelsen kjører. Kontoene i Supabase blir, men er ikke lenger med i noen familie.
 - Før et barn eller familien slettes, laster telefonen ned alt familien har som en JSON-fil (`kryssav-…-for-sletting.json`), slik som «Last ned» under Mer → Konto og personvern. Et barn kan ikke hentes tilbake i appen, men alt barnet hadde, står i filen.
 - En forelder som vil skade, kan fortsatt slette rader én og én. Ta derfor sikkerhetskopi som beskrevet i [docs/sikkerhetskopi.md](docs/sikkerhetskopi.md).
@@ -472,7 +480,7 @@ Fra 1.30.0 kan de voksne få varsler på telefonen (versjon 1 av varsler). Fra 1
 
 Påminnelsen:
 
-1. Standard påminnelse er tirsdag klokken 18, norsk tid, under Mer → Varsler. En forelder kan gi et barn en annen tid under Mer → Barna, og barnet kan velge selv under Meg → Innstillinger.
+1. Standard påminnelse er tirsdag klokken 18, norsk tid, under Mer → Varsler. En forelder kan gi et barn en annen tid under Mer → Familien → Barn, og barnet kan velge selv under Meg → Innstillinger.
 2. Barnet får påminnelsen på sin egen telefon, på dagen og klokkeslettet som gjelder for barnet, og på siste dag i uken, når noe ikke er sendt inn. Søsken og de voksne får den ikke.
 3. Er en ukelønn ikke markert som betalt dagen etter, får de voksne med varsler på en påminnelse på klokkeslettet under Mer → Varsler. Har familien mer enn én voksen, står det hvem som skal betale.
 4. Påminnelsen kommer når jobben kjører, fra klokkeslettet og inntil to timer etter. Hver påminnelse kommer høyst én gang. Har barnet ikke slått på varsler, merkes den ikke, så barnet får den hvis varsler slås på senere samme dag.

@@ -1,5 +1,12 @@
 # Endringslogg
 
+## 1.35.0 – 2026-12-14
+
+- **Familien.** Samler Foreldre, Barn og Felles innstillinger. Foreldreraden viser hvem som betaler og status for koblet appkonto. Eksisterende kontoer kan kobles uten å endre tilgang.
+- **Oppgaver.** Beløpsfeltet er tomt når en forelder legger til en oppgave.
+- **Database.** Kjør `supabase/schema.sql` for kontokoblingen på foreldreraden og automatisk kobling av oppretteren i nye familier.
+- **Service worker.** Cache `kryssav-v61` og `?v=61`.
+
 ## 1.34.3 – 2026-12-14
 
 - **Beløp.** Oppgaver og barnets side forklarer forskjellen mellom oppgaveoppsettet, den faktiske ukelisten og beløpet barnet har huket av. Penger viser hva som er huket av, til godkjenning, godkjent, til utbetaling og betalt. Bonus vises for seg.

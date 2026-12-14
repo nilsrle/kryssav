@@ -716,9 +716,12 @@ test("2. desember er inne i uken som slutter 4. desember", () => {
 test("ugyldig beløp endrer ikke oppgaven", () => {
   const state = blankState();
   const bath = state.chores.find((item) => item.id === "bad");
+  const count = state.chores.length;
+  assert.equal(upsertChore(state, { title: "Ny oppgave", amountKr: "" }).ok, false);
+  assert.equal(state.chores.length, count);
   const rejected = upsertChore(state, { ...bath, amountKr: "80,5" });
   assert.equal(rejected.ok, false);
-  assert.match(rejected.message, /helt tall/);
+  assert.match(rejected.message, /hele kroner/);
   assert.equal(state.chores.find((item) => item.id === "bad").amountKr, 80);
   assert.equal(upsertChore(state, { ...bath, amountKr: "80 kr" }).chore.amountKr, 80);
   const saved = upsertChore(state, { ...bath, amountKr: "90" });

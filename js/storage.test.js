@@ -212,6 +212,22 @@ test("tilbakesendingen sendes samlet til send_back, ikke som vanlig lagring (FUG
   assert.equal(missingFunction({ code: "PGRST202", message: "Could not find the function public.send_back(p_ids, p_note, p_period) in the schema cache" }), true);
 });
 
+test("foreldrekonto følger foreldreraden ved lagring og endrer ingen tilganger", () => {
+  const state = { ...blankState(), familyId: "f-1", familyName: "Familie" };
+  const before = structuredClone(state);
+  const accountRef = "email:forelder@example.no";
+  assert.equal(updateFamily(state, { adults: [{ id: "nils", accountRef }] }).ok, true);
+  assert.equal(updateFamily(state, { name: "Nytt familienavn" }).ok, true);
+  const after = tablesFromState(state);
+  assert.equal(stateFromTables({ ...after, family: after.settings }).adults.find((adult) => adult.id === "nils").accountRef, accountRef);
+  const plan = planCloudSave(before, state);
+  assert.equal(plan.adults.patches[0].patch.account_ref, accountRef);
+  assert.deepEqual(plan.emails, { upserts: [], patches: [], remove: [] });
+  assert.equal(updateFamily(state, { adults: [{ id: "mor", accountRef }] }).ok, false);
+  assert.equal(updateFamily(state, { adults: [{ id: "nils", accountRef: "" }] }).ok, true);
+  assert.equal(tablesFromState(state).adults.find((adult) => adult.id === "nils").account_ref, null);
+});
+
 test("versjonen i databasen er den samme som appen trenger, og en eldre gir beskjed", async () => {
   const schema = readFileSync(new URL("../supabase/schema.sql", import.meta.url), "utf8");
   const set = schema.match(/insert into public\.schema_version \(id, version\)\s+values \(true, '([^']+)'/);
@@ -223,13 +239,13 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(olderVersion("1.10.0", "1.7.0"), false);
   assert.equal(olderVersion("2.0", "1.7.0"), false);
   assert.equal(databaseWarning(DB_VERSION), "");
-  assert.equal(databaseWarning("1.35.0"), "");
+  assert.equal(databaseWarning("1.35.1"), "");
   assert.equal(databaseWarning(null), "");
   // Eldre databaser må kjøre schema.sql for å få bonus av som standard for nye barn.
-  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.34\.2.*schema\.sql/);
-  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.34\.2.*schema\.sql/);
-  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.34\.2.*schema\.sql/);
-  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.34\.2/);
+  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.35\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.35\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.35\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.35\.0/);
   assert.match(databaseWarning(""), /eldre enn 1\.7\.0/);
 
   const answer = (result) => ({ from: () => ({ select: () => ({ limit: async () => result }) }) });
