@@ -1053,8 +1053,22 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 .login-child .bird, .welcome .bird { display: block; width: 120px; margin: 0 auto var(--space-2); }
 .login-child h1 { text-align: center; }
 /* Velkomsten for den som ikke er med i en familie ennå. */
-.welcome-lead { margin: var(--space-3) 0 0; }
-.login .join .advanced { margin-top: var(--space-2); }
+.login .account-intro { margin: 0 0 var(--space-4); }
+.login .or { margin: var(--space-3) 0; }
+.login .login-email .field, .login .login-email .note { margin-bottom: 0; }
+.login .login-email .note[hidden] { display: none; }
+.login .login-email input[aria-invalid="true"] { border-color: var(--color-danger); }
+.login .child-email, .login-child .primary { width: 100%; margin-top: var(--space-3); }
+.login-child details.advanced { margin-top: var(--space-3); }
+.login-child .new-here { margin-top: var(--space-3); }
+.login .account, .login strong { overflow-wrap: anywhere; }
+.login .family-choice { padding: var(--space-2) var(--space-4); }
+.login .family-choice[open] { padding-bottom: var(--space-4); }
+.login .family-choice .summary-sub { font-size: var(--text-sm); }
+.login .family-choice > button { width: 100%; }
+.login .family-choice .invite-result:empty { margin: 0; }
+.login .family-choice .invite-result + p { margin-top: var(--space-4); }
+.login-start .install { margin-top: var(--space-3); }
 
 /* Dialoger. */
 .overlay {

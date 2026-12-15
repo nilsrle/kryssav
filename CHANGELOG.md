@@ -1,5 +1,12 @@
 # Endringslogg
 
+## 1.45.0 – 2026-12-15
+
+- «Jeg er forelder» forklarer hvilken e-post som hører til invitasjonen, og når familiekoden brukes. Ugyldig e-post får norsk veiledning ved feltet.
+- «Jeg er barn» skiller mellom et tall som vises til en forelder, en kode barnet har fått, og egen e-post. Barnet beholder sin veiledning gjennom innloggingen.
+- Velkomsten viser invitasjoner først og har egne valg for å bli med eller opprette familie. Ved feil kan du rette familiekoden eller navnene i samme skjema.
+- Nettleserbuffer 73. Databasen er uendret.
+
 ## 1.44.0 – 2026-12-15
 
 - Under Ekstra får barnet tre korte spørsmål om oppgaven, hvordan den skal gjøres og ønsket pris. Flere eksempler ligger bak «Vis eksempler».

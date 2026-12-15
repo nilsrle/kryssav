@@ -349,7 +349,7 @@ Etter dette må alle logge inn. Prøvedata fra telefonen blir ikke kopiert over.
 
 ### Nye familier og koder
 
-Fra 1.10.0 kan en forelder lage en kode for et barn eller en voksen. Lag barnekoden under Mer → Familien → Barn → barnet og foreldrekoden under Mer → Familien → Inviter forelder. Koden har 10 tegn, for eksempel `7K3QM-X9P2D`, og kan brukes én gang. En kode for et barn gjelder i 15 minutter. En kode for en voksen gjelder i 5 minutter, fordi den som bruker den, blir forelder og ser alt. Appen spør derfor før den lager en slik kode, og viser den med en advarsel. En e-post som står som barn i familien, kan ikke bruke en kode for en voksen. Koden lagres bare som en hash. Den som har logget inn, skriver koden der appen sier «Har du fått en kode?», eller under Mer → Konto og personvern eller Meg → Innstillinger → «Bli med i en annen familie med kode».
+Fra 1.10.0 kan en forelder lage en kode for et barn eller en voksen. Lag barnekoden under Mer → Familien → Barn → barnet og foreldrekoden under Mer → Familien → Inviter forelder. Koden har 10 tegn, for eksempel `7K3QM-X9P2D`, og kan brukes én gang. En kode for et barn gjelder i 15 minutter. En kode for en voksen gjelder i 5 minutter, fordi den som bruker den, blir forelder og ser alt. Appen spør derfor før den lager en slik kode, og viser den med en advarsel. En e-post som står som barn i familien, kan ikke bruke en kode for en voksen. Koden lagres bare som en hash. Den som har logget inn, skriver koden under «Bli med i en familie», eller under Mer → Konto og personvern eller Meg → Innstillinger → «Bli med i en annen familie med kode».
 
 - En voksen logger inn med e-post eller Google først. E-posten havner i familielisten, og kan fjernes der som før.
 - Et barn med e-post gjør det samme.
@@ -365,14 +365,14 @@ Fra 1.10.0 kan en forelder lage en kode for et barn eller en voksen. Lag barneko
 Barnet trenger ikke vente på en kode. Slik gjør dere:
 
 1. På telefonen til barnet: trykk **Jeg er barn** og **Vis et tall**. Telefonen viser et tall med seks sifre, for eksempel `048 213`.
-2. På telefonen til en forelder: Mer → Familien → Barn → barnet → «Telefonen til Mia» → **Tall**. Skriv tallet og trykk **Koble til**. Barnet er valgt allerede (fra 1.34.0).
+2. På telefonen til en forelder: Mer → Familien → Barn → barnet → «Telefonen til Mia» → **Skriv inn tall fra barnets telefon**. Skriv tallet og trykk **Koble til**. Barnet er valgt allerede (fra 1.34.0).
 3. Telefonen til barnet viser «Kari vil koble telefonen til Familien Berg som Mia». Trykk **Ja, det stemmer**. Da er telefonen med, og den står på kortet til barnet og under «Hvem er med» hos forelderen.
 
-Tallet gjelder i 10 minutter. Etter at en forelder har skrevet det, har telefonen minst 5 minutter på å si ja. «Nytt tall» gir et nytt. Kjenner barnet ikke familien eller navnet, trykker det **Nei**. Da får telefonen et nytt tall, og familien som skrev tallet, får ikke telefonen. Det er derfor telefonen må si ja: et tall med seks sifre kan gjettes, men den som gjetter, kommer ikke inn uten at noen trykker «Ja» på telefonen til barnet. Databasen har bare en hash av tallet. Koden fra 1.10.0 virker fortsatt, under «Har du fått en kode?».
+Tallet gjelder i 10 minutter. Etter at en forelder har skrevet det, har telefonen minst 5 minutter på å si ja. «Nytt tall» gir et nytt. Kjenner barnet ikke familien eller navnet, trykker det **Nei**. Da får telefonen et nytt tall, og familien som skrev tallet, får ikke telefonen. Det er derfor telefonen må si ja: et tall med seks sifre kan gjettes, men den som gjetter, kommer ikke inn uten at noen trykker «Ja» på telefonen til barnet. Databasen har bare en hash av tallet. Koden fra 1.10.0 virker fortsatt, under «Jeg har fått en kode».
 
 Tallet krever databasen 1.22.0. Kjør hele `supabase/schema.sql` i SQL Editor etter at denne versjonen er publisert, eller før. Til det er gjort, sier appen at databasen må oppdateres når noen trykker **Vis et tall** eller **Koble til**.
 
-Nye familier er av som standard. Slik lar du alle som logger inn med en bekreftet e-post, opprette sin egen familie. Fra 1.21.0 er «Start en ny familie» da det første en ny voksen ser etter innlogging:
+Nye familier er av som standard. Slik lar du alle som logger inn med en bekreftet e-post, opprette sin egen familie. Da får foreldre uten familie valget «Opprett en ny familie» på velkomstsiden.
 
 ```sql
 update public.app_settings set open_families = true;
@@ -433,23 +433,31 @@ På iPhone:
 
 1. Åpne https://kryssav.no/ i Safari.
 2. Del → Legg til på Hjem-skjerm.
-3. Åpne ikonet. Trykk **Jeg er voksen**, skriv e-posten og trykk **Send meg en kode**. Skriv koden fra e-posten inn i appen. Ikke trykk på lenken i e-posten hvis den åpner Safari. Lenken virker bare i nettleseren som ba om koden.
+3. Åpne ikonet. Trykk **Jeg er forelder**, skriv e-posten og trykk **Send innloggingskode**. Skriv koden fra e-posten inn i appen. Ikke trykk på lenken i e-posten hvis den åpner Safari. Lenken virker bare i nettleseren som ba om koden.
 4. Google-knappen kan fortsatt havne i Safari, fordi iPhone holder hjemskjerm-appen og Safari adskilt. Bruk koden fra ikonet.
 
 Appen husker i en time hvilken e-post koden ble sendt til. Starter appen på nytt mens personen leser e-posten, står den fortsatt på steget med koden.
 
 Får noen ikke e-postkoden, sier appen hvorfor. Uten egen e-posttjeneste (SMTP) i Supabase sendes koden bare til medlemmer av Supabase-teamet, og appen ber da om Google-innlogging eller en kode fra en voksen. Se OPS-04 i [CODE_REVIEW.md](CODE_REVIEW.md). KryssAv sender koden fra hei@kryssav.no. Se [E-post fra kryssav.no](#e-post-fra-kryssavno).
 
-Fra 1.21.0 har innloggingen fire steg:
+### Logg inn som forelder
 
-1. **Forsiden** har logoen, én setning og to store valg: **Jeg er voksen** og **Jeg er barn**. «Hva er KryssAv?» åpner en kort forklaring.
-2. **Jeg er voksen** har den hvite knappen **Fortsett med Google** øverst. Under «eller med e-post» står feltet for e-post og **Send meg en kode**. Det trengs ikke passord, og det virker med alle e-postadresser. Nye og gamle brukere logger inn på samme måte. Åpnes appen fra hjemskjermen på iPhone eller iPad, står e-posten først, og det står under Google-knappen at Google kan åpne Safari.
-3. **Sjekk e-posten** viser adressen koden ble sendt til, og feltet for koden. Limes koden inn eller fylles den inn av telefonen, logger appen inn med en gang. **Send ny kode** er grå i 60 sekunder. «Bruk en annen e-post» går tilbake.
-4. **Jeg er barn** har **Vis et tall** (fra 1.22.0), «Har du fått en kode?» og «Jeg har egen e-post». Uten `codeLogin` sender steget barnet til e-posten.
+Velg **Jeg er forelder**. Fortsett med Google eller skriv e-postadressen din og trykk **Send innloggingskode**. Du trenger ikke passord. Første gang opprettes kontoen automatisk. Har du fått en invitasjon, må du bruke adressen familien inviterte, også med Google.
 
-Hvert steg har «‹ Tilbake», og feilen står i steget.
+- **Allerede med i en familie?** Du kommer rett til familien.
+- **Invitert på e-post?** Sjekk familienavnet og rollen før du trykker **Bli med**. Mangler invitasjonen, sjekk adressen på velkomstsiden og velg **Bli med i en familie → Se etter invitasjon**.
+- **Fått en familiekode?** Logg inn først. Åpne **Bli med i en familie** og skriv inn koden fra forelderen. Den er forskjellig fra innloggingskoden i e-posten.
+- **Først i familien?** Velg **Opprett en ny familie**. Skriv inn familienavnet, ditt navn og navnet på det første barnet. Flere barn og foreldre kan legges til senere.
 
-Den som logger inn uten å være med i en familie, ser **Velkommen til KryssAv** (før 1.21.0: «Ikke med ennå»). Invitasjonene står først. Er nye familier slått på, kommer så **Start en ny familie**. Har personen en invitasjon, ligger det skjemaet lukket. Under står **Bli med i en familie**. Det sier hvilken e-post en voksen må legge inn, og har **Se etter invitasjon** og «Har du fått en kode?». Er nye familier av, står det at det ikke er åpnet for det ennå. En telefon uten e-post som ikke er med i en familie ennå, ser tallet den viser, «Er dette familien din?» når en voksen har skrevet tallet, eller «Tallet virker ikke lenger» med **Nytt tall**. Uten tall ser den **Nesten inne** med **Vis et tall** og «Har du fått en kode?». Den får ikke lenger feilen «Skriv inn koden du har fått av en voksen».
+### Logg inn som barn
+
+Velg **Jeg er barn** og den måten som passer.
+
+- **Vis et tall** når en forelder er sammen med deg. Forelderen åpner Mer → Familien → Barn → ditt navn → **Skriv inn tall fra barnets telefon**. Sjekk navnene på telefonen din før du sier ja.
+- **Jeg har fått en kode** når en forelder har laget en engangskode til deg.
+- **Logg inn med e-post** når en forelder har invitert e-postadressen din. Google kan også brukes med den samme adressen. Hvis `codeLogin` er av, kommer du rett til e-post og Google.
+
+Når du limer inn innloggingskoden eller telefonen fyller den ut, logges du inn automatisk. Begge kan velge **Bruk en annen e-post** eller be om ny innloggingskode etter ett minutt. På iPhone og iPad med appen på hjemskjermen anbefaler vi å skrive koden i appen. Google eller en lenke kan åpne Safari i stedet.
 
 Åpnes siden i Safari, viser appen «Legg appen på Hjem-skjerm» på innloggingssiden, under Meg → Innstillinger og under Mer. Trykk på den for en kort veiledning. På Android og PC viser Chrome og Edge i stedet knappen **Installer app** når nettleseren tilbyr det. Valget er skjult når appen er åpnet fra hjemskjermen.
 

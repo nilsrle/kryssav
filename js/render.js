@@ -200,12 +200,10 @@ const GOOGLE_G = `<svg class="google-g" viewBox="0 0 48 48" aria-hidden="true" f
   <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
 </svg>`;
 
-// Innloggingen har fire steg (1.21.0). Forsiden spør om du er voksen eller barn. De voksne logger inn
-// med Google eller en kode på e-post, uten passord, og koden skrives i et eget steg. Barnet skriver
-// koden fra en voksen. vm.loginStep sier hvilket steg som vises: start, adult, code eller child.
+// Forelder og barn bruker samme innlogging. Valget styrer tekst og navigasjon, aldri tilgang.
 function loginView(vm) {
   const step = vm.loginStep || "start";
-  if (step === "adult") return adultStep(vm);
+  if (step === "adult" || step === "child-email") return accountStep(vm, step === "child-email");
   if (step === "code" && vm.pendingEmail) return codeStep(vm);
   if (step === "child") return childStep(vm);
   return startStep(vm);
@@ -227,13 +225,13 @@ function startStep(vm) {
     <main class="login login-start">
       <img class="login-logo" src="./icons/logo-staende.png" alt="" width="480" height="410">
       <h1 class="sr">KryssAv</h1>
-      <p class="login-lead">Oppgaver hjemme som blir til lommepenger.</p>
+      <p class="login-lead">Oppgaver hjemme. Lommepenger på en enkel måte.</p>
       ${loginNotes(vm)}
-      ${installBlock(vm)}
       <div class="role-choice">
-        <button class="role-btn" type="button" data-action="login-step" data-step="adult"><strong>Jeg er voksen</strong><span>Logg inn, eller start en ny familie</span></button>
-        <button class="role-btn" type="button" data-action="login-step" data-step="child"><strong>Jeg er barn</strong><span>Koble telefonen til familien din</span></button>
+        <button class="role-btn" type="button" data-action="login-step" data-step="adult"><strong>Jeg er forelder</strong><span>Logg inn, opprett en familie eller bli med</span></button>
+        <button class="role-btn" type="button" data-action="login-step" data-step="child"><strong>Jeg er barn</strong><span>Se oppgavene og lommepengene dine</span></button>
       </div>
+      ${installBlock(vm)}
       ${loginIntro()}
       <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a></p>
     </main>`;
@@ -243,7 +241,7 @@ function startStep(vm) {
 function loginIntro() {
   return `
     <details class="advanced about">
-      <summary>Hva er KryssAv?</summary>
+      <summary>Slik fungerer KryssAv</summary>
       <ul>
         <li>Barna huker av oppgavene sine og ser hva uken er verdt.</li>
         <li>De voksne godkjenner uken og betaler, med Vipps om dere vil.</li>
@@ -255,28 +253,32 @@ function loginIntro() {
 
 // Google øverst. Åpnes appen fra hjemskjermen på iPhone, kommer e-posten først, fordi Google der kan
 // åpne Safari, og innloggingen i Safari blir ikke med til appen.
-function adultStep(vm) {
+function accountStep(vm, child) {
   const ios = !!(vm.install?.apple && vm.install?.standalone);
-  const google = `<button class="google-btn" data-action="login" type="button">${GOOGLE_G}<span>Fortsett med Google</span></button>`;
+  const google = `<button class="google-btn" data-action="login" type="button"${vm.busy ? " disabled" : ""}>${GOOGLE_G}<span>Fortsett med Google</span></button>`;
   const email = `
-    <form class="stack login-email" data-form="send-code">
-      <label class="field"><span>E-post</span><input id="login-email" name="email" type="email" required autocomplete="email" autocapitalize="off" spellcheck="false" value="${e(vm.pendingEmail || "")}" placeholder="navn@eksempel.no"></label>
-      <button class="primary" type="submit" ${vm.busy ? "disabled" : ""}>${vm.busy ? "Sender …" : "Send meg en kode"}</button>
+    <form class="stack login-email" data-form="send-code" novalidate>
+      <label class="field"><span>E-postadresse</span><input id="login-email" aria-describedby="login-email-error" name="email" type="email" required autocomplete="email" autocapitalize="off" spellcheck="false" value="${e(vm.pendingEmail || "")}" placeholder="navn@eksempel.no"></label>
+      <span id="login-email-error" class="note" role="alert" hidden></span>
+      <button class="primary" type="submit" ${vm.busy ? "disabled" : ""}>${vm.busy ? "Sender …" : "Send innloggingskode"}</button>
     </form>
-    <p class="tiny">Vi sender en kode på e-post. Du trenger ikke passord, og det virker med alle e-postadresser.</p>`;
-  const methods = ios
-    ? `${email}<div class="or"><span>eller</span></div>${google}<p class="tiny google-hint">På iPhone kan Google åpne Safari, og da blir du ikke logget inn her. Bruk e-posten.</p>`
+    <p class="tiny">Vi sender en kode på e-post. Du trenger ikke passord.</p>`;
+  const methods = ios || child
+    ? `${email}<div class="or"><span>eller</span></div>${google}${ios ? '<p class="tiny google-hint">Google kan åpne Safari. Vil du logge inn her i appen? Bruk e-posten.</p>' : ""}`
     : `${google}<div class="or"><span>eller med e-post</span></div>${email}`;
   return `
     <main class="login login-step">
-      ${backButton("start")}
-      <h1 tabindex="-1">Logg inn</h1>
+      ${backButton(child && vm.codeLogin ? "child" : "start")}
+      <h1 tabindex="-1">Logg inn som ${child ? "barn" : "forelder"}</h1>
+      <p class="account-intro">${child
+        ? "Bruk e-postadressen en forelder har invitert deg med. Spør en voksen hvis du er usikker."
+        : "Bruk din egen konto. Vi oppretter den første gang du logger inn."}</p>
       ${loginNotes(vm)}
       ${methods}
-      <section class="new-here">
-        <h2>Ny i KryssAv?</h2>
-        <p class="tiny">Logg inn på samme måte. Etterpå kan du starte en ny familie, eller bli med i en familie som har invitert deg.</p>
-      </section>
+      ${child ? "" : `<section class="new-here">
+        <h2>Har du fått en invitasjon?</h2>
+        <p class="tiny">Bruk e-postadressen du ble invitert med, også med Google. Har du en familiekode, skriver du den inn etter innlogging.</p>
+      </section>`}
       <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a></p>
     </main>`;
 }
@@ -290,12 +292,12 @@ function codeStep(vm) {
   const wait = Math.max(0, Math.ceil(vm.resendIn || 0));
   return `
     <main class="login login-step">
-      ${backButton("adult", "Bruk en annen e-post")}
+      ${backButton(vm.childLogin ? "child-email" : "adult", "Bruk en annen e-post")}
       <h1 tabindex="-1">Sjekk e-posten</h1>
       <p>Vi har sendt en kode til <strong>${e(vm.pendingEmail)}</strong>.</p>
       ${loginNotes(vm)}
       <form class="stack" data-form="verify-code">
-        <label class="field code-field"><span>Koden fra e-posten</span><input id="login-code" name="token" required inputmode="numeric" autocomplete="one-time-code" spellcheck="false"></label>
+        <label class="field code-field"><span>Innloggingskoden fra e-posten</span><input id="login-code" name="token" required inputmode="numeric" autocomplete="one-time-code" spellcheck="false"></label>
         <button class="primary" type="submit">Logg inn</button>
       </form>
       <button class="text-btn resend" type="button" data-action="resend-code" ${wait ? "disabled" : ""}>${resendLabel(wait)}</button>
@@ -304,32 +306,29 @@ function codeStep(vm) {
     </main>`;
 }
 
-// Barnet. Uten codeLogin i config.js logger barnet inn med e-post som de voksne. Med codeLogin får
-// telefonen et tall som en voksen skriver inn (1.22.0). Koden fra en voksen virker fortsatt.
 function childStep(vm) {
-  const body = vm.codeLogin
-    ? `
-      <h1 tabindex="-1">Koble telefonen til familien</h1>
-      <p>Trykk på knappen, så kommer det et tall. En voksen i familien skriver tallet inn på sin telefon.</p>
-      ${loginNotes(vm)}
-      <button class="primary" type="button" data-action="start-pairing">Vis et tall</button>
-      <p class="tiny">Du trenger ingen e-post.</p>
-      <details class="advanced">
-        <summary>Har du fått en kode?</summary>
-        ${joinCodeForm("Bli med")}
-      </details>
-      <button class="text-btn" type="button" data-action="login-step" data-step="adult">Jeg har egen e-post</button>`
-    : `
-      <h1 tabindex="-1">Logg inn med e-post</h1>
-      <p>Bruk e-posten en voksen har lagt inn i familien.</p>
-      ${loginNotes(vm)}
-      <button class="primary" type="button" data-action="login-step" data-step="adult">Logg inn med e-post</button>`;
+  if (!vm.codeLogin) return accountStep(vm, true);
   return `
     <main class="login login-step login-child">
       ${backButton("start")}
       ${birdMarkup("base", "happy", true)}
-      ${body}
+      <h1 tabindex="-1">Logg inn som barn</h1>
+      ${loginNotes(vm)}
+      <section class="new-here">
+        <h2>Koble til sammen med en forelder</h2>
+        <p class="tiny">Vis et tall som forelderen skriver inn på sin telefon. Du trenger ikke e-post.</p>
+        <button class="primary" type="button" data-action="start-pairing"${vm.busy ? " disabled" : ""}>${vm.busy ? "Henter tall …" : "Vis et tall"}</button>
+      </section>
+      ${childCodeChoice()}
+      <button class="ghost child-email" type="button" data-action="login-step" data-step="child-email">Logg inn med e-post</button>
     </main>`;
+}
+
+function childCodeChoice() {
+  return `<details class="advanced">
+    <summary>Jeg har fått en kode</summary>
+    ${joinCodeForm("Bli med", "Koden fra en forelder")}
+  </details>`;
 }
 
 // Invitasjoner fra en familie. Ingen blir med uten å svare ja (SEC-06).
@@ -369,20 +368,19 @@ function deletedFamiliesCard(vm) {
 }
 
 // Koden en voksen har laget under Mer. Den kan skrives med små bokstaver og mellomrom.
-function joinCodeForm(button) {
+function joinCodeForm(button, label = "Familiekode") {
   return `
     <form class="stack" data-form="join-code">
-      <label class="field"><span>Koden</span><input name="code" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-12345"></label>
+      <label class="field"><span>${e(label)}</span><input name="code" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-12345"></label>
       <button class="primary" type="submit">${e(button)}</button>
     </form>`;
 }
 
 // Den som oppretter familien, blir forelder i den. Barnet blir det første barnet.
-function createFamilyForm(card, title = "Opprett en ny familie") {
+function createFamilyForm() {
   return `
-    <form class="${card ? "card " : ""}stack" data-form="create-family">
-      ${card ? `<h2>${title}</h2>` : ""}
-      <p class="tiny">Du blir forelder i familien. Flere barn, voksne og oppgaver legger du inn etterpå.</p>
+    <form class="stack" data-form="create-family">
+      <p class="tiny">Du blir forelder i familien. Legg inn det første barnet nå. Flere barn og foreldre kan du legge til senere.</p>
       <label class="field"><span>Familiens navn</span><input name="familyName" required maxlength="60" autocomplete="off" placeholder="For eksempel Mamma og Per"></label>
       <label class="field"><span>Ditt navn</span><input name="adultName" required maxlength="40" autocomplete="given-name"></label>
       <label class="field"><span>Barnets navn</span><input name="childName" required maxlength="40" autocomplete="off"></label>
@@ -426,10 +424,8 @@ export function inviteMessage({ familyName, email, role, displayName, url, codeL
   const hello = displayName ? `Hei, ${displayName}!` : "Hei!";
   const family = familyName ? `«${familyName}»` : "familien vår";
   const how = role === "child"
-    ? codeLogin
-      ? "Åpne lenken, trykk «Jeg er barn» og så «Jeg har egen e-post»"
-      : "Åpne lenken, trykk «Jeg er barn» og så «Logg inn med e-post»"
-    : "Åpne lenken, trykk «Jeg er voksen»";
+    ? `Åpne lenken, trykk «Jeg er barn»${codeLogin ? " og så «Logg inn med e-post»" : ""}`
+    : "Åpne lenken, trykk «Jeg er forelder»";
   const as = role === "child" ? "" : " som forelder";
   const text = `${hello} Du er invitert${as} i ${family} i KryssAv, appen vi bruker for oppgaver hjemme og lommepenger. ${how} og logg inn med ${email}. Da får du invitasjonen og trykker «Bli med».`;
   return { title: "Invitasjon til KryssAv", text, url, full: `${text}\n\n${url}` };
@@ -466,9 +462,9 @@ function joinCodeBox(vm) {
   const code = vm.joinCode;
   if (!code) return "";
   const how = code.role === "parent"
-    ? "Den voksne logger inn med e-post eller Google og skriver inn koden."
+    ? "Velg «Jeg er forelder» og logg inn med egen konto. Skriv familiekoden under «Bli med i en familie». Er du allerede med i en familie? Velg Mer → Konto og personvern → Bli med i en annen familie med kode."
     : vm.codeLogin
-      ? `Åpne KryssAv på telefonen til ${e(code.label)}, trykk «Jeg er barn» og «Har du fått en kode?», og skriv inn koden.`
+      ? `Åpne KryssAv på telefonen til ${e(code.label)}, trykk «Jeg er barn» og «Jeg har fått en kode», og skriv inn koden.`
       : `${e(code.label)} logger inn med e-post eller Google og skriver inn koden.`;
   // SEC-11: en kode for en voksen gir full tilgang. Den skal ikke vises der et barn kan se den.
   const warn = code.role === "parent"
@@ -513,10 +509,6 @@ function accountLine(vm) {
   return `<p class="account">${who} · ${role}</p>`;
 }
 
-// Innlogget, men ikke med i en familie. Her kan man bruke en kode eller opprette en familie.
-// Fra 1.21.0 er dette en velkomst, ikke en blindvei. Invitasjonene står først. Er det åpnet for nye
-// familier (app_settings.open_families), er «Start en ny familie» hovedveien. Har kontoen en invitasjon,
-// ligger skjemaet lukket under. Uten åpning forklarer siden hvem som kan legge deg inn.
 // Tallet vises i to grupper på tre, så det er lett å lese opp.
 export function pairingDigits(number) {
   const digits = String(number || "").replace(/[^0-9]/g, "");
@@ -526,11 +518,7 @@ export function pairingDigits(number) {
 // Telefonen til et barn uten e-post (1.22.0): tallet, spørsmålet om familien stemmer, eller et nytt tall.
 function phoneView(vm, bottom) {
   const pairing = vm.codeLogin ? vm.pairing : null;
-  const code = `
-      <details class="advanced">
-        <summary>Har du fått en kode?</summary>
-        ${joinCodeForm("Bli med")}
-      </details>`;
+  const code = childCodeChoice();
   let body;
   if (pairing?.status === "offered") {
     const who = pairing.parentName ? `<strong>${e(pairing.parentName)}</strong> vil koble` : "En voksen vil koble";
@@ -546,7 +534,7 @@ function phoneView(vm, bottom) {
     body = `
       <h1 tabindex="-1">Vis tallet til en voksen</h1>
       <p class="pair-number" aria-label="Tallet er ${e(digits.replace(/ /g, "").split("").join(" "))}">${e(digits)}</p>
-      <p>En voksen i familien åpner KryssAv og skriver tallet under Mer → Familien → Barn.</p>
+      <p>Be en forelder åpne Mer → Familien → Barn, velge navnet ditt og trykke «Skriv inn tall fra barnets telefon».</p>
       ${loginNotes(vm)}
       <p class="tiny pair-wait">Venter på en voksen …${pairing.until ? ` Tallet gjelder til kl. ${e(pairing.until)}.` : ""}</p>
       <button class="text-btn" type="button" data-action="new-pairing">Nytt tall</button>
@@ -600,12 +588,9 @@ function deniedView(vm) {
   // En telefon uten e-post. Den viser et tall en voksen skriver inn, eller bruker en kode (1.22.0).
   if (vm.anonymous) return phoneView(vm, bottom);
   const email = vm.email || "";
-  const canCreate = !!(vm.openFamilies && email);
-  const create = !canCreate
-    ? ""
-    : invites.length
-      ? `<details class="card advanced join"><summary>Eller start en ny familie</summary>${createFamilyForm(false)}</details>`
-      : createFamilyForm(true, "Start en ny familie");
+  // Rollevalget på innloggingen styrer veiledningen. Medlemskapet bestemmes av Supabase.
+  const canCreate = vm.openFamilies && email && !vm.childLogin;
+  const joinOpen = !canCreate && !invites.length && !deletedOnly;
   return `
     <main class="login welcome">
       ${birdMarkup("base", "calm", true)}
@@ -614,18 +599,21 @@ function deniedView(vm) {
       ${loginNotes(vm)}
       ${invitesCard(vm)}
       ${deletedFamiliesCard(vm)}
-      ${canCreate && !invites.length && !deletedOnly ? `<p class="welcome-lead">Start en ny familie, eller bli med i en familie som bruker KryssAv allerede.</p>` : ""}
-      ${create}
-      <section class="card stack join">
-        <h2>Bli med i en familie</h2>
-        <p class="tiny">Be en voksen i familien legge inn ${email ? `<strong>${e(email)}</strong>` : "e-posten din"} i KryssAv. Da kommer det en invitasjon her.</p>
+      <details class="card advanced join family-choice" name="family-choice"${joinOpen ? " open" : ""}>
+        <summary>Bli med i en familie<span class="summary-sub">Jeg har en invitasjon eller familiekode</span></summary>
+        <p class="tiny">${vm.childLogin
+          ? "Be en forelder invitere deg med e-postadressen over."
+          : "Sjekk at du er logget inn med e-postadressen du ble invitert med."}</p>
         <button class="ghost" type="button" data-action="recheck">Se etter invitasjon</button>
-        <details class="advanced">
-          <summary>Har du fått en kode?</summary>
-          ${joinCodeForm("Bli med")}
-        </details>
-      </section>
-      ${canCreate ? "" : `<p class="tiny">Det er ikke åpnet for nye familier ennå.</p>`}
+        <div class="tiny invite-result" role="status"></div>
+        <p class="tiny">Har du fått en familiekode fra en forelder? Skriv den her.</p>
+        ${joinCodeForm("Bli med")}
+      </details>
+      ${canCreate ? `<details class="card advanced join family-choice" name="family-choice">
+        <summary>Opprett en ny familie<span class="summary-sub">Start med deg selv og ett barn</span></summary>
+        ${createFamilyForm()}
+      </details>` : ""}
+      ${!vm.openFamilies && !vm.childLogin ? `<p class="tiny">Det er ikke åpnet for nye familier ennå.</p>` : ""}
       ${bottom}
     </main>`;
 }
@@ -2660,7 +2648,7 @@ function accountPage(vm) {
     ${vm.mode === "cloud" && vm.openFamilies && !vm.anonymous ? `
       <details class="card advanced join">
         <summary>Opprett en ny familie</summary>
-        ${createFamilyForm(false)}
+        ${createFamilyForm()}
       </details>` : ""}`;
 }
 

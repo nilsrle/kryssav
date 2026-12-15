@@ -233,13 +233,13 @@ test("barnet logger inn med kode, og foreldrene lager koder og ser telefonene", 
 
   // Barnets steg viser koden bare når config.js har codeLogin: true. Ellers sendes barnet til e-posten.
   const noCodes = renderApp(viewModel(state, { authView: "login", loginStep: "child", ...quiet }));
-  assert.ok(!noCodes.includes('data-form="join-code"') && noCodes.includes('data-action="login-step" data-step="adult"'));
+  assert.ok(!noCodes.includes('data-form="join-code"') && noCodes.includes('data-form="send-code"') && noCodes.includes('Logg inn som barn'));
   const login = renderApp(viewModel(state, { authView: "login", loginStep: "child", codeLogin: true, ...quiet }));
-  // 1.22.0: barnet får et tall som en voksen skriver inn. Koden ligger under «Har du fått en kode?».
+  // 1.22.0: barnet får et tall som en voksen skriver inn. Koden ligger under «Jeg har fått en kode».
   assert.ok(login.includes('<button class="primary" type="button" data-action="start-pairing">Vis et tall</button>'));
-  assert.ok(login.includes("<summary>Har du fått en kode?</summary>") && login.includes('data-form="join-code"'));
+  assert.ok(login.includes("<summary>Jeg har fått en kode</summary>") && login.includes('data-form="join-code"'));
   assert.ok(login.indexOf('data-action="start-pairing"') < login.indexOf('data-form="join-code"'), "Tallet først");
-  assert.ok(login.includes(">Jeg har egen e-post</button>"));
+  assert.ok(login.includes(">Logg inn med e-post</button>"));
 
   // Den som ikke er med i en familie, kan bruke en kode, og opprette en familie når det er åpnet.
   const denied = renderApp(viewModel(state, { authView: "denied", ...quiet }));
@@ -269,7 +269,7 @@ test("barnet logger inn med kode, og foreldrene lager koder og ser telefonene", 
   }));
   assert.ok(kid.includes('<input type="hidden" name="who" value="fugl">') && kid.includes(">Lag en kode for Fugl</button>"));
   assert.ok(kid.includes(">ABCDE-12345<") && kid.includes("Gjelder til kl. 18:15"));
-  assert.ok(kid.includes("telefonen til Fugl, trykk «Jeg er barn» og «Har du fått en kode?»"));
+  assert.ok(kid.includes("telefonen til Fugl, trykk «Jeg er barn» og «Jeg har fått en kode»"));
   assert.ok(kid.includes('data-action="remove-code-member" data-user="u-1" data-name="Fugl"'));
   assert.ok(renderApp(viewModel(state, { tab: "mer", morePage: "konto", ...quiet })).includes("Bli med i en annen familie med kode"));
   assert.ok(!mer.includes('data-form="switch-family"'), "Valget vises bare for den som er med i flere familier");
@@ -277,6 +277,7 @@ test("barnet logger inn med kode, og foreldrene lager koder og ser telefonene", 
   assert.ok(renderApp(viewModel(state, { tab: "mer", morePage: "konto", ...quiet, openFamilies: true })).includes("Opprett en ny familie"));
   const adultCode = renderApp(viewModel(state, { tab: "mer", morePage: "familien", inviteAdultId: "new", addWay: "code", ...quiet, joinCode: { code: "ABCDE-12345", role: "parent", label: "en voksen", until: "18:15" } }));
   assert.ok(adultCode.includes("Forelderen må logge inn med sin egen bekreftede e-postadresse."));
+  assert.ok(adultCode.includes("Skriv familiekoden under «Bli med i en familie»") && adultCode.includes("Mer → Konto og personvern"));
   // SEC-11: en kode for en voksen har en advarsel. En kode for et barn har det ikke.
   assert.ok(adultCode.includes("Den som skriver koden, blir forelder"));
   assert.ok(!kid.includes("Den som skriver koden, blir forelder"));
@@ -355,7 +356,7 @@ test("en forelder sletter et barn eller hele familien, kan angre i sju dager, og
   assert.ok(!renderApp(viewModel(state, { ...quiet, deletedFamilies, preview: true, role: "parent" })).includes('data-action="restore-family"'), "Ikke i forhåndsvisningen");
 
   const login = renderApp(viewModel(state, { ...quiet, authView: "login" }));
-  assert.ok(login.includes("Oppgaver hjemme som blir til lommepenger."));
+  assert.ok(login.includes("Oppgaver hjemme. Lommepenger på en enkel måte."));
   assert.ok(login.includes('href="./personvern.html"'));
 });
 
@@ -367,19 +368,19 @@ test("innloggingen spør om du er voksen eller barn, og de voksne logger inn ute
   const iphoneApp = { standalone: true, canPrompt: false, apple: true };
 
   const start = renderApp(viewModel(state, { ...quiet, authView: "login", install: android }));
-  assert.ok(start.includes('data-action="login-step" data-step="adult"><strong>Jeg er voksen</strong>'));
+  assert.ok(start.includes('data-action="login-step" data-step="adult"><strong>Jeg er forelder</strong>'));
   assert.ok(start.includes('data-action="login-step" data-step="child"><strong>Jeg er barn</strong>'));
-  assert.ok(start.includes("<summary>Hva er KryssAv?</summary>") && start.includes("Ingen reklame og ingen sporing."));
-  assert.ok(!start.includes('id="login-email"'), "E-posten kommer først etter «Jeg er voksen»");
+  assert.ok(start.includes("<summary>Slik fungerer KryssAv</summary>") && start.includes("Ingen reklame og ingen sporing."));
+  assert.ok(!start.includes('id="login-email"'), "E-posten kommer først etter «Jeg er forelder»");
   assert.equal(renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "start", install: android })), start);
 
   const adult = renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "adult", install: android }));
   assert.ok(adult.indexOf("Fortsett med Google") < adult.indexOf('data-form="send-code"'), "Google øverst");
-  assert.ok(adult.includes("eller med e-post") && adult.includes(">Send meg en kode</button>"));
+  assert.ok(adult.includes("eller med e-post") && adult.includes(">Send innloggingskode</button>"));
   assert.ok(adult.includes('placeholder="navn@eksempel.no"') && !adult.includes("gmail"));
   assert.ok(adult.includes('type="email" required autocomplete="email"'));
   assert.ok(adult.includes("Du trenger ikke passord"));
-  assert.ok(adult.includes("<h2>Ny i KryssAv?</h2>"));
+  assert.ok(adult.includes("<h2>Har du fått en invitasjon?</h2>"));
   assert.ok(adult.includes('data-action="login-step" data-step="start"'), "Tilbake til forsiden");
   assert.ok(!adult.includes("google-hint"));
   const busy = renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "adult", install: android, busy: true }));
@@ -401,15 +402,52 @@ test("innloggingen spør om du er voksen eller barn, og de voksne logger inn ute
   assert.equal(resendLabel(0), "Send ny kode");
   assert.equal(resendLabel(9), "Send ny kode om 9 s");
   // Uten e-post finnes det ingen kode å skrive. Da vises forsiden.
-  assert.ok(renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "code", install: android })).includes("Jeg er voksen"));
+  assert.ok(renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "code", install: android })).includes("Jeg er forelder"));
 
   // Feilen står i steget, ikke øverst på siden.
   const failed = renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "code", pendingEmail: "ola@example.com", error: "Koden stemte ikke.", install: android }));
   assert.ok(failed.indexOf('<div class="note" role="alert">Koden stemte ikke.</div>') > failed.indexOf("Sjekk e-posten"));
 
-  for (const loginStep of ["start", "adult", "code", "child"]) {
+  for (const loginStep of ["start", "adult", "code", "child", "child-email"]) {
     assertSafe(renderApp(viewModel(state, { authView: "login", loginStep, codeLogin: true })), `innlogging, ${loginStep}`);
   }
+});
+
+test("barn beholder innloggingsvalget gjennom e-post, kode og velkomst", () => {
+  const state = blankState();
+  const show = options => renderApp(viewModel(state, {
+    authView: "login", childLogin: true, codeLogin: true, openFamilies: true,
+    email: "barn@example.com", pendingEmail: "", error: "", notice: "", ...options,
+  }));
+  const child = show({ loginStep: "child" });
+  assert.ok(child.includes('data-step="child-email"') && child.includes("Koden fra en forelder"));
+  const email = show({ loginStep: "child-email" });
+  assert.ok(email.includes('data-step="child"') && email.includes("Logg inn som barn"));
+  assert.ok(email.indexOf('data-form="send-code"') < email.indexOf("Fortsett med Google"));
+  assert.ok(!email.includes("oppretter den") && !email.includes("familiekode"));
+  const code = show({ loginStep: "code", pendingEmail: "barn@example.com" });
+  assert.ok(code.includes('data-step="child-email"') && code.includes("Innloggingskoden fra e-posten"));
+  const noCodes = show({ loginStep: "child-email", codeLogin: false });
+  assert.ok(noCodes.includes('data-step="start"') && !noCodes.includes('data-step="child"'));
+  const welcome = show({ authView: "denied" });
+  assert.ok(welcome.includes('name="family-choice" open') && welcome.includes("Be en forelder"));
+  assert.ok(!welcome.includes("create-family") && !welcome.includes("Opprett en ny familie"));
+  const invited = show({ authView: "denied", invites: [{ familyId: "f-2", familyName: "Berg", role: "child", childName: "Mia" }] });
+  assert.ok(invited.includes("som Mia") && invited.includes('data-action="accept-invite"'));
+  assert.ok(!invited.includes("create-family") && !invited.includes('name="family-choice" open'));
+});
+
+test("foreldre ser rollevalget før installasjon og får råd om invitert adresse og familiekode", () => {
+  const state = blankState();
+  const show = loginStep => renderApp(viewModel(state, {
+    authView: "login", loginStep, install: { standalone: false, canPrompt: true, apple: false },
+  }));
+  const start = show("start");
+  assert.ok(start.indexOf("Jeg er barn") < start.indexOf("Installer app"));
+  const parent = show("adult");
+  assert.ok(parent.includes("Logg inn som forelder") && parent.includes("e-postadressen du ble invitert med"));
+  assert.ok(parent.includes("familiekode") && parent.includes("etter innlogging"));
+  assert.ok(parent.includes('aria-describedby="login-email-error"') && parent.includes('id="login-email-error"'));
 });
 
 test("den som ikke er med i en familie, får en velkomst og kan starte en familie når det er åpnet", () => {
@@ -419,9 +457,10 @@ test("den som ikke er med i en familie, får en velkomst og kan starte en famili
   const open = renderApp(viewModel(state, { ...quiet, authView: "denied", openFamilies: true }));
   assert.ok(open.includes("<h1>Velkommen til KryssAv</h1>") && !open.includes("Ikke med ennå"));
   assert.ok(open.includes("Innlogget som kim@example.com"));
-  assert.ok(open.includes('<form class="card stack" data-form="create-family">') && open.includes("<h2>Start en ny familie</h2>"));
-  assert.ok(open.indexOf('data-form="create-family"') < open.indexOf("<h2>Bli med i en familie</h2>"), "Ny familie først");
-  assert.ok(open.includes("legge inn <strong>kim@example.com</strong> i KryssAv. Da kommer det en invitasjon her."));
+  assert.ok(open.includes('<form class="stack" data-form="create-family">') && open.includes("Opprett en ny familie"));
+  assert.ok(open.indexOf("Bli med i en familie") < open.indexOf("Opprett en ny familie"));
+  assert.equal(open.match(/name="family-choice">/g)?.length, 2, "Begge valgene starter lukket");
+  assert.ok(open.includes("e-postadressen du ble invitert med") && open.includes("Familiekode"));
   assert.ok(open.includes('data-action="recheck"') && open.includes('data-form="join-code"'));
   assert.ok(!open.includes("ikke åpnet for nye familier"));
   assert.ok(!open.includes('role="alert"'), "Ingen feil bare fordi kontoen er ny");
@@ -433,8 +472,8 @@ test("den som ikke er med i en familie, får en velkomst og kan starte en famili
   // Med en invitasjon står den først, og en ny familie ligger lukket under.
   const invites = [{ familyId: "f-2", familyName: "Berg", role: "parent", childName: "" }];
   const invited = renderApp(viewModel(state, { ...quiet, authView: "denied", openFamilies: true, invites }));
-  assert.ok(invited.indexOf('data-action="accept-invite"') < invited.indexOf("Eller start en ny familie"));
-  assert.ok(invited.includes('<details class="card advanced join"><summary>Eller start en ny familie</summary>'));
+  assert.ok(invited.indexOf('data-action="accept-invite"') < invited.indexOf("Bli med i en familie"));
+  assert.ok(invited.includes("Opprett en ny familie") && !invited.includes('name="family-choice" open'));
 
   // En telefon som logget inn med kode, har ingen e-post og kan bare bruke en ny kode.
   const phone = renderApp(viewModel(state, { ...quiet, authView: "denied", openFamilies: true, anonymous: true, email: "" }));
@@ -728,16 +767,16 @@ test("invitasjonen sier hvem, hvilken familie og hva de skal trykke", () => {
   const parent = inviteMessage({ familyName: "Berg", email: "ola@example.com", role: "parent", displayName: "Ola", url, codeLogin: true });
   assert.equal(parent.title, "Invitasjon til KryssAv");
   assert.match(parent.text, /^Hei, Ola! Du er invitert som forelder i «Berg» i KryssAv/);
-  assert.ok(parent.text.includes("trykk «Jeg er voksen» og logg inn med ola@example.com"));
+  assert.ok(parent.text.includes("trykk «Jeg er forelder» og logg inn med ola@example.com"));
   assert.ok(parent.text.includes("trykker «Bli med»"));
   assert.ok(!parent.text.includes(url), "Lenken sendes for seg, så delingsmenyen ikke viser den to ganger");
   assert.equal(parent.full, `${parent.text}\n\n${url}`);
 
   const child = inviteMessage({ familyName: "", email: "fugl@example.com", role: "child", displayName: "", url, codeLogin: false });
   assert.match(child.text, /^Hei! Du er invitert i familien vår i KryssAv/);
-  assert.ok(child.text.includes("trykk «Jeg er barn» og så «Logg inn med e-post»"));
+  assert.ok(child.text.includes("trykk «Jeg er barn» og logg inn med"));
   const phone = inviteMessage({ familyName: "Berg", email: "fugl@example.com", role: "child", displayName: "Fugl", url, codeLogin: true });
-  assert.ok(phone.text.includes("trykk «Jeg er barn» og så «Jeg har egen e-post»"));
+  assert.ok(phone.text.includes("trykk «Jeg er barn» og så «Logg inn med e-post»"));
 });
 
 test("Del står på ventende invitasjoner, og boksen vises etter Lag invitasjon", () => {
@@ -791,7 +830,7 @@ test("telefonen til barnet viser tallet og spør om familien stemmer", () => {
   const waiting = renderApp(viewModel(state, { ...quiet, pairing: { number: "048213", until: "18:15", status: "waiting" } }));
   assert.ok(waiting.includes('<p class="pair-number" aria-label="Tallet er 0 4 8 2 1 3">048 213</p>'));
   assert.ok(waiting.includes("Venter på en voksen") && waiting.includes("Tallet gjelder til kl. 18:15."));
-  assert.ok(waiting.includes("skriver tallet under Mer → Familien → Barn."), "Tallet skrives på kortet til barnet (1.34.0)");
+  assert.ok(waiting.includes("Mer → Familien → Barn, velge navnet ditt og trykke «Skriv inn tall fra barnets telefon»"), "Tallet skrives på kortet til barnet (1.34.0)");
   assert.ok(waiting.includes('data-action="new-pairing">Nytt tall</button>') && waiting.includes('data-form="join-code"'));
   assert.ok(!waiting.includes('data-action="confirm-pairing"'), "Ingen ja før en voksen har skrevet tallet");
 

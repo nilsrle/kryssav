@@ -156,6 +156,7 @@ const ui = {
   // Steget på innloggingen (1.21.0): start, adult, code eller child. pendingEmail og codeSentAt gjelder
   // koden som er sendt på e-post.
   loginStep: "start",
+  childLogin: false,
   pendingEmail: "",
   codeSentAt: 0,
   // Det barnet har skrevet i et forslag til oppdrag, så teksten ikke forsvinner hvis sendingen feiler.
@@ -198,7 +199,21 @@ const FAMILY_KEY = "kryssav-familie";
 const PENDING_KEY = "kryssav-innlogging";
 const SIGNED_IN_KEYS = [FAMILY_KEY, "kryssav-barn", "kryssav-sett-utbetaling", PENDING_KEY, PAIRING_KEY];
 
+// Kun veiledning. Etter Google-omdirigering og på velkomsten skal barnet fortsatt se barnets valg.
+// Rettigheter og rolle kommer alltid fra Supabase.
+const CHILD_LOGIN_KEY = "kryssav-innlogging-barn";
+function setChildLogin(child) {
+  ui.childLogin = child;
+  try {
+    if (child) sessionStorage.setItem(CHILD_LOGIN_KEY, "1");
+    else sessionStorage.removeItem(CHILD_LOGIN_KEY);
+  } catch {
+    // Nettleseren kan nekte lagring. Valget virker fortsatt på denne siden.
+  }
+}
+
 function forgetSignedIn() {
+  setChildLogin(false);
   for (const key of SIGNED_IN_KEYS) {
     try {
       localStorage.removeItem(key);
@@ -217,7 +232,7 @@ function forgetSignedIn() {
 // Koden som er sendt på e-post, så steget med koden er der etter en omstart (se readPendingLogin).
 function rememberPending(email, sentAt) {
   try {
-    localStorage.setItem(PENDING_KEY, JSON.stringify({ email, sentAt }));
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ email, sentAt, childLogin: ui.childLogin }));
   } catch {
     // Nettleseren kan nekte. Da starter innloggingen forfra etter en omstart, som før.
   }
@@ -239,8 +254,17 @@ function restorePending() {
     return;
   }
   const pending = readPendingLogin(raw, Date.now());
-  if (pending) Object.assign(ui, { loginStep: "code", pendingEmail: pending.email, codeSentAt: pending.sentAt });
-  else if (raw !== null) forgetPending();
+  if (pending) {
+    setChildLogin(!!pending.childLogin);
+    Object.assign(ui, { loginStep: "code", pendingEmail: pending.email, codeSentAt: pending.sentAt });
+  } else {
+    if (raw !== null) forgetPending();
+    try {
+      ui.childLogin = sessionStorage.getItem(CHILD_LOGIN_KEY) === "1";
+    } catch {
+      // Ingen lagret veiledning.
+    }
+  }
 }
 
 // Innloggingen er ferdig, eller avbrutt med «Logg ut». Neste gang starter den på forsiden.
@@ -373,6 +397,7 @@ function viewModel() {
     email: ui.email,
     memberName: ui.memberName,
     loginStep: ui.loginStep,
+    childLogin: ui.childLogin,
     pendingEmail: ui.pendingEmail,
     resendIn: resendWait(ui.codeSentAt, Date.now()),
     busy: ui.busy,
@@ -696,10 +721,19 @@ function render({ background = false } = {}) {
   }
   if (state) materialize(state, today());
   root.classList.toggle("child-tabs", ui.authView === "app" && !!state && (role() === "child" || ui.preview));
+  const enteringWelcome = ui.authView === "denied" && !root.querySelector(".welcome");
   const focus = focusKey();
   const restoreReview = reviewDrafts();
   if (!appView.show(viewModel(), background)) return;
   restoreReview();
+  if (enteringWelcome) {
+    window.scrollTo(0, 0);
+    const heading = root.querySelector(".welcome h1");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  }
   const task = root.querySelector(taskSelector);
   if (task) {
     taskInitial.set(task, JSON.stringify(taskValues(task)));
@@ -1179,6 +1213,7 @@ async function refreshMemberBody() {
     ui.parentEmails = null;
   }
   ui.authView = "app";
+  if (ui.childLogin) setChildLogin(false);
   applyPushTarget();
   await afterLoad();
   syncPush();
@@ -1559,6 +1594,13 @@ document.addEventListener("submit", (event) => {
 // Skrives koden tast for tast, venter appen på «Logg inn», fordi koden kan ha flere enn seks tegn.
 document.addEventListener("input", (event) => {
   const field = event.target;
+  if (["join-code", "create-family"].includes(field.form?.dataset.form)) {
+    field.form.querySelector('[role="alert"]')?.remove();
+  }
+  if (field.id === "login-email") {
+    field.removeAttribute("aria-invalid");
+    field.form.querySelector("#login-email-error").hidden = true;
+  }
   if (field.id !== "login-code" || !field.form) return;
   if (event.inputType && !["insertFromPaste", "insertReplacementText", "insertFromDrop"].includes(event.inputType)) return;
   if (field.value.replace(/\D/g, "").length >= 6) field.form.requestSubmit();
@@ -2477,7 +2519,7 @@ async function loginClient() {
 }
 
 async function googleLogin() {
-  if (!(await loginClient())) return;
+  if (ui.busy || !(await loginClient())) return;
   const { error } = await client.auth.signInWithOAuth({
     provider: "google",
     options: { redirectTo: redirectUrl(), queryParams: { prompt: "select_account" } },
@@ -2490,8 +2532,10 @@ async function googleLogin() {
 
 // Bytter steg på innloggingen. «Bruk en annen e-post» glemmer koden som er sendt.
 function goLoginStep(step) {
-  if (!["start", "adult", "child"].includes(step)) return;
-  if (ui.loginStep === "code" && step === "adult") {
+  if (ui.busy || !["start", "adult", "child", "child-email"].includes(step)) return;
+  setChildLogin(step === "child" || step === "child-email");
+  if (step === "start") ui.pendingEmail = "";
+  if (ui.loginStep === "code") {
     forgetPending();
     ui.codeSentAt = 0;
   }
@@ -2506,11 +2550,7 @@ async function sendCode(raw) {
   // To trykk skal ikke sende to e-poster, og ikke dele ett token fra Turnstile (CODE-03).
   if (ui.busy) return;
   const email = String(raw || "").trim();
-  if (!email.includes("@")) {
-    ui.error = "Skriv e-postadressen din.";
-    render();
-    return;
-  }
+  if (!email) return;
   // «Send ny kode» er grå til det har gått et minutt. Supabase ville avvist den uansett.
   if (ui.loginStep === "code" && email === ui.pendingEmail && resendWait(ui.codeSentAt, Date.now()) > 0) return;
   if (!(await loginClient())) return;
@@ -2549,7 +2589,7 @@ async function verifyCode(form) {
   // Koden fra Supabase er bare sifre. Resten tas bort, så «Koden din er 123 456» limt inn virker.
   const token = String(form.elements.namedItem("token")?.value || "").replace(/\D/g, "");
   if (!ui.pendingEmail) {
-    goLoginStep("adult");
+    goLoginStep(ui.childLogin ? "child-email" : "adult");
     return;
   }
   if (!token) {
@@ -2598,12 +2638,18 @@ function tickResend() {
 // «Se etter invitasjon» på velkomsten. claim_membership henter invitasjonene på nytt.
 async function recheckInvites() {
   if (ui.busy) return;
+  const userId = session?.user.id;
+  const draft = root.querySelector('[data-form="join-code"] input')?.value;
   Object.assign(ui, { error: "", notice: "" });
   await queueRefresh();
-  if (ui.authView === "denied" && !ui.invites.length && !ui.error) {
-    ui.notice = "Ingen invitasjon ennå. Sjekk at den voksne har skrevet e-posten din riktig.";
-    render();
-  }
+  if (userId !== session?.user.id || ui.authView !== "denied" || ui.invites.length || ui.error) return;
+  const button = root.querySelector('[data-action="recheck"]');
+  if (!button) return;
+  const panel = button.closest("details");
+  panel.open = true;
+  panel.querySelector("input").value = draft || "";
+  panel.querySelector('[role="status"]').textContent = "Ingen invitasjon ennå. Sjekk at familien har invitert riktig e-postadresse.";
+  button.focus();
 }
 
 // Cloudflare Turnstile (CAPTCHA) foran e-postkoden og koden fra en voksen.
@@ -2679,15 +2725,32 @@ async function solveCaptcha(sitekey) {
   });
 }
 
+// Hold skjemaet åpent ved feil. Ingen familiekode lagres i nettleserens lagring.
+function formProblem(form, message, field) {
+  const panel = form.closest("details");
+  if (panel) panel.open = true;
+  let note = form.querySelector('[role="alert"]');
+  if (!note) {
+    note = document.createElement("div");
+    note.className = "note";
+    note.tabIndex = -1;
+    note.setAttribute("role", "alert");
+    form.querySelector('button[type="submit"]').before(note);
+  }
+  note.textContent = message;
+  (field || note).focus();
+}
+
 // Kode fra en voksen. Uten innlogging blir telefonen først en konto uten e-post.
 // Feiler koden, er telefonen fortsatt logget inn, og kan prøve igjen uten å lage en ny konto.
-async function joinWithCode(raw) {
-  const code = String(raw || "").trim();
+async function joinWithCode(form) {
+  const field = form.elements.namedItem("code");
+  const code = field.value.trim();
+  const wasSignedIn = !!session;
   // Feiler koden før telefonen er logget inn, vises feilen i steget for barnet.
   if (!session) ui.loginStep = "child";
   if (!code) {
-    ui.error = "Skriv koden du har fått.";
-    render();
+    formProblem(form, "Skriv koden du har fått.", field);
     return;
   }
   if (ui.busy) return;
@@ -2718,10 +2781,18 @@ async function joinWithCode(raw) {
     bootstrapping = false;
     ui.busy = false;
   }
-  if (session) await queueRefresh();
+  // Ny anonym økt går til telefonvisningen også ved feil. Eksisterende skjema kan stå.
+  if (session && (!wasSignedIn || !message)) await queueRefresh();
   if (message) {
-    ui.error = message;
-    render();
+    const current = root.querySelector('[data-form="join-code"]');
+    if (current && (current === form || (!wasSignedIn && ui.anonymous))) {
+      const input = current.elements.namedItem("code");
+      input.value = code;
+      formProblem(current, message, input);
+    } else {
+      ui.error = message;
+      render();
+    }
   }
 }
 
@@ -2923,8 +2994,7 @@ async function createFamily(form) {
   try {
     const { data, error } = await client.rpc("create_family", { p_name: name, p_adult: field("adultName"), p_child: child });
     if (error) {
-      ui.error = missingFunction(error) ? OUTDATED_CODES : sentence(error.message);
-      render();
+      formProblem(form, missingFunction(error) ? OUTDATED_CODES : sentence(error.message));
       return;
     }
     localStorage.setItem(FAMILY_KEY, data);
@@ -3100,7 +3170,16 @@ function clockTime(iso) {
 async function onSubmit(form) {
   const kind = form.dataset.form;
   if (kind === "send-code") {
-    await sendCode(form.elements.namedItem("email")?.value);
+    const email = form.elements.namedItem("email");
+    if (!email.validity.valid) {
+      const note = form.querySelector("#login-email-error");
+      note.textContent = email.validity.valueMissing ? "Skriv e-postadressen din." : "Sjekk e-postadressen. Den skal se ut som navn@eksempel.no.";
+      note.hidden = false;
+      email.setAttribute("aria-invalid", "true");
+      email.focus();
+      return;
+    }
+    await sendCode(email.value);
     return;
   }
   if (kind === "verify-code") {
@@ -3108,7 +3187,7 @@ async function onSubmit(form) {
     return;
   }
   if (kind === "join-code") {
-    await joinWithCode(form.elements.namedItem("code")?.value);
+    await joinWithCode(form);
     return;
   }
   if (kind === "pair-phone") {
