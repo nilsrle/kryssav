@@ -117,7 +117,7 @@ test("fritekst blir tekst på alle skjermene til barnet", () => {
 
 test("fritekst blir tekst på alle skjermene til forelderen", () => {
   const { state } = evilState();
-  for (const tab of ["oppgaver", "godkjenning", "penger", "uker", "mer"]) {
+  for (const tab of ["oversikt", "oppgaver", "godkjenning", "penger", "uker", "mer"]) {
     const html = renderApp(viewModel(state, { tab, helpOpen: new Set(["week-rules", "bonus", "streak"]) }));
     assertSafe(html, `forelder, ${tab}`);
     assert.ok(html.includes(escapeHtml(EVIL)), `forelder, ${tab}: teksten vises`);
@@ -513,7 +513,7 @@ test("forelderen ser «Denne uken» øverst under Uker med det som gjenstår fø
   assert.equal(items.length, open.length);
   assert.ok(items.slice(0, left).every((item) => item.includes('<span class="week-status">Gjenstår</span>')), "Det som gjenstår, står først");
   assert.ok(items[left].startsWith(' done"') && items[left].includes(">Huket av<") && items[left].includes(open[0].title));
-  assert.ok(html.indexOf("<h3>Denne uken</h3>") < html.indexOf('<div class="split-main">'), "Oversikten står før ukene");
+  assert.ok(html.indexOf("<h3>Denne uken</h3>") < html.indexOf('Betaling denne uken'), "Oversikten står før betalingen");
   for (const tab of ["oppgaver", "godkjenning", "penger", "mer"]) {
     assert.ok(!renderApp(viewModel(state, { ...quiet, tab })).includes("<h3>Denne uken</h3>"), `Ikke under ${tab}`);
   }
@@ -685,16 +685,18 @@ function longHistory() {
   return { state, day };
 }
 
-test("fanen Uker viser de siste 12 ukene, og resten bak «Vis eldre uker»", () => {
+test("Uker viser de siste 12 tidligere ukene, og resten bak «Vis eldre uker»", () => {
   const { state, day } = longHistory();
   const quiet = { notice: "", error: "", dbWarning: "", today: day, tab: "uker" };
   const html = renderApp(viewModel(state, quiet));
-  const total = Object.values(state.periods).filter((period) => period.start <= day).length;
+  const total = Object.values(state.periods).filter((period) => period.end < day).length;
+  const history = page => page.slice(page.indexOf("<h3>Tidligere uker</h3>"));
+  assert.equal(html.split("Betaling denne uken").length, 2);
   assert.ok(total > HISTORY_SHOWN, `${total} uker`);
-  assert.equal((html.match(/<details>/g) || []).length, HISTORY_SHOWN);
+  assert.equal((history(html).match(/<details>/g) || []).length, HISTORY_SHOWN);
   assert.match(html, new RegExp(`data-action="show-older" data-list="weeks">Vis eldre uker \\(${total - HISTORY_SHOWN}\\)`));
   const all = renderApp(viewModel(state, { ...quiet, showOlder: new Set(["weeks"]) }));
-  assert.equal((all.match(/<details>/g) || []).length, total);
+  assert.equal((history(all).match(/<details>/g) || []).length, total);
   assert.ok(!all.includes("Vis eldre uker"));
   assert.equal((all.match(/data-older-start="weeks"/g) || []).length, 1);
 });
@@ -1010,7 +1012,7 @@ test("De voksnes meny har ikon over ordet, og tallet på Godkjenn står etter or
   const dock = html.slice(html.indexOf('<nav class="dock'), html.indexOf("</nav>", html.indexOf('<nav class="dock')));
   assert.match(dock, /<nav class="dock icons five" aria-label="Sider">/);
   assert.equal((dock.match(/class="dock-icon"/g) || []).length, 5, "Alle fem fanene har ikon");
-  for (const word of ["Oppgaver", "Godkjenn", "Penger", "Uker", "Mer"]) {
+  for (const word of ["Oversikt", "Oppgaver", "Godkjenn", "Penger", "Mer"]) {
     assert.match(dock, new RegExp(`<svg class="dock-icon"[^>]*aria-hidden="true"[\\s\\S]*?</svg><span>${word}</span>`), `${word} har ikon over ordet`);
   }
   // Tallet står etter ordet, så skjermleseren sier «Godkjenn 2». CSS flytter det opp på ikonet.
@@ -1491,17 +1493,18 @@ test("Uker sier hva statusen betyr, med tall, og hvem som betaler står nederst 
   const ongoing = renderApp(viewModel(state, { notice: "", error: "", dbWarning: "", tab: "uker" }));
   assert.match(ongoing, />2 av 7 gjort</);
   assert.match(ongoing, />Pågår · 2 huket av, 5 gjenstår</);
-  assert.equal((ongoing.match(/class="status-kr">Huket av ·/g) || []).length, 2);
-  assert.equal((ongoing.match(/class="status-kr">Gjenstår ·/g) || []).length, 5);
+  assert.equal((ongoing.match(/class="week-status">Huket av</g) || []).length, 2);
+  assert.equal((ongoing.match(/class="week-status">Gjenstår</g) || []).length, 5);
   assert.equal(submitWeek(state, period.id, DAY).ok, true);
   assert.equal(approvePending(state, period.id, DAY, "2026-12-14T18:00:00Z").ok, true);
   const quiet = { notice: "", error: "", dbWarning: "" };
   const html = renderApp(viewModel(state, { ...quiet, tab: "uker" }));
-  const first = html.slice(html.indexOf("<details>", html.indexOf('class="card history"')), html.indexOf("</details>", html.indexOf('class="card history"')));
-  assert.match(first, /<summary><span class="week-range">11\.–18\. desember<\/span><span class="row-sub">Delvis · 2 godkjent, 5 ikke gjort · 150\s?kr godkjent<\/span><\/summary>/);
-  assert.ok(first.indexOf('class="status-line"') < first.indexOf('data-action="payer"'), "Hvem som betaler, står under oppgavene");
+  const first = html.slice(html.indexOf('class="card history current-payment"'));
+  assert.match(first, /<summary>Betaling denne uken<span class="row-sub">Delvis · 2 godkjent, 5 ikke gjort · 150\s?kr godkjent<\/span><\/summary>/);
+  assert.ok(html.indexOf('class="week-list"') < html.indexOf('data-action="payer"'));
   assert.ok(first.includes('<label class="field week-payer">'));
-  assert.match(first, /<span class="status-kr">Godkjent · \d+\s?kr<\/span>/);
+  assert.match(html, /<small class="tiny">\d+\s?kr<\/small><\/span><span class="week-status">Godkjent<\/span>/);
+  assert.equal(html.split("11.–18. desember").length, 2);
   const items = [{ status: "approved" }, { status: "approved" }, { status: "missed" }, { status: "taken" }, { status: "pending" }];
   const payouts = [{ periodId: "p-1", amountKr: 150 }, { periodId: "p-2", amountKr: 999 }];
   assert.match(weekLine({ payouts }, { id: "p-1" }, items, "delvis"), /^Delvis · 2 godkjent, 1 til godkjenning, 1 ikke gjort · 150\s?kr godkjent$/);
@@ -1772,4 +1775,50 @@ test("Penger peker på én bestemt utbetaling blant flere og beholder avtalt bet
   const weeks = page("uker");
   assert.match(weeks, /Bytt betaler til Mamma for 150 kr/);
   assert.doesNotMatch(weeks, /data-action="apply-payer" data-id="betalt"/);
+});
+
+test("Oversikt samler det som venter, med snarveier til riktig barn og uke", () => {
+  const state = blankState();
+  state.children.push({ ...state.children[0], id: "mia", name: "Mia" });
+  materialize(state, DAY);
+  const home = () => renderApp(viewModel(state, { tab: "oversikt" }));
+  const quiet = home();
+  assert.doesNotMatch(quiet, /class="home-actions"/);
+  assert.equal(quiet.split('class="card home-child"').length, 3);
+  assert.match(quiet, /0 av 7 gjort/);
+  assert.match(quiet, /7 gjenstår/);
+  assert.match(quiet, /betaler denne uken/);
+  const item = state.instances.find(i => i.childId === "fugl" && i.status === "open");
+  Object.assign(item, { status: "pending", checked: true });
+  assert.ok(proposeMission(state, "mia", { title: "Rydd boden", problem: "Rotete", solution: "Sortere", priceKr: 50 }).ok);
+  state.payouts.push({ childId: "mia", amountKr: 70, paid: false }, { childId: "fugl", amountKr: 50, paid: false }, { childId: "mia", amountKr: 30, paid: true });
+  const html = home();
+  assert.match(html, /1 oppgave og 1 forslag/);
+  assert.match(html, /120\s?kr/);
+  assert.match(html, /data-to="a-betale"/);
+  assert.ok(html.includes('data-child="fugl" data-review="' + item.periodId + '"'));
+  assert.match(html, /data-tab="penger" data-child="mia"[^>]*>70\s?kr til utbetaling/);
+  assert.match(html, /data-tab="uker" data-child="mia"/);
+  assert.match(html, /data-action="preview" data-child="mia">Se Mias side/);
+  const weeks = renderApp(viewModel(state, { tab: "uker" }));
+  assert.match(weeks, /data-tab="oversikt" class="on" aria-current="page"/);
+  assert.match(weeks, /Tilbake til oversikt/);
+});
+
+test("Oversikt viser pause og neste start uten fremdrift og beholder søskens oppgaver i ukedetaljene", () => {
+  const state = materialize(blankState(), DAY);
+  const home = today => renderApp(viewModel(state, { tab: "oversikt", today }));
+  assert.match(home("2026-12-20"), /Neste uke starter/);
+  assert.doesNotMatch(home("2026-12-20"), /<progress/);
+  const item = state.instances.find(i => i.status === "open");
+  state.children.push({ ...state.children[0], id: "mia", name: "Mia" });
+  Object.assign(item, { status: "taken", takenBy: "mia" });
+  assert.match(home(DAY), /0 av 6 gjort/);
+  assert.match(renderApp(viewModel(state, { tab: "uker" })), /Tatt av Mia/);
+  const paused = materialize(blankState(), DAY);
+  setPause(paused, "fugl", "2026-12-11", "2027-01-01", DAY);
+  materialize(paused, DAY);
+  const html = renderApp(viewModel(paused, { tab: "oversikt" }));
+  assert.match(html, /Pause til 1\. januar/);
+  assert.doesNotMatch(html, /<progress|betaler denne uken/);
 });

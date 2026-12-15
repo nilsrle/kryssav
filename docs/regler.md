@@ -127,7 +127,7 @@ Lommeboken viser det barnet har til gode: alt som er godkjent og ikke betalt. Ba
 
 ## Redigering
 
-Foreldre ser samme fremdrift på barnekortet og under Uker. Oppgaver som ikke ble gjort, inngår i totalen. Felles oppgaver som et søsken tok, er unntatt. Når barnet velger mellom oppgaver, teller antallet det skal velge. Under en pause vises ingen fremdriftsbrøk.
+Foreldre ser samme fremdrift på Oversikt, på barnekortet og under Uker. «Se uker» åpner inneværende uke og historikken for valgt barn. Oppgaver som ikke ble gjort, inngår i totalen. Felles oppgaver som et søsken tok, er unntatt. Når barnet velger mellom oppgaver, teller antallet det skal velge. Under en pause vises ingen fremdriftsbrøk.
 
 «La barnet velge mellom oppgaver» gjelder personlige oppgaver én gang i uken. Velg minst to og angi hvor mange barnet skal gjøre, minst én og færre enn alle (maksimalt 20). Felles oppgaver, eldre egne områder og oppgaver som allerede hører til et annet valg, er utelatt. Ved endring blir oppgaver som tas ut, faste. Barnets eksisterende valg og påbegynt arbeid teller med. Hvis de overskrider antallet, stoppes endringen. En urørt fast oppgave som legges inn i et valg, forsvinner fra den faste listen og blir tilgjengelig for barnet å velge.
 

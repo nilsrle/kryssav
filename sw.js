@@ -1,4 +1,4 @@
-const CACHE = "kryssav-v66";
+const CACHE = "kryssav-v67";
 // Appens cacher heter kryssav-v og et tall. Før 1.16.0 het de fugl-v og et tall, og de slettes også.
 // Andre apper på samme adresse (for eksempel andre GitHub Pages-sider på nilsrle.github.io) har
 // sine egne cacher, og dem rører vi ikke (FUGL-05).
@@ -9,15 +9,15 @@ const ASSETS = [
   "./",
   "./index.html",
   "./personvern.html",
-  "./css/app.css?v=66",
-  "./js/config.js?v=66",
-  "./js/app.js?v=66",
-  "./js/logic.js?v=66",
-  "./js/render.js?v=66",
-  "./js/storage.js?v=66",
-  "./js/map.js?v=66",
-  "./js/live.js?v=66",
-  "./js/bird.js?v=66",
+  "./css/app.css?v=67",
+  "./js/config.js?v=67",
+  "./js/app.js?v=67",
+  "./js/logic.js?v=67",
+  "./js/render.js?v=67",
+  "./js/storage.js?v=67",
+  "./js/map.js?v=67",
+  "./js/live.js?v=67",
+  "./js/bird.js?v=67",
   "./fonts/dm-sans-5.3.1-latin.woff2",
   "./fonts/dm-sans-5.3.1-latin-ext.woff2",
   "./vendor/supabase-js-2.120.0.js",

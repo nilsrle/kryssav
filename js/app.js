@@ -113,7 +113,7 @@ import {
 const root = document.querySelector("#app");
 const appView = createAppView(root);
 const ui = {
-  tab: "oppgaver",
+  tab: null,
   screen: null,
   notice: "",
   dbWarning: "",
@@ -122,6 +122,7 @@ const ui = {
   error: "",
   celebrate: null,
   preview: false,
+  previewFrom: null,
   // Oppgaven barnet har åpnet i listen, med punktene og «Slik gjør du det».
   expandedId: null,
   // Barnet flytter oppgavene opp og ned.
@@ -207,6 +208,8 @@ function forgetSignedIn() {
     }
   }
   ui.childId = null;
+  ui.tab = null;
+  ui.preview = false;
   ui.paymentTarget = null;
   ui.showOlder.clear();
 }
@@ -333,7 +336,7 @@ function viewModel() {
     state,
     child: activeChild(),
     children: state ? childrenOf(state) : [],
-    tab: ui.tab,
+    tab: ui.tab || (role() === "parent" ? "oversikt" : "oppgaver"),
     screen: ui.screen,
     notice: ui.notice,
     error: ui.error,
@@ -620,7 +623,7 @@ function kickParentPush() {
 
 // Et trykk på et varsel åpner fanen det gjelder, i familien det gjelder. Foreldrene og barna har ulike faner
 // (barna fra 1.31.0). En fane som ikke finnes for rollen, gir forsiden.
-const PARENT_PUSH_TABS = ["oppgaver", "godkjenning", "penger", "uker", "mer"];
+const PARENT_PUSH_TABS = ["oversikt", "oppgaver", "godkjenning", "penger", "uker", "mer"];
 const CHILD_PUSH_TABS = ["oppgaver", "oppdrag", "meg"];
 const PUSH_TABS = [...new Set([...PARENT_PUSH_TABS, ...CHILD_PUSH_TABS])];
 let pushTarget = null;
@@ -1571,7 +1574,7 @@ function updatePayerPreview(form) {
   }
   const who = payerName(payerFor(active, plan, adults), adults);
   note.textContent = `${current ? "Denne uken" : "Neste gang"} betaler ${who} ved ny godkjenning. Godkjente beløp er uendret.` +
-    (active.payerOverride ? " Valget under Uker går foran planen." : "");
+    (active.payerOverride ? " Valget under Oversikt → Se uker går foran planen." : "");
 }
 
 function updatePlan(form, moved) {
@@ -1766,6 +1769,7 @@ async function onAction(button) {
   }
   if (action === "role") {
     ui.roleLocal = button.dataset.role;
+    ui.tab = null;
     ui.preview = false;
     localStorage.setItem("kryssav-rolle", ui.roleLocal);
     if (button.dataset.child) chooseChild(button.dataset.child);
@@ -1781,8 +1785,9 @@ async function onAction(button) {
     return;
   }
   if (action === "tab") {
+    if (button.dataset.child) chooseChild(button.dataset.child);
     ui.tab = button.dataset.tab;
-    ui.paymentTarget = button.dataset.to || null;
+    ui.paymentTarget = button.dataset.to?.startsWith("betaling-") ? button.dataset.to : null;
     // En beskjed hører til siden den kom på, og blir ikke med til neste fane (1.23.5).
     // I forhåndsvisningen står det fortsatt at ingenting lagres.
     ui.notice = ui.preview ? PREVIEW_NOTICE : "";
@@ -1799,12 +1804,13 @@ async function onAction(button) {
     ui.addWay = null;
     render();
     // Bruk utbetalingens id, også når samme barn har flere ubetalte uker.
-    const to = button.dataset.to ? root.querySelector(`#${CSS.escape(button.dataset.to)}`) : null;
+    const target = button.dataset.review ? `vurder-${button.dataset.review}` : button.dataset.to;
+    const to = target ? root.querySelector(`#${CSS.escape(target)}`) : null;
     if (to) {
       to.scrollIntoView({ block: "center" });
       to.focus({ preventScroll: true });
     } else {
-      if (button.dataset.to) {
+      if (ui.paymentTarget) {
         ui.notice = "Denne utbetalingen står ikke lenger som ubetalt. Sjekk historikken under Penger.";
         render();
       }
@@ -1866,9 +1872,18 @@ async function onAction(button) {
     return;
   }
   if (action === "preview") {
+    if (button.dataset.child) chooseChild(button.dataset.child);
+    if (!ui.preview) {
+      ui.previewFrom = ui.tab;
+      ui.tab = "oppgaver";
+    } else {
+      ui.tab = ui.previewFrom;
+      ui.previewFrom = null;
+    }
     ui.preview = !ui.preview;
     ui.notice = ui.preview ? PREVIEW_NOTICE : "";
     render();
+    window.scrollTo(0, 0);
     return;
   }
   if (ui.preview && ["toggle", "criterion", "up", "down", "pick", "unpick", "submit-week", "duty", "save-reminder", "clear-reminder", "withdraw-mission", "answer-offer"].includes(action)) {
@@ -2643,7 +2658,7 @@ async function joinWithCode(raw) {
       else if (!data?.ok) message = data?.message || "Koden virket ikke. Be en voksen om en ny kode.";
       else {
         localStorage.setItem(FAMILY_KEY, data.family_id);
-        Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, error: "" });
+        Object.assign(ui, { childId: null, tab: null, screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, error: "" });
         ui.notice = data.role === "parent" ? "Du er med i familien som forelder." : "Du er med i familien.";
       }
     }
@@ -2792,7 +2807,7 @@ async function confirmPairing(accept) {
   if (joined) {
     setPairing(null);
     localStorage.setItem(FAMILY_KEY, joined);
-    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, error: "", notice: "Du er med i familien." });
+    Object.assign(ui, { childId: null, tab: null, screen: null, error: "", notice: "Du er med i familien." });
     await queueRefresh();
     return;
   }
@@ -2863,7 +2878,7 @@ async function createFamily(form) {
       return;
     }
     localStorage.setItem(FAMILY_KEY, data);
-    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false, error: "" });
+    Object.assign(ui, { childId: null, tab: null, screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false, error: "" });
     ui.notice = `${name} er opprettet. Legg inn oppgavene til ${child} under Oppgaver.`;
   } finally {
     ui.busy = false;
@@ -2877,7 +2892,7 @@ async function switchFamily(id) {
   if (!family || id === familyId()) return;
   reloads.forget();
   localStorage.setItem(FAMILY_KEY, id);
-  Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, inviteAdultId: null, childAccounts: null, parentEmails: null, codeMembers: [], preview: false, reorder: false, expandedId: null, error: "" });
+  Object.assign(ui, { childId: null, tab: null, screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, inviteAdultId: null, childAccounts: null, parentEmails: null, codeMembers: [], preview: false, reorder: false, expandedId: null, error: "" });
   ui.notice = family.name ? `Du ser nå ${family.name}.` : "";
   await queueRefresh();
 }
@@ -2926,7 +2941,7 @@ async function answerInvite(family, accept, name) {
     }
     if (accept) {
       localStorage.setItem(FAMILY_KEY, data?.family_id || family);
-      Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false });
+      Object.assign(ui, { childId: null, tab: null, screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false });
       ui.notice = name ? `Du er med i ${name}.` : "Du er med i familien.";
     } else {
       ui.notice = "Du sa nei takk.";
@@ -2992,7 +3007,7 @@ async function deleteFamily(typed) {
       return;
     }
     localStorage.removeItem(FAMILY_KEY);
-    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false, error: "" });
+    Object.assign(ui, { childId: null, tab: null, screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false, error: "" });
     ui.notice = `${name} er slettet. Du kan angre i sju dager.`;
   } finally {
     ui.busy = false;
@@ -3012,7 +3027,7 @@ async function restoreFamily(family, name) {
       return;
     }
     localStorage.setItem(FAMILY_KEY, data?.family_id || family);
-    Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false, error: "" });
+    Object.assign(ui, { childId: null, tab: null, screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false, error: "" });
     ui.notice = name ? `${name} er hentet tilbake.` : "Familien er hentet tilbake.";
   } finally {
     ui.busy = false;

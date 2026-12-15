@@ -1745,7 +1745,7 @@ export function removeAdult(state, adultId) {
     return { ok: false, message: `${adult.name} er valgt som betaler for ${payingFor.name}. Velg en annen betaler først.` };
   }
   for (const period of Object.values(state.periods || {})) {
-    if (period.payerOverride === adultId) return { ok: false, message: "Velg en annen betaler for uken under Uker først." };
+    if (period.payerOverride === adultId) return { ok: false, message: "Velg en annen betaler for uken under Oversikt → Se uker først." };
   }
   state.adults = adults.filter((item) => item.id !== adultId).map((item, index) => ({ ...item, position: index }));
   return { ok: true };

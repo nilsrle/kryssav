@@ -691,6 +691,7 @@ function childWeekLine(vm) {
 // uten å lese. Tegnet med currentColor, så de følger fargen på fanen. Fanen «oppdrag» heter Ekstra for barnet.
 const svgIcon = (paths) => `<svg class="dock-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 const DOCK_ICONS = {
+  oversikt: svgIcon(`<path d="M3 10 12 3l9 7v10H15v-7H9v7H3z"/>`),
   oppgaver: svgIcon(`<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 10l2.5 2.5L16 7"/><path d="M8 17h8"/>`),
   ekstra: svgIcon(`<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>`),
   meg: svgIcon(`<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>`),
@@ -1325,6 +1326,73 @@ function reminderCard(state, child, notes = "") {
     </section>`;
 }
 
+function overview(vm) {
+  const pending = vm.state.instances.filter(item => item.status === "pending");
+  const proposals = (vm.state.missions || []).filter(m => m.status === "proposed");
+  const unpaid = vm.state.payouts.filter(p => !p.paid);
+  const sum = unpaid.reduce((total, p) => total + p.amountKr, 0);
+  const waiting = [
+    pending.length ? `${pending.length} ${pending.length === 1 ? "oppgave" : "oppgaver"}` : "",
+    proposals.length ? `${proposals.length} forslag` : "",
+  ].filter(Boolean).join(" og ");
+  return `
+    <section class="overview">
+      <div class="home-title"><h2>Oversikt</h2><span class="tiny">${e(dayLabel(vm.today))}</span></div>
+      ${waiting || unpaid.length ? `<div class="home-actions">
+        ${waiting ? `<button type="button" data-action="tab" data-tab="godkjenning">
+          ${DOCK_ICONS.godkjenn}<span>Venter på svar<strong>${waiting}</strong></span><span aria-hidden="true">›</span>
+        </button>` : ""}
+        ${unpaid.length ? `<button type="button" data-action="tab" data-tab="godkjenning" data-to="a-betale">
+          ${DOCK_ICONS.penger}<span>Til utbetaling<strong>${e(formatKr(sum))}</strong></span><span aria-hidden="true">›</span>
+        </button>` : ""}
+      </div>` : ""}
+      <div class="home-children">
+        ${vm.children.map(child => overviewChild(vm, child, pending, unpaid)).join("") ||
+          `<section class="card"><h3>Ingen barn ennå</h3><button type="button" class="text-btn" data-action="new-child">Legg til barn</button></section>`}
+      </div>
+    </section>`;
+}
+
+function overviewChild(vm, child, pending, unpaid) {
+  const { state, today } = vm;
+  const current = periodForDate(today, child);
+  const period = current && state.periods[current.id];
+  const paused = current && weekPaused(state, child, current);
+  const items = current ? state.instances.filter(i => i.periodId === current.id && i.status !== "taken") : [];
+  const { done, total, missed, missing } = parentProgress(items, period);
+  const left = total - done - missed;
+  const waiting = pending.filter(i => i.childId === child.id);
+  const owed = unpaid.filter(p => p.childId === child.id);
+  const amount = owed.reduce((sum, p) => sum + p.amountKr, 0);
+  const payer = listNames(familyPayers(vm, child).map(id => payerName(id, adultsOf(state))));
+  const when = !current
+    ? `${today < child.anchorDate ? "Første uke" : "Neste uke"} starter ${dayLabel(nextPeriodStart(today, child))}`
+    : paused ? pauseLine(child, today) || "Pause denne uken"
+    : period?.closed ? `${formatRange(current.start, current.end)} · Sendt inn` : deadlineText(today, current.end);
+  const status = period?.closed
+    ? (missed + missing ? `${missed + missing} ikke gjort` : "Alt er gjort")
+    : left ? `${left} gjenstår` : "Alt er huket av";
+  const id = e(child.id);
+  const name = e(child.name);
+  return `<article class="card home-child">
+    <div class="home-title">
+      <h3>${name}</h3>
+      ${owed.length ? `<button class="home-owed" type="button" data-action="tab" data-tab="penger" data-child="${id}" aria-label="Se penger for ${name}, ${e(formatKr(amount))} til utbetaling">${e(formatKr(amount))} til utbetaling ›</button>` : ""}
+    </div>
+    <p class="tiny">${e(when)}</p>
+    ${current && !paused ? total ? `<div class="progress">
+      <div class="progress-top"><strong>${done} av ${total} gjort</strong><span>${status}</span></div>
+      <progress value="${done}" max="${total}" aria-label="Oppgaver gjort av ${name}"></progress>
+    </div>` : `<p class="tiny">Ingen oppgaver denne uken.</p><button class="text-btn" type="button" data-action="tab" data-tab="oppgaver" data-child="${id}">Se oppgaver ›</button>` : ""}
+    ${waiting.length ? `<button class="text-btn home-wait" type="button" data-action="tab" data-tab="godkjenning" data-child="${id}" data-review="${e(waiting[0].periodId)}">${waiting.length} til godkjenning ›</button>` : ""}
+    ${payer && total ? `<p class="tiny">${e(payer)} betaler denne uken</p>` : ""}
+    <div class="home-links">
+      <button type="button" data-action="tab" data-tab="uker" data-child="${id}" aria-label="Se uker for ${name}">${DOCK_ICONS.uker}Se uker</button>
+      <button type="button" data-action="preview" data-child="${id}">Se ${e(possessive(child.name))} side</button>
+    </div>
+  </article>`;
+}
+
 function parentView(vm) {
   if (vm.screen?.type === "choices") return `<main>${accountLine(vm)}${choiceEditor(vm)}</main>`;
   if (vm.screen?.type === "chore") return `<main>${accountLine(vm)}${choreEditor(vm.screen.chore, vm)}</main>`;
@@ -1332,6 +1400,7 @@ function parentView(vm) {
   if (vm.screen?.type === "parent") return `<main>${parentEditor(vm)}</main>`;
   if (vm.screen?.type === "child") return `<main>${accountLine(vm)}${childEditor(vm.screen.child, vm)}</main>`;
   const tabs = {
+    oversikt: overview,
     oppgaver: choresTab,
     godkjenning: approveTab,
     penger: moneyTab,
@@ -1340,12 +1409,10 @@ function parentView(vm) {
   };
   const pending = vm.state.instances.filter((item) => item.status === "pending").length
     + (vm.state.missions || []).filter((mission) => mission.status === "proposed").length;
-  const tab = tabs[vm.tab] || tabs.oppgaver;
+  const tab = tabs[vm.tab] || overview;
+  const active = tab === weeksTab || tab === overview ? "oversikt" : vm.tab;
   const many = (vm.children || []).length > 1;
-  // Godkjenning og Mer gjelder hele familien. De andre fanene viser barnet som er valgt.
-  const perChild = vm.tab !== "godkjenning" && vm.tab !== "mer";
-  // På nettbrett står barna og ukeoversikten til venstre og fanen til høyre (se .split i app.css).
-  // «Denne uken» står under Uker fra 1.24.0, så Oppgaver bare er listen som kan endres.
+  const perChild = [choresTab, moneyTab, weeksTab].includes(tab);
   const side = perChild && vm.child;
   return `
     <header class="top app-bar">
@@ -1355,20 +1422,20 @@ function parentView(vm) {
         <p class="lede">Forelder${vm.memberName && !vm.memberName.includes("@") ? ` · ${e(vm.memberName)}` : ""}</p>
       </div>
     </header>
+    ${tab === weeksTab ? '<button type="button" class="text-btn" data-action="tab" data-tab="oversikt">‹ Tilbake til oversikt</button>' : ""}
     <main class="split${side ? " two" : ""}">
     ${side ? `<div class="split-side">
       ${childCards(vm, many)}
       <button class="text-btn" type="button" data-action="preview">Se ${e(possessive(vm.child.name))} side</button>
-      ${tab === weeksTab ? weekOverview(vm) : ""}
     </div>` : perChild ? childCards(vm, many) : ""}
     <div class="split-main">${tab(vm)}</div>
     </main>
     <nav class="dock icons five" aria-label="Sider">
-      ${dockButton("oppgaver", `${DOCK_ICONS.oppgaver}<span>Oppgaver</span>`, vm.tab, true)}
-      ${dockButton("godkjenning", `${DOCK_ICONS.godkjenn}<span>Godkjenn</span>${pending ? ` <span class="dot badge">${pending}</span>` : ""}`, vm.tab, true)}
-      ${dockButton("penger", `${DOCK_ICONS.penger}<span>Penger</span>`, vm.tab, true)}
-      ${dockButton("uker", `${DOCK_ICONS.uker}<span>Uker</span>`, vm.tab, true)}
-      ${dockButton("mer", `${DOCK_ICONS.mer}<span>Mer</span>`, vm.tab, true)}
+      ${dockButton("oversikt", `${DOCK_ICONS.oversikt}<span>Oversikt</span>`, active, true)}
+      ${dockButton("oppgaver", `${DOCK_ICONS.oppgaver}<span>Oppgaver</span>`, active, true)}
+      ${dockButton("godkjenning", `${DOCK_ICONS.godkjenn}<span>Godkjenn</span>${pending ? ` <span class="dot badge">${pending}</span>` : ""}`, active, true)}
+      ${dockButton("penger", `${DOCK_ICONS.penger}<span>Penger</span>`, active, true)}
+      ${dockButton("mer", `${DOCK_ICONS.mer}<span>Mer</span>`, active, true)}
     </nav>`;
 }
 
@@ -1457,7 +1524,7 @@ function weekOverview(vm) {
           ${items.map((item) => {
             const status = weekItemStatus(item);
             const look = status === "left" ? "" : status === "missed" ? "missed" : "done";
-            return `<li class="week-item ${look}"><span class="mini-box" aria-hidden="true"></span><span class="week-title">${e(occurrenceLabel(item, week, vm.state.chores))}</span><span class="week-status">${e(WEEK_STATUS[status] || "")}</span></li>`;
+            return `<li class="week-item ${look}"><span class="mini-box" aria-hidden="true"></span><span class="week-title">${e(occurrenceLabel(item, week, vm.state.chores))} <small class="tiny">${e(formatKr(item.amountKr))}</small></span><span class="week-status">${e(WEEK_STATUS[status] || "")}</span></li>`;
           }).join("")}
         </ul>` : `<p class="empty">${paused ? "Ingen oppgaver og ingen påminnelse denne uken." : "Ingen oppgaver denne uken."}</p>`}
     </section>`;
@@ -1761,7 +1828,7 @@ function payerFields(child, vm) {
       <select name="firstPayer">${adults.map(a => `<option value="${e(a.id)}"${first === a.id ? " selected" : ""}${chosen.includes(a) ? "" : " disabled hidden"}>${e(a.name)}</option>`).join("")}</select>
     </label>
     <p class="tiny" data-payer-preview aria-live="polite"></p>
-    <p class="tiny">Du kan velge en annen for én uke under Uker. Tidligere utbetalinger beholdes.</p>
+    <p class="tiny">Du kan velge en annen for én uke under Oversikt → Se uker. Tidligere utbetalinger beholdes.</p>
   </fieldset>`;
 }
 
@@ -2008,7 +2075,7 @@ function weekApprovals(vm, groups) {
       const peers = vm.state.instances.filter((item) => item.periodId === periodId);
       const payer = payerName(preview.payer, adults);
       return `
-      <form class="card stack approve" data-form="approve" data-period="${e(periodId)}">
+      <form class="card stack approve" data-form="approve" data-period="${e(periodId)}" id="vurder-${e(periodId)}" tabindex="-1">
         <h3>${many ? `${e(child.name)} · ${e(range)}` : e(range)}</h3>
         <p class="tiny">Til godkjenning: ${e(formatKr(preview.choreKr))} for oppgaver.</p>
         <p class="tiny">Alt under blir godkjent. Er noe ikke gjort godt nok, trykker du «${over ? "Avvis" : "Send tilbake"}» på den oppgaven.${over ? " Uken er over, så en avvist oppgave gir ingen penger." : ""}</p>
@@ -2129,20 +2196,8 @@ function weekPayments(vm, period, child, adults) {
   </div>`).join("");
 }
 
-function weeksTab(vm) {
-  const child = vm.child;
-  if (!child) return `<section class="card"><h3>Uker</h3><p>Legg til et barn under Mer → Familien → Barn først.</p></section>`;
-  const all = periodSummaries(vm.state, vm.today, child.id).filter((row) => row.period.start <= vm.today);
-  if (!all.length) return `<section class="card"><h3>Uker</h3><p>Ingen uker ennå.</p></section>`;
-  const rows = showOlder(vm, "weeks") ? all : all.slice(0, HISTORY_SHOWN);
-  const adults = adultsOf(vm.state);
-  const itemStatus = (item) => item.status === "taken"
-    ? `Tatt av ${childName(vm.state, item.takenBy) || "et søsken"}`
-    : WEEK_STATUS[weekItemStatus(item)] || item.status;
-  return `<section class="card history"><h3>${vm.children.length > 1 ? `${e(possessive(child.name))} uker` : "Uker"}</h3>${rows.map(({ period, instances, status }, index) => `
-    <details>
-      <summary${showOlder(vm, "weeks") && index === HISTORY_SHOWN ? ` data-older-start="weeks"` : ""}><span class="week-range">${e(formatRange(period.start, period.end))}</span><span class="row-sub">${e(weekLine(vm.state, period, instances, status))}</span></summary>
-      ${instances.map((item) => `<p class="status-line"><span>${e(occurrenceLabel(item, instances, vm.state.chores))}</span><span class="status-kr">${e(itemStatus(item))} · ${e(formatKr(item.amountKr))}</span></p>`).join("")}
+function weekControls(vm, period, child, adults) {
+  return `
       ${weekPayments(vm, period, child, adults)}
       <label class="field week-payer"><span>Betaler ved ny godkjenning</span>
         <select data-action="payer" data-period="${e(period.id)}">
@@ -2151,6 +2206,32 @@ function weeksTab(vm) {
         </select>
       </label>
       <p class="tiny">Valget gjelder bare denne uken. Godkjente beløp beholder betaleren. Du kan bytte betaler for beløp som ikke er betalt ennå.</p>
+  `;
+}
+
+function weeksTab(vm) {
+  const child = vm.child;
+  if (!child) return `<section class="card"><h3>Uker</h3><p>Legg til et barn under Mer → Familien → Barn først.</p></section>`;
+  const current = periodForDate(vm.today, child);
+  const weeks = periodSummaries(vm.state, vm.today, child.id).filter(row => row.period.start <= vm.today);
+  const now = weeks.find(row => row.period.id === current?.id);
+  const all = weeks.filter(row => row !== now);
+  const rows = showOlder(vm, "weeks") ? all : all.slice(0, HISTORY_SHOWN);
+  const adults = adultsOf(vm.state);
+  const itemStatus = (item) => item.status === "taken"
+    ? `Tatt av ${childName(vm.state, item.takenBy) || "et søsken"}`
+    : WEEK_STATUS[weekItemStatus(item)] || item.status;
+  const statusRows = (instances) => instances.map((item) => `<p class="status-line"><span>${e(occurrenceLabel(item, instances, vm.state.chores))}</span><span class="status-kr">${e(itemStatus(item))} · ${e(formatKr(item.amountKr))}</span></p>`).join("");
+  const present = weekOverview(vm) + (now ? `<section class="card history current-payment">
+    <details><summary>Betaling denne uken<span class="row-sub">${e(weekLine(vm.state, now.period, now.instances, now.status))}</span></summary>
+    ${statusRows(now.instances.filter(item => item.status === "taken"))}
+    ${weekControls(vm, now.period, child, adults)}</details></section>` : "");
+  if (!all.length) return present || '<section class="card"><h3>Uker</h3><p>Ingen uker ennå.</p></section>';
+  return `${present}<section class="card history"><h3>Tidligere uker</h3>${rows.map(({ period, instances, status }, index) => `
+    <details>
+      <summary${showOlder(vm, "weeks") && index === HISTORY_SHOWN ? ` data-older-start="weeks"` : ""}><span class="week-range">${e(formatRange(period.start, period.end))}</span><span class="row-sub">${e(weekLine(vm.state, period, instances, status))}</span></summary>
+      ${statusRows(instances)}
+      ${weekControls(vm, period, child, adults)}
     </details>
   `).join("")}${olderButton("weeks", all.length - rows.length, "Vis eldre uker")}</section>`;
 }

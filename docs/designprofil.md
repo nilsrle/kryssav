@@ -123,13 +123,13 @@ Oppgaveraden (`choreRow` i `js/render.js`, `.chore` i `css/app.css`) er mønster
 - «Ny i KryssAv?» (`.new-here`): dempet flate med 12 px hjørner under innloggingen for voksne.
 - Feltet for koden fra e-posten (`#login-code`): stor skrift, sentrert, med luft mellom sifrene.
 - Tomme tilstander: kort tekst i et kort eller rett på bakgrunnen, for eksempel «Ingen oppgaver denne uken».
-- «Denne uken» hos forelderen (`weekOverview`): små rader med en liten boks, navnet og status. Det som gjenstår, står først. Bare til å lese. Står øverst under Uker (fra 1.24.0).
+- «Denne uken» hos forelderen (`weekOverview`): små rader med en liten boks, navnet, beløpet og status. Det som gjenstår, står først. Bare til å lese. Står øverst under Uker (fra 1.24.0).
 - Forelderens oppgaveliste: like kopier er én rad. Linjen under navnet sier «2 ganger i uken · 50 kr per gang», og pillen til høyre har beløpet for hele uken. I skjemaet står «Kroner per gang» og «Ganger per uke» side om side (`.field-pair`), og under hverandre når det er trangt eller teksten er stor.
 
 ## Mobil og nettbrett
 
 - Mobil: én kolonne, høyst 480 px bred.
-- Nettbrett, fra 760 px: barnets Oppgaver og forelderens Oppgaver, Penger og Uker har to kolonner (`.split.two`). Til venstre står uken: hilsenen, ukebanneret og fremdriften hos barnet, og barna, «Se {navn}s side» og, under Uker, «Denne uken» hos forelderen. Til høyre står listen, høyst 600 px bred. «Send inn» står nederst i oppgavekolonnen. De andre sidene er høyst 680 px brede.
+- Nettbrett, fra 760 px: barnets Oppgaver og forelderens Oppgaver, Penger og Uker har to kolonner (`.split.two`). Til venstre står uken: hilsenen, ukebanneret og fremdriften hos barnet, og barna og «Se {navn}s side» hos forelderen. Til høyre står listen, høyst 600 px bred. «Send inn» står nederst i oppgavekolonnen. «Denne uken» står øverst i høyre kolonne under Uker. Oversikt viser to barnekort ved siden av hverandre ved flere barn, med inntil 880 px samlet bredde. De andre sidene er høyst 680 px brede.
 - Rekkefølgen i HTML-en er den samme som på skjermen. Venstre kolonne kommer først.
 - Grensen på 760 px står i `@media (min-width: 760px)` nederst i `css/app.css`. CSS-variabler virker ikke i media queries, så den må endres der.
 

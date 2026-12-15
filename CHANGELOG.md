@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.39.0 – 2026-12-15
+
+- Foreldre starter på Oversikt med fremdrift, frist og betaler for hvert barn. Snarveier til godkjenning og utbetaling vises når noe venter.
+- «Se uker» åpner barnets uke og historikk. Hver oppgave vises én gang med status og beløp. «Betaling denne uken» samler betalingsvalgene.
+- Foreldre kan åpne barnets side fra Oversikt og komme tilbake til samme fane etter forhåndsvisning.
+
 ## 1.38.0 – 2026-12-15
 
 - Barnekortet og Uker teller også det som ikke ble gjort. Oppgaver som et søsken tok, holdes utenfor.
