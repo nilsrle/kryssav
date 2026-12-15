@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 1.45.1 – 2026-12-15
+
+- Forsiden viser «Små oppgaver. Stor mestring.» og en kort forklaring under logoen, før valget mellom forelder og barn. Nettleserbuffer 74.
+
 ## 1.45.0 – 2026-12-15
 
 - «Jeg er forelder» forklarer hvilken e-post som hører til invitasjonen, og når familiekoden brukes. Ugyldig e-post får norsk veiledning ved feltet.
