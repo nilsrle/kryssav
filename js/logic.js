@@ -2411,3 +2411,54 @@ export function endGoal(state, childId, nowIso = new Date().toISOString()) {
   current.endedAt = nowIso;
   return { ok: true, goal: current };
 }
+
+// Barnet kan velge mellom personlige oppgaver som står én gang i uken.
+export function choiceCandidates(state, childId, name = "") {
+  if (!childId) return [];
+  return catalogRows(choresFor(state, childId)).filter(row => row.length === 1)
+    .flat().filter(c => c.active && c.childId === childId && !c.egetOmrade &&
+      (!c.choiceGroup?.trim() || c.choiceGroup.trim() === name));
+}
+
+export function saveChoices(state, childId, name, ids, pick) {
+  const selected = new Set(ids);
+  const candidates = choiceCandidates(state, childId, name);
+  const previous = candidates.filter(c => name && c.choiceGroup?.trim() === name);
+  if ((name && !previous.length) || candidates.filter(c => selected.has(c.id)).length !== selected.size)
+    return { ok: false, message: "Oppgavene er endret. Åpne listen på nytt." };
+  if (!(name && !ids.length) && (!Number.isInteger(pick) || pick < 1 || pick > 20 || pick >= selected.size))
+    return { ok: false, message: "Velg minst to oppgaver og la barnet gjøre færre enn alle." };
+  const key = name || `valg-${crypto.randomUUID().slice(0, 24)}`;
+  const remove = new Set();
+  const updates = [];
+  for (const period of Object.values(state.periods)) {
+    if (period.childId !== childId || period.closed || period.requirementsFrozen) continue;
+    const picks = [];
+    for (const item of state.instances) {
+      if (item.periodId !== period.id || !selected.has(item.choreId)) continue;
+      // En urørt fast oppgave skal ikke telle som et valg barnet har tatt.
+      if (item.status === "open" && !item.choiceGroup && !item.checked && !item.criteriaDone?.length && !item.reviewNote)
+        remove.add(item);
+      else picks.push(item.choreId);
+    }
+    if (picks.length > pick)
+      return { ok: false, message: `Barnet har allerede valgt eller startet på ${picks.length} av oppgavene. Øk antallet eller endre utvalget.` };
+    updates.push({ period, picks });
+  }
+  state.instances = state.instances.filter(item => !remove.has(item));
+  const affected = new Set([...previous, ...candidates.filter(c => selected.has(c.id))]);
+  for (const chore of affected) {
+    chore.choiceGroup = selected.has(chore.id) ? key : null;
+    chore.choicePick = chore.choiceGroup ? pick : null;
+  }
+  for (const { period, picks } of updates) {
+    if (ids.length) period.picks[key] = picks;
+    else delete period.picks[key];
+    for (const item of state.instances) {
+      if (item.periodId !== period.id || item.status !== "open") continue;
+      if (selected.has(item.choreId)) item.choiceGroup = key;
+      else if (item.choiceGroup === key) item.choiceGroup = null;
+    }
+  }
+  return { ok: true };
+}

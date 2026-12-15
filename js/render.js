@@ -21,6 +21,7 @@ import {
   formatMoment,
   formatRange,
   groupsOf,
+  choiceCandidates,
   guessIcon,
   installOffer,
   instanceIcon,
@@ -1297,6 +1298,7 @@ function reminderCard(state, child, notes = "") {
 }
 
 function parentView(vm) {
+  if (vm.screen?.type === "choices") return `<main>${accountLine(vm)}${choiceEditor(vm)}</main>`;
   if (vm.screen?.type === "chore") return `<main>${accountLine(vm)}${choreEditor(vm.screen.chore, vm)}</main>`;
   if (vm.screen?.type === "duty") return `<main>${accountLine(vm)}${dutyEditor(vm.screen.duty, vm)}</main>`;
   if (vm.screen?.type === "parent") return `<main>${parentEditor(vm)}</main>`;
@@ -1431,35 +1433,45 @@ function choresTab(vm) {
   const duties = dutiesFor(vm.state, child.id).slice().sort((a, b) => a.position - b.position);
   const rows = catalogRows(chores);
   const heads = rows.map((row) => row[0]);
+  const editRow = (row) => {
+    // Like kopier er én rad (fra 1.24.0). Har to ulike rader samme navn, skilles de med (1/2) og (2/2).
+    const chore = row[0];
+    const times = row.length;
+    const title = occurrenceLabel(chore, heads);
+    const tags = [
+      times > 1 ? `${times} ganger i uken · ${formatKr(chore.amountKr)} per gang` : "",
+      chore.childId ? "" : "Felles",
+      vm.reorder && chore.choiceGroup ? "Barnet velger selv" : "",
+    ].filter(Boolean).join(" · ");
+    const label = times > 1 ? `${title}, ${times} ganger i uken, ${formatKr(chore.amountKr)} per gang` : `${title}, ${formatKr(chore.amountKr)}`;
+    return `
+    <div class="edit-row">
+      ${vm.reorder ? moveButtons("chore", chore.id, title) : ""}
+      <button class="edit-main" type="button" data-action="edit-chore" data-id="${e(chore.id)}" aria-label="Endre ${e(label)}">
+        <span class="edit-title"><span class="chore-icon small" aria-hidden="true">${e(choreIcon(chore))}</span><span class="row-text"><span>${e(title)}</span>${tags ? `<span class="row-sub">${e(tags)}</span>` : ""}</span></span><span class="price">${e(formatKr(chore.amountKr * times))}</span>${vm.reorder ? "" : `<span class="chevron" aria-hidden="true">✎</span>`}
+      </button>
+    </div>`;
+  };
+  const groups = groupsOf(chores);
   return `
     <section class="card">
       ${helpTitle(many ? `${possessive(child.name)} oppgaver` : "Oppgaver", "oppgaver", vm)}
       ${helpBox("oppgaver", vm, [
         "Trykk på en oppgave for å endre den. Endringer i åpne oppgaver sees med en gang. En innsendt eller stengt uke endres ikke. Neste uke får en ny liste.",
-        "Skal samme oppgave gjøres flere ganger i uken, åpner du den og skriver tallet i «Ganger per uke». Barnet får én boks per gang, og hver gang godkjennes for seg.",
+        "Skal samme oppgave gjøres flere ganger i uken, åpner du den og bruker pluss eller minus under «Hvor ofte?». Barnet får én boks per gang, og hver gang godkjennes for seg.",
         many ? "Felles oppgaver står hos alle barna. Den som huker av først, tar oppgaven, og den forsvinner hos de andre." : "",
       ])}
       ${rows.length > 1 || duties.length > 1 ? `<div class="progress-top"><p class="tiny">Trykk på en oppgave for å endre den.</p><button class="text-btn" type="button" data-action="reorder" aria-pressed="${vm.reorder ? "true" : "false"}">${vm.reorder ? "Ferdig" : "Endre rekkefølge"}</button></div>` : ""}
-      ${rows.map((row) => {
-        // Like kopier er én rad (fra 1.24.0). Har to ulike rader samme navn, skilles de med (1/2) og (2/2).
-        const chore = row[0];
-        const times = row.length;
-        const title = occurrenceLabel(chore, heads);
-        const tags = [
-          times > 1 ? `${times} ganger i uken · ${formatKr(chore.amountKr)} per gang` : "",
-          chore.childId ? "" : "Felles",
-          chore.egetOmrade ? "Eget område" : "",
-          chore.choiceGroup ? `Valggruppe ${chore.choiceGroup}, velg ${chore.choicePick}` : "",
-        ].filter(Boolean).join(" · ");
-        const label = times > 1 ? `${title}, ${times} ganger i uken, ${formatKr(chore.amountKr)} per gang` : `${title}, ${formatKr(chore.amountKr)}`;
-        return `
-        <div class="edit-row">
-          ${vm.reorder ? moveButtons("chore", chore.id, title) : ""}
-          <button class="edit-main" type="button" data-action="edit-chore" data-id="${e(chore.id)}" aria-label="Endre ${e(label)}">
-            <span class="edit-title"><span class="chore-icon small" aria-hidden="true">${e(choreIcon(chore))}</span><span class="row-text"><span>${e(title)}</span>${tags ? `<span class="row-sub">${e(tags)}</span>` : ""}</span></span><span class="price">${e(formatKr(chore.amountKr * times))}</span>${vm.reorder ? "" : `<span class="chevron" aria-hidden="true">✎</span>`}
-          </button>
-        </div>`;
-      }).join("")}
+      ${vm.reorder ? rows.map(editRow).join("") : `
+        ${groups.length ? "<h3>Faste oppgaver</h3>" : ""}
+        ${rows.filter(([c]) => !c.choiceGroup?.trim() || c.egetOmrade).map(editRow).join("")}
+        ${groups.length ? "<h3>Barnet velger selv</h3>" : ""}
+        ${groups.map(g => `<section class="choice-card">
+          <div class="progress-top"><strong>Velg ${g.pick} av ${g.chores.length}</strong>
+            <button type="button" class="text-btn" data-action="choices" data-id="${e(g.chores[0].id)}">Rediger valgene</button>
+          </div>
+          ${g.chores.map(c => editRow([c])).join("")}</section>`).join("")}
+        <button class="text-btn" type="button" data-action="choices">+ La barnet velge mellom oppgaver</button>`}
       ${weekTotal(vm, child, many)}
       <form class="add-row add-chore" data-form="add-chore">
         <input name="title" placeholder="Ny oppgave" maxlength="80" required aria-label="Ny oppgave">
@@ -1468,6 +1480,7 @@ function choresTab(vm) {
           <button class="ghost" type="submit">Legg til</button>
         </span>
       </form>
+      <button class="text-btn" type="button" data-action="new-chore">Ny oppgave med flere detaljer</button>
     </section>
     <section class="card">
       ${helpTitle("Hverdagsplikter", "plikter", vm)}
@@ -1499,7 +1512,7 @@ function weekTotal(vm, child, many) {
   const parts = [];
   if (total.bonusKr) parts.push(`Oppgavene ${krRange(total.choreMinKr, total.choreMaxKr)} + bonus ${formatKr(total.bonusKr)}`);
   else if (total.bonusNeed) parts.push(`Uten bonus. Den krever ${total.bonusNeed} oppgaver, og uken har ${total.count}.`);
-  if (total.minKr !== total.maxKr) parts.push("Kommer an på hva som velges i valggruppene.");
+  if (total.minKr !== total.maxKr) parts.push("Beløpet avhenger av hva barnet velger.");
   if (many && total.shared) parts.push("Felles oppgaver er med.");
   const amount = krRange(total.minKr, total.maxKr);
   const current = periodForDate(vm.today, child);
@@ -1560,50 +1573,84 @@ function iconField(chore) {
     </fieldset>`;
 }
 
-// Det som er valgt under «Flere valg», med enkle ord. Står i linjen under «Flere valg».
-export function moreChoices(chore) {
-  return [
-    CHORE_ICONS.includes(chore?.icon) ? "eget ikon" : "",
-    String(chore?.instructions || "").trim() ? "forklaring" : "",
-    safeImage(chore?.instructionImage) ? "bilde" : "",
-    chore?.egetOmrade ? "eget område" : "",
-    String(chore?.choiceGroup || "").trim() && !chore?.egetOmrade ? `valggruppe «${chore.choiceGroup.trim()}»` : "",
-  ].filter(Boolean);
+function stepper(name, count, label) {
+  return `<fieldset class="field"><legend>${label}</legend>
+    <div class="stepper">
+      <button class="ghost" type="button" data-action="step" data-step="-1" aria-label="Reduser antallet">−</button>
+      <input type="hidden" name="${name}" value="${count}"><strong data-count>${count}</strong>
+      <button class="ghost" type="button" data-action="step" data-step="1" aria-label="Øk antallet">+</button>
+    </div></fieldset>`;
+}
+
+function choiceEditor(vm) {
+  const name = vm.screen.name;
+  const options = choiceCandidates(vm.state, vm.child.id, name);
+  const group = groupsOf(options).find(g => g.name === name);
+  if (!group && options.length < 2) return `
+    <button class="text-btn" type="button" data-action="close-screen">Tilbake</button>
+    <section class="card stack"><h3>La ${e(vm.child.name)} velge</h3>
+      <p>Du trenger minst to ledige oppgaver som bare ${e(vm.child.name)} gjør én gang i uken.</p>
+      <button class="primary" type="button" data-action="new-chore">Legg til oppgave</button>
+    </section>`;
+  return `<button class="text-btn" type="button" data-action="close-screen">Tilbake</button>
+    <form class="card stack" data-form="choices">
+      <h3>La ${e(vm.child.name)} velge</h3>
+      <fieldset class="field"><legend>Hvilke oppgaver kan barnet velge mellom?</legend>
+      <p class="tiny">Velg minst to oppgaver. Felles oppgaver og oppgaver som gjentas flere ganger i uken, kan ikke velges.</p>
+      ${options.map(c => `<label class="checkline"><input type="checkbox" name="option" value="${e(c.id)}" data-price="${c.amountKr}" ${name && c.choiceGroup?.trim() === name ? "checked" : ""}>${e(c.title)} · ${formatKr(c.amountKr)}</label>`).join("")}
+      </fieldset>
+      ${stepper("pick", group?.pick || 1, "Hvor mange skal barnet gjøre?")}
+      <output class="estimate"></output>
+      <p class="tiny">${name ? "Oppgaver du tar ut, blir faste igjen. " : ""}Endringen gjelder også åpne uker. Påbegynte oppgaver teller som valgt.</p>
+      <p role="alert" class="tiny" data-choice-error hidden></p>
+      <button class="primary" type="submit" disabled>Lagre valgene</button>
+      <button class="text-btn" type="button" data-action="close-screen">Avbryt</button>
+      ${name ? `<button type="button" class="text-btn" data-action="dissolve">Gjør alle oppgavene faste</button>` : ""}
+    </form>`;
 }
 
 function choreEditor(chore, vm) {
   const isNew = !chore?.id;
-  const criteria = (chore?.doneCriteria || []).join("\n");
-  const who = chore?.id ? chore.childId : chore?.childId ?? vm.child?.id;
-  // «Flere valg» er lukket. Linjen under sier hva som er valgt der, så ingenting er skjult (fra 1.28.0).
-  const chosen = moreChoices(chore);
-  // Skjemaet gjelder alle like kopier på raden (fra 1.24.0).
-  const times = chore?.id ? Math.max(1, choreCopies(vm.state, chore.id).length) : 1;
+  const who = isNew ? vm.child?.id : chore.childId;
+  const times = isNew ? 1 : Math.max(1, choreCopies(vm.state, chore.id).length);
+  const group = chore?.choiceGroup && groupsOf(choresFor(vm.state, who)).find(g => g.name === chore.choiceGroup.trim());
   return `
     <button class="text-btn" type="button" data-action="close-screen">Tilbake</button>
-    <form class="card stack ${chore?.egetOmrade ? "is-area" : ""}" data-form="save-chore" data-id="${e(chore?.id || "")}" data-position="${chore?.position ?? ""}" data-image="${e(chore?.instructionImage || "")}">
+    <form class="card stack" data-form="save-chore" data-id="${e(chore?.id || "")}" data-position="${chore?.position ?? ""}" data-image="${e(chore?.instructionImage || "")}">
       <h3>${isNew ? "Ny oppgave" : "Rediger oppgave"}</h3>
-      <label class="field"><span>Navn</span><input name="title" required maxlength="80" value="${e(chore?.title || "")}"></label>
-      <div class="field-pair">
-        <label class="field"><span>Kroner per gang</span><input name="amount" inputmode="numeric" required value="${chore?.amountKr ?? ""}"></label>
-        <label class="field"><span>Ganger per uke</span><input name="times" inputmode="numeric" required value="${times}" aria-describedby="times-hint"></label>
-      </div>
-      <p class="tiny" id="times-hint">Hver gang er en egen boks for barnet og godkjennes for seg. Høyst ${MAX_TIMES}.</p>
-      ${whoField("who", "Hvem gjør den?", who, vm, "Felles: den som gjør den først, får den")}
-      <label class="field"><span>Ferdig når (ett punkt per linje)</span><textarea name="criteria" rows="4" placeholder="Speil klart">${e(criteria)}</textarea></label>
-      <details class="advanced">
-        <summary>Flere valg<span class="summary-sub">${chosen.length ? `Valgt: ${e(listNames(chosen))}` : "Ikon, forklaring, bilde, eget område og valggruppe"}</span></summary>
-        ${iconField(chore)}
-        <label class="field"><span>Slik gjør du det</span><textarea name="instructions" rows="4" maxlength="${LIMITS.instructionsChars}">${e(chore?.instructions || "")}</textarea></label>
-        ${imageField(chore)}
-        <label class="checkline"><input name="eget" type="checkbox" ${chore?.egetOmrade ? "checked" : ""}> Eget område, samme hver uke</label>
-        <div class="group-fields">
-          <label class="field"><span>Valggruppe</span><input name="group" maxlength="${LIMITS.groupChars}" value="${e(chore?.choiceGroup || "")}" placeholder="La stå tom hvis den alltid skal med"></label>
-          <label class="field"><span>Hvor mange skal barnet velge i gruppen? Tallet gjelder alle oppgavene i gruppen.</span><input name="pick" inputmode="numeric" value="${chore?.choicePick || 1}"></label>
+      <div class="field"><label for="task-title">Hva skal gjøres?</label>
+        <div class="task-line">
+          <button type="button" class="ghost" data-action="icon-menu" aria-expanded="false" aria-controls="task-icons" aria-label="Bytt ikon">${e(choreIcon(chore))}</button>
+          <input id="task-title" name="title" required maxlength="80" value="${e(chore?.title || "")}">
         </div>
-        ${(vm.children || []).length > 1 ? `<p class="tiny">En felles oppgave kan ikke være eget område eller ligge i en valggruppe.</p>` : ""}
+        <div id="task-icons" hidden>${iconField(chore)}</div>
+      </div>
+      ${group ? `<input type="hidden" name="who" value="${e(who)}">
+        <div class="estimate">${e(vm.child.name)} velger ${group.pick} av ${group.chores.length} oppgaver hver uke.
+        <button class="text-btn" type="button" data-action="choices" data-id="${e(chore.id)}">Rediger valgene</button></div>` :
+        `${vm.children.length > 1 ? `<fieldset class="field"><legend>Hvem kan gjøre oppgaven?</legend><div class="task-options">
+          ${[...vm.children, {id: "", name: "Felles"}].map(c => `<label><input type="radio" name="who" value="${e(c.id)}" ${(who || "") === c.id ? "checked" : ""}>${e(c.name)}</label>`).join("")}
+        </div></fieldset>` : `<input type="hidden" name="who" value="${e(who || "")}">`}
+        <p class="tiny" data-shared hidden>Den som gjør oppgaven først, får betalt.</p>`}
+      <label class="field"><span>Betaling per gang (kr)</span><input name="amount" inputmode="numeric" required value="${chore?.amountKr ?? ""}"></label>
+      ${group ? '<input type="hidden" name="times" value="1">' : stepper("times", times, "Hvor ofte?")}
+      <output class="estimate"></output>
+      <details class="advanced">
+        <summary>Sjekkliste<span class="summary-sub" data-list-summary></span></summary>
+        <p class="tiny">Barnet må krysse av alle punktene før oppgaven er ferdig.</p>
+        <div data-list>${Array.from({length: LIMITS.criteria}, (_, i) => `<div class="task-line" ${i >= (chore?.doneCriteria?.length || 0) ? "hidden" : ""}>
+          <input name="criterion" aria-label="Punkt ${i+1}" maxlength="${LIMITS.criterionChars}" value="${e(chore?.doneCriteria?.[i] || "")}">
+          <button class="ghost" type="button" data-action="remove-point" aria-label="Fjern punkt ${i+1}">×</button></div>`).join("")}</div>
+        <button type="button" class="text-btn" data-action="add-point">+ Legg til punkt</button>
       </details>
-      <button class="primary" type="submit">Lagre</button>
+      <details class="advanced">
+        <summary>Forklaring og bilde<span class="summary-sub" data-help-summary></span></summary>
+        <label class="field"><span>Hvordan gjør barnet oppgaven?</span><textarea name="instructions" rows="3" maxlength="${LIMITS.instructionsChars}">${e(chore?.instructions || "")}</textarea></label>
+        ${imageField(chore)}
+      </details>
+      ${isNew ? "" : `<p class="tiny">Endringer gjelder åpne oppgaver og kommende uker. Innsendte og godkjente oppgaver beholdes.</p>`}
+      <button class="primary" type="submit" disabled>${isNew ? "Legg til oppgave" : "Lagre endringer"}</button>
+      <button class="text-btn" type="button" data-action="close-screen">Avbryt</button>
       ${isNew ? "" : `<button class="text-btn delete-link" type="button" data-action="delete-chore" data-id="${e(chore.id)}">Slett oppgaven</button>`}
     </form>`;
 }

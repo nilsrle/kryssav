@@ -127,6 +127,8 @@ Lommeboken viser det barnet har til gode: alt som er godkjent og ikke betalt. Ba
 
 ## Redigering
 
+«La barnet velge mellom oppgaver» gjelder personlige oppgaver én gang i uken. Velg minst to og angi hvor mange barnet skal gjøre, minst én og færre enn alle (maksimalt 20). Felles oppgaver, eldre egne områder og oppgaver som allerede hører til et annet valg, er utelatt. Ved endring blir oppgaver som tas ut, faste. Barnets eksisterende valg og påbegynt arbeid teller med. Hvis de overskrider antallet, stoppes endringen. En urørt fast oppgave som legges inn i et valg, forsvinner fra den faste listen og blir tilgjengelig for barnet å velge.
+
 Foreldre kan legge til, gi nytt navn, slette og flytte oppgaver med noen få trykk. Endringen lagres når de trykker Lagre, og bare hvis Supabase bekrefter raden.
 
 Appen viser hvem som er innlogget, og om rollen er Forelder eller hvilket barn: under Meg → Innstillinger for barnet og under Mer → Konto og personvern for forelderen. Uten innlogging står en gul stripe øverst: «Prøvemodus · lagres bare her». Da skrives ingenting til Supabase. Et beløp må være et helt tall. «80 kr» leses som 80. «80,5» lagres ikke. Blir lagringen avvist, vises feilen, og beløpet på skjermen går tilbake til det som faktisk er lagret. Den vanlige årsaken er at Google-e-posten ikke ligger i familielisten, at e-posten ikke er bekreftet, eller at rollen ikke er forelder.
@@ -136,7 +138,7 @@ Appen viser hvem som er innlogget, og om rollen er Forelder eller hvilket barn: 
 - En ny uke bygges når den starter, fra katalogen slik den er da.
 - Slettes en oppgave, forsvinner den fra åpne uker. Det som allerede er sendt inn, blir liggende til en forelder har tatt stilling til det.
 - En forelder kan ikke fjerne sin egen konto eller gjøre den til en barnekonto. En annen forelder må gjøre det, så familien alltid har minst én forelder. Appen spør før en konto fjernes.
-- «Ganger per uke» i oppgaveskjemaet sier hvor mange ganger i uken oppgaven skal gjøres, fra 1 til 7 (fra 1.24.0). Hver gang er en egen oppgave med sin egen boks hos barnet, og hver gang godkjennes og betales for seg. I Oppgaver står like kopier på én rad med «2 ganger i uken · 50 kr per gang». Under Godkjenn, i «Denne uken» og i varsler står de som (1/2) og (2/2).
+- «Hvor ofte?» i oppgaveskjemaet sier hvor mange ganger i uken oppgaven skal gjøres, fra 1 til 7 (fra 1.24.0). Hver gang er en egen oppgave med sin egen boks hos barnet, og hver gang godkjennes og betales for seg. I Oppgaver står like kopier på én rad med «2 ganger i uken · 50 kr per gang». Under Godkjenn, i «Denne uken» og i varsler står de som (1/2) og (2/2).
 - Det som lagres i skjemaet, gjelder alle gangene. Blir det flere ganger, kommer de nye med i den åpne uken. Blir det færre, spør appen først. En gang som ikke er påbegynt, går før en som er påbegynt, og den siste går før den første. Det som er sendt inn, beholdes. «Slett oppgaven» sletter alle gangene.
 - Et eget område eller en oppgave i en valggruppe kan bare være med én gang i uken.
 - Brukeren valgte 13. desember 2026 at like kopier står på én rad i foreldrenes oppgaveliste, med feltet «Ganger per uke», og at «Denne uken» står øverst under Uker (fra 1.24.0). «Lag en kopi» er borte.

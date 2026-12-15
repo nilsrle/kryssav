@@ -59,6 +59,10 @@ import {
   upsertChore,
   saveChoreRow,
   parseTimes,
+  saveChoices,
+  guessIcon,
+  parseAmountKr,
+  MAX_TIMES,
   upsertDuty,
   validateMission,
   withdrawMission,
@@ -670,6 +674,11 @@ function render() {
   root.classList.toggle("child-tabs", ui.authView === "app" && !!state && (role() === "child" || ui.preview));
   const focus = focusKey();
   root.innerHTML = renderApp(viewModel());
+  const task = root.querySelector(taskSelector);
+  if (task) {
+    taskInitial.set(task, JSON.stringify(taskValues(task)));
+    updateTask(task);
+  }
   restoreFocus(focus);
   if (ui.screen?.type === "child") updatePayerPreview(root.querySelector('[data-form="save-child"]'));
   tickResend();
@@ -1248,7 +1257,7 @@ function typing() {
 
 // Noe er skrevet i et skjema, men ikke sendt, for eksempel et anbud. Da lastes ikke siden på nytt.
 function unsavedInput() {
-  if (document.querySelector("[data-form='save-chore'], [data-form='save-duty'], [data-form='save-child']")) return true;
+  if (document.querySelector("[data-form='save-chore'], [data-form='choices'], [data-form='save-duty'], [data-form='save-child']")) return true;
   return [...document.querySelectorAll("form input, form textarea, form select")].some(fieldChanged);
 }
 
@@ -1284,23 +1293,152 @@ function shrinkImage(file) {
   });
 }
 
+const taskSelector = 'form[data-form="save-chore"], form[data-form="choices"]';
+const taskInitial = new WeakMap();
+
 function readChoreForm(form) {
-  const value = (name) => form.querySelector(`[name="${name}"]`)?.value ?? "";
+  const data = new FormData(form);
+  const old = ui.screen.chore;
+  const childId = data.get("who") || null;
   return {
-    id: form.dataset.id || undefined,
-    position: form.dataset.position === "" ? undefined : Number(form.dataset.position),
-    title: value("title"),
-    amountKr: value("amount"),
-    times: form.querySelector('[name="times"]') ? value("times") : 1,
-    doneCriteria: value("criteria").split("\n"),
-    instructions: value("instructions"),
+    id: old?.id,
+    position: old?.position,
+    title: data.get("title").trim(),
+    amountKr: data.get("amount").trim(),
+    times: Number(data.get("times")),
+    doneCriteria: data.getAll("criterion").map(s => s.trim()).filter(Boolean),
+    instructions: data.get("instructions").trim(),
     instructionImage: form.dataset.image || null,
-    egetOmrade: Boolean(form.querySelector('[name="eget"]')?.checked),
-    choiceGroup: value("group"),
-    choicePick: value("pick"),
-    childId: value("who") || null,
-    icon: form.querySelector('[name="icon"]:checked')?.value || null,
+    // Behold markeringen på gamle oppgaver så lenge den fortsatt passer.
+    egetOmrade: !!old?.egetOmrade && !!childId && data.get("times") === "1",
+    choiceGroup: old?.choiceGroup || null,
+    choicePick: old?.choicePick || null,
+    childId,
+    icon: data.get("icon") || null,
   };
+}
+
+function taskValues(form) {
+  if (form.dataset.form === "save-chore") return readChoreForm(form);
+  return { ids: new FormData(form).getAll("option"), pick: Number(form.elements.pick.value) };
+}
+
+function taskDirty(form) {
+  return taskInitial.get(form) !== JSON.stringify(taskValues(form));
+}
+
+function updateTask(form) {
+  const choices = form.dataset.form === "choices";
+  const field = choices ? form.elements.pick : form.elements.times;
+  const output = form.querySelector("output");
+  const prices = [...form.querySelectorAll("[name=option]:checked")].map(el => Number(el.dataset.price)).sort((a,b) => a-b);
+  const max = choices ? Math.max(1, Math.min(20, prices.length - 1)) : MAX_TIMES;
+  if (Number(field.value) > max) field.value = max;
+  const n = Number(field.value);
+  const counter = form.querySelector("[data-count]");
+  if (counter) {
+    counter.textContent = choices ? n : n === 1 ? "Én gang i uken" : `${n} ganger i uken`;
+    form.querySelector('[data-step="-1"]').disabled = n <= 1;
+    form.querySelector('[data-step="1"]').disabled = n >= max;
+  }
+  let valid = true;
+  if (choices) {
+    form.querySelector("[data-choice-error]").hidden = true;
+    valid = prices.length >= 2;
+    const sum = list => list.reduce((a,b) => a+b, 0);
+    const low = sum(prices.slice(0,n)), high = sum(prices.slice(-n));
+    output.textContent = valid ? `${activeChild().name} velger ${n} av ${prices.length} oppgaver. ${low === high ? "" : low + "–"}${formatKr(high)} ved godkjenning.` : "Velg minst to oppgaver.";
+  } else {
+    const input = readChoreForm(form);
+    const price = parseAmountKr(input.amountKr);
+    form.elements.amount.setCustomValidity(price == null && input.amountKr ? "Skriv et helt beløp fra 0 til 10 000 kr." : "");
+    form.elements.namedItem("title").setCustomValidity(input.title ? "" : "Gi oppgaven et navn.");
+    const hint = form.querySelector("[data-shared]");
+    if (hint) hint.hidden = !!input.childId;
+    output.textContent = price == null ? "" : input.choiceGroup ? `${formatKr(price)} hvis oppgaven velges og godkjennes.` :
+      `${n > 1 ? formatKr(price) + " × " + n + " = " : ""}${formatKr(price*n)} i uken ved godkjenning.`;
+    output.hidden = price == null;
+    form.querySelector('[data-action="icon-menu"]').textContent = input.icon || guessIcon(input.title);
+    const count = input.doneCriteria.length;
+    form.querySelector("[data-list-summary]").textContent = count ? `${count} ${count === 1 ? "punkt" : "punkter"}` : "Legg til punkter barnet kan krysse av";
+    form.querySelector("[data-help-summary]").textContent = [input.instructions && "Forklaring", input.instructionImage && "Bilde"].filter(Boolean).join(" · ") || "Legg til hjelp for barnet";
+    form.querySelector('[data-action="add-point"]').hidden = !form.querySelector("[data-list] [hidden]");
+  }
+  form.querySelector("[type=submit]").disabled = !valid || !taskDirty(form) || !!form.dataset.loading;
+}
+
+document.addEventListener("input", event => {
+  const form = event.target.closest(taskSelector);
+  if (form) updateTask(form);
+});
+
+window.addEventListener("beforeunload", event => {
+  const form = root.querySelector(taskSelector);
+  if (form && taskDirty(form)) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+});
+
+function taskAction(form, button) {
+  const action = button.dataset.action;
+  if (action === "step") {
+    const input = form.querySelector(".stepper input");
+    input.value = Number(input.value) + Number(button.dataset.step);
+  } else if (action === "icon-menu") {
+    const panel = form.querySelector("#task-icons");
+    panel.hidden = !panel.hidden;
+    button.setAttribute("aria-expanded", String(!panel.hidden));
+  } else if (action === "add-point") {
+    const row = form.querySelector("[data-list] [hidden]");
+    row.hidden = false;
+    row.querySelector("input").focus();
+  } else if (action === "remove-point") {
+    const rows = [...form.querySelectorAll("[data-list] .task-line:not([hidden])")];
+    const index = rows.indexOf(button.parentElement);
+    for (let i = index; i < rows.length; i++)
+      rows[i].querySelector("input").value = rows[i+1]?.querySelector("input").value || "";
+    rows.at(-1).hidden = true;
+    updateTask(form);
+    (rows.slice(0,-1)[index]?.querySelector("input") || form.querySelector('[data-action="add-point"]')).focus();
+  } else return false;
+  updateTask(form);
+  return true;
+}
+
+async function submitChoices(form, dissolve = false) {
+  const { ids, pick } = taskValues(form);
+  if (dissolve && !confirm("Gjør alle oppgavene faste? Barnet får alle på ukelisten.")) return;
+  if (ui.busy) return;
+  const childId = activeChild().id;
+  const name = ui.screen.name;
+  const error = form.querySelector("[data-choice-error]");
+  ui.busy = true;
+  form.inert = true;
+  try {
+    // Barnet kan ha startet på en oppgave mens forelderen valgte i listen.
+    const before = mode === "cloud" ? await reloadCloud(["chores", "periods", "chore_instances"]) : state;
+    const next = structuredClone(before);
+    materialize(next, today());
+    const result = saveChoices(next, childId, name, dissolve ? [] : ids, pick);
+    if (!result.ok) throw new Error(result.message);
+    state = next;
+    try {
+      await persist(before, { background: true });
+    } catch (err) {
+      state = before;
+      throw err;
+    }
+    ui.screen = null;
+    ui.notice = dissolve ? "Oppgavene er faste igjen." : "Valgene er lagret.";
+    render();
+  } catch (err) {
+    error.textContent = err.message || "Kunne ikke lagre valgene.";
+    error.hidden = false;
+  } finally {
+    ui.busy = false;
+    form.inert = false;
+  }
 }
 
 function readChildForm(form) {
@@ -1408,12 +1546,13 @@ function updatePlan(form, moved) {
 
 document.addEventListener("change", async (event) => {
   const target = event.target;
-  if (target.name === "eget" && target.form) {
-    target.form.classList.toggle("is-area", target.checked);
-  }
+
   if (target.type === "file" && target.form?.dataset.form === "save-chore") {
     const file = target.files?.[0];
     if (!file) return;
+    const form = target.form;
+    form.dataset.loading = "1";
+    updateTask(form);
     try {
       const image = await shrinkImage(file);
       target.form.dataset.image = image;
@@ -1422,8 +1561,10 @@ document.addEventListener("change", async (event) => {
       preview.hidden = false;
       showImageButtons(target.form, true);
     } catch (error) {
-      ui.error = error.message;
-      render();
+      alert(error.message);
+    } finally {
+      delete form.dataset.loading;
+      updateTask(form);
     }
   }
   if (target.dataset.action === "payer") {
@@ -1443,6 +1584,22 @@ function showImageButtons(form, hasImage) {
 
 async function onAction(button) {
   const action = button.dataset.action;
+  const task = root.querySelector(taskSelector);
+  if (task) {
+    if (ui.busy) return;
+    if (taskAction(task, button)) return;
+    if (action === "dissolve") return submitChoices(task, true);
+    if (!["remove-image", "delete-chore"].includes(action) && taskDirty(task) &&
+        !confirm("Forkaste endringene du ikke har lagret?")) return;
+  }
+  if (action === "choices" || action === "new-chore") {
+    const chore = state.chores.find(c => c.id === button.dataset.id);
+    ui.screen = action === "choices" ? { type: "choices", name: chore?.choiceGroup?.trim() || "" } : { type: "chore", chore: null };
+    ui.error = ui.notice = "";
+    render();
+    window.scrollTo(0, 0);
+    return;
+  }
   if (action === "install") {
     const prompt = installPrompt;
     if (!prompt) return;
@@ -1722,9 +1879,11 @@ async function onAction(button) {
     const input = form.querySelector('[name="image"]');
     if (input) input.value = "";
     showImageButtons(form, false);
+    updateTask(form);
     return;
   }
   if (action === "edit-chore") {
+    ui.error = ui.notice = "";
     ui.screen = { type: "chore", chore: state.chores.find((item) => item.id === button.dataset.id) };
     render();
     // Skjemaet starter øverst, også når raden sto langt nede i listen (fra 1.24.0).
@@ -2878,8 +3037,12 @@ async function onSubmit(form) {
     });
     return;
   }
+  if (form.matches(taskSelector) && (!taskDirty(form) || form.querySelector("[type=submit]").disabled)) return;
+  if (kind === "choices") return submitChoices(form);
   if (kind === "save-chore") {
     const input = readChoreForm(form);
+    if (ui.screen.chore?.egetOmrade && !input.egetOmrade &&
+        !confirm("Dette fjerner merkingen «Ditt område» hos barnet. Fortsette?")) return;
     // Skjemaet gjelder alle like kopier på raden. Blir det færre ganger, spør appen først (fra 1.24.0).
     const now = input.id ? choreCopies(state, input.id).length : 0;
     const wanted = parseTimes(input.times);

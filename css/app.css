@@ -1108,7 +1108,6 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 .back[open] summary { margin-bottom: 6px; box-shadow: inset 0 0 0 1px var(--color-border); }
 .back .ghost { width: 100%; }
 .preview { width: 100%; max-height: 260px; object-fit: contain; border-radius: var(--radius-md); margin-top: var(--space-2); }
-.is-area .group-fields { display: none; }
 .history details { margin-bottom: var(--space-2); }
 .history summary { font-weight: var(--weight-bold); cursor: pointer; padding: 11px 0; }
 .history summary .row-sub { display: block; }
@@ -1210,3 +1209,40 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
   .check[aria-pressed="true"] .box::after, .check.is-static .box::after, .criteria .on .box::after, .week-item.done .mini-box::after { border-color: HighlightText; }
   .dock button.on { outline: 2px solid Highlight; }
 }
+
+/* Oppgaver og barnets valg */
+.task-line, .stepper, .task-options {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.task-line input { min-width: 0; flex: 1; }
+.task-line + .task-line { margin-top: var(--space-2); }
+.task-line .ghost, .stepper .ghost { min-width: var(--tap); font-size: 1.25rem; }
+.stepper { justify-content: space-between; }
+.stepper .ghost:disabled { opacity: .45; cursor: default; }
+.task-options { flex-wrap: wrap; }
+.task-options label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 12px;
+  min-height: var(--tap);
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  cursor: pointer;
+}
+.task-options label:has(:checked), .estimate {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  border-color: currentColor;
+}
+.task-options input { width: 18px; height: 18px; margin: 0; accent-color: var(--color-primary); }
+.estimate, .choice-card { padding: 12px; border-radius: 12px; font-weight: var(--weight-bold); }
+.choice-card { background: var(--color-surface-muted); width: 100%; margin-bottom: 8px; }
+form[data-form="save-chore"] [hidden] { display: none; }
+form[data-form="choices"] fieldset, form[data-form="save-chore"] fieldset { min-width: 0; padding: 0; border: 0; }
+.choice-card .progress-top { margin-top: 0; }
+form[data-form="save-chore"] .field > label, .stepper strong,
+form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-weight: var(--weight-bold); }
+[data-choice-error] { color: var(--color-text); font-weight: var(--weight-bold); }

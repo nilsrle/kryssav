@@ -48,7 +48,7 @@ Standardoppgavene er:
 | Brett klær (2/2) | 40 kr |
 | Hjelp til med middag | 40 kr |
 
-Samme navn to ganger er to egne oppgaver. Under Oppgaver ser foreldrene like kopier som én rad med «2 ganger i uken · 50 kr per gang» (fra 1.24.0). Under Godkjenn og i «Denne uken» ser de dem som (1/2) og (2/2). Barnet ser like kopier på én rad med én boks per gang (fra 1.23.4). Har kopiene ulikt beløp, ulike punkter eller ulik forklaring, står de hver for seg, med «1. gang av 2» hos barnet og (1/2) og (2/2) i oppgavelisten. Hver gang godkjennes og betales for seg. Forelder åpner oppgaven og skriver tallet i «Ganger per uke», fra 1 til 7. Det som lagres, gjelder alle gangene.
+Samme navn to ganger er to egne oppgaver. Under Oppgaver ser foreldrene like kopier som én rad med «2 ganger i uken · 50 kr per gang» (fra 1.24.0). Under Godkjenn og i «Denne uken» ser de dem som (1/2) og (2/2). Barnet ser like kopier på én rad med én boks per gang (fra 1.23.4). Har kopiene ulikt beløp, ulike punkter eller ulik forklaring, står de hver for seg, med «1. gang av 2» hos barnet og (1/2) og (2/2) i oppgavelisten. Hver gang godkjennes og betales for seg. Forelder åpner oppgaven og bruker pluss og minus under «Hvor ofte?», fra 1 til 7. Det som lagres, gjelder alle gangene.
 
 Foreldre kan endre beløpene. Beløpet som gjelder, er det som sto på oppgaven da den ble sendt inn. Senere endringer gjelder åpne oppgaver og fremtidige uker, ikke det som allerede er sendt inn eller godkjent.
 
@@ -154,11 +154,12 @@ En uke der barnet ikke har noe å gjøre, verken teller eller bryter rekken. Det
 
 Fuglen får nye antrekk etter 1, 3, 6, 10 og 15 hele uker. Reiret fylles med én mynt for hver 100 kr som er godkjent, høyst 12. Teksten under reiret sier hva det betyr.
 
-### Valg, eget område og hverdagsplikter
+### Faste oppgaver, barnets valg og hverdagsplikter
 
-- Oppgaver uten valggruppe ligger alltid i ukens liste.
-- Oppgaver med samme valggruppenavn er en meny. Hun velger så mange som foreldrene har satt, for eksempel 1 av 2. Tallet gjelder hele gruppen.
-- «Eget område» er en fast oppgave som legges inn på nytt hver uke. Den flyttes ikke over hvis den ikke blir gjort.
+- Faste oppgaver kommer på ukelisten hver uke.
+- Trykk «La barnet velge mellom oppgaver». Merk minst to av barnets egne oppgaver som gjøres én gang i uken. Velg hvor mange barnet skal gjøre. Du ser hva barnet kan tjene når oppgavene er godkjent.
+- «Rediger valgene» lar deg endre utvalget. Tar du ut en oppgave, blir den fast. «Gjør alle oppgavene faste» avslutter valget uten å slette oppgavene.
+- Eldre oppgaver merket «Ditt område» er fortsatt faste. Appen spør før merkingen fjernes hvis oppgaven gjøres felles eller skal gjentas flere ganger i uken.
 - Hverdagsplikter er en egen, kort liste. De gir ikke penger og teller ikke på Fullfør uke. Avhukingen der gjelder bare den dagen.
 
 ### Hva som skjer når foreldre endrer listen
@@ -598,7 +599,7 @@ Alt familien har lagt inn, også det barna har til gode, ligger bare i Supabase.
 
 Hvis beløpet i databasen ikke endrer seg, kjør `docs/diagnose.sql` i Supabase → SQL Editor. Der må `auth_user_id` være lik `member_user_id`, og `member_email` må være helt lik `allowed_email`, med rollen `parent` i begge. Appen kan vise forelder fra `members` selv om databasen ikke gir den rollen ved skriving. Da oppdateres ingen rad, og den nye versjonen sier ifra.
 
-- Oppgaver: med flere barn velger du barnet med kortet øverst. Listen viser barnets oppgaver og de felles. Trykk «Endre rekkefølge» for pilene opp og ned, og «Ferdig» når du er ferdig. Trykk på raden for å endre navn, kroner, hvem som gjør den og «ferdig når». Ikon, forklaring, bilde («Velg bilde»), eget område og valggruppe ligger under «Flere valg». Den er lukket, og linjen under sier hva som er valgt der, for eksempel «Valgt: forklaring og bilde» (fra 1.28.0). «Slett oppgaven» er en liten rød lenke under Lagre. «Ganger per uke» i skjemaet sier hvor mange ganger i uken oppgaven skal gjøres. Like kopier står på én rad, og pilene flytter hele raden. Blir det færre ganger, spør appen først. Legg til nederst. Nye oppgaver hører til barnet som er valgt.
+- Oppgaver: med flere barn velger du barnet med kortet øverst. Listen viser barnets oppgaver og de felles. Trykk «Endre rekkefølge» for pilene opp og ned, og «Ferdig» når du er ferdig. Trykk på raden for å endre navn, hvem som gjør oppgaven, betaling og antall ganger. Ikonet kan byttes ved å trykke på det. Bruk «Sjekkliste» for punkter barnet må krysse av og «Forklaring og bilde» for valgfri hjelp. Like kopier står på én rad, og pilene flytter hele raden. Blir det færre ganger, spør appen først. Legg til nederst. Nye oppgaver hører til barnet som er valgt.
 - Hverdagsplikter ligger under oppgavene. Trykk på en plikt for å endre navnet eller hvem den gjelder: ett barn eller alle barna. Skriv en ny under «Ny hverdagsplikt» og trykk «Legg til». Er listen tom, står det hva en hverdagsplikt er (fra 1.28.1).
 - Mer har tre valg. Familien samler barn, foreldre og felles innstillinger. Varsler gjelder telefonen og påminnelser. Konto og personvern har blant annet eksport og sletting. Logg ut og familievelgeren ligger på Mer.
 - Uker: «Denne uken» står øverst. Under står ukene. Linjen under datoene sier statusen med tall, for eksempel «Delvis · 2 godkjent, 5 ikke gjort · 150 kr» (fra 1.28.0). Åpne uken for oppgavene. Hvem som betaler akkurat den uken, står nederst.

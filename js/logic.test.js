@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   addDays,
+  saveChoices,
   indexInstances,
   formatKr,
   answerOffer,
@@ -2066,4 +2067,52 @@ test("valgte betalere er uavhengige av nye foreldre, andre barn og tidligere utb
   assert.deepEqual(rotation(), ["kim", "kim", "kim", "kim"]);
   assert.equal(state.children[0].payerIds, undefined);
   assert.deepEqual(state.payouts, history);
+});
+
+test("barnet får velge i åpen uke, og faste oppgaver kommer tilbake", () => {
+  const { state, period, open } = catalogState();
+  const ids = ["bad", "gang"];
+  assert.ok(saveChoices(state, "fugl", "", ids, 1).ok);
+  materialize(state, "2026-12-15");
+  assert.equal(open().filter(i => ids.includes(i.choreId)).length, 0);
+  const name = period.requirements.groups[0].name;
+  assert.ok(pickChore(state, period.id, "gang").ok);
+  assert.equal(pickChore(state, period.id, "bad").ok, false);
+  assert.ok(saveChoices(state, "fugl", name, [], 1).ok);
+  materialize(state, "2026-12-15");
+  assert.equal(open().filter(i => ids.includes(i.choreId) && !i.choiceGroup).length, 2);
+});
+
+test("påbegynt arbeid beholdes, og ugyldige valg endrer ingenting", () => {
+  const { state, period, open } = catalogState();
+  const bad = open().find(i => i.choreId === "bad");
+  bad.criteriaDone.push("Speil klart");
+  const before = structuredClone(state);
+  for (const ids of [["bad"], ["bad","oppvask-1"], ["bad","ukjent"]])
+    assert.equal(saveChoices(state, "fugl", "", ids, 1).ok, false);
+  assert.deepEqual(state, before);
+  assert.ok(saveChoices(state, "fugl", "", ["bad","gang"], 1).ok);
+  assert.deepEqual(period.picks[bad.choiceGroup], ["bad"]);
+  assert.deepEqual(bad.criteriaDone, ["Speil klart"]);
+});
+
+test("valg endrer ikke innsendte uker eller andre barns oppgaver", () => {
+  const { state, period, open } = catalogState();
+  const bad = open().find(i => i.choreId === "bad");
+  bad.checked = true;
+  bad.criteriaDone = [...bad.doneCriteria];
+  assert.ok(submitWeek(state, period.id, "2026-12-15").ok);
+  const submitted = structuredClone({ period, items: state.instances });
+  assert.equal(saveChoices(state, "annet", "", ["bad", "gang"], 1).ok, false);
+  assert.ok(saveChoices(state, "fugl", "", ["bad", "gang"], 1).ok);
+  materialize(state, "2026-12-15");
+  assert.deepEqual({ period, items: state.instances }, submitted);
+});
+
+test("to påbegynte oppgaver kan ikke presses inn i ett valg", () => {
+  const { state, open } = catalogState();
+  for (const i of open().filter(i => ["bad","gang"].includes(i.choreId))) i.checked = true;
+  const before = structuredClone(state);
+  assert.equal(saveChoices(state, "fugl", "", ["bad", "gang"], 1).ok, false);
+  assert.deepEqual(state, before);
 });

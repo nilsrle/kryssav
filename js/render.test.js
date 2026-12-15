@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, markPaid, materialize, proposeMission, rejectMission, setGoal, setPause, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
-import { ADD_WAYS, HISTORY_SHOWN, MORE_PAGES, earnedBoxes, escapeHtml, inviteMessage, moreChoices, planText, renderApp, renderFramed, resendLabel, weekLine } from "./render.js";
+import { ADD_WAYS, HISTORY_SHOWN, MORE_PAGES, earnedBoxes, escapeHtml, inviteMessage, planText, renderApp, renderFramed, resendLabel, weekLine } from "./render.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -1235,7 +1235,7 @@ test("Små rettelser for de voksne: kort tekst i feltet, lenken er stor nok, og 
   for (const id of ["bad", "gang"]) Object.assign(choice.chores.find((chore) => chore.id === id), { choiceGroup: "Bad eller gang", choicePick: 1 });
   const range = renderApp(viewModel(choice, { ...quiet, role: "parent", tab: "oppgaver" }));
   assert.match(range, /<span class="price total">340–350\s?kr<\/span>/);
-  assert.ok(range.includes("Oppgavene 290–300") && range.includes("Kommer an på hva som velges i valggruppene."));
+  assert.ok(range.includes("Oppgavene 290–300") && range.includes("Beløpet avhenger av hva barnet velger."));
   // Navnet på barnet står ikke i feltet, så teksten får plass. Beløpet og knappen står sammen.
   assert.match(chores, /<form class="add-row add-chore" data-form="add-chore">\s*<input name="title" placeholder="Ny oppgave" /);
   assert.match(chores, /<span class="add-tail">\s*<input class="amount-input"[^>]*>\s*<button class="ghost" type="submit">Legg til<\/button>\s*<\/span>/);
@@ -1262,20 +1262,20 @@ test("katalogen viser like kopier som én rad med «Ganger per uke» (1.24.0)", 
   const bath = rows.find((row) => row.includes(">Vask badet oppe<"));
   assert.ok(!bath.includes("ganger i uken"));
   assert.match(bath, /<span class="price">80\s?kr<\/span>/);
-  assert.ok(chores.includes("skriver tallet i «Ganger per uke»"));
+  assert.ok(chores.includes("bruker pluss eller minus under «Hvor ofte?»"));
   // I «Endre rekkefølge» har hver rad ett par piler, så kopiene flyttes sammen.
   const moving = renderApp(viewModel(state, { ...quiet, tab: "oppgaver", reorder: true }));
   assert.equal((moving.match(/data-action="chore-up"/g) || []).length, 5);
   // Skjemaet gjelder hele raden. «Lag en kopi» er borte.
   const chore = state.chores.find((item) => item.id === "oppvask-1");
   const editor = renderApp(viewModel(state, { ...quiet, screen: { type: "chore", chore } }));
-  assert.ok(editor.includes("<span>Kroner per gang</span>"));
-  assert.match(editor, /<span>Ganger per uke<\/span><input name="times" inputmode="numeric" required value="2"/);
+  assert.ok(editor.includes("<span>Betaling per gang (kr)</span>"));
+  assert.match(editor, /name="times" value="2"/);
   assert.ok(!editor.includes("Lag en kopi") && !editor.includes("duplicate-chore"));
   const single = renderApp(viewModel(state, { ...quiet, screen: { type: "chore", chore: state.chores.find((item) => item.id === "bad") } }));
-  assert.match(single, /name="times" inputmode="numeric" required value="1"/);
+  assert.match(single, /name="times" value="1"/);
   const fresh = renderApp(viewModel(state, { ...quiet, screen: { type: "chore", chore: null } }));
-  assert.match(fresh, /name="times" inputmode="numeric" required value="1"/);
+  assert.match(fresh, /name="times" value="1"/);
 });
 
 test("to ulike oppgaver med samme navn er to rader med (1/2) og (2/2) i katalogen", () => {
@@ -1430,20 +1430,22 @@ test("Penger sier hvert tall én gang, og «Marker som betalt» står bare under
   assert.deepEqual(earnedBoxes({ weekLabel: "forrige uke", weekKr: 0, monthLabel: "i januar", monthKr: 300, earned: 300 }).map(([label]) => label), ["forrige uke", "totalt"]);
 });
 
-test("«Flere valg» er lukket og sier hva som er valgt, og Slett er en liten lenke (1.28.0)", () => {
+test("Sjekkliste og forklaring er lukket, og Slett er en liten lenke (1.28.0)", () => {
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
   const quiet = { notice: "", error: "", dbWarning: "" };
   const chore = { ...state.chores.find((item) => item.id === "bad"), instructions: "Bruk den blå kluten.", choiceGroup: "" };
   const editor = renderApp(viewModel(state, { ...quiet, screen: { type: "chore", chore } }));
   assert.ok(editor.includes('<details class="advanced">') && !/<details class="advanced" open/.test(editor));
-  assert.ok(editor.includes('<summary>Flere valg<span class="summary-sub">Valgt: forklaring</span></summary>'));
+  assert.ok(editor.includes("<summary>Sjekkliste") && editor.includes("<summary>Forklaring og bilde"));
+  assert.ok(editor.includes("Bruk den blå kluten.") && editor.includes("Speil klart"));
   assert.ok(editor.includes('<button class="text-btn delete-link" type="button" data-action="delete-chore"'));
   assert.ok(!editor.includes("ghost danger"));
   const fresh = renderApp(viewModel(state, { ...quiet, screen: { type: "chore", chore: null } }));
-  assert.ok(fresh.includes('<span class="summary-sub">Ikon, forklaring, bilde, eget område og valggruppe</span>'));
+  assert.doesNotMatch(fresh, /Valggruppe|Eget område|Flere valg/);
   assert.ok(!fresh.includes("delete-chore"));
-  assert.deepEqual(moreChoices({ icon: "🧹", instructions: " ", instructionImage: "javascript:alert(1)", egetOmrade: true, choiceGroup: "Kjøkken" }), ["eget ikon", "eget område"]);
-  assert.deepEqual(moreChoices({ choiceGroup: " Kjøkken " }), ["valggruppe «Kjøkken»"]);
+  const choices = renderApp(viewModel(state, { ...quiet, screen: { type: "choices", name: "" } }));
+  assert.match(choices, /name="option" value="bad"/);
+  assert.doesNotMatch(choices, /value="oppvask-1"/);
   const duty = renderApp(viewModel(state, { ...quiet, screen: { type: "duty", duty: { id: "d-1", title: "Re opp sengen", childId: null } } }));
   assert.ok(duty.includes('<button class="text-btn delete-link" type="button" data-action="delete-duty"') && duty.includes(">Slett plikten</button>"));
 });

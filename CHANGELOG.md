@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.37.0 – 2026-12-15
+
+- Oppgaver har nå ukesbeløp, pluss og minus for antall ganger, egen sjekkliste og valgfri forklaring med bilde. Trykk på ikonet for å bytte det.
+- «La barnet velge mellom oppgaver» samler valgene i oppgavelisten. Foreldre velger fra listen og trenger ikke skrive et gruppenavn.
+- Skjemaet spør før du forkaster endringer. Eldre oppgaver merket «Ditt område» beholder merkingen ved vanlig redigering.
+
 ## 1.36.1 – 2026-12-15
 
 - Automatisk lagring etter innlasting og synkronisering viser ikke lenger «Lagret.» hos foreldre.
