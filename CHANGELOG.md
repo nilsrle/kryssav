@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 1.45.2 – 2026-12-15
+
+- «Slik fungerer KryssAv» forklarer oppgaver med og uten lønn, barnas egne forslag, godkjenning og betaling, sparemål og ukeplaner i ett eller to hjem. De fem punktene ligger sammenfoldet under rollevalgene. Nettleserbuffer 75.
+
 ## 1.45.1 – 2026-12-15
 
 - Forsiden viser «Små oppgaver. Stor mestring.» og en kort forklaring under logoen, før valget mellom forelder og barn. Nettleserbuffer 74.

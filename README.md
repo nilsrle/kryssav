@@ -4,6 +4,8 @@
 
 Familiens oppgaver og lommepenger samlet på ett sted.
 
+Åpne **Slik fungerer KryssAv** under rollevalgene for å se hvordan familien fordeler oppgaver, godkjenner og betaler, følger sparemål og tilpasser ukeplanen til ett eller to hjem.
+
 En enkel, mobil arbeidsliste for barna i familien. Fugl var den første. Barna huker av oppgaver på telefonen sin. Mamma og Nils godkjenner, ser hva som er tjent, og kan endre listen fra sin egen telefon.
 
 En familie kan ha flere barn. Hvert barn har sin egen ukeplan, sine egne oppgaver, sin egen bonus og sine egne penger. Noen oppgaver kan være felles. Da tar barnet som gjør den først, oppgaven.

@@ -244,11 +244,28 @@ function loginIntro() {
     <details class="advanced about">
       <summary>Slik fungerer KryssAv</summary>
       <ul>
-        <li>Barna huker av oppgavene sine og ser hva uken er verdt.</li>
-        <li>De voksne godkjenner uken og betaler, med Vipps om dere vil.</li>
-        <li>Barna kan by på egne oppdrag og spare mot et mål. Det passer også når barna bor i to hjem.</li>
+        <li>
+          <h2>${DOCK_ICONS.oppgaver}Foreldrene fordeler oppgaver</h2>
+          <p>Velg hvem som gjør hva, hvor ofte og hva hver oppgave er verdt. Legg også til hverdagsplikter uten lønn.</p>
+        </li>
+        <li>
+          <h2>${DOCK_ICONS.godkjenn}Barna tar ansvar</h2>
+          <p>Barna huker av det de har gjort, ser hva de kan tjene og kan foreslå egne ekstraoppgaver.</p>
+        </li>
+        <li>
+          <h2>${DOCK_ICONS.penger}Foreldrene godkjenner og betaler</h2>
+          <p>Godkjenn det som er gjort, og se hvem som skal betale hvor mye. Betal med Vipps eller nettbank og marker beløpet som betalt i KryssAv.</p>
+        </li>
+        <li>
+          <h2>${svgIcon('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>')}Barna lærer å spare</h2>
+          <p>Barna kan sette egne sparemål og se hvor mye de har igjen til målet.</p>
+        </li>
+        <li>
+          <h2>${DOCK_ICONS.oversikt}Tilpasset deres familie</h2>
+          <p>Flere barn, flere foreldre, ett eller to hjem. Hvert barn kan ha sin egen ukeplan.</p>
+        </li>
       </ul>
-      <p class="tiny">Ingen reklame og ingen sporing.</p>
+      <p class="tiny">Ingen reklame. Ingen sporing.</p>
     </details>`;
 }
 

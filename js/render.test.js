@@ -362,6 +362,18 @@ test("en forelder sletter et barn eller hele familien, kan angre i sju dager, og
   assert.ok(login.includes('href="./personvern.html"'));
 });
 
+test("Slik fungerer KryssAv er lukket fra start og forklarer oppgaver, betaling, sparing og to hjem", () => {
+  const html = renderApp(viewModel(blankState(), { authView: "login" }));
+  const about = html.match(/<details class="advanced about">([\s\S]*?)<\/details>/)?.[1];
+  assert.ok(about && html.indexOf(about) > html.indexOf("Jeg er barn"));
+  assert.equal(about.match(/<li>/g)?.length, 5);
+  assert.equal(about.match(/<svg [^>]*aria-hidden="true"/g)?.length, 5);
+  for (const text of ["hverdagsplikter uten lønn", "foreslå egne ekstraoppgaver", "Vipps eller nettbank",
+    "marker beløpet som betalt", "egne sparemål", "ett eller to hjem", "Ingen reklame. Ingen sporing."]) {
+    assert.ok(about.includes(text), text);
+  }
+});
+
 // Innloggingen i steg (1.21.0): forsiden, de voksne, koden fra e-posten og barnet.
 test("innloggingen spør om du er voksen eller barn, og de voksne logger inn uten passord", () => {
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
@@ -372,7 +384,7 @@ test("innloggingen spør om du er voksen eller barn, og de voksne logger inn ute
   const start = renderApp(viewModel(state, { ...quiet, authView: "login", install: android }));
   assert.ok(start.includes('data-action="login-step" data-step="adult"><strong>Jeg er forelder</strong>'));
   assert.ok(start.includes('data-action="login-step" data-step="child"><strong>Jeg er barn</strong>'));
-  assert.ok(start.includes("<summary>Slik fungerer KryssAv</summary>") && start.includes("Ingen reklame og ingen sporing."));
+  assert.ok(start.includes("<summary>Slik fungerer KryssAv</summary>"));
   assert.ok(!start.includes('id="login-email"'), "E-posten kommer først etter «Jeg er forelder»");
   assert.equal(renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "start", install: android })), start);
 
