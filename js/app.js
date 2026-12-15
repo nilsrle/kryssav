@@ -721,7 +721,7 @@ function identityLine() {
   return `Innlogget som ${ui.email || "ukjent e-post"} · ${roleLabel(role())}`;
 }
 
-async function persist(before) {
+async function persist(before, { background = false } = {}) {
   if (!state) return;
   materialize(state, today());
   if (mode === "local") {
@@ -750,7 +750,7 @@ async function persist(before) {
     throw new Error(`${error.message || "Kunne ikke lagre."} ${identityLine()}`);
   }
   remember();
-  if (!ui.notice) ui.notice = "Lagret.";
+  if (!background && !ui.notice) ui.notice = "Lagret.";
 }
 
 function cloudChild() {
@@ -1157,7 +1157,7 @@ async function afterLoad() {
     if (JSON.stringify(state) !== JSON.stringify(loaded)) {
       // En lagringsfeil her betyr ikke at kontoen mangler tilgang. Listen vises med feilen.
       try {
-        await persist();
+        await persist(loaded, { background: true });
       } catch (error) {
         ui.error = error.message || "Kunne ikke lagre.";
       }

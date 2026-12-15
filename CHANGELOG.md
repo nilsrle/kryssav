@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 1.36.1 – 2026-12-15
+
+- Automatisk lagring etter innlasting og synkronisering viser ikke lenger «Lagret.» hos foreldre.
+
 ## 1.36.0 – 2026-12-15
 
 - Familien viser barna først. Åpne en person for å redigere, se betalingsansvar og administrere tilgang. Felles innstillinger kan foldes ut.

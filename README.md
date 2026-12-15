@@ -4,6 +4,8 @@ En enkel, mobil arbeidsliste for barna i familien. Fugl var den første. Barna h
 
 En familie kan ha flere barn. Hvert barn har sin egen ukeplan, sine egne oppgaver, sin egen bonus og sine egne penger. Noen oppgaver kan være felles. Da tar barnet som gjør den først, oppgaven.
 
+Foreldre får en bekreftelse når de lagrer en endring. Automatisk lagring skjer i bakgrunnen. Hvis lagringen mislykkes, vises en feilmelding.
+
 Siden er statisk og ligger på GitHub Pages:
 
 https://kryssav.no/
