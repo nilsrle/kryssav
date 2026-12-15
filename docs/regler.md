@@ -109,7 +109,7 @@ Valggrupper må være valgt i det antallet foreldrene satte, og de valgte oppgav
 
 Brukeren valgte pause eller ferieuke (F-01) 14. desember 2026. Det kom i 1.33.0.
 
-- En forelder setter et barn på pause under Mer → Barna → barnet → Pause. Pausen går fra en uke barnet er hos familien, til og med en senere uke, høyst ett år.
+- En forelder setter et barn på pause under Mer → Familien → Barn → barnet → Pause. Pausen går fra en uke barnet er hos familien, til og med en senere uke, høyst ett år.
 - En uke på pause har ingen oppgaver og gir ingen påminnelse. Barnet kan ikke velge oppgaver i den.
 - Settes pausen midt i en uke, blir det barnet har huket av, sendt inn eller fått godkjent, stående. Barnet kan fortsatt sende det inn. Det som ikke er huket av, forsvinner. Et eget oppdrag blir stående.
 - Et oppdrag som blir godkjent under pausen, venter til første uke uten pause.
@@ -142,7 +142,7 @@ Appen viser hvem som er innlogget, og om rollen er Forelder eller hvilket barn: 
 - Brukeren valgte 13. desember 2026 at like kopier står på én rad i foreldrenes oppgaveliste, med feltet «Ganger per uke», og at «Denne uken» står øverst under Uker (fra 1.24.0). «Lag en kopi» er borte.
 - Brukeren ba 13. desember 2026 om resten av gjennomgangen av voksenvisningen («start med de neste punktene også»). Fra 1.28.0 markeres en utbetaling som betalt bare under Godkjenn → Å betale. Penger viser «Betal under Godkjenn». Ukeplanen for et barn velges som første og siste dag i en uke og hvor ofte en ny uke kommer. Reglene for ukene er de samme.
 - Brukeren valgte 13. desember 2026 løsning B for barnet: like kopier står på én rad med én boks per gang, for eksempel «Ta ut av oppvaskmaskin» med to bokser og «50 kr per gang · 0 av 2 ganger» (fra 1.23.4). Hver boks er fortsatt en egen oppgave. Barnet huker av hver gang for seg, og hver gang godkjennes, betales og teller i «2 av 7 gjort» for seg. Reglene for penger, streak og stenging er de samme. Kopiene slås bare sammen når navn, beløp, punkter og forklaring er like. Ellers står de hver for seg med «1. gang av 2». Godkjenner en forelder den ene og ikke den andre, står de på hver sin rad.
-- Brukeren valgte 13. desember 2026 at Mer deles i fire korte sider: Familien, Barna, Varsler og Konto og personvern (fra 1.26.0). Mer er en meny, og hver side har høyst én Lagre. Hva som lagres, og hvem som kan lagre det, er det samme som før.
+- Under Mer ligger Familien, Varsler og Konto og personvern. Barnevalgene i Oppgaver, Uker og Penger beholdes.
 - Når uken er sendt inn, fryses kravene. En ny oppgave etterpå gjelder neste åpne uke, ikke streaken for uken som venter på godkjenning.
 - Med brukerens ord: foreldrevisningen under Oppgaver «må vise totalsummen som barnet får når alt er ferdig» (fra 1.25.0). Under listen står «Når alt er gjort» og beløpet for én uke. Det er de samme oppgavene som uken får: hver gang av hver oppgave, egne og felles, og så mange fra hver valggruppe som barnet skal velge. Bonusen er med når uken har nok oppgaver til å nå den. Har en valggruppe ulike beløp, er summen et spenn, for eksempel «340–350 kr», fordi det kommer an på hva barnet velger. En felles oppgave er med, selv om et søsken kan ta den først. Ekstra oppgaver og hverdagsplikter er ikke med.
 
@@ -201,7 +201,7 @@ Påminnelsen til barnet (fra 1.18.0, ikke sendt fra 1.29.0 til 1.31.0, som varse
 Påminnelsen om ukelønn som ikke er betalt (P-13, som varsel fra 1.32.0):
 
 - Den kommer dagen etter godkjenningen, på familiens tid for påminnelser under Mer → Varsler, når utbetalingen ikke er markert som betalt.
-- Den går til alle de voksne i familien som har slått på varsler. Kontoene er ikke koblet til de voksne i familien, så appen vet ikke hvilken telefon som er den som skal betale. Har familien mer enn én voksen, står det hvem som skal betale («Nils skal betale.»).
+- Påminnelsen går til alle foreldrene som har slått på varsler. Den sier hvem som skal betale når familien har flere foreldre.
 - Teksten er «Ukelønn som ikke er betalt» og for eksempel «Ola venter på 120 kr. Nils skal betale. Trykk «Marker som betalt» i appen når pengene er sendt.». Et trykk på varselet åpner Godkjenn.
 - Hver utbetaling gir høyst én påminnelse. En ny utbetaling som ikke er betalt, gir en ny.
 
@@ -209,11 +209,18 @@ Brukeren valgte 13. desember 2026 at oppsettet av varsler skulle være en veiled
 
 Brukeren spurte 14. desember 2026: «Hvorfor kan jeg legge til et barn under barn i mer menyen, men uten adresse, og under kontoer og personvern? Det gir ikke mening», og svarte «Ja, lag det. Sjekk også om dette burde gjøres likt for de voksne» (1.34.0).
 
-- Et barn kobles til der barnet står: Mer → Barna → barnet, på kortet «Telefonen til …». Kortet viser e-postene og telefonene til barnet, og legger til en ny med e-post, tall eller kode. Barnet er valgt, så forelderen skriver bare e-posten eller tallet.
+- Et barn kobles til der barnet står: Mer → Familien → Barn → barnet, på kortet «Telefonen til …». Kortet viser e-postene og telefonene til barnet, og legger til en ny med e-post, tall eller kode. Barnet er valgt, så forelderen skriver bare e-posten eller tallet.
 - Rett etter at et nytt barn er lagt til, spør appen: «Skal {navn} ha appen på sin egen telefon?». «Senere» lukker skjermen.
-- Under Konto og personvern står fortsatt alle kontoene under «Hvem er med». Der legges bare voksne til, med e-post eller en kode for en voksen.
+- Nye foreldre inviteres under Mer → Familien og må bruke en egen konto med bekreftet e-post. En ventende invitasjon gir ingen tilgang eller ny betaler.
 - En e-post bytter ikke rolle i appen. En forelder blir ikke barn og et barn blir ikke forelder fordi e-posten skrives på feil sted. Kontoen må fjernes først.
-- De voksne under Familien er navn og hvem som betaler. De er ikke koblet til kontoene, så de har ikke et kort for telefonen. Det krever en endring i databasen og er ikke gjort.
+- Eldre rader og kontoer kan kobles manuelt. Like navn er ikke bevis på at det er samme person. Å fjerne tilgang endrer ikke hvem som betaler.
+
+## Betaling per barn fra 1.36.0
+
+- Velg minst én forelder. Én betaler fast. To eller flere betaler etter tur i den lagrede rekkefølgen fra valgt startforelder. Starten gjelder barnets første periode i ukeplanen. Hvert barn har sin egen avtale.
+- Nye foreldre blir aldri automatisk med i en eksisterende rotasjon. Ved oppgradering beholdes deltakerne, startforelderen og periodeindeksen. En pause endrer ikke hvordan periodene telles.
+- Under Uker kan en forelder velge en annen betaler for én uke. Dette valget går foran avtalen og kan oppheves ved å velge Standard.
+- Godkjenning lagrer betaler på utbetalingen. En senere endring i planen endrer verken tidligere godkjenninger eller betalinger. Foreldre som er med i en avtale, en overstyring eller en utbetaling, kan ikke slettes fra betalingsoppsettet.
 
 ## Nye familier og koder
 
@@ -221,14 +228,14 @@ Brukeren bestemte at alle som logger inn, kan opprette en familie, og at et barn
 
 - Opprett en ny familie er av til den er slått på i Supabase (`app_settings.open_families`). Da kan alle som logger inn med en bekreftet e-post, opprette en familie. Eieren har bestemt at alle skal kunne starte en familie, og den er på fra 13. desember 2026. Når den er på, er «Start en ny familie» det første en ny voksen ser etter innlogging, med mindre en familie har invitert e-posten. Da står invitasjonen først. Den som oppretter, blir forelder. Barnet som skrives inn, blir det første barnet, med uke fra i dag hver uke. Den nye familien har ingen oppgaver.
 - En konto kan opprette høyst 3 familier, og det kan lages høyst 30 nye familier i timen til sammen. Familiens navn kan ha 60 tegn, den voksne og barnet 40.
-- En forelder lager en kode for et barn under Mer → Barna → barnet, og for en voksen under Mer → Konto og personvern (fra 1.34.0; før begge under Konto og personvern). Koden har 10 tegn, gjelder i 15 minutter og kan brukes én gang. Den vises bare der og da.
+- Lag en kode for et barn under Mer → Familien → Barn → barnet og en foreldrekode under Mer → Familien → Inviter forelder. Kodene kan brukes én gang. Barnekoden varer i 15 minutter og foreldrekoden i 5 minutter.
 - Koden kan skrives med små bokstaver, mellomrom og O i stedet for 0.
 - En voksen må logge inn med e-post eller Google før koden brukes. E-posten havner i familielisten.
 - Et barn kan bruke koden etter å ha logget inn med e-post eller Google, eller uten e-post ved å trykke «Jeg er barn» på innloggingssiden. Uten e-post er telefonen med til en forelder fjerner den under «Hvem er med». Logger barnet ut, trengs en ny kode. Appen spør først.
 - Den som skriver feil kode 10 ganger i løpet av en time, må vente. En riktig kode virker heller ikke da.
 - Fra 1.22.0 kan et barn uten e-post få et tall i stedet for en kode. Brukeren valgte dette forslaget 13. desember 2026: barnets telefon viser et tall med seks sifre, og en forelder skriver det inn under Mer og velger barnet.
   - Barnet trykker «Jeg er barn» og «Vis et tall». Tallet har seks sifre og gjelder i 10 minutter. «Nytt tall» gir et nytt.
-  - En forelder skriver tallet på kortet «Telefonen til …» under Mer → Barna → barnet (fra 1.34.0). Barnet er valgt allerede.
+  - En forelder skriver tallet på kortet «Telefonen til …» under Mer → Familien → Barn → barnet (fra 1.34.0). Barnet er valgt allerede.
   - Telefonen viser hvem som skrev tallet, familien og barnet. Den er med først når noen trykker «Ja, det stemmer» på den. «Nei» gir et nytt tall. Dette steget er lagt til for barnas sikkerhet: seks sifre kan gjettes, og uten det kunne en fremmed familie koble til telefonen til et barn.
   - Feil tall teller sammen med feil koder: 10 i timen per konto.
   - Koden fra en voksen virker fortsatt, under «Har du fått en kode?».

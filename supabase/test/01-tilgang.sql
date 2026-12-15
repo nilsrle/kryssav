@@ -119,7 +119,11 @@ select test.throws($$update public.adults set account_ref = 'email:nils@example.
 -- Fra 1.29.0 er ntfy fjernet. Ingen tabell har emner lenger.
 select test.ok(not exists (select 1 from information_schema.columns where table_schema = 'public' and column_name like 'ntfy%'),
   'Ingen kolonne for ntfy finnes');
+select test.throws($$insert into public.adults (family_id, id, name, position) values ('f-1', 'bestemor', 'Bestemor', 2)$$, 'En forelder kan ikke legge til nye betalere uten konto');
+-- Eldre rader fra før kravet om konto.
+reset role;
 insert into public.adults (family_id, id, name, position) values ('f-1', 'bestemor', 'Bestemor', 2);
+set role authenticated;
 update public.children set payer_mode = 'alternate_bestemor' where id = 'fugl';
 select test.ok((select payer_mode from public.children where id = 'fugl') = 'alternate_bestemor', 'Bestemor kan betale etter tur');
 select test.throws($$update public.children set payer_mode = 'Hvem som helst' where id = 'fugl'$$, 'En betaler som ikke er en id');

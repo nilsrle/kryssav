@@ -239,13 +239,13 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(olderVersion("1.10.0", "1.7.0"), false);
   assert.equal(olderVersion("2.0", "1.7.0"), false);
   assert.equal(databaseWarning(DB_VERSION), "");
-  assert.equal(databaseWarning("1.35.1"), "");
+  assert.equal(databaseWarning("1.36.1"), "");
   assert.equal(databaseWarning(null), "");
   // Eldre databaser må kjøre schema.sql for å få bonus av som standard for nye barn.
-  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.35\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.35\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.35\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.35\.0/);
+  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.36\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.36\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.36\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.36\.0/);
   assert.match(databaseWarning(""), /eldre enn 1\.7\.0/);
 
   const answer = (result) => ({ from: () => ({ select: () => ({ limit: async () => result }) }) });
@@ -741,7 +741,8 @@ test("en feil under lesingen kommer frem", async () => {
 test("de voksne lagres i familien, og gamle emner på telefonen tas ikke med", async () => {
   const before = familyState();
   const after = structuredClone(before);
-  assert.equal(updateFamily(after, { name: "Familien Berg", adults: [{ id: "nils", name: "Nils B." }], newAdult: "Bestemor" }).ok, true);
+  assert.equal(updateFamily(after, { name: "Familien Berg", adults: [{ id: "nils", name: "Nils B." }] }).ok, true);
+  after.adults.push({ id: "bestemor", name: "Bestemor", position: 2, accountRef: "email:bestemor@example.com" });
   const writes = [];
   await saveCloud(clientWithDeletes({ writes }), before, after);
   // Den nye voksne sendes hele. For Nils sendes bare navnet (SAVE-01).
@@ -1126,4 +1127,19 @@ test("tallet på telefonen leses bare når det er helt og ikke har gått ut", ()
   assert.match(OUTDATED_PAIRING, /schema\.sql/);
   assert.equal(codeLoginError({ message: "boom" }, "Fikk ikke laget et tall."), "Fikk ikke laget et tall.");
   assert.match(codeLoginError({ message: "Anonymous sign-ins are disabled" }, "x"), /ikke slått på/);
+});
+
+test("valgt rotasjon og en ventende forelder blir med gjennom lagring uten å endre historikk", () => {
+  const before = familyState();
+  const after = structuredClone(before);
+  const child = after.children[0];
+  assert.ok(upsertChild(after, { id: child.id, name: child.name, payerSelection: ["nils", "mor"], firstPayer: "nils" }).ok);
+  after.allowedEmails.push({ email: "kim@example.com", role: "parent", displayName: "Kim", childId: null, createParent: true });
+  const diff = planCloudSave(before, after);
+  assert.deepEqual(diff.children.patches[0].patch.payer_ids, ["nils", "mor"]);
+  assert.equal(diff.emails.upserts[0].create_parent, true);
+  for (const table of ["periods", "adults", "payouts"]) assert.deepEqual(diff[table], { upserts: [], patches: [], remove: [] });
+  const read = stateFromTables(tablesFromState(after));
+  assert.deepEqual(read.children[0].payerIds, ["nils", "mor"]);
+  assert.equal(read.allowedEmails.at(-1).createParent, true);
 });

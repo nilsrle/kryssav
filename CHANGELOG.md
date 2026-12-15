@@ -1,5 +1,12 @@
 # Endringslogg
 
+## 1.36.0 – 2026-12-15
+
+- Familien viser barna først. Åpne en person for å redigere, se betalingsansvar og administrere tilgang. Felles innstillinger kan foldes ut.
+- Nye foreldre inviteres med e-post eller engangskode og trenger en egen bekreftet konto. Ventende invitasjoner kan deles og trekkes tilbake.
+- Hvert barn har én fast betaler eller en valgt gruppe som bytter på. Nye foreldre påvirker ikke eksisterende rotasjoner. Ukens overstyring og historiske utbetalinger beholdes.
+- Kjør `supabase/schema.sql` før publisering. Database 1.36.0, nettleserbuffer 62.
+
 ## 1.35.0 – 2026-12-14
 
 - **Familien.** Samler Foreldre, Barn og Felles innstillinger. Foreldreraden viser hvem som betaler og status for koblet appkonto. Eksisterende kontoer kan kobles uten å endre tilgang.

@@ -1389,7 +1389,9 @@ test("familien har navn og voksne, og en voksen som har betalt, kan ikke fjernes
   assert.equal(updateFamily(state, { name: "Hjemme", adults: [{ id: "mor", name: "" }] }).ok, false);
   assert.equal(state.familyName, "Mamma og Nils", "en feil endrer ingenting");
   const added = updateFamily(state, { name: "Hjemme", adults: [{ id: "mor", ntfyTopic: " emne-m " }], newAdult: "Bestemor" });
-  assert.equal(added.ok, true);
+  assert.equal(added.ok, false);
+  assert.equal(updateFamily(state, { name: "Hjemme" }).ok, true);
+  state.adults.push({ id: "bestemor", name: "Bestemor", position: 2 });
   assert.equal(state.familyName, "Hjemme");
   assert.deepEqual(state.adults.map((adult) => adult.name), ["Nils", "Mamma", "Bestemor"]);
   assert.match(state.adults[2].id, /^[a-z0-9][a-z0-9-]{0,39}$/);
@@ -1406,8 +1408,9 @@ test("familien har navn og voksne, og en voksen som har betalt, kan ikke fjernes
   setPayerOverride(state, period.id, "ukjent");
   assert.equal(period.payerOverride, null);
   setPayerOverride(state, period.id, bestemor);
+  assert.equal(removeAdult(state, bestemor).ok, false, "ukens valg må beholdes");
+  setPayerOverride(state, period.id, null);
   assert.equal(removeAdult(state, bestemor).ok, true);
-  assert.equal(period.payerOverride, null, "uken går tilbake til standard");
   state.payouts.push({ id: "pay-x", periodId: period.id, payer: "mor", amountKr: 10 });
   assert.match(removeAdult(state, "mor").message, /står på utbetalinger/);
   assert.match(removeAdult(state, "nils").message, /betaler for Fugl/);
@@ -2036,4 +2039,31 @@ test("F-01: en ekstra oppgave som blir godkjent under pausen, venter til neste u
   materialize(state, "2026-12-26");
   assert.equal(mission.instanceId, "i-fugl_2026-12-25-" + mission.id);
   assert.ok(state.instances.some((item) => item.periodId === "fugl_2026-12-25" && item.missionId === mission.id));
+});
+
+test("valgte betalere er uavhengige av nye foreldre, andre barn og tidligere utbetalinger", () => {
+  const state = materialize(blankState(), "2026-12-02");
+  const child = state.children[0];
+  const save = (payerSelection, firstPayer) => upsertChild(state, { name: child.name, id: child.id, payerSelection, firstPayer });
+  const weeks = [0, 1, 2, 3].map(index => ({ index }));
+  const rotation = () => weeks.map(p => payerFor(p, state.children[0], state.adults));
+  assert.equal(save(["nils", "mor"], "mor").ok, true);
+  const history = [{ id: "old", payer: "mor", paid: true, amountKr: 100 }];
+  state.payouts = structuredClone(history);
+  state.adults.push({ id: "kim", name: "Kim", position: 2 });
+  assert.deepEqual(rotation(), ["mor", "nils", "mor", "nils"]);
+  assert.equal(save([], "").ok, false);
+  assert.equal(save(["ukjent"], "").ok, false);
+  assert.equal(save(["mor", "mor"], "mor").ok, false);
+  assert.equal(save(["mor", "kim"], "nils").ok, false);
+  assert.equal(save(["nils", "kim"], "kim").ok, true);
+  assert.deepEqual(rotation(), ["kim", "nils", "kim", "nils"]);
+  assert.equal(removeAdult(state, "nils").ok, false);
+  assert.equal(payerFor({ index: 1, payerOverride: "mor" }, state.children[0], state.adults), "mor");
+  assert.equal(upsertChild(state, { name: "Lin", payerSelection: ["mor"] }).ok, true);
+  assert.equal(state.children[1].payerMode, "mor");
+  assert.equal(save(["kim"]).ok, true);
+  assert.deepEqual(rotation(), ["kim", "kim", "kim", "kim"]);
+  assert.equal(state.children[0].payerIds, undefined);
+  assert.deepEqual(state.payouts, history);
 });

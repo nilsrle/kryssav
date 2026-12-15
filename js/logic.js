@@ -444,6 +444,7 @@ export function normalizeChild(input = {}, position = 0) {
     stayDays: clampInt(child.stayDays, 0, cycleDays - 1, DEFAULT_CHILD.stayDays),
     bonusAmount: clampInt(child.bonusAmount, 0, 10000, DEFAULT_CHILD.bonusAmount),
     bonusChores: clampInt(child.bonusChores, 0, 50, DEFAULT_CHILD.bonusChores),
+    ...(Array.isArray(child.payerIds) && child.payerIds.length ? { payerIds: [...child.payerIds] } : {}),
     payerMode: PAYER_MODE.test(String(child.payerMode || "")) ? child.payerMode : DEFAULT_CHILD.payerMode,
     reminderWeekday: optionalInt(child.reminderWeekday, 0, 6, 2),
     reminderHour: optionalInt(child.reminderHour, 0, 23, 18),
@@ -574,6 +575,18 @@ export function periodsThrough(iso, plan) {
 // Hvem som betaler uken. adults er familiens voksne i rekkefølge (adultsOf).
 // «alternate_nils» med Nils og Mamma: Nils i uke 0, 2, 4 … og Mamma i uke 1, 3, 5 …
 // Med flere voksne går det på rundgang. En voksen som ikke finnes lenger, blir den første.
+export function payerOrder(child, chosen) {
+  return child?.payerIds?.length === chosen.length && child.payerIds.every(id => chosen.includes(id))
+    ? child.payerIds : chosen;
+}
+
+export function selectedPayers(plan, adults) {
+  const mode = String(plan?.payerMode || "");
+  if (!mode.startsWith(ALTERNATE)) return [adults.find(a => a.id === mode) || adults[0]].filter(Boolean);
+  if (!plan.payerIds?.length) return adults; // Eldre lagring, før 1.36.
+  return plan.payerIds.map(id => adults.find(a => a.id === id)).filter(Boolean);
+}
+
 export function payerFor(period, plan, adults = DEFAULT_ADULTS) {
   const ids = adults.map((adult) => adult.id);
   const known = (id) => !ids.length || ids.includes(id);
@@ -581,9 +594,10 @@ export function payerFor(period, plan, adults = DEFAULT_ADULTS) {
   const mode = String(plan?.payerMode || "");
   if (mode.startsWith(ALTERNATE)) {
     const start = mode.slice(ALTERNATE.length);
-    if (ids.length < 2) return ids[0] || start;
-    const first = Math.max(0, ids.indexOf(start));
-    return ids[(first + (period?.index || 0)) % ids.length];
+    const rotation = selectedPayers(plan, adults).map(a => a.id);
+    if (!rotation.length) return ids[0] || start;
+    const first = Math.max(0, rotation.indexOf(start));
+    return rotation[(first + (period?.index || 0)) % rotation.length];
   }
   if (mode && known(mode)) return mode;
   return ids[0] || DEFAULT_CHILD.payerMode;
@@ -1691,16 +1705,7 @@ export function updateSettings(state, patch) {
   return state;
 }
 
-function newAdultId(state) {
-  const taken = new Set(adultsOf(state).map((adult) => adult.id));
-  let id;
-  do id = `v-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-  while (taken.has(id));
-  return id;
-}
-
-// Familiens navn og de voksne. input.adults har navn og emne for de voksne som finnes,
-// og input.newAdult er navnet på en ny voksen, eller tomt.
+// Nye foreldre får en rad ved godkjent invitasjon. Dette skjemaet redigerer bare eksisterende rader.
 export function updateFamily(state, input = {}) {
   const name = String(input.name ?? state.familyName ?? "").trim();
   if (!name) return { ok: false, message: "Skriv et navn på familien, for eksempel «Mamma og Nils»." };
@@ -1719,15 +1724,10 @@ export function updateFamily(state, input = {}) {
   if (adults.some((adult) => adult.name.length > 40)) return { ok: false, message: "Et navn kan være høyst 40 tegn." };
   const accounts = adults.map((adult) => adult.accountRef).filter(Boolean);
   if (new Set(accounts).size !== accounts.length) return { ok: false, message: "En konto kan bare kobles til én forelder." };
-  const extra = String(input.newAdult || "").trim();
-  if (extra) {
-    if (extra.length > 40) return { ok: false, message: "Et navn kan være høyst 40 tegn." };
-    if (adults.length >= MAX_ADULTS) return { ok: false, message: `Familien kan ha høyst ${MAX_ADULTS} voksne.` };
-    adults.push({ id: newAdultId(state), name: extra, position: adults.length });
-  }
+  if (input.newAdult) return { ok: false, message: "Inviter forelderen med egen konto." };
   state.familyName = name;
   state.adults = adults.map((adult, index) => normalizeAdult(adult, index));
-  return { ok: true, added: !!extra };
+  return { ok: true };
 }
 
 // En voksen som har betalt, eller som betaler for et barn, kan ikke fjernes. Da ville historikken
@@ -1740,12 +1740,12 @@ export function removeAdult(state, adultId) {
   if ((state.payouts || []).some((payout) => payout.payer === adultId)) {
     return { ok: false, message: `${adult.name} står på utbetalinger og kan ikke fjernes. Endre navnet i stedet.` };
   }
-  const payingFor = childrenOf(state).find((child) => child.payerMode === adultId || child.payerMode === `${ALTERNATE}${adultId}`);
+  const payingFor = childrenOf(state).find((child) => selectedPayers(child, adults).some(a => a.id === adultId));
   if (payingFor) {
     return { ok: false, message: `${adult.name} er valgt som betaler for ${payingFor.name}. Velg en annen betaler først.` };
   }
   for (const period of Object.values(state.periods || {})) {
-    if (period.payerOverride === adultId) period.payerOverride = null;
+    if (period.payerOverride === adultId) return { ok: false, message: "Velg en annen betaler for uken under Uker først." };
   }
   state.adults = adults.filter((item) => item.id !== adultId).map((item, index) => ({ ...item, position: index }));
   return { ok: true };
@@ -1777,7 +1777,16 @@ export function upsertChild(state, input) {
   if (!existing && children.length >= LIMITS.children) {
     return { ok: false, message: `Familien kan ha høyst ${LIMITS.children} barn.` };
   }
-  const { bonusEnabled, ...fields } = input;
+  const { bonusEnabled, payerSelection, firstPayer, ...fields } = input;
+  if (payerSelection) {
+    const chosen = adultsOf(state).filter(a => payerSelection.includes(a.id)).map(a => a.id);
+    // Behold rekkefølgen ved navneendring og andre lagringer uten endring i utvalget.
+    const ids = payerOrder(existing, chosen);
+    if (!ids.length || chosen.length !== payerSelection.length) return { ok: false, message: "Velg minst én forelder som betaler." };
+    if (ids.length > 1 && !ids.includes(firstPayer)) return { ok: false, message: "Velg hvem som betaler først." };
+    fields.payerMode = ids.length === 1 ? ids[0] : ALTERNATE + firstPayer;
+    fields.payerIds = ids.length === 1 ? null : ids;
+  }
   const bonus = bonusEnabled === false && (!existing || (existing.bonusAmount > 0 && existing.bonusChores > 0))
     ? { bonusAmount: 0, bonusChores: 0 }
     : {};

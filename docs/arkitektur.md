@@ -79,7 +79,7 @@ Ja-steget gjør at et gjettet tall ikke gir tilgang. En forelder i en annen fami
 
 I appen (`js/app.js`) logger `startPairing` inn uten e-post med Turnstile når ingen er logget inn, og kaller `start_pairing`. `setPairing` lagrer `{ number, expiresAt }` i `kryssav-paring`, og `resumePairing` leser den med `readPairing` når appen starter på nytt. `pollPairing` kaller `checkPairing` hvert tredje sekund. Den spør `pairing_status` når siden synes og appen ikke er opptatt, og tegner siden på nytt bare når noe er endret. Overskriften får da fokus. `confirmPairing` kaller `confirm_pairing`. Med ja settes `kryssav-familie`, og `queueRefresh` åpner familien. Med nei kaller den `startPairing` igjen. `claim_membership` svarer fortsatt `ok: false` med «Skriv inn koden du har fått av en voksen» for en telefon uten familie, men fra 1.22.0 viser appen ikke det som en feil: `refreshMemberBody` kaller `resumePairing`. Eldre apper viser teksten som før.
 
-Hos forelderen kaller `offerPairing` `offer_pairing` bare når det er seks sifre. Fra 1.34.0 skrives tallet på kortet «Telefonen til …» under Mer → Barna → barnet, og barnet står i et skjult felt. Etter et ja fra databasen viser `pairedBox` beskjeden, og `watchPairedPhone` leser `loadCodeMembers` hvert fjerde sekund, i høyst 75 runder, til listen har fått en telefon til. Den stopper når skjermen for barnet lukkes, og beskjeden «Telefonen til … er koblet til.» står på kortet.
+Hos forelderen kaller `offerPairing` `offer_pairing` bare når det er seks sifre. Fra 1.34.0 skrives tallet på kortet «Telefonen til …» under Mer → Familien → Barn → barnet, og barnet står i et skjult felt. Etter et ja fra databasen viser `pairedBox` beskjeden, og `watchPairedPhone` leser `loadCodeMembers` hvert fjerde sekund, i høyst 75 runder, til listen har fått en telefon til. Den stopper når skjermen for barnet lukkes, og beskjeden «Telefonen til … er koblet til.» står på kortet.
 
 ## Del invitasjonen (1.22.0)
 
@@ -117,7 +117,17 @@ Om e-posten viser koden, lenken eller begge, bestemmes av malene i Supabase (Aut
 
 `adults` har `family_id`, `id`, `name` og `position`, med primærnøkkel `(family_id, id)`. `ntfy_topic` er slettet fra 1.29.0. Fra 1.9.0 leser og skriver bare en forelder i familien de voksne (`is_parent`, SEC-02). Et barn i skyen får en tom liste i `state.adults`. Barnets skjermer viser ikke navnene til de voksne. `guard_family` gjelder også her: en voksen kan ikke flyttes til en annen familie, og en eldre app som ikke sender familien, får kontoens familie. `children.payer_mode` må være en id eller `alternate_` og en id (`children_payer_mode_check`). Databasen sjekker ikke at den voksne finnes, men appen bruker da den første voksne.
 
-`payerFor(period, plan, adults)` i `js/logic.js` gir betaleren: `payerOverride` hvis den voksne finnes, ellers barnets `payerMode`. `alternate_x` starter med `x` i uke 0 og går på rundgang etter `position`. Med Nils og Mamma gir `alternate_nils` Nils i partallsuker og Mamma i oddetallsuker, som før 1.5.0.
+### Familien i 1.36.0
+
+`children.payer_mode` er én fast id eller `alternate_<start-id>`. `children.payer_ids` er en avgrenset liste med unike id-er fra samme familie ved rotasjon. `guard_payer_ids` kontrollerer valgene og at startforelderen deltar. Én fast betaler har null i listefeltet. `map.js` leser og skriver `payerIds`. En eldre lagring uten liste følger den gamle regelen frem til oppgradering.
+
+Kjør hele `supabase/schema.sql` mot 1.35 før publisering av klienten. Scriptet tar vare på tidligere rotasjoner i rekkefølgen `position, id collate "C"` når listen er null. Ingen perioder eller utbetalinger skrives om. Kontroller versjon 1.36.0 og at alle roterende avtaler i familier med foreldre har en liste. Kjøring på nytt skal beholde også valgte delmengder. Ved tilbakeføring bør man beholde skjemaet og rettighetene. Eldre klienter kan vise feil betaler ved en delmengde. `approve_week` avviser en slik uoverensstemmelse.
+
+`payerFor` og `public.payer_for` prioriterer gyldig `payer_override` i familien, også utenfor den faste gruppen. Ellers brukes startindeksen pluss barnets periodeindeks modulo antall valgte. `payouts.payer` forblir historisk fasit. `adults_delete` beskytter avtaler, overstyringer og utbetalinger.
+
+Nye e-postinvitasjoner fra appen setter `allowed_emails.create_parent`. `accept_invite` oppretter medlemskap og kaller `ensure_parent_profile` i samme transaksjon. `redeem_code` gjør det samme for en foreldrekode. Hjelperen er intern, gjenbruker en eksplisitt `account_ref` og kobler aldri etter navn. Gamle invitasjoner uten flagget og kontoer uten kobling kan avklares under Familien. Medlemskap gir tilgang. En bekreftet eksisterende foreldrekonto kan få en egen rad. Å slette en invitasjon eller fjerne en konto frigjør koblingen og lar betaler-id stå.
+
+Ved endringer, kjør `node --test` og `bash scripts/test-db.sh` på en isolert PostgreSQL 16-instans. `22-foreldre-og-betalere.sql` bruker testfamilien fra 14 og ruller tilbake. `11-familier-og-koder.sql` tester kodeveien. `migrering/02-sjekk.sql` kontrollerer eldre avtaler etter to kjøringer.
 
 `homeName(state)` gir familiens navn til «hos …» i tekstene, eller «familien» når navnet er tomt. `saveCloud` lagrer de voksne med `onConflict: "family_id,id"` og sletter dem med `.eq("family_id", …)`. Navnet lagres med påminnelsen i `update` på familiens rad.
 
