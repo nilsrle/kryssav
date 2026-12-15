@@ -1,7 +1,7 @@
 // Den ventende innlastingen fra sanntid (FUGL-04), med en falsk klokke.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MAX_CHANGES, RELOAD_DELAY, RELOAD_RETRY, authNeedsReload, changeFromPayload, createReloadQueue, mergeWork } from "./live.js";
+import { MAX_CHANGES, RELOAD_DELAY, RELOAD_RETRY, authNeedsReload, changeFromPayload, createInstaller, createReloadQueue, mergeWork } from "./live.js";
 
 function fakeClock() {
   let now = 0;
@@ -188,4 +188,43 @@ test("changeFromPayload tar med tabellen, typen og radene", () => {
     { table: "payouts", type: "DELETE", row: null, old: { id: "u-1" } },
   );
   assert.deepEqual(changeFromPayload(null), { table: null, type: null, row: null, old: null });
+});
+
+test("Ikke nå huskes lokalt og bruker ikke opp nettleserens tilbud", async () => {
+  const values = new Map();
+  const storage = () => ({ getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) });
+  const installer = createInstaller(storage);
+  let calls = 0;
+  installer.offer({ prompt() { calls++; return { outcome: "accepted" }; } });
+  installer.dismiss();
+  assert.equal(createInstaller(storage).snapshot().dismissed, true);
+  assert.equal(installer.snapshot().canPrompt, true);
+  assert.equal(calls, 0);
+  const first = installer.request();
+  assert.equal(calls, 1, "Dialogen åpnes under trykket");
+  await Promise.all([first, installer.request()]);
+  assert.equal(calls, 1);
+  assert.equal(installer.snapshot().outcome, "accepted");
+  installer.installed();
+  assert.equal(installer.snapshot().installed, true);
+  assert.equal(installer.snapshot().canPrompt, false);
+});
+
+test("avbrutt installasjon, nytt tilbud og feil uten tilgang til lokal lagring", async () => {
+  const installer = createInstaller(() => { throw Error("Lagring sperret"); });
+  installer.dismiss();
+  assert.equal(installer.snapshot().dismissed, true);
+  installer.offer({ prompt() {}, userChoice: Promise.resolve({ outcome: "dismissed" }) });
+  await installer.request();
+  assert.equal(installer.snapshot().outcome, "dismissed");
+  installer.offer({ prompt() { throw Error("Avvist"); } });
+  assert.equal(installer.snapshot().outcome, "");
+  await installer.request();
+  assert.equal(installer.snapshot().outcome, "failed");
+  assert.equal(installer.snapshot().canPrompt, false);
+  installer.offer({ prompt: async () => ({ outcome: "accepted" }) });
+  const pending = installer.request();
+  installer.installed();
+  await pending;
+  assert.equal(installer.snapshot().outcome, "", "appinstalled har siste ord");
 });

@@ -77,6 +77,7 @@ Ikke endre disse uten å oppdatere tester, `docs/regler.md`, README og CHANGELOG
 - `delete_family(p_family, p_name)` sletter hele familien. Navnet må skrives (store og små bokstaver og mellomrom i endene teller ikke). Bare en forelder. Se under for 1.12.0.
 - Turnstile (CAPTCHA) er av til `turnstileSiteKey` i `js/config.js` har en verdi. `captchaToken` i `js/app.js` laster skriptet fra `challenges.cloudflare.com`, lager en boks i `#captcha` utenfor `#app` og gir et nytt token for hver `signInWithOtp` og `signInAnonymously`. Feiler Turnstile, sendes innloggingen uten token, og Supabase avgjør. Secret key ligger bare i Supabase → Authentication → Attack Protection.
 - `personvern.html` er personvernerklæringen, med Nils Leganger som behandlingsansvarlig og hei@kryssav.no som adresse (fra 1.20.1). Skriv aldri en privat e-postadresse i appen eller dokumentasjonen. Endres det appen lagrer eller tjenestene den bruker, oppdater den, `privacyDetails` og `aboutMe` i `js/render.js` sammen.
+- Installasjon fra 1.46.0 bruker `installDevice` og `installOffer` i `js/logic.js`, `createInstaller` i `js/live.js` og `installBlock` i `js/render.js`. «Ikke nå» skjuler bare ruten på forsiden. Behold tilgangen i Mer og Meg → Innstillinger. Bruk `updateInstall` ved nettleserhendelser så skjemaene forblir åpne. Se [installasjon](docs/arkitektur.md#installasjon-fra-1460).
 - Forsiden av innloggingen har en kort forklaring av appen under valgene, bak «Slik fungerer KryssAv» (`loginIntro`).
 
 ## Myk sletting av en familie (1.12.0, DATA-03)

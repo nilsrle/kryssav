@@ -67,11 +67,11 @@ import {
   validateMission,
   withdrawMission,
   formatKr,
-  isAppleTouch,
+  installDevice,
   pushOffer,
   vapidKeyBytes,
 } from "./logic.js";
-import { authNeedsReload, changeFromPayload, createReloadQueue } from "./live.js";
+import { authNeedsReload, changeFromPayload, createInstaller, createReloadQueue } from "./live.js";
 import { ADD_WAYS, MORE_PAGES, inviteMessage, planText, createAppView, renderFramed, resendLabel } from "./render.js";
 import { emailFromRow, exportFamily, payoutsCsv, stateFromTables } from "./map.js";
 import {
@@ -288,7 +288,7 @@ let celebrateTimer = null;
 let baseline = null;
 let bootstrapping = false;
 let refreshLock = Promise.resolve();
-let installPrompt = null;
+const installer = createInstaller();
 // Dagen listen sist ble lastet fra databasen. En ny dag lastes på nytt, så en ny uke ikke bare finnes på denne skjermen.
 let loadedDay = null;
 let dayReloadAfter = 0;
@@ -365,6 +365,7 @@ function rememberMission(input) {
 }
 
 function viewModel() {
+  const device = installDevice(navigator.userAgent, navigator.maxTouchPoints || 0);
   if (ui.missionDraft && ui.missionDraft.owner !== childDraftOwner()) ui.missionDraft = null;
   return {
     mode,
@@ -421,15 +422,16 @@ function viewModel() {
     deletedFamilies: ui.deletedFamilies,
     install: {
       standalone: standalone(),
-      canPrompt: !!installPrompt,
-      apple: isAppleTouch(navigator.userAgent, navigator.maxTouchPoints || 0),
+      ...installer.snapshot(),
+      device,
+      apple: device === "ios",
     },
     push: {
       offer: pushOffer({
         cloud: mode === "cloud",
         configured: !!pushKey(),
         supported: pushSupported(),
-        apple: isAppleTouch(navigator.userAgent, navigator.maxTouchPoints || 0),
+        apple: device === "ios",
         standalone: standalone(),
         permission: pushPermission(),
         subscribed: ui.pushOn,
@@ -1573,7 +1575,7 @@ function readChildForm(form) {
 document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
-  const openActions = ["login", "login-step", "resend-code", "recheck", "logout", "install", "accept-invite", "decline-invite", "restore-family",
+  const openActions = ["login", "login-step", "resend-code", "recheck", "logout", "install", "dismiss-install", "accept-invite", "decline-invite", "restore-family",
     "start-pairing", "new-pairing", "confirm-pairing", "decline-pairing"];
   if (!state && !openActions.includes(button.dataset.action)) return;
   // Et kort med data-notes viser feil og beskjeder selv, ved knappene sine (1.34.0).
@@ -1736,17 +1738,17 @@ async function onAction(button) {
     window.scrollTo(0, 0);
     return;
   }
+  if (action === "dismiss-install") {
+    installer.dismiss();
+    refreshInstall();
+    root.querySelector(".login-start .about summary")?.focus({ preventScroll: true });
+    return;
+  }
   if (action === "install") {
-    const prompt = installPrompt;
-    if (!prompt) return;
-    installPrompt = null;
-    try {
-      await prompt.prompt();
-      await prompt.userChoice;
-    } catch {
-      // Nettleseren kan nekte. Da forsvinner bare knappen til den tilbyr installasjon igjen.
-    }
-    render();
+    button.disabled = true;
+    await installer.request();
+    refreshInstall();
+    root.querySelector(".install [role]")?.focus({ preventScroll: true });
     return;
   }
   if (action === "login") {
@@ -3544,18 +3546,17 @@ function startConfetti() {
 }
 
 function refreshInstall() {
-  if (ui.authView === "loading" || ui.busy || ui.screen || typing() || unsavedInput()) return;
-  render({ background: true });
+  if (root.querySelector("[data-install-slot]")) appView.updateInstall(viewModel());
 }
 
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
-  installPrompt = event;
+  installer.offer(event);
   refreshInstall();
 });
 
 window.addEventListener("appinstalled", () => {
-  installPrompt = null;
+  installer.installed();
   refreshInstall();
 });
 

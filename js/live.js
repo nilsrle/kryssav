@@ -100,3 +100,54 @@ export function changeFromPayload(payload) {
   const pick = (row) => (row && typeof row === "object" && Object.keys(row).length ? row : null);
   return { table, type, row: pick(payload?.new), old: pick(payload?.old) };
 }
+
+// «Ikke nå» gjelder forsiden i denne nettleseren, uavhengig av kontoen.
+// Et beforeinstallprompt kan bare brukes én gang. Et nytt tilbud kan komme etter avbrudd.
+export function createInstaller(storage = () => localStorage) {
+  const key = "kryssav-skjul-installasjon";
+  let dismissed = false;
+  let installed = false;
+  let prompt = null;
+  let outcome = "";
+  try {
+    dismissed = storage().getItem(key) === "1";
+  } catch {
+    // Innstillingen virker fortsatt i minnet når nettleseren nekter lagring.
+  }
+  return {
+    snapshot: () => ({ dismissed, installed, canPrompt: !!prompt, outcome }),
+    offer(event) {
+      prompt = event;
+      installed = false;
+      outcome = "";
+    },
+    dismiss() {
+      dismissed = true;
+      try {
+        storage().setItem(key, "1");
+      } catch {
+        // Behold valget på den åpne siden.
+      }
+    },
+    installed() {
+      installed = true;
+      prompt = null;
+      outcome = "";
+    },
+    async request() {
+      if (!prompt) return;
+      const current = prompt;
+      prompt = null;
+      let result;
+      try {
+        // Må starte direkte fra brukerens trykk, før første await.
+        const choice = await current.prompt() ?? await current.userChoice;
+        result = choice?.outcome === "accepted" ? "accepted" : "dismissed";
+      } catch {
+        result = "failed";
+      }
+      // appinstalled eller et nytt tilbud kan ha kommet mens dialogen var åpen.
+      if (!installed && !prompt) outcome = result;
+    },
+  };
+}

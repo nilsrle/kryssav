@@ -50,6 +50,7 @@ import {
   formatMoment,
   formatRange,
   groupsOf,
+  installDevice,
   installOffer,
   pushOffer,
   vapidKeyBytes,
@@ -742,6 +743,13 @@ test("installasjonsvalget vises bare når det kan brukes", () => {
   assert.equal(installOffer({ apple: true }), "apple");
   assert.equal(installOffer({}), "none");
   assert.equal(installOffer(), "none");
+  assert.equal(installOffer({ standalone: true }, true), "none");
+  assert.equal(installOffer({ installed: true, device: "android" }, true), "none");
+  assert.equal(installOffer({ dismissed: true, canPrompt: true }), "none");
+  assert.equal(installOffer({ dismissed: true, canPrompt: true }, true), "prompt");
+  assert.equal(installOffer({ device: "desktop" }, true), "guide");
+  assert.equal(installOffer({ device: "android" }), "guide");
+  assert.equal(installOffer({ outcome: "failed" }), "guide");
 });
 
 test("iPhone og iPad gjenkjennes, også iPad som later som den er en Mac", () => {
@@ -753,6 +761,11 @@ test("iPhone og iPad gjenkjennes, også iPad som later som den er en Mac", () =>
   assert.equal(isAppleTouch(mac, 0), false);
   assert.equal(isAppleTouch(android, 5), false);
   assert.equal(isAppleTouch(), false);
+  assert.equal(installDevice(iphone, 5), "ios");
+  assert.equal(installDevice(mac, 5), "ios");
+  assert.equal(installDevice(mac, 0), "mac");
+  assert.equal(installDevice(android, 5), "android");
+  assert.equal(installDevice("Windows Chrome/131.0.0.0 Safari/537.36"), "desktop");
 });
 
 // Flere barn.

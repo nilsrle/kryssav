@@ -457,11 +457,63 @@ test("foreldre ser rollevalget før installasjon og får råd om invitert adress
     authView: "login", loginStep, install: { standalone: false, canPrompt: true, apple: false },
   }));
   const start = show("start");
-  assert.ok(start.indexOf("Jeg er barn") < start.indexOf("Installer app"));
+  assert.ok(start.indexOf("Jeg er barn") < start.indexOf("Slik fungerer KryssAv"));
+  assert.ok(start.indexOf("Slik fungerer KryssAv") < start.indexOf("Installer KryssAv"));
+  assert.ok(start.indexOf("Installer KryssAv") < start.indexOf("Personvern"));
   const parent = show("adult");
   assert.ok(parent.includes("Logg inn som forelder") && parent.includes("e-postadressen du ble invitert med"));
   assert.ok(parent.includes("familiekode") && parent.includes("etter innlogging"));
   assert.ok(parent.includes('aria-describedby="login-email-error"') && parent.includes('id="login-email-error"'));
+});
+
+test("installasjonsruten gir riktig veiledning og forsvinner i installert app", () => {
+  const state = blankState();
+  const start = install => renderApp(viewModel(state, { authView: "login", install }));
+  const ios = start({ device: "ios" });
+  assert.match(ios, /icon-192.png.*Få KryssAv på hjemskjermen.*før du logger inn.*Vis hvordan.*Safari.*Åpne som nettapp.*Ikke nå/s);
+  assert.ok(!ios.includes('data-action="install"'));
+  assert.match(start({ device: "mac" }), /Legg KryssAv i Dock.*Fil.*Legg til i Dock/s);
+  const android = start({ device: "android", canPrompt: true });
+  assert.match(android, /hjemskjermen.*ett trykk.*Installer KryssAv.*Ikke nå/s);
+  assert.ok(!android.includes("Vis hvordan"));
+  assert.match(start({ device: "desktop", canPrompt: true }), /datamaskinen.*ett klikk.*Installer KryssAv/s);
+  assert.match(start({ device: "android", outcome: "failed" }), /role="alert".*<details open>.*Chrome/s);
+  assert.match(start({ device: "desktop", outcome: "dismissed" }), /Du avbrøt.*Vis hvordan/s);
+  for (const install of [{ standalone: true, apple: true }, { installed: true }, { dismissed: true, apple: true }]) {
+    assert.ok(!start(install).includes("Ikke nå"));
+  }
+});
+
+test("Ikke nå gjelder bare forsiden, både Mer og Meg beholder installasjon", () => {
+  const state = materialize(blankState(), DAY);
+  for (const options of [{ tab: "mer" }, { tab: "meg", role: "child", settingsOpen: true }]) {
+    const page = extra => renderApp(viewModel(state, { ...options, install: { dismissed: true, ...extra } }));
+    assert.ok(page({ canPrompt: true }).includes("Installer KryssAv"));
+    assert.ok(!page({ canPrompt: true }).includes("Ikke nå"));
+    assert.match(page({ device: "ios" }), /logge inn på nytt.*Vis hvordan/s);
+    assert.ok(!page({ device: "ios" }).includes("før du logger inn"));
+    assert.ok(page({ device: "android" }).includes("startskjermen"));
+    assert.ok(!page({ standalone: true, canPrompt: true }).includes("Installer KryssAv"));
+  }
+});
+
+test("et sent installasjonstilbud oppdaterer bare ruten", () => {
+  const vm = viewModel(blankState(), { authView: "login", install: { device: "desktop" } });
+  const slot = { dataset: { installSlot: "start" } };
+  let writes = 0;
+  const view = createAppView({
+    set innerHTML(value) { writes++; },
+    querySelector(selector) { return selector === "[data-install-slot]" ? slot : null; },
+  });
+  view.show(vm);
+  vm.install = { ...vm.install, canPrompt: true };
+  view.updateInstall(vm);
+  assert.match(slot.outerHTML, /Installer KryssAv/);
+  vm.install = { ...vm.install, dismissed: true };
+  view.updateInstall(vm);
+  assert.ok(!slot.outerHTML.includes("Installer KryssAv"));
+  assert.equal(view.show(vm, true), false);
+  assert.equal(writes, 1);
 });
 
 test("den som ikke er med i en familie, får en velkomst og kan starte en familie når det er åpnet", () => {
