@@ -840,7 +840,6 @@ function childMine(vm) {
   const wallet = walletFor(state, child.id, today);
   const streak = streakInfo(state, today, child.id);
   const bird = birdProgress(streak.completedWeeks);
-  const bonus = bonusProgress(state, current, child);
   const missed = current ? state.instances.filter((item) => item.periodId === current.id && item.status === "missed") : [];
   const failed = current?.closed && missed.length > 0 && !current.paused;
   const paused = meta ? weekPaused(state, child, meta) : false;
@@ -871,7 +870,7 @@ function childMine(vm) {
         <p class="tiny">${e(goal)}</p>
         ${run}
         ${streakNotes}
-        ${paused ? "" : bonusBlock(bonus, 0)}
+        ${paused || !current ? "" : weekBonus(vm, current)}
       </div>
     </section>
     ${childWalletCard(wallet, vm)}
@@ -1073,14 +1072,20 @@ function childHeader(vm, mascot = true) {
   `;
 }
 
-function bonusBlock(bonus, pendingKr) {
-  if (!bonus.need || !bonus.amount) {
-    return pendingKr ? `<p class="tiny">Til godkjenning: ${e(formatKr(pendingKr))}</p>` : "";
-  }
-  const text = bonus.awarded
-    ? `Du fikk bonusen på ${formatKr(bonus.amount)} denne uken.`
-    : `${bonus.have} av ${bonus.need} godkjent. Bonus ${formatKr(bonus.amount)} når ${bonus.need} oppgaver er godkjent.`;
-  return `<p class="tiny">${e(text)}${pendingKr ? ` Til godkjenning: ${e(formatKr(pendingKr))}.` : ""}</p>`;
+// Avkrysninger gir fremdrift. Først når en voksen godkjenner arbeidet, får barnet bonusen.
+function weekBonus(vm, period, progress = taskProgress(
+  vm.state.instances.filter(i => i.periodId === period.id && i.status !== "taken"), period,
+)) {
+  const possible = period.closed ? progress.done : progress.total - progress.missed;
+  const { need, amount, awarded } = bonusProgress(vm.state, period, vm.child);
+  const earned = vm.state.payouts.find(p => p.periodId === period.id && p.bonusKr > 0);
+  if (earned) return `<p class="tiny task-bonus">Bonus godkjent · ${e(formatKr(earned.bonusKr))}</p>`;
+  if (awarded || !need || !amount || need > possible) return "";
+  const left = need - progress.done;
+  const message = left > 0
+    ? `Gjør ${left} ${left === 1 ? "oppgave" : "oppgaver"} til og få ${left === 1 ? "den" : "dem"} godkjent.`
+    : period.closed ? "Venter på godkjenning." : "Du har gjort nok. En voksen må godkjenne først.";
+  return `<p class="tiny task-bonus"><strong>${e(formatKr(amount))} i bonus</strong> · ${message}</p>`;
 }
 
 function childLists(vm, current, open, pending, missed, approved) {
@@ -1089,7 +1094,16 @@ function childLists(vm, current, open, pending, missed, approved) {
   const sum = checked.reduce((total, item) => total + item.amountKr, 0);
   const remaining = open.filter(item => !item.checked);
   // «Neste» er den første oppgaven i listen som ikke er huket av.
-  const next = closed || vm.reorder ? null : open.find((item) => !item.checked);
+  const rows = copyRows(open, vm.state);
+  const todo = [];
+  const done = [];
+  for (const row of rows) {
+    if (!vm.reorder && row.every(copy => copy.checked)) done.push(row);
+    else todo.push(row);
+  }
+  const rowHtml = (row, index) => choreRow(row, vm, !vm.preview, !closed && !vm.reorder && index === 0);
+  const doneCount = done.reduce((count, row) => count + row.length, 0);
+  const editingDone = done.some(row => row.some(copy => copy.id === vm.expandedId));
   // En uke på pause har ingen valg og ingen nye oppgaver (F-01). Det barnet alt har huket av, kan sendes inn.
   const paused = weekPaused(vm.state, vm.child, current);
   const choices = !closed && !paused ? choiceSection(vm.state, current) : "";
@@ -1101,13 +1115,18 @@ function childLists(vm, current, open, pending, missed, approved) {
     open.some((item) => item.checked) ? "Det du har huket av, kan du fortsatt sende inn. " : ""
   }Streaken din står stille til pausen er over.</p></section>` : "";
   return {
-    side: weekProgress(items, progress, missing),
+    side: weekProgress(items, progress, missing) +
+      (paused ? "" : weekBonus(vm, current, progress)),
     main: `
     ${pauseCard}
     ${empty && !paused ? `<section class="card empty-card"><p><strong>Ingen oppgaver denne uken</strong></p><p class="tiny">Spør en voksen hvis du savner noe.</p></section>` : ""}
-    ${copyRows(open, vm.state).map((row) => choreRow(row, vm, !vm.preview, row.includes(next))).join("")}
-    ${reorderButton(vm, open, closed)}
+    ${todo.map(rowHtml).join("")}
     ${choices}
+    ${doneCount ? `<details class="finished-tasks"${editingDone ? " open" : ""}>
+      <summary id="finished-summary">Ferdig (${doneCount})</summary>
+      ${done.map(row => choreRow(row, vm, !vm.preview)).join("")}
+    </details>` : ""}
+    ${todo.length || vm.reorder ? reorderButton(vm, open, closed) : ""}
     ${pending.length ? `<h2 class="section-title">Til godkjenning</h2>${copyRows(pending, vm.state).map((row) => choreRow(row, vm, false)).join("")}` : ""}
     ${approved.length ? `<h2 class="section-title">Godkjent</h2>${copyRows(approved, vm.state).map((row) => choreRow(row, vm, false)).join("")}` : ""}
     ${missed.length ? `<h2 class="section-title">Ikke gjort</h2>${copyRows(missed, vm.state).map((row) => choreRow(row, vm, false)).join("")}` : ""}
@@ -1238,8 +1257,8 @@ function choreRow(row, vm, interactive, isNext = false) {
     const { index, count } = turnOf(copy);
     return count > 1 ? `${item.title}, ${index}. gang` : item.title;
   };
-  // Punktene gjelder den neste gangen som ikke er huket av, eller den siste når alle er det.
-  const focus = row.find((copy) => !copy.checked) || row[row.length - 1];
+  // Hver kopi har sin egen sjekkliste. Navnet åpner neste uferdige gang.
+  const focus = row.find(copy => copy.id === vm.expandedId) || row.find(copy => !copy.checked) || row[row.length - 1];
   const criteria = focus.doneCriteria || [];
   const criteriaDone = focus.criteriaDone || [];
   const open = item.status === "open";
@@ -1260,12 +1279,11 @@ function choreRow(row, vm, interactive, isNext = false) {
   const kr = item.status === "missed" ? "" : many ? `${formatKr(item.amountKr)} per gang` : formatKr(item.amountKr);
   const turn = turnOf(item);
   const done = row.filter((copy) => copy.checked).length;
-  // «1 av 2 punkter» står først når barnet har begynt, og bare til alle er gjort (fra 1.23.4).
-  const started = open && criteria.length && criteriaDone.length > 0 && criteriaDone.length < criteria.length;
+  const points = criteria.length === 1 ? "1 punkt" : `${criteria.length} punkter`;
   const sub = [
     item.missionId ? "Din ekstra oppgave" : item.egetOmrade ? "Ditt område" : item.shared ? "Felles" : "",
     many ? (open ? `${done} av ${row.length} ganger` : `${row.length} ganger`) : turn.count > 1 ? `${turn.index}. gang av ${turn.count}` : "",
-    started ? `${criteriaDone.length} av ${criteria.length} punkter` : "",
+    open && criteria.length && !focus.checked ? (criteriaDone.length ? `${criteriaDone.length} av ${points}` : points) : "",
     item.choiceGroup ? "Valgt av deg" : "",
   ].filter(Boolean);
   // Hver del holdes samlet (fra 1.23.4), så linjen brytes ved «·» og ikke midt i «0 av 2 ganger».
@@ -1274,11 +1292,17 @@ function choreRow(row, vm, interactive, isNext = false) {
       <span class="row-text"><span class="row-title">${e(item.title)}</span>${parts || isNext || pill ? `<span class="row-sub">${isNext ? `<span class="next-tag">Neste</span>` : ""}${pill}${parts}</span>` : ""}</span>
       ${hasMore && !reorder ? `<span class="chevron" aria-hidden="true">${expanded ? "▴" : "▾"}</span>` : ""}`;
   const main = hasMore && !reorder
-    ? `<button class="row-main" type="button" data-action="expand" data-id="${e(item.id)}" aria-expanded="${expanded ? "true" : "false"}">${label}</button>`
+    ? `<button class="row-main" type="button" data-action="expand" data-id="${e(focus.id)}" aria-expanded="${expanded ? "true" : "false"}">${label}</button>`
     : `<div class="row-main">${label}</div>`;
-  const checks = open && !reorder
-    ? row.map((copy) => `<button class="check" type="button" data-action="toggle" data-id="${e(copy.id)}" aria-pressed="${copy.checked ? "true" : "false"}" ${interactive ? "" : "disabled"} aria-label="${copy.checked ? "Ferdig" : "Ikke ferdig"}: ${e(nameOf(copy))}"><span class="box"></span></button>`).join("")
-    : "";
+  const checks = open && !reorder ? row.map(copy => {
+    const name = e(nameOf(copy));
+    const status = copy.checked ? "Ferdig" : "Ikke ferdig";
+    if (criteria.length) {
+      const selected = expanded && copy === focus;
+      return `<button class="check checklist${copy.checked ? " complete" : ""}" type="button" data-action="checklist" data-id="${e(copy.id)}" aria-expanded="${selected}" aria-label="${status}: ${name}. ${selected ? "Lukk" : "Vis"} sjekkliste"><span class="box" aria-hidden="true">${copy.checked ? "" : '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 2 2 4-5M12 6h9M3 13h4m5 0h9M3 19h4m5 0h9"/></svg>'}</span></button>`;
+    }
+    return `<button class="check" type="button" data-action="toggle" data-id="${e(copy.id)}" aria-pressed="${copy.checked ? "true" : "false"}" ${interactive ? "" : "disabled"} aria-label="${status}: ${name}"><span class="box"></span></button>`;
+  }).join("") : "";
   // Innsendt og godkjent får samme hake, bare til å se på. Merkelappen sier det samme med ord.
   const sent = !reorder && (item.status === "pending" || item.status === "approved")
     ? row.map(() => `<span class="check is-static" aria-hidden="true"><span class="box"></span></span>`).join("")
@@ -1292,7 +1316,7 @@ function choreRow(row, vm, interactive, isNext = false) {
       ${end}
       ${item.reviewNote ? `<p class="warn row-wide">${e(item.reviewNote)}</p>` : ""}
       ${expanded ? `<div class="row-wide row-more">
-        ${criteria.length && open ? `<div class="criteria">${many ? `<p class="criteria-turn">${e(`${turnOf(focus).index}. gang`)}</p>` : ""}${criteria.map((line) => {
+        ${criteria.length && open ? `<div class="criteria"><p class="criteria-turn">${many ? `${turnOf(focus).index}. gang · ` : ""}Kryss av hvert punkt</p>${criteria.map((line) => {
           const on = criteriaDone.includes(line);
           return `
           <button type="button" class="${on ? "on" : ""}" data-action="criterion" data-id="${e(focus.id)}" data-criterion="${encodeURIComponent(line)}" aria-pressed="${on ? "true" : "false"}" ${interactive ? "" : "disabled"}><span class="box" aria-hidden="true"></span><span>${e(line)}</span></button>`;

@@ -1944,7 +1944,7 @@ async function onAction(button) {
     render();
     return;
   }
-  if (action === "expand") {
+  if (action === "expand" || action === "checklist") {
     ui.expandedId = ui.expandedId === button.dataset.id ? null : button.dataset.id;
     render();
     return;
@@ -2028,33 +2028,28 @@ async function onAction(button) {
     root.querySelector('[data-action="close-screen"]')?.focus();
     return;
   }
-  if (action === "toggle") {
-    if (cloudChild()) {
-      const instance = state.instances.find((item) => item.id === button.dataset.id);
-      // Etter en omlasting kan oppgaven være borte. Da er det ingenting å huke av.
-      if (!instance) return;
-      await commit(() => childDo("set_checked", { instance_id: button.dataset.id, checked: !instance.checked }));
-      return;
-    }
-    await commit(() => {
-      if (!changed(toggleInstance(state, button.dataset.id, today()))) return false;
+  if (action === "toggle" || action === "criterion") {
+    const id = button.dataset.id;
+    const instance = state.instances.find(item => item.id === id);
+    if (!instance || instance.status !== "open" || ui.busy) return;
+    if (action === "toggle" && instance.doneCriteria.length) return;
+    const criterion = action === "criterion" ? decodeURIComponent(button.dataset.criterion) : null;
+    const wasChecked = instance.checked;
+    await commit(async () => {
+      if (cloudChild()) {
+        if (criterion !== null) await childDo("set_criterion", { instance_id: id, criterion, done: !instance.criteriaDone.includes(criterion) });
+        else await childDo("set_checked", { instance_id: id, checked: !wasChecked });
+      } else {
+        const result = criterion !== null ? toggleCriterion(state, id, criterion, today()) : toggleInstance(state, id, today());
+        if (!changed(result)) return false;
+      }
+      if (!wasChecked && state.instances.find(item => item.id === id)?.checked && ui.expandedId === id) ui.expandedId = null;
     });
-    return;
-  }
-  if (action === "criterion") {
-    const criterion = decodeURIComponent(button.dataset.criterion);
-    if (cloudChild()) {
-      const instance = state.instances.find((item) => item.id === button.dataset.id);
-      await commit(() => childDo("set_criterion", {
-        instance_id: button.dataset.id,
-        criterion,
-        done: !instance.criteriaDone.includes(criterion),
-      }));
-      return;
+    // Når en rad flytter til Ferdig, skal tastaturet fortsatt ha et synlig mål.
+    if (document.activeElement === document.body && ui.tab !== "meg" && !ui.error) {
+      const next = root.querySelector(".next-tag")?.closest("article")?.querySelector("button.check:not(.complete)");
+      (next || root.querySelector('[data-action="find-choice"], #finished-summary'))?.focus({ preventScroll: true });
     }
-    await commit(() => {
-      if (!changed(toggleCriterion(state, button.dataset.id, criterion, today()))) return false;
-    });
     return;
   }
   if (action === "up" || action === "down") {

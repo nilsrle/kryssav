@@ -273,12 +273,12 @@ h3 { font-size: var(--text-lg); }
   transition: background-color 0.12s ease;
 }
 .check:not(:disabled):hover .box { background: var(--color-primary-soft); }
-.check[aria-pressed="true"] .box, .check.is-static .box, .criteria .on .box {
+.check.complete .box, .check[aria-pressed="true"] .box, .check.is-static .box, .criteria .on .box {
   background: var(--color-primary);
   border-color: var(--color-primary);
 }
 /* Hvit hake på petrol. */
-.check[aria-pressed="true"] .box::after, .check.is-static .box::after, .criteria .on .box::after {
+.check.complete .box::after, .check[aria-pressed="true"] .box::after, .check.is-static .box::after, .criteria .on .box::after {
   content: "";
   width: 7px;
   height: 13px;
@@ -1205,8 +1205,8 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 
 /* Høy kontrast i Windows: haken og den valgte fanen får systemfargene. */
 @media (forced-colors: active) {
-  .check[aria-pressed="true"] .box, .check.is-static .box, .criteria .on .box, .week-item.done .mini-box { background: Highlight; border-color: Highlight; }
-  .check[aria-pressed="true"] .box::after, .check.is-static .box::after, .criteria .on .box::after, .week-item.done .mini-box::after { border-color: HighlightText; }
+  .check.complete .box, .check[aria-pressed="true"] .box, .check.is-static .box, .criteria .on .box, .week-item.done .mini-box { background: Highlight; border-color: Highlight; }
+  .check.complete .box::after, .check[aria-pressed="true"] .box::after, .check.is-static .box::after, .criteria .on .box::after, .week-item.done .mini-box::after { border-color: HighlightText; }
   .dock button.on { outline: 2px solid Highlight; }
 }
 
@@ -1356,3 +1356,10 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
 .week-confirm::backdrop { background: rgb(0 40 40 / 55%); }
 .week-confirm h2 { font-size: var(--text-xl); margin: 0 0 var(--space-3); }
 .week-confirm ul { margin: var(--space-3) 0 var(--space-5); padding-left: var(--space-5); }
+
+.task-bonus { margin: 0 0 var(--space-4); }
+.task-bonus strong { color: var(--color-primary); }
+.checklist { color: var(--color-primary); }
+.checklist[aria-expanded="true"] { background: var(--color-primary-soft); }
+.finished-tasks { margin-bottom: var(--space-3); }
+.finished-tasks summary { padding-block: var(--space-3); cursor: pointer; font-weight: var(--weight-bold); color: var(--color-primary); }

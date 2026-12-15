@@ -465,15 +465,15 @@ test("barnet ser hva som er neste, hva som er huket av og hva som er sendt inn",
 
   const done = rowOf(html, open[0].id);
   assert.match(done, /class="chore row-item open checked/, "Raden er grønn");
-  assert.match(done, /aria-pressed="true"/);
-  assert.ok(done.includes(`aria-label="Ferdig: ${open[0].title}"`), "Skjermleseren hører at den er ferdig");
+  assert.match(done, /class="check checklist complete"/);
+  assert.ok(done.includes(`aria-label="Ferdig: ${open[0].title}. Vis sjekkliste"`), "Skjermleseren hører at den er ferdig");
   const next = rowOf(html, open[1].id);
-  assert.match(next, /aria-pressed="false"/);
-  assert.ok(next.includes(`aria-label="Ikke ferdig: ${open[1].title}"`));
+  assert.match(next, /aria-expanded="false"/);
+  assert.ok(next.includes(`aria-label="Ikke ferdig: ${open[1].title}. Vis sjekkliste"`));
   assert.ok(next.includes('<span class="next-tag">Neste</span>'), "Den første som ikke er huket av, er neste");
   assert.equal(html.split('class="next-tag"').length - 1, 1, "Bare én er neste");
   // Avkrysningen og detaljene er to knapper ved siden av hverandre.
-  assert.match(next, /data-action="toggle"[\s\S]*<\/button>\s*<button class="row-main" type="button" data-action="expand"/);
+  assert.match(next, /data-action="checklist"[\s\S]*<\/button>\s*<button class="row-main" type="button" data-action="expand"/);
   assert.ok(html.includes('<article class="duty done">'), "En fullført plikt er grønn");
   assert.ok(!renderApp(viewModel(state, { ...quiet, role: "child", reorder: true })).includes('class="next-tag"'), "Ingen «Neste» mens rekkefølgen endres");
 
@@ -917,7 +917,7 @@ test("Oppgaver: uken på én linje, og «Endre rekkefølge» under oppgavene (1.
   assert.match(html({ today: period.end }), /<p class="week-line">Siste dag i dag<\/p>/);
 });
 
-test("Oppgaver: like kopier på én rad med én boks per gang, og «punkter» først når barnet har begynt (1.23.4)", () => {
+test("Oppgaver: like kopier på én rad med én boks per gang, og en egen sjekkliste per gang", () => {
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
   const period = Object.values(state.periods).find((item) => item.start <= DAY && item.end >= DAY);
   const week = () => state.instances.filter((item) => item.periodId === period.id);
@@ -931,23 +931,26 @@ test("Oppgaver: like kopier på én rad med én boks per gang, og «punkter» f�
   const one = html();
   assert.equal((one.match(/<article class="chore/g) || []).length, 5, "Sju oppgaver på fem rader");
   assert.ok(!one.includes("(1/2)") && !one.includes("(2/2)"), "Barnet ser ikke (1/2)");
-  assert.ok(!one.includes("punkter"), "«0 av 2 punkter» står ikke før barnet har begynt");
+  assert.ok(one.includes("2 punkter") && !one.includes("0 av 2 punkter"));
   const row = rowOf(one, "Ta ut av oppvaskmaskin");
   assert.match(row, /class="chore row-item open copies /);
-  assert.equal((row.match(/data-action="toggle"/g) || []).length, 2, "Én boks per gang");
+  assert.equal((row.match(/data-action="checklist"/g) || []).length, 2, "Én boks per gang");
   assert.ok(row.includes('<span class="checks">'));
   assert.ok(row.includes('<strong class="row-kr">50 kr per gang</strong> · <span class="part">0 av 2 ganger</span>'));
-  assert.ok(row.includes('aria-label="Ikke ferdig: Ta ut av oppvaskmaskin, 1. gang"') && row.includes('aria-label="Ikke ferdig: Ta ut av oppvaskmaskin, 2. gang"'));
+  assert.ok(row.includes('aria-label="Ikke ferdig: Ta ut av oppvaskmaskin, 1. gang. Vis sjekkliste"') && row.includes('aria-label="Ikke ferdig: Ta ut av oppvaskmaskin, 2. gang. Vis sjekkliste"'));
   assert.ok(row.includes(`data-id="${dishes[0].id}"`) && row.includes(`data-id="${dishes[1].id}"`), "Hver boks er sin egen oppgave");
 
   // Én gang er gjort: raden er ikke ferdig, og punktene i den åpnede raden gjelder 2. gang.
   toggleInstance(state, dishes[0].id);
-  const half = rowOf(html({ expandedId: dishes[0].id }), "Ta ut av oppvaskmaskin");
+  const half = rowOf(html({ expandedId: dishes[1].id }), "Ta ut av oppvaskmaskin");
   assert.ok(half.includes("1 av 2 ganger") && !half.includes(" checked "), "Raden er hvit til begge er gjort");
-  assert.ok(half.includes('<p class="criteria-turn">2. gang</p>'));
+  assert.ok(half.includes('<p class="criteria-turn">2. gang · Kryss av hvert punkt</p>'));
   assert.match(half, new RegExp(`data-action="criterion" data-id="${dishes[1].id}"[^>]*aria-pressed="false"[^>]*><span class="box" aria-hidden="true"></span><span>Alt er tatt ut</span>`), "Punktet har en tom boks");
   toggleCriterion(state, dishes[1].id, "Alt er tatt ut");
-  const started = rowOf(html({ expandedId: dishes[0].id }), "Ta ut av oppvaskmaskin");
+  const started = rowOf(html({ expandedId: dishes[1].id }), "Ta ut av oppvaskmaskin");
+  const first = rowOf(html({ expandedId: dishes[0].id }), "Ta ut av oppvaskmaskin");
+  assert.ok(first.includes("1. gang · Kryss av hvert punkt"));
+  assert.equal(first.split('aria-pressed="true"').length - 1, 2);
   assert.ok(started.includes("1 av 2 punkter"), "Punktene vises når barnet har begynt");
   assert.match(started, /class="on"[^>]*aria-pressed="true"[^>]*><span class="box" aria-hidden="true"><\/span><span>Alt er tatt ut<\/span>/);
   assert.ok(!started.includes("✓"), "Haken er i boksen, ikke i teksten");
@@ -1928,4 +1931,40 @@ test("Ekstra viser godkjenning, Meg viser riktig betalt og ubetalt beløp i samm
   assert.ok(markPaid(state, payout.id).ok);
   assert.match(page("meg"), /wallet-num">0 kr/);
   assert.match(page("meg"), />Betalt</);
+});
+
+test("Oppgaver viser uferdige først, lar enkle oppgaver krysses av og samler ferdige rader", () => {
+  const state = blankState();
+  state.chores[0].doneCriteria = [];
+  materialize(state, DAY);
+  const item = state.instances.find(i => i.status === "open" && i.choreId === state.chores[0].id);
+  const page = () => renderApp(viewModel(state, { role: "child" }));
+  assert.match(rowOf(page(), item.id), /data-action="toggle"[^>]*aria-pressed="false"/);
+  assert.doesNotMatch(page(), /finished-tasks/);
+  toggleInstance(state, item.id);
+  const html = page();
+  assert.ok(html.indexOf('class="next-tag"') < html.indexOf('class="finished-tasks"'));
+  assert.match(html, /<details class="finished-tasks">\s*<summary id="finished-summary">Ferdig \(1\)<\/summary>/);
+  assert.match(rowOf(html, item.id), /data-action="toggle"[^>]*aria-pressed="true"/);
+  assert.doesNotMatch(html.split("finished-tasks")[0], /data-action="toggle"/);
+  toggleInstance(state, item.id);
+  assert.doesNotMatch(page(), /finished-tasks/);
+});
+
+test("Bonus på Oppgaver og Meg skiller gjort, sendt og godkjent og beholder avtalt beløp", () => {
+  const state = materialize(blankState(), DAY);
+  const page = (tab = "oppgaver") => renderApp(viewModel(state, { role: "child", tab }));
+  const items = state.instances.filter(i => i.status === "open").slice(0, 3);
+  assert.match(page(), /Gjør 3 oppgaver til/);
+  for (const item of items) toggleInstance(state, item.id);
+  assert.match(page(), /Du har gjort nok/);
+  assert.doesNotMatch(page(), /Bonus godkjent/);
+  assert.ok(submitWeek(state, items[0].periodId, DAY).ok);
+  assert.match(page(), /Venter på godkjenning/);
+  assert.ok(approvePending(state, items[0].periodId, DAY).ok);
+  state.children[0].bonusAmount = 90;
+  for (const tab of ["oppgaver", "meg"]) assert.match(page(tab), /Bonus godkjent · 50 kr/);
+  const other = blankState();
+  other.children[0].bonusAmount = 0;
+  assert.doesNotMatch(renderApp(viewModel(materialize(other, DAY), { role: "child" })), /task-bonus/);
 });

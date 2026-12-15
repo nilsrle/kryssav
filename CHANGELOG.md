@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.43.0 – 2026-12-15
+
+- Oppgaver viser det som gjenstår først. Hele rader som barnet har fullført, samles under «Ferdig» frem til innsending.
+- Oppgaver med sjekkliste viser antall punkter fra start. Barnet krysser av ett punkt om gangen. Siste punkt fullfører oppgaven. Hver gjentakelse har sin egen liste.
+- Oppgaver og Meg viser fremdrift mot bonus og skiller mellom fullført arbeid og bonus som en voksen har godkjent.
+
 ## 1.42.0 – 2026-12-15
 
 - Barn og foreldre teller også oppgaver barnet fortsatt må velge. Barnet ser antall først og kan gå rett til valget.
