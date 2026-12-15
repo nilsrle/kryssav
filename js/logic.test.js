@@ -1147,7 +1147,7 @@ test("godkjent når barnet ikke er her, eller uken er sendt inn: venter til nest
 test("motbud: barnet må si ja før oppdraget starter", () => {
   const state = materialize(blankState(), "2026-12-15");
   const mission = proposeMission(state, "fugl", idea).mission;
-  assert.equal(counterMission(state, mission.id, "40", "").message, "Motbudet er det samme som prisen. Trykk Godkjenn i stedet.");
+  assert.equal(counterMission(state, mission.id, "40", "").message, "Prisen er den samme som barnet foreslo. Velg «Godta forslag».");
   assert.equal(counterMission(state, mission.id, "null", "").ok, false);
   assert.equal(counterMission(state, mission.id, "25", "Det tar fem minutter.").ok, true);
   assert.equal(mission.status, "countered");

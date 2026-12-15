@@ -586,11 +586,11 @@ test("fanen heter Ekstra, og inni ser barnet «ekstra oppgave», «forslag» og 
   assert.ok(list.includes("Din ekstra oppgave"), "Raden er merket Din ekstra oppgave");
   assert.ok(!words.test(list), "Oppgaver sier ikke oppdrag");
 
-  // Foreldrene beholder ordene sine under Godkjenn.
+  // Foreldrene ser hva barnet foreslår og kan foreslå en annen pris.
   const withBid = fresh();
   propose(withBid, "Knotten");
   const approve = renderApp(viewModel(withBid, { notice: "", error: "", dbWarning: "", tab: "godkjenning" }));
-  assert.ok(approve.includes("Anbud fra") && approve.includes(">Motbud</button>"));
+  assert.ok(approve.includes("Forslag fra") && approve.includes(">Foreslå pris</button>"));
 
   // Fra 1.25.0: et anbud uten «Hva er galt?» viser bare løsningen. Et eldre anbud viser begge.
   const noProblem = fresh();
@@ -1145,7 +1145,7 @@ test("Varsler på telefonen: én knapp for å slå på, testvarsel og av når de
   assert.deepEqual(buttons(off), ["push-on"]);
   assert.ok(off.includes('<button class="primary" type="button" data-action="push-on">Slå på varsler på denne telefonen</button>'));
   assert.ok(off.includes('data-push="off"') && off.includes("Varsler er av på denne telefonen."));
-  assert.ok(off.includes("Du får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud, og når en ukelønn ikke er betalt dagen etter."));
+  assert.ok(off.includes("Du får varsel når et barn sender inn uken, foreslår en ekstraoppgave eller svarer på en ny pris, og når en ukelønn ikke er betalt dagen etter."));
   // Varslene står først, påminnelsen etter.
   assert.ok(off.indexOf('data-action="push-on"') < off.indexOf('data-form="save-settings"'));
 
@@ -1228,6 +1228,8 @@ test("Små rettelser for de voksne: kort tekst i feltet, lenken er stor nok, og 
   // 1.25.0: summen under listen, før feltet for ny oppgave.
   assert.match(chores, /<div class="chore-total">\s*<span class="row-text"><span class="total-label">Mulig ukelønn<\/span><span class="row-sub">Oppgavene 370\s?kr \+ bonus 50\s?kr<\/span><\/span>\s*<span class="price total">420\s?kr<\/span>/);
   assert.ok(chores.indexOf('class="chore-total"') < chores.indexOf('data-form="add-chore"'));
+  assert.doesNotMatch(chores, /Oppgaver på ukelisten/);
+  assert.match(chores, /<form class="add-row add-chore"[^>]*>[^]*?data-action="new-chore">Flere detaljer<\/button>\s*<\/form>/);
   const amount = chores.match(/<input[^>]*name="amount"[^>]*>/)[0];
   assert.match(amount, /\brequired\b/);
   assert.doesNotMatch(amount, /\bvalue=/);
@@ -1239,7 +1241,7 @@ test("Små rettelser for de voksne: kort tekst i feltet, lenken er stor nok, og 
   assert.match(range, /<span class="price total">340–350\s?kr<\/span>/);
   assert.ok(range.includes("Oppgavene 290–300") && range.includes("Beløpet avhenger av hva barnet velger."));
   // Navnet på barnet står ikke i feltet, så teksten får plass. Beløpet og knappen står sammen.
-  assert.match(chores, /<form class="add-row add-chore" data-form="add-chore">\s*<input name="title" placeholder="Ny oppgave" /);
+  assert.match(chores, /<form class="add-row add-chore" data-form="add-chore">\s*<input name="title" placeholder="Hva skal gjøres\?" /);
   assert.match(chores, /<span class="add-tail">\s*<input class="amount-input"[^>]*>\s*<button class="ghost" type="submit">Legg til<\/button>\s*<\/span>/);
   const more = renderApp(viewModel(state, { ...quiet, role: "parent", tab: "mer", morePage: "konto" }));
   assert.match(more, /<a class="tap-link" href="\.\/personvern\.html">Les hele personvernerklæringen<\/a>/);
@@ -1303,20 +1305,20 @@ test("Godkjenn viser uker, anbud og oppdrag uten betalingsknapper", () => {
   const quiet = { notice: "", error: "", dbWarning: "", tab: "godkjenning" };
   const html = renderApp(viewModel(state, quiet));
   const at = (text) => html.indexOf(text);
-  assert.ok(at('data-form="approve"') > -1 && at('data-form="approve"') < at(">Anbud</h2>"), "Uken står før anbudene");
-  assert.ok(at(">Anbud</h2>") < at(">Ekstraoppdrag lagt til</h3>"));
+  assert.ok(at('data-form="approve"') > -1 && at('data-form="approve"') < at(">Forslag til ekstraoppgaver</h2>"), "Uken står før anbudene");
+  assert.ok(at(">Forslag til ekstraoppgaver</h2>") < at(">Avtalte ekstraoppgaver</h3>"));
   const cardOf = (page) => {
     const start = page.indexOf(`data-form="mission-answer" data-id="${bid.id}"`);
     return page.slice(start, page.indexOf("</form>", start));
   };
   // Anbudet har tre lyse knapper og ingen felt før forelderen velger.
   const card = cardOf(html);
-  assert.match(card, /<button class="ghost" type="button" data-action="approve-mission" data-id="[^"]+">Godkjenn 60\s?kr<\/button>/);
-  assert.ok(card.includes('data-action="mission-reply" data-kind="counter"') && card.includes(">Motbud</button>"));
+  assert.match(card, /<button class="ghost" type="button" data-action="approve-mission" data-id="[^"]+">Godta forslag · 60\s?kr<\/button>/);
+  assert.ok(card.includes('data-action="mission-reply" data-kind="counter"') && card.includes(">Foreslå pris</button>"));
   assert.ok(card.includes('data-action="mission-reply" data-kind="reject"') && card.includes(">Avslå</button>"));
   assert.ok(!card.includes('name="offer"') && !card.includes('name="note"') && !card.includes('class="primary"'));
   assert.equal((html.match(/class="primary"/g) || []).length, 1);
-  assert.match(html, /<button class="primary" type="submit">Godkjenn 1 · /);
+  assert.match(html, /<button class="primary" type="submit">Godkjenn 1 oppgave</);
   assert.doesNotMatch(html, /open-vipps|copy-amount|mark-paid|id="a-betale"/);
   assert.match(html, /<details class="back">\s*<summary>Send tilbake<\/summary>/);
   // Motbud: beløp og beskjed, med det som allerede er skrevet.
@@ -1369,7 +1371,9 @@ test("beløpene følger oppgaven fra ukelisten via innsending til betaling", () 
 
   assert.equal(submitWeek(state, period.id, DAY).ok, true);
   assert.match(render("uker"), /3 til godkjenning/);
-  assert.match(render("godkjenning"), /Til godkjenning: 70\s?kr for oppgaver/);
+  assert.match(render("godkjenning"), moneyRow("Oppgaver", 70));
+  assert.match(render("godkjenning"), moneyRow("Til utbetaling", 70));
+  assert.match(render("godkjenning"), /Godkjenn 3 oppgaver/);
   money = render("penger");
   assert.match(money, moneyRow("Huket av", 0));
   assert.match(money, moneyRow("Til godkjenning", 70));
@@ -1849,4 +1853,30 @@ test("Penger skiller familiens ubetalte beløp fra barnets lommebok og historikk
   assert.doesNotMatch(page(false), /data-action="mark-paid"/);
   assert.ok(markPaid(state, "u2").ok);
   assert.match(page(true), /Alt er betalt/);
+});
+
+test("Flere detaljer viser hurtigutkastet som en ny oppgave og behandler beløpet som tekst", () => {
+  const state = materialize(blankState(), DAY);
+  const editor = amountKr => renderApp(viewModel(state, { screen: { type: "chore", chore: { title: "Rydd boden", amountKr } } }));
+  const html = editor("65");
+  assert.match(html, /name="title"[^>]*value="Rydd boden"/);
+  assert.match(html, /name="amount"[^>]*value="65"/);
+  assert.match(html, />Legg til oppgave</);
+  assert.doesNotMatch(html, /delete-chore/);
+  assert.ok(!editor(EVIL).includes(EVIL));
+});
+
+test("Godkjenn viser oppgavesum, bonus, total og betaler før knappen", () => {
+  const state = blankState();
+  Object.assign(state.children[0], { bonusChores: 1, bonusAmount: 50 });
+  materialize(state, DAY);
+  const item = state.instances.find(i => i.status === "open");
+  toggleInstance(state, item.id);
+  assert.ok(submitWeek(state, item.periodId, DAY).ok);
+  const html = renderApp(viewModel(state, { tab: "godkjenning" }));
+  const summary = html.slice(html.indexOf('class="approval-total"'), html.indexOf(">Godkjenn 1 oppgave<"));
+  assert.match(summary, /<dt>Oppgaver<\/dt><dd>80\s?kr/);
+  assert.match(summary, /<dt>Bonus<\/dt><dd>50\s?kr/);
+  assert.match(summary, /<dt>Til utbetaling<\/dt><dd>130\s?kr/);
+  assert.match(summary, /betaler Fugl etter godkjenning/);
 });

@@ -663,7 +663,7 @@ function applyPushTarget() {
 async function openFromPush(tab, family) {
   if (mode !== "cloud" || !session || !state) return;
   const task = root.querySelector(taskSelector);
-  if ((parentHasDraft() || (task && taskDirty(task))) && !confirmDiscard()) return;
+  if ((parentHasDraft() || (task && hasTaskDraft(task))) && !confirmDiscard()) return;
   const target = PUSH_TABS.includes(tab) ? tab : null;
   if (family && family !== familyId() && ui.families.some((item) => item.id === family)) {
     pushTarget = target;
@@ -1374,6 +1374,17 @@ function taskValues(form) {
   return { ids: new FormData(form).getAll("option"), pick: Number(form.elements.pick.value) };
 }
 
+// Et gyldig hurtigutkast kan lagres med en gang, selv uten flere endringer.
+function canSaveTask(form) {
+  return taskDirty(form) || (form.dataset.form === "save-chore" && !form.dataset.id && !!form.elements.namedItem("title").value.trim());
+}
+
+// Ved Tilbake gjenopprettes hurtigfeltene. Ved omlasting eller varsel går de tapt.
+function hasTaskDraft(form) {
+  const draft = ui.screen?.chore;
+  return taskDirty(form) || (draft && !draft.id && (draft.title || draft.amountKr));
+}
+
 function taskDirty(form) {
   return taskInitial.get(form) !== JSON.stringify(taskValues(form));
 }
@@ -1415,7 +1426,7 @@ function updateTask(form) {
     form.querySelector("[data-help-summary]").textContent = [input.instructions && "Forklaring", input.instructionImage && "Bilde"].filter(Boolean).join(" · ") || "Legg til hjelp for barnet";
     form.querySelector('[data-action="add-point"]').hidden = !form.querySelector("[data-list] [hidden]");
   }
-  form.querySelector("[type=submit]").disabled = !valid || !taskDirty(form) || !!form.dataset.loading;
+  form.querySelector("[type=submit]").disabled = !valid || !canSaveTask(form) || !!form.dataset.loading;
 }
 
 document.addEventListener("input", event => {
@@ -1425,7 +1436,7 @@ document.addEventListener("input", event => {
 
 window.addEventListener("beforeunload", event => {
   const form = root.querySelector(taskSelector);
-  if ((form && taskDirty(form)) || parentHasDraft()) {
+  if ((form && hasTaskDraft(form)) || parentHasDraft()) {
     event.preventDefault();
     event.returnValue = true;
   }
@@ -1657,11 +1668,13 @@ async function onAction(button) {
   }
   const leavesPage = ["tab", "more-page", "more-back", "close-screen", "pick-child", "role", "preview", "logout", "accept-invite", "restore-family"].includes(action);
   const safe = ["help", "step", "add-point", "remove-point", "icon-menu", "remove-image", "payer"].includes(action);
-  const submitting = ["counter-mission", "reject-mission"].includes(action) ? button.closest("form") : null;
+  const quick = action === "new-chore" ? button.closest('form[data-form="add-chore"]') : null;
+  const submitting = quick || (["counter-mission", "reject-mission"].includes(action) ? button.closest("form") : null);
   if (!safe && parentHasDraft(submitting, !leavesPage) && !confirmDiscard()) return;
   if (action === "choices" || action === "new-chore") {
     const chore = state.chores.find(c => c.id === button.dataset.id);
-    ui.screen = action === "choices" ? { type: "choices", name: chore?.choiceGroup?.trim() || "" } : { type: "chore", chore: null };
+    const draft = quick ? { title: quick.elements.namedItem("title").value, amountKr: quick.elements.amount.value } : null;
+    ui.screen = action === "choices" ? { type: "choices", name: chore?.choiceGroup?.trim() || "" } : { type: "chore", chore: draft };
     ui.error = ui.notice = "";
     render();
     window.scrollTo(0, 0);
@@ -1902,6 +1915,14 @@ async function onAction(button) {
     // «Senere» står på kortet for telefonen, men beskjeden skal stå øverst på siden under.
     Object.assign(ui, { addWay: null, joinCode: null, invite: null, paired: null, notePlace: null });
     render();
+    if (previous?.type === "chore" && previous.chore && !previous.chore.id) {
+      const quick = root.querySelector('form[data-form="add-chore"]');
+      if (quick) {
+        quick.elements.namedItem("title").value = previous.chore.title;
+        quick.elements.amount.value = previous.chore.amountKr;
+        quick.querySelector('[data-action="new-chore"]').focus();
+      }
+    }
     focusFamilyRow(previous);
     return;
   }
@@ -2206,7 +2227,7 @@ async function onAction(button) {
     if (!mission) return;
     await commit(() => {
       if (!changed(approveMission(state, mission.id, today()))) return false;
-      ui.notice = `${mission.title} er godkjent. ${mission.instanceId ? "Det ligger i listen denne uken." : "Det kommer i listen neste uke."}`;
+      ui.notice = `Forslaget er godtatt. «${mission.title}» ${mission.instanceId ? "ligger i listen denne uken." : "kommer i listen neste uke."}`;
     }, kickParentPush);
     return;
   }
@@ -2233,7 +2254,7 @@ async function onAction(button) {
       const result = counter ? counterMission(state, mission.id, offer, note) : rejectMission(state, mission.id, note);
       if (!changed(result)) return false;
       ui.missionReply = null;
-      ui.notice = counter ? "Motbudet er sendt." : "Svaret er sendt.";
+      ui.notice = counter ? "Den nye prisen er sendt." : "Svaret er sendt.";
     }, kickParentPush);
     return;
   }
@@ -2962,7 +2983,7 @@ async function answerInvite(family, accept, name) {
 async function deleteChild(id) {
   const child = childById(state, id);
   if (!child || ui.busy) return;
-  if (!confirm(`Slette ${child.name} for godt? Ukene, pengene, anbudene, sparemålene, kontoene og oppgavene bare ${child.name} har, slettes. Det kan ikke angres. Telefonen laster ned alt familien har først.`)) return;
+  if (!confirm(`Slette ${child.name} for godt? Ukene, pengene, forslagene, sparemålene, kontoene og oppgavene bare ${child.name} har, slettes. Det kan ikke angres. Telefonen laster ned alt familien har først.`)) return;
   downloadBeforeDelete();
   if (mode !== "cloud") {
     await commit(() => {
@@ -3156,7 +3177,7 @@ async function onSubmit(form) {
     });
     return;
   }
-  if (form.matches(taskSelector) && (!taskDirty(form) || form.querySelector("[type=submit]").disabled)) return;
+  if (form.matches(taskSelector) && (!canSaveTask(form) || form.querySelector("[type=submit]").disabled)) return;
   if (kind === "choices") return submitChoices(form);
   if (kind === "save-chore") {
     const input = readChoreForm(form);

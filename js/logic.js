@@ -2272,7 +2272,7 @@ export function withdrawMission(state, id, nowIso = new Date().toISOString()) {
 
 export function approveMission(state, id, today, nowIso = new Date().toISOString()) {
   const mission = findMission(state, id);
-  if (!mission || mission.status !== "proposed") return { ok: false, message: "Anbudet venter ikke på svar." };
+  if (!mission || mission.status !== "proposed") return { ok: false, message: "Forslaget venter ikke på svar." };
   mission.status = "accepted";
   mission.amountKr = mission.priceKr;
   mission.decidedAt = nowIso;
@@ -2282,10 +2282,10 @@ export function approveMission(state, id, today, nowIso = new Date().toISOString
 
 export function counterMission(state, id, amount, note, nowIso = new Date().toISOString()) {
   const mission = findMission(state, id);
-  if (!mission || mission.status !== "proposed") return { ok: false, message: "Anbudet venter ikke på svar." };
+  if (!mission || mission.status !== "proposed") return { ok: false, message: "Forslaget venter ikke på svar." };
   const offerKr = parseAmountKr(amount);
   if (!offerKr) return { ok: false, message: "Skriv motbudet som et helt tall, for eksempel 40." };
-  if (offerKr === mission.priceKr) return { ok: false, message: "Motbudet er det samme som prisen. Trykk Godkjenn i stedet." };
+  if (offerKr === mission.priceKr) return { ok: false, message: "Prisen er den samme som barnet foreslo. Velg «Godta forslag»." };
   mission.status = "countered";
   mission.offerKr = offerKr;
   mission.parentNote = String(note || "").trim() || null;
@@ -2295,7 +2295,7 @@ export function counterMission(state, id, amount, note, nowIso = new Date().toIS
 
 export function rejectMission(state, id, note, nowIso = new Date().toISOString()) {
   const mission = findMission(state, id);
-  if (!mission || mission.status !== "proposed") return { ok: false, message: "Anbudet venter ikke på svar." };
+  if (!mission || mission.status !== "proposed") return { ok: false, message: "Forslaget venter ikke på svar." };
   const text = String(note || "").trim();
   if (!text) return { ok: false, message: "Skriv en kort beskjed om hvorfor." };
   mission.status = "rejected";

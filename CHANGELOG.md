@@ -1,5 +1,12 @@
 # Endringslogg
 
+## 1.41.0 – 2026-12-15
+
+- «Flere detaljer» tar med navn og pris fra Ny oppgave. Tilbake gjenoppretter de opprinnelige feltene.
+- Oppgaver viser beløpet på ukelisten når det skiller seg fra planen eller inkluderer ekstraoppgaver.
+- Under Godkjenn viser en oppsummering oppgaver, eventuell bonus, samlet beløp og betaler før godkjenning.
+- «Godta forslag» avtaler en ekstraoppgave. Arbeidet godkjennes separat når barnet har sendt det inn.
+
 ## 1.40.0 – 2026-12-15
 
 - Foreldre åpner Vipps, kopierer beløp og registrerer betaling under Penger. Med flere barn viser «Alle» familiens ubetalte beløp. Velg et barn for å se lommebok, sparemål og tidligere utbetalinger.

@@ -768,7 +768,7 @@ const MISSION_LINE = {
 
 // Barnets egne oppdrag: foreslå et oppdrag, svar på en ny pris, se hva som har skjedd.
 // Fra 1.23.0 heter fanen Ekstra for barnet. Inne i fanen ser barnet ordene «ekstra oppgave», «forslag» og
-// «ny pris». Foreldrene ser «oppdrag», «anbud» og «motbud».
+// «ny pris». Foreldrene bruker også «forslag» og «ny pris».
 function childMissions(vm) {
   const { state, child } = vm;
   const missions = missionsFor(state, child.id);
@@ -1583,14 +1583,15 @@ function choresTab(vm) {
           ${g.chores.map(c => editRow([c])).join("")}</section>`).join("")}
         <button class="text-btn" type="button" data-action="choices">+ La barnet velge mellom oppgaver</button>`}
       ${weekTotal(vm, child, many)}
+      <h3 class="new-task-title">Ny oppgave</h3>
       <form class="add-row add-chore" data-form="add-chore">
-        <input name="title" placeholder="Ny oppgave" maxlength="80" required aria-label="Ny oppgave">
+        <input name="title" placeholder="Hva skal gjøres?" maxlength="80" required aria-label="Ny oppgave">
         <span class="add-tail">
           <input class="amount-input" name="amount" inputmode="numeric" required placeholder="Kroner" aria-label="Kroner">
           <button class="ghost" type="submit">Legg til</button>
         </span>
+        <button class="text-btn" type="button" data-action="new-chore">Flere detaljer</button>
       </form>
-      <button class="text-btn" type="button" data-action="new-chore">Ny oppgave med flere detaljer</button>
     </section>
     <section class="card">
       ${helpTitle("Hverdagsplikter", "plikter", vm)}
@@ -1627,7 +1628,8 @@ function weekTotal(vm, child, many) {
   const amount = krRange(total.minKr, total.maxKr);
   const current = periodForDate(vm.today, child);
   const week = current ? weekAmounts(vm.state.instances.filter((item) => item.periodId === current.id)).all : null;
-  const actual = week?.count ? `<p class="tiny">Oppgaver på ukelisten: ${e(taskAmountSplit(week))}${week.extra ? ` = ${e(formatKr(week.total))}` : ""}${total.bonusNeed ? " før eventuell bonus" : ""}.</p>` : "";
+  const differs = week && (week.extra || week.total !== total.choreMinKr || week.total !== total.choreMaxKr || week.count !== total.count);
+  const actual = week?.count && differs ? `<p class="tiny">Oppgaver på ukelisten: ${e(taskAmountSplit(week))}${week.extra ? ` = ${e(formatKr(week.total))}` : ""}${total.bonusNeed ? " før eventuell bonus" : ""}.</p>` : "";
   if (!total.count) return actual;
   return `
       <div class="chore-total">
@@ -1742,7 +1744,7 @@ function choreEditor(chore, vm) {
           ${[...vm.children, {id: "", name: "Felles"}].map(c => `<label><input type="radio" name="who" value="${e(c.id)}" ${(who || "") === c.id ? "checked" : ""}>${e(c.name)}</label>`).join("")}
         </div></fieldset>` : `<input type="hidden" name="who" value="${e(who || "")}">`}
         <p class="tiny" data-shared hidden>Den som gjør oppgaven først, får betalt.</p>`}
-      <label class="field"><span>Betaling per gang (kr)</span><input name="amount" inputmode="numeric" required value="${chore?.amountKr ?? ""}"></label>
+      <label class="field"><span>Betaling per gang (kr)</span><input name="amount" inputmode="numeric" required value="${e(chore?.amountKr ?? "")}"></label>
       ${group ? '<input type="hidden" name="times" value="1">' : stepper("times", times, "Hvor ofte?")}
       <output class="estimate"></output>
       <details class="advanced">
@@ -1977,29 +1979,29 @@ function deleteChildCard(child, vm) {
   return `
     <details class="card advanced">
       <summary>Slett ${e(child.name)}</summary>
-      <p class="tiny">Ukene, pengene, anbudene, sparemålene, kontoene og oppgavene bare ${e(child.name)} har, slettes for godt. Felles oppgaver blir. Telefonen laster ned alt familien har før slettingen, så du har en kopi.</p>
+      <p class="tiny">Ukene, pengene, forslagene, sparemålene, kontoene og oppgavene bare ${e(child.name)} har, slettes for godt. Felles oppgaver blir. Telefonen laster ned alt familien har før slettingen, så du har en kopi.</p>
       <button class="ghost danger" type="button" data-action="delete-child" data-id="${e(child.id)}">Slett ${e(child.name)} for godt</button>
     </details>`;
 }
 
-// Anbud fra barna (fra 1.24.1): tre knapper, Godkjenn, Motbud og Avslå. Feltene vises først når forelderen
-// trykker Motbud eller Avslå (vm.missionReply), så ett anbud ikke fyller skjermen. Knappene er lyse, så de
-// ikke konkurrerer med «Godkjenn N · X kr» for uken.
+// Anbud fra barna (fra 1.24.1): tre knapper, Godta forslag, Foreslå pris og Avslå. Feltene vises først når forelderen
+// trykker Foreslå pris eller Avslå (vm.missionReply), så ett anbud ikke fyller skjermen. Knappene er lyse, så de
+// ikke konkurrerer med «Godkjenn N oppgaver» for uken.
 function offerCards(vm) {
   const { state } = vm;
   const proposed = missionsFor(state).slice().reverse().filter((mission) => mission.status === "proposed");
   if (!proposed.length) return "";
   return `
-    <h2 class="section-title">Anbud</h2>
+    <h2 class="section-title">Forslag til ekstraoppgaver</h2>
     ${proposed.map((mission) => {
       const name = childName(state, mission.childId);
       const reply = vm.missionReply?.id === mission.id ? vm.missionReply : null;
       const id = e(mission.id);
       const answer = reply?.kind === "counter" ? `
-        <label class="field"><span>Motbud i kroner</span><input name="offer" inputmode="numeric" required value="${e(reply.offer || "")}" placeholder="For eksempel ${e(String(Math.max(1, Math.round(mission.priceKr / 2))))}"></label>
+        <label class="field"><span>Ny pris i kroner</span><input name="offer" inputmode="numeric" required value="${e(reply.offer || "")}" placeholder="For eksempel ${e(String(Math.max(1, Math.round(mission.priceKr / 2))))}"></label>
         <label class="field"><span>Beskjed til ${e(name)} (valgfritt)</span><textarea name="note" rows="2" maxlength="500">${e(reply.note || "")}</textarea></label>
         <div class="answer-actions">
-          <button class="ghost" type="button" data-action="counter-mission" data-id="${id}">Send motbud</button>
+          <button class="ghost" type="button" data-action="counter-mission" data-id="${id}">Send ny pris</button>
           <button class="text-btn" type="button" data-action="mission-reply-cancel" data-id="${id}">Avbryt</button>
         </div>`
         : reply?.kind === "reject" ? `
@@ -2010,16 +2012,17 @@ function offerCards(vm) {
         </div>`
         : `
         <div class="answer-actions">
-          <button class="ghost" type="button" data-action="approve-mission" data-id="${id}">Godkjenn ${e(formatKr(mission.priceKr))}</button>
-          <button class="ghost" type="button" data-action="mission-reply" data-kind="counter" data-id="${id}">Motbud</button>
+          <button class="ghost" type="button" data-action="approve-mission" data-id="${id}">Godta forslag · ${e(formatKr(mission.priceKr))}</button>
+          <button class="ghost" type="button" data-action="mission-reply" data-kind="counter" data-id="${id}">Foreslå pris</button>
           <button class="ghost" type="button" data-action="mission-reply" data-kind="reject" data-id="${id}">Avslå</button>
         </div>`;
       return `
       <form class="card stack mission" data-form="mission-answer" data-id="${id}">
         <div class="row"><h3>${e(mission.title)}</h3><span class="price">${e(formatKr(mission.priceKr))}</span></div>
-        <p class="tiny">Anbud fra ${e(name)}${mission.createdAt ? ` · ${e(formatDate(String(mission.createdAt).slice(0, 10)))}` : ""}</p>
+        <p class="tiny">Forslag fra ${e(name)}${mission.createdAt ? ` · ${e(formatDate(String(mission.createdAt).slice(0, 10)))}` : ""}</p>
         ${mission.problem ? `<p><strong>Problemet:</strong> ${e(mission.problem)}</p>` : ""}
         <p><strong>Løsningen:</strong> ${e(mission.solution)}</p>
+        ${reply ? "" : '<p class="tiny">Du avtaler oppgaven og prisen nå. Du godkjenner arbeidet når det er gjort.</p>'}
         ${answer}
       </form>`;
     }).join("")}`;
@@ -2034,16 +2037,16 @@ function missionStatus(vm) {
   const active = all.filter((mission) => ["waiting", "open"].includes(missionStage(state, mission)));
   const name = (mission) => childName(state, mission.childId);
   return `
-    ${countered.length ? `<section class="card"><h3>Motbud som venter på svar</h3>${countered.map((mission) => `
+    ${countered.length ? `<section class="card"><h3>Venter på svar fra barnet</h3>${countered.map((mission) => `
       <p class="status-line"><span>${many ? `${e(name(mission))}: ` : ""}${e(mission.title)}</span><span>${e(formatKr(mission.offerKr))} (ba om ${e(formatKr(mission.priceKr))})</span></p>`).join("")}</section>` : ""}
-    ${active.length ? `<section class="card"><h3>Ekstraoppdrag lagt til</h3>${active.map((mission) => `
+    ${active.length ? `<section class="card"><h3>Avtalte ekstraoppgaver</h3>${active.map((mission) => `
       <div class="status-line"><span>${many ? `${e(name(mission))}: ` : ""}${e(mission.title)} · ${e(formatKr(mission.amountKr))}<br><span class="tiny">${missionStage(state, mission) === "open" ? "I listen denne uken" : "Kommer i neste uke"}</span></span>
         <button class="tiny-btn" type="button" data-action="cancel-mission" data-id="${e(mission.id)}">Avlys</button></div>`).join("")}</section>` : ""}
   `;
 }
 
 // Alt som venter, er godkjent som standard. Det som må gjøres på nytt, sendes tilbake på raden.
-// Rekkefølgen fra 1.24.1: ukene som venter, anbudene, «Til utbetaling», og til slutt motbud og godkjente oppdrag.
+// Vis innsendte uker først, så forslag og til slutt avtalte ekstraoppgaver.
 function approveTab(vm) {
   const groups = new Map();
   for (const item of vm.state.instances) {
@@ -2078,14 +2081,16 @@ function weekApprovals(vm, groups) {
       return `
       <form class="card stack approve" data-form="approve" data-period="${e(periodId)}" id="vurder-${e(periodId)}" tabindex="-1">
         <h3>${many ? `${e(child.name)} · ${e(range)}` : e(range)}</h3>
-        <p class="tiny">Til godkjenning: ${e(formatKr(preview.choreKr))} for oppgaver.</p>
-        <p class="tiny">Alt under blir godkjent. Er noe ikke gjort godt nok, trykker du «${over ? "Avvis" : "Send tilbake"}» på den oppgaven.${over ? " Uken er over, så en avvist oppgave gir ingen penger." : ""}</p>
+        <p class="tiny">Godkjenningen gjelder alle oppgavene i listen. ${over ? "Velg «Avvis» for oppgaver som ikke skal betales." : "Velg «Send tilbake» hvis noe må gjøres på nytt."}</p>
         <ul class="approve-list">
           ${items.map((item) => approveRow(item, peers, vm, periodId, over)).join("")}
         </ul>
         <label class="field"><span>Takk til ${e(child.name)} (valgfritt)</span><textarea name="thanks" rows="2" maxlength="${THANKS_MAX}" placeholder="Takk for at du tok badet så grundig!"></textarea></label>
-        <button class="primary" type="submit">Godkjenn ${preview.count} · ${e(formatKr(preview.amountKr))}</button>
-        <p class="tiny">${preview.bonusKr ? `Med bonus ${e(formatKr(preview.bonusKr))}. ` : ""}${e(payer)} betaler.</p>
+        <div class="approval-total">
+          ${moneyRows([["Oppgaver", preview.choreKr], ...(preview.bonusKr ? [["Bonus", preview.bonusKr]] : []), ["Til utbetaling", preview.amountKr]])}
+          <p class="tiny">${e(payer)} betaler ${e(child.name)} etter godkjenning.</p>
+        </div>
+        <button class="primary" type="submit">Godkjenn ${preview.count} ${preview.count === 1 ? "oppgave" : "oppgaver"}</button>
       </form>`;
     }).join("");
 }
@@ -2095,7 +2100,7 @@ function approveRow(item, peers, vm, periodId, over) {
   const criteria = item.doneCriteria || [];
   const sub = [
     formatKr(item.amountKr),
-    item.missionId ? "Eget oppdrag" : "",
+    item.missionId ? "Ekstraoppgave" : "",
     criteria.length ? `${(item.criteriaDone || []).length} av ${criteria.length} punkter` : "",
   ].filter(Boolean).join(" · ");
   const verb = over ? "Avvis" : "Send tilbake";
@@ -2496,7 +2501,7 @@ export function pushStatusLine(offer) {
 
 // Det barnet og de voksne får varsel om. Står både i «?» og over knappen når varsler er av.
 const PUSH_ABOUT = {
-  parent: "Du får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud, og når en ukelønn ikke er betalt dagen etter.",
+  parent: "Du får varsel når et barn sender inn uken, foreslår en ekstraoppgave eller svarer på en ny pris, og når en ukelønn ikke er betalt dagen etter.",
   child: "Du får en påminnelse når du har noe igjen i uken. Du får også varsel når uken er godkjent, når en oppgave må gjøres på nytt, og når en voksen svarer på en ekstra oppgave du har foreslått.",
 };
 
@@ -2622,7 +2627,7 @@ function deleteFamilyBox(vm) {
   return `
     <details class="advanced">
       <summary>Slett hele familien</summary>
-      <p class="tiny">Ingen kommer inn i familien lenger, og kodene slettes. En forelder i familien kan angre i sju dager. Så slettes alt for godt: barna, de voksne, oppgavene, ukene, pengene, anbudene, sparemålene og kontoene. Telefonen laster ned alt familien har før slettingen, så du har en kopi.</p>
+      <p class="tiny">Ingen kommer inn i familien lenger, og kodene slettes. En forelder i familien kan angre i sju dager. Så slettes alt for godt: barna, de voksne, oppgavene, ukene, pengene, forslagene, sparemålene og kontoene. Telefonen laster ned alt familien har før slettingen, så du har en kopi.</p>
       <form class="stack" data-form="delete-family">
         <label class="field"><span>Skriv «${e(name)}» for å slette familien</span><input name="confirm" required autocomplete="off" spellcheck="false"></label>
         <button class="ghost danger" type="submit">Slett familien</button>
@@ -2643,12 +2648,12 @@ function privacyDetails(vm) {
         <li>For hvert barn: navnet, hvilke uker barnet er hos ${e(home)}, hvilke uker barnet har pause, bonusen, hvem som betaler, tiden for påminnelsen og hvilke dager den ble sendt.</li>
         <li>Oppgavene og pliktene, med beløp, forklaringer og bilder.</li>
         <li>For hver uke: hva barnet har huket av, når uken ble sendt inn, beskjeder og hva som ble godkjent.</li>
-        <li>Anbudene barna har sendt, og svarene.</li>
+        <li>Forslagene barna har sendt, og svarene.</li>
         <li>Sparemålene barna har laget: navnet, beløpet og når målet ble satt og avsluttet.</li>
         <li>Utbetalingene, med takken og om de er betalt, og når de voksne fikk påminnelse om dem.</li>
         <li>For voksne og barn som har slått på varsler: adressen telefonen får varsler på, og nøklene som krypterer dem. Den slettes når varsler slås av, ved utlogging, og når telefonen ikke tar imot varsler lenger.</li>
       </ul>
-      <p class="tiny">Alt ligger i Supabase. Søsken ser ikke hverandres oppgaver, penger, anbud eller sparemål. Kontoer og barn administreres under Familien, og hele familien nederst her.</p>
+      <p class="tiny">Alt ligger i Supabase. Søsken ser ikke hverandres oppgaver, penger, forslag eller sparemål. Kontoer og barn administreres under Familien, og hele familien nederst her.</p>
     </details>`;
 }
 
