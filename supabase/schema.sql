@@ -370,6 +370,8 @@ alter table public.push_outbox add constraint push_outbox_target check (num_nonn
 alter table public.push_outbox enable row level security;
 
 -- Betaleren er en voksen i familien, fast eller etter tur. Før 1.5.0 var det bare Nils og Mamma.
+alter table public.children add column if not exists payer_ids text[];
+alter table public.allowed_emails add column if not exists create_parent boolean not null default false;
 alter table public.children drop constraint if exists children_payer_mode_check;
 alter table public.children add constraint children_payer_mode_check
   check (payer_mode ~ '^(alternate_)?[a-z0-9][a-z0-9-]{0,39}$');
@@ -820,8 +822,13 @@ create policy adults_read on public.adults
   for select to authenticated using (family_id in (select public.parent_families()));
 drop policy if exists adults_write on public.adults;
 drop policy if exists adults_insert on public.adults;
-create policy adults_insert on public.adults
-  for insert to authenticated with check (family_id in (select public.parent_families()));
+-- Bare en allerede aktiv foreldrekonto kan få en ny rad fra klienten.
+create policy adults_insert on public.adults for insert to authenticated with check (
+  family_id in (select public.parent_families()) and exists (
+    select 1 from public.members m where m.family_id = adults.family_id
+    and m.role = 'parent' and m.email <> '' and adults.account_ref = 'email:' || lower(m.email)
+  )
+);
 drop policy if exists adults_update on public.adults;
 create policy adults_update on public.adults
   for update to authenticated
@@ -829,7 +836,13 @@ create policy adults_update on public.adults
   with check (family_id in (select public.parent_families()));
 drop policy if exists adults_delete on public.adults;
 create policy adults_delete on public.adults
-  for delete to authenticated using (family_id in (select public.parent_families()));
+  for delete to authenticated using (
+    family_id in (select public.parent_families()) and account_ref is null
+    and not exists (select 1 from public.children c where c.family_id = adults.family_id
+      and (c.payer_mode in (adults.id, 'alternate_' || adults.id) or adults.id = any(c.payer_ids)))
+    and not exists (select 1 from public.payouts p where p.family_id = adults.family_id and p.payer = adults.id)
+    and not exists (select 1 from public.periods p where p.family_id = adults.family_id and p.payer_override = adults.id)
+  );
 
 -- Foreldre ser hele listen. Et barn ser bare kontoen som hører til seg selv, ikke søsknenes.
 drop policy if exists emails_read on public.allowed_emails;
@@ -1593,6 +1606,8 @@ set search_path = public
 as $$
 begin
   if tg_op = 'DELETE' or (tg_op = 'UPDATE' and lower(new.email) is distinct from lower(old.email)) then
+    update public.adults set account_ref = null
+      where family_id = old.family_id and account_ref = 'email:' || lower(old.email);
     delete from public.members
       where family_id = old.family_id and lower(email) = lower(old.email) and via = 'email';
   end if;
@@ -2531,6 +2546,47 @@ $$;
 -- Endres regelen der, må den endres her. Ukens valg (payer_override) går foran barnets betaler.
 -- «alternate_x» går på rundgang blant de voksne i rekkefølge, med x først. En voksen som ikke finnes
 -- lenger, blir den første.
+-- Frys den gamle rekkefølgen én gang, også ved migrering fra ett barn.
+-- Startpunkt og periodeindeks beholdes. Ikke rør uker eller utbetalinger.
+update public.children c set payer_ids = a.ids
+from (select family_id, array_agg(id order by position, id collate "C") as ids
+      from public.adults group by family_id) a
+where c.family_id = a.family_id and c.payer_ids is null and left(c.payer_mode,10) = 'alternate_';
+
+create or replace function public.guard_payer_ids()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if left(new.payer_mode, 10) <> 'alternate_' then
+    -- En gammel standard på nye barn kan fortsatt peke på nils. Nye valg må finnes.
+    if (tg_op = 'UPDATE' or new.payer_mode <> 'nils')
+        and not exists (select 1 from public.adults where family_id = new.family_id and id = new.payer_mode) then
+      raise exception 'Velg en betaler fra familien.';
+    end if;
+    new.payer_ids := null;
+    return new;
+  end if;
+  if new.payer_ids is null then
+    if tg_op = 'UPDATE' and old.payer_ids is not null then
+      new.payer_ids := old.payer_ids;
+    else
+      select array_agg(id order by position, id collate "C") into new.payer_ids
+        from public.adults where family_id = new.family_id;
+    end if;
+  end if;
+  if new.payer_ids is null or cardinality(new.payer_ids) not between 1 and 6
+      or array_ndims(new.payer_ids) <> 1 or array_lower(new.payer_ids,1) <> 1
+      or not (substr(new.payer_mode, 11) = any(new.payer_ids))
+      or cardinality(new.payer_ids) <> (select count(*) from public.adults
+        where family_id = new.family_id and id = any(new.payer_ids)) then
+    raise exception 'Velg betalere fra familien og hvem som starter.';
+  end if;
+  return new;
+end $$;
+revoke execute on function public.guard_payer_ids() from public, anon, authenticated;
+drop trigger if exists guard_payer_ids on public.children;
+create trigger guard_payer_ids before insert or update of payer_mode, payer_ids
+  on public.children for each row execute function public.guard_payer_ids();
+
 create or replace function public.payer_for(per public.periods, kid public.children)
 returns text
 language plpgsql
@@ -2552,6 +2608,11 @@ begin
   end if;
   if mode like 'alternate\_%' then
     start := substr(mode, char_length('alternate_') + 1);
+    -- Ukens overstyring kan også være en annen forelder enn de faste.
+    if kid.payer_ids is not null then
+      ids := kid.payer_ids;
+      n := cardinality(ids);
+    end if;
     if n < 2 then
       return coalesce(ids[1], start);
     end if;
@@ -2978,6 +3039,20 @@ begin
 end;
 $$;
 
+-- Kun inne i accept_invite og redeem_code etter bekreftet innlogging.
+create or replace function public.ensure_parent_profile(f text, mail text, label text)
+returns void language plpgsql set search_path = public as $$
+declare
+  pos int;
+begin
+  perform 1 from public.families where id = f for update;
+  if exists (select 1 from public.adults where family_id = f and account_ref = 'email:' || mail) then return; end if;
+  select coalesce(max(position), -1) + 1 into pos from public.adults where family_id = f;
+  insert into public.adults(family_id, id, name, position, account_ref)
+    values (f, 'v-' || gen_random_uuid()::text, coalesce(nullif(left(btrim(label), 40), ''), 'Forelder ' || (pos + 1)), pos, 'email:' || mail);
+end $$;
+revoke execute on function public.ensure_parent_profile(text,text,text) from public, anon, authenticated;
+
 -- Bruker en kode. Returnerer { ok, message } eller { ok, family_id, role } og kaster ikke, så et feil
 -- forsøk blir lagret. Høyst 10 feil forsøk per konto i timen, og 300 til sammen på ti minutter.
 -- En kode for en forelder krever en bekreftet e-post: e-posten legges i familielisten, og de voksne i
@@ -3034,13 +3109,15 @@ begin
     if exists (select 1 from public.allowed_emails
                where family_id = jc.family_id and lower(email) = user_email and role = 'child') then
       return jsonb_build_object('ok', false, 'message',
-        'E-posten står som barn i familien. Be en forelder endre den under Mer → Konto og personvern.');
+        'E-posten står som barn i familien. Be en forelder endre den under Mer → Familien.');
     end if;
     insert into public.allowed_emails (family_id, email, role, display_name)
       values (jc.family_id, user_email, 'parent', '')
       on conflict (family_id, email) do update set role = 'parent', child_id = null;
     insert into public.members (user_id, family_id, email, role, display_name, via)
       values (uid, jc.family_id, user_email, 'parent', '', 'email');
+    perform public.ensure_parent_profile(jc.family_id, user_email,
+      (select display_name from public.allowed_emails where family_id = jc.family_id and email = user_email));
   else
     select name into kid_name from public.children where id = jc.child_id;
     if user_email is not null then
@@ -3052,7 +3129,7 @@ begin
     else
       if (select count(*) from public.members where family_id = jc.family_id and via = 'code') >= 30 then
         return jsonb_build_object('ok', false, 'message',
-          'Familien har 30 telefoner som har logget inn med kode. En forelder kan fjerne en under Mer → Konto og personvern.');
+          'Familien har 30 telefoner som har logget inn med kode. En forelder kan fjerne en under Mer → Familien.');
       end if;
       insert into public.members (user_id, family_id, email, role, display_name, child_id, via)
         values (uid, jc.family_id, '', 'child', kid_name, jc.child_id, 'code');
@@ -3078,6 +3155,7 @@ begin
   if not found then
     raise exception 'fant ikke telefonen';
   end if;
+  update public.adults set account_ref = null where family_id = p_family and account_ref = 'code:' || p_user::text;
 end;
 $$;
 
@@ -3257,7 +3335,7 @@ begin
   if not exists (select 1 from public.members where user_id = uid and family_id = p.family_id) then
     if (select count(*) from public.members where family_id = p.family_id and via = 'code') >= 30 then
       return jsonb_build_object('ok', false, 'message',
-        'Familien har 30 telefoner som har logget inn med kode. En forelder kan fjerne en under Mer → Konto og personvern.');
+        'Familien har 30 telefoner som har logget inn med kode. En forelder kan fjerne en under Mer → Familien.');
     end if;
     select name into kid_name from public.children where id = p.child_id;
     insert into public.members (user_id, family_id, email, role, display_name, child_id, via)
@@ -3289,13 +3367,16 @@ begin
   end if;
   select a.* into invite from public.allowed_emails a
     join public.families f on f.id = a.family_id and f.deleted_at is null
-    where a.family_id = p_family and lower(a.email) = user_email;
+    where a.family_id = p_family and lower(a.email) = user_email for update of a;
   if invite.family_id is null then
     raise exception 'fant ikke invitasjonen. Den kan være trukket tilbake';
   end if;
   insert into public.members (user_id, family_id, email, role, display_name, child_id, via)
     values (uid, p_family, user_email, invite.role, invite.display_name, invite.child_id, 'email')
     on conflict (user_id, family_id) do nothing;
+  if found and invite.role = 'parent' and invite.create_parent then
+    perform public.ensure_parent_profile(p_family, user_email, invite.display_name);
+  end if;
   return jsonb_build_object('family_id', p_family, 'role', invite.role);
 end;
 $$;
@@ -3651,6 +3732,6 @@ drop function if exists public.format_range(date, date);
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.35.0')
+  values (true, '1.36.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 

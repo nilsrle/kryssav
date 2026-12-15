@@ -25,6 +25,11 @@ import {
   instanceSort,
   osloToday,
   payerName,
+  payerFor,
+  nextPeriodStart,
+  pausedOn,
+  payerOrder,
+  MAX_ADULTS,
   periodForDate,
   pickChore,
   removeAdult,
@@ -125,8 +130,7 @@ const ui = {
   missionReply: null,
   // Siden under Mer som er åpen: "familien", "varsler" eller "konto". null er menyen (1.26.0).
   morePage: null,
-  // Hvordan en person legges til: "email", "number" eller "code" (1.27.0). Et barn under Mer → Barna, en voksen under
-  // Mer → Konto og personvern (fra 1.34.0). null er e-post for en voksen, og ingen valgt måte for et barn.
+  // Invitasjoner ligger under Familien. Bare barn kan kobles til med tall.
   addWay: null,
   // Stedet der neste feil eller beskjed skal stå, i stedet for øverst, for eksempel "reminder" (1.23.1).
   // Nullstilles ved hvert trykk og hver innsending, så en senere beskjed aldri havner på feil sted.
@@ -159,7 +163,7 @@ const ui = {
   // Koden forelderen nettopp laget, og telefonene som logget inn med kode.
   joinCode: null,
   codeMembers: [],
-  parentEmails: null,
+  childAccounts: null, parentEmails: null,
   inviteAdultId: null,
   // E-posten forelderen nettopp la inn. Da vises «Del invitasjonen» under skjemaet (1.22.0).
   invite: null,
@@ -359,6 +363,7 @@ function viewModel() {
     canShare: typeof navigator.share === "function",
     appUrl: mode === "cloud" ? redirectUrl() : "",
     codeMembers: ui.codeMembers,
+    childAccounts: ui.childAccounts,
     parentEmails: ui.parentEmails,
     inviteAdultId: ui.inviteAdultId,
     invites: ui.invites,
@@ -666,6 +671,7 @@ function render() {
   const focus = focusKey();
   root.innerHTML = renderApp(viewModel());
   restoreFocus(focus);
+  if (ui.screen?.type === "child") updatePayerPreview(root.querySelector('[data-form="save-child"]'));
   tickResend();
   if (ui.celebrate) {
     const overlay = root.querySelector(".overlay");
@@ -1038,7 +1044,7 @@ async function refreshMemberBody() {
     state = null;
     baseline = null;
     cloudTables = null;
-    Object.assign(ui, { anonymous: false, openFamilies: false, settingsUser: null, families: [], joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, codeMembers: [], parentEmails: null, inviteAdultId: null, invites: [], deletedFamilies: [] });
+    Object.assign(ui, { anonymous: false, openFamilies: false, settingsUser: null, families: [], joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, codeMembers: [], childAccounts: null, parentEmails: null, inviteAdultId: null, invites: [], deletedFamilies: [] });
     // Uten innlogging finnes ikke telefonen som tallet var for lenger.
     setPairing(null);
     ui.pushOn = false;
@@ -1114,7 +1120,7 @@ async function refreshMemberBody() {
       state = null;
       baseline = null;
       ui.authView = "denied";
-      ui.error = `${ui.email || "Kontoen"} er ikke koblet til et barn ennå. En forelder kobler den til under Mer → Barna.`;
+      ui.error = `${ui.email || "Kontoen"} er ikke koblet til et barn ennå. En forelder kobler den til under Mer → Familien → Barn.`;
       render();
       return;
     }
@@ -1134,6 +1140,7 @@ async function refreshMemberBody() {
     ui.dbWarning = "";
     ui.reminderRanAt = null;
     ui.codeMembers = [];
+    ui.childAccounts = null;
     ui.parentEmails = null;
   }
   applyPushTarget();
@@ -1176,6 +1183,7 @@ async function refreshData(work) {
     if (work.data) cloudTables = await loadTables(client, familyId());
     else cloudTables = await refreshRows(client, familyId(), cloudTables, work.changes);
     state = stateFromTables(cloudTables);
+    if (ui.morePage === "familien" && role() === "parent" && (work.data || work.changes?.some(change => change.table === "adults"))) await loadFamilyAccounts(true);
   } catch {
     return refreshMember();
   }
@@ -1218,6 +1226,7 @@ async function loadFamilyAccounts(refreshInvites = false) {
     state.allowedEmails = invites.data.map(emailFromRow);
     if (baseline?.familyId === id) baseline.allowedEmails = structuredClone(state.allowedEmails);
   }
+  ui.childAccounts = error ? null : (data || []).filter(row => row.role === "child").map(row => row.child_id);
   ui.parentEmails = error ? null : (data || []).filter((row) => row.role === "parent" && row.email).map((row) => row.email.toLowerCase());
   ui.codeMembers = error ? [] : (data || []).filter((row) => row.via === "code").map((row) => ({
     userId: row.user_id,
@@ -1305,7 +1314,8 @@ function readChildForm(form) {
     stayDays: value("anchorDate") && value("lastDate") ? diffDays(value("anchorDate"), value("lastDate")) : "",
     bonusEnabled: form.elements.bonusEnabled.checked,
     ...(form.elements.bonusEnabled.checked ? { bonusChores: value("bonusChores"), bonusAmount: value("bonusAmount") } : {}),
-    payerMode: value("payerMode"),
+    payerSelection: [...form.querySelectorAll('[name="payerSelection"]:checked')].map(el => el.value),
+    firstPayer: value("firstPayer"),
     reminderWeekday: value("reminderWeekday") === "" || value("reminderHour") === "" ? null : value("reminderWeekday"),
     reminderHour: value("reminderWeekday") === "" || value("reminderHour") === "" ? null : value("reminderHour"),
   };
@@ -1344,10 +1354,41 @@ document.addEventListener("input", (event) => {
 document.addEventListener("input", (event) => {
   const field = event.target;
   const form = field.form;
-  if (field.name === "newAdult") field.setCustomValidity("");
-  if (form?.dataset.form !== "save-child" || !["anchorDate", "lastDate", "cycleDays"].includes(field.name)) return;
-  updatePlan(form, field.name);
+  if (form?.dataset.form !== "save-child") return;
+  if (["anchorDate", "lastDate", "cycleDays"].includes(field.name)) updatePlan(form, field.name);
+  if (["payerSelection", "firstPayer", "anchorDate", "lastDate", "cycleDays"].includes(field.name)) updatePayerPreview(form);
 });
+
+// Rekkefølgen regnes fra ukeplanens første uke, også når planen begynte i fjor.
+function updatePayerPreview(form) {
+  if (!form) return;
+  const first = form.elements.firstPayer;
+  const boxes = [...form.querySelectorAll('[name="payerSelection"]')];
+  const ids = boxes.filter(box => box.checked).map(box => box.value);
+  boxes[0]?.setCustomValidity(ids.length ? "" : "Velg minst én forelder.");
+  for (const option of first.options) option.disabled = option.hidden = !ids.includes(option.value);
+  if (!ids.includes(first.value)) first.value = ids[0] || "";
+  form.querySelector("[data-first-payer]").hidden = ids.length < 2;
+  const note = form.querySelector("[data-payer-preview]");
+  note.textContent = "";
+  const inputs = readChildForm(form);
+  if (!ids.length || !inputs.anchorDate || !form.elements.lastDate.value || planText(inputs.anchorDate, form.elements.lastDate.value, Number(inputs.cycleDays), today()).error) return;
+  const child = childById(state, inputs.id);
+  const plan = { ...inputs, id: inputs.id || "ny", cycleDays: Number(inputs.cycleDays),
+    payerMode: ids.length > 1 ? "alternate_" + first.value : ids[0], payerIds: payerOrder(child, ids) };
+  const current = periodForDate(today(), plan);
+  const week = current || periodForDate(nextPeriodStart(today(), plan), plan);
+  if (!week) return;
+  const adults = adultsOf(state);
+  const active = inputs.id && state.periods[week.id] || week;
+  if (active.closed ? active.paused : pausedOn(child, week.start)) {
+    note.textContent = "Denne uken er på pause.";
+    return;
+  }
+  const who = payerName(payerFor(active, plan, adults), adults);
+  note.textContent = `${current ? "Denne uken" : "Neste gang"} betaler ${who}.` +
+    (active.payerOverride ? " Valget under Uker går foran planen." : "");
+}
 
 function updatePlan(form, moved) {
   const first = form.querySelector('[name="anchorDate"]');
@@ -1402,20 +1443,6 @@ function showImageButtons(form, hasImage) {
 
 async function onAction(button) {
   const action = button.dataset.action;
-  // «Legg til» ved «Ny voksen» lagrer familien med den nye voksne (fra 1.28.1). Uten navn sier feltet
-  // ifra, og ingenting lagres. Knappen er ikke en submit-knapp, så Enter i et annet felt gir «Lagre familien».
-  if (action === "add-adult") {
-    const form = button.closest("form");
-    const input = form?.querySelector('[name="newAdult"]');
-    if (!input) return;
-    if (!input.value.trim()) {
-      input.setCustomValidity("Skriv navnet på den nye voksne.");
-      input.reportValidity();
-      return;
-    }
-    form.requestSubmit();
-    return;
-  }
   if (action === "install") {
     const prompt = installPrompt;
     if (!prompt) return;
@@ -1516,8 +1543,7 @@ async function onAction(button) {
       ui.error = "";
       ui.notice = `Telefonen til ${name} er fjernet.`;
     }
-    await loadFamilyAccounts();
-    render();
+    await queueData({ data: true });
     return;
   }
   if (action === "role") {
@@ -1579,18 +1605,30 @@ async function onAction(button) {
     }
     return;
   }
+  if (action === "edit-parent") {
+    if (!adultById(state, button.dataset.id)) return;
+    Object.assign(ui, { notice: "", error: "", screen: { type: "parent", id: button.dataset.id }, inviteAdultId: null, invite: null, addWay: null, joinCode: null });
+    render();
+    window.scrollTo(0, 0);
+    root.querySelector('[data-action="close-screen"]')?.focus();
+    return;
+  }
+  if (action === "cancel-parent") {
+    Object.assign(ui, { inviteAdultId: null, addWay: null, joinCode: null, invite: null });
+    render();
+    root.querySelector('[data-action="invite-parent"]')?.focus();
+    return;
+  }
   if (action === "refresh-family-accounts") {
     if (mode !== "cloud" || member?.role !== "parent") return;
-    await loadFamilyAccounts(true);
-    render();
-    root.querySelector('[data-action="refresh-family-accounts"]')?.focus();
+    await queueData({ data: true });
     return;
   }
   if (action === "invite-parent") {
-    if (mode !== "cloud" || member?.role !== "parent" || !adultById(state, button.dataset.id)) return;
-    Object.assign(ui, { inviteAdultId: button.dataset.id, addWay: "email", invite: null, joinCode: null, notice: "", error: "" });
+    if (mode !== "cloud" || member?.role !== "parent" || adultsOf(state).length >= MAX_ADULTS) return;
+    Object.assign(ui, { inviteAdultId: "new", addWay: "email", invite: null, joinCode: null, notice: "", error: "" });
     render();
-    root.querySelector("#parent-invitation input[name=email]")?.focus();
+    root.querySelector("#parent-invitation input[name=displayName]")?.focus();
     return;
   }
   if (action === "add-way") {
@@ -1612,10 +1650,13 @@ async function onAction(button) {
     return;
   }
   if (action === "close-screen") {
-    ui.screen = null;
+    const previous = ui.screen;
+    ui.screen = previous?.fromParent || null;
+    if (previous?.type === "parent") Object.assign(ui, { notice: "", error: "" });
     // «Senere» står på kortet for telefonen, men beskjeden skal stå øverst på siden under.
     Object.assign(ui, { addWay: null, joinCode: null, invite: null, paired: null, notePlace: null });
     render();
+    focusFamilyRow(previous);
     return;
   }
   if (action === "close-celebrate") {
@@ -1697,10 +1738,12 @@ async function onAction(button) {
     return;
   }
   if (action === "edit-child" || action === "new-child") {
-    ui.screen = { type: "child", child: action === "edit-child" ? childById(state, button.dataset.id) : null };
+    ui.screen = { type: "child", fromParent: ui.screen?.type === "parent" ? ui.screen : null, child: action === "edit-child" ? childById(state, button.dataset.id) : null };
     // Kortet «Telefonen til …» starter uten valgt måte, og uten koden, invitasjonen eller tallet fra et annet barn.
-    Object.assign(ui, { addWay: null, joinCode: null, invite: null, paired: null });
+    Object.assign(ui, { notice: "", error: "", addWay: null, joinCode: null, invite: null, paired: null });
     render();
+    window.scrollTo(0, 0);
+    root.querySelector('[data-action="close-screen"]')?.focus();
     return;
   }
   if (action === "toggle") {
@@ -1825,7 +1868,7 @@ async function onAction(button) {
       const result = removeAdult(state, adult.id);
       if (!changed(result)) return false;
       ui.notice = `${adult.name} er fjernet.`;
-    });
+    }, () => { ui.screen = null; });
     return;
   }
   if (action === "delete-email") {
@@ -1836,7 +1879,17 @@ async function onAction(button) {
       return;
     }
     const person = state.allowedEmails.find((item) => item.email === email);
-    if (!window.confirm(`Fjerne ${person?.displayName || email}? Kontoen mister tilgangen med en gang.`)) return;
+    if (button.dataset.pending === "true") {
+      await loadFamilyAccounts(true);
+      if (!ui.parentEmails || ui.parentEmails.includes(email) || !state.allowedEmails.some(p => p.email === email)) {
+        ui.error = "Invitasjonen kan ikke trekkes tilbake nå. Sjekk tilgangen under Familien.";
+        render();
+        return;
+      }
+    }
+    const question = button.dataset.pending === "true" ? `Trekke tilbake invitasjonen til ${email}?` :
+      `Fjerne tilgang for ${person?.displayName || email}? Kontoen mister tilgangen med en gang. Betalingsavtalene beholdes.`;
+    if (!window.confirm(question)) return;
     await commit(() => {
       state.allowedEmails = state.allowedEmails.filter((item) => item.email !== email);
       state.adults = adultsOf(state).map((adult) => adult.accountRef === `email:${email}` ? { ...adult, accountRef: null } : adult);
@@ -2566,7 +2619,7 @@ async function switchFamily(id) {
   if (!family || id === familyId()) return;
   reloads.forget();
   localStorage.setItem(FAMILY_KEY, id);
-  Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, inviteAdultId: null, parentEmails: null, codeMembers: [], preview: false, reorder: false, expandedId: null, error: "" });
+  Object.assign(ui, { childId: null, tab: "oppgaver", screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, inviteAdultId: null, childAccounts: null, parentEmails: null, codeMembers: [], preview: false, reorder: false, expandedId: null, error: "" });
   ui.notice = family.name ? `Du ser nå ${family.name}.` : "";
   await queueRefresh();
 }
@@ -2862,21 +2915,23 @@ async function onSubmit(form) {
     return;
   }
   if (kind === "save-child") {
+    const previous = ui.screen;
     let added = null;
     await commit(() => {
       const result = upsertChild(state, readChildForm(form));
       if (!changed(result)) return false;
       chooseChild(result.child.id);
-      ui.screen = null;
       ui.notice = form.dataset.id ? `${result.child.name} er lagret.` : `${result.child.name} er lagt til. Legg inn oppgaver under Oppgaver.`;
       if (!form.dataset.id && mode === "cloud") added = result.child;
     }, () => {
       // Barnet er lagret. Skjermen står åpen og spør om barnet skal ha appen på sin egen telefon (1.34.0).
+      ui.screen = previous?.fromParent || null;
       if (added) {
         ui.screen = { type: "child", child: childById(state, added.id) || added, fresh: true };
         Object.assign(ui, { addWay: null, joinCode: null, invite: null, paired: null });
       }
     });
+    if (ui.screen !== previous && !added) focusFamilyRow(previous);
     if (added && ui.screen?.fresh) {
       window.scrollTo(0, 0);
       const head = root.querySelector("#child-phone h3");
@@ -2898,12 +2953,32 @@ async function onSubmit(form) {
     });
     return;
   }
+  if (kind === "existing-parent") {
+    const email = form.elements.namedItem("email").value;
+    const name = form.elements.namedItem("displayName").value.trim();
+    await commit(() => {
+      const accountRef = "email:" + email;
+      const adults = adultsOf(state);
+      if (!name || !ui.parentEmails?.includes(email) || adults.length >= MAX_ADULTS ||
+          adults.some(a => a.accountRef === accountRef)) {
+        ui.error = "Sjekk navnet og at kontoen er en ledig foreldrekonto.";
+        return false;
+      }
+      state.adults = [...adults, { name, accountRef, position: Math.max(-1, ...adults.map(a => a.position)) + 1, id: "v-" + crypto.randomUUID() }];
+      ui.notice = "Forelderen er lagt til. Betalingsavtalene er uendret.";
+    });
+    return;
+  }
   if (kind === "save-settings") {
+    const previous = ui.screen;
     await commit(() => {
       const result = applySettingsForm(form);
       if (!result) return false;
-      ui.notice = result.added ? "Den nye voksne er lagt til." : form.dataset.page === "varsler" ? "Påminnelsen er lagret." : "Familien er lagret.";
+      ui.notice = form.dataset.page === "varsler" ? "Påminnelsen er lagret." : "Familien er lagret.";
+    }, () => {
+      if (previous?.type === "parent") ui.screen = null;
     });
+    if (previous && !ui.screen) focusFamilyRow(previous);
     return;
   }
   if (kind === "add-email") {
@@ -2914,7 +2989,7 @@ async function onSubmit(form) {
         ui.error = "Skriv en ekte e-postadresse.";
         return false;
       }
-      const role = form.role.value === "child" ? "child" : "parent";
+      const role = form.elements.namedItem("role").value === "child" ? "child" : "parent";
       if (role !== "parent" && ownEmail(email)) {
         ui.error = "Du kan ikke gjøre din egen konto til en barnekonto. Be en annen forelder gjøre det.";
         return false;
@@ -2939,7 +3014,15 @@ async function onSubmit(form) {
         ui.error = "Kontoen kan ikke kobles til denne forelderen. Sjekk koblingen under Familien.";
         return false;
       }
-      const displayName = adult?.name ?? form.displayName.value.trim();
+      if (role === "parent" && (existing || ownEmail(email) || ui.parentEmails?.includes(email))) {
+        ui.error = "E-postadressen er allerede med eller invitert. Se under Foreldre.";
+        return false;
+      }
+      const displayName = adult?.name ?? form.elements.namedItem("displayName").value.trim();
+      if (role === "parent" && (!displayName || displayName.length > 40)) {
+        ui.error = "Skriv navnet på forelderen (1–40 tegn).";
+        return false;
+      }
       if (displayName.length > LIMITS.accountNameChars) {
         ui.error = `Navnet kan ha ${LIMITS.accountNameChars} tegn.`;
         return false;
@@ -2949,11 +3032,12 @@ async function onSubmit(form) {
         return false;
       }
       state.allowedEmails = state.allowedEmails.filter((item) => item.email !== email);
-      state.allowedEmails.push({ email, role, displayName, childId });
+      state.allowedEmails.push({ email, role, displayName, childId, ...(role === "parent" ? { createParent: true } : {}) });
       if (adult) state.adults = adultsOf(state).map((item) => item.id === adult.id ? { ...item, accountRef } : item);
       added = email;
     }, () => {
       ui.invite = added;
+      ui.inviteAdultId = null;
     });
     if (added && ui.invite === added) root.querySelector(".invite-share")?.scrollIntoView({ block: "nearest" });
     return;
@@ -2976,7 +3060,7 @@ function readSettings(form) {
   };
 }
 
-// Navnet på familien, de voksne slik de står i skjemaet, og en ny voksen.
+// Bare den åpne foreldreraden eller de felles innstillingene endres.
 function readFamily(form) {
   const field = (name) => form.elements.namedItem(name);
   return {
@@ -2986,7 +3070,6 @@ function readFamily(form) {
       name: field(`adultName-${adult.id}`)?.value ?? adult.name,
       accountRef: field(`adultAccount-${adult.id}`)?.value ?? adult.accountRef,
     })),
-    newAdult: field("newAdult")?.value || "",
   };
 }
 
@@ -2996,6 +3079,15 @@ function applySettingsForm(form) {
   if (!changed(result)) return false;
   updateSettings(state, readSettings(form));
   return result;
+}
+
+function focusFamilyRow(previous) {
+  if (ui.morePage !== "familien" || !["child", "parent"].includes(previous?.type)) return;
+  const id = previous.child?.id || previous.id;
+  const selector = id ? `[data-action="edit-${previous.type}"][data-id="${CSS.escape(id)}"]` : '[data-action="new-child"]';
+  const row = root.querySelector(selector);
+  row?.focus({ preventScroll: true });
+  row?.scrollIntoView({ block: "nearest" });
 }
 
 function chooseChild(id) {

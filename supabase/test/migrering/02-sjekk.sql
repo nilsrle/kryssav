@@ -74,3 +74,5 @@ select test.ok(not exists (select 1 from public.members where email = 'borte@gam
 -- Fra 1.5.0 er Nils og Mamma de voksne i familien.
 select test.ok((select array_agg(id || ':' || name order by position) from public.adults where family_id = 'f-1') = array['nils:Nils', 'mor:Mamma'], 'Nils og Mamma er de voksne i familien');
 select test.ok((select payer_mode from public.children where id = 'fugl') = 'alternate_mor', 'Betaleren er den samme');
+
+select test.ok((select payer_ids from public.children where id = 'fugl') = array['nils', 'mor'], 'Gammel rotasjon er låst til opprinnelige foreldre');

@@ -59,6 +59,7 @@ export function childToRow(child) {
     bonus_amount: value.bonusAmount,
     bonus_chores: value.bonusChores,
     payer_mode: value.payerMode,
+    payer_ids: value.payerIds || null,
     reminder_weekday: value.reminderWeekday,
     reminder_hour: value.reminderHour,
     pause_from: value.pauseFrom,
@@ -77,6 +78,7 @@ export function childFromRow(row, index = 0) {
     bonusAmount: row.bonus_amount,
     bonusChores: row.bonus_chores,
     payerMode: row.payer_mode,
+    payerIds: row.payer_ids,
     reminderWeekday: row.reminder_weekday,
     reminderHour: row.reminder_hour,
     pauseFrom: row.pause_from ?? null,
@@ -329,6 +331,7 @@ export function emailToRow(email) {
   return {
     email: String(email.email || "").trim().toLowerCase(),
     role,
+    ...(email.createParent ? { create_parent: true } : {}),
     display_name: email.displayName || email.display_name || "",
     child_id: role === "child" ? email.childId || email.child_id || null : null,
   };
@@ -338,6 +341,7 @@ export function emailFromRow(row) {
   return {
     email: row.email,
     role: row.role,
+    ...(row.create_parent ? { createParent: true } : {}),
     displayName: row.display_name || "",
     childId: row.child_id || null,
   };

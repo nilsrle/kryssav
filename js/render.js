@@ -51,7 +51,8 @@ import {
   nextPeriodStart,
   openMissions,
   payerFor,
-  payerModes,
+  selectedPayers,
+  MAX_ADULTS,
   payerName,
   periodForDate,
   planFor,
@@ -401,7 +402,7 @@ export function inviteMessage({ familyName, email, role, displayName, url, codeL
       : "Åpne lenken, trykk «Jeg er barn» og så «Logg inn med e-post»"
     : "Åpne lenken, trykk «Jeg er voksen»";
   const as = role === "child" ? "" : " som forelder";
-  const text = `${hello} Du er lagt inn${as} i ${family} i KryssAv, appen vi bruker for oppgaver hjemme og lommepenger. ${how} og logg inn med ${email}. Da får du invitasjonen og trykker «Bli med».`;
+  const text = `${hello} Du er invitert${as} i ${family} i KryssAv, appen vi bruker for oppgaver hjemme og lommepenger. ${how} og logg inn med ${email}. Da får du invitasjonen og trykker «Bli med».`;
   return { title: "Invitasjon til KryssAv", text, url, full: `${text}\n\n${url}` };
 }
 
@@ -421,7 +422,7 @@ function inviteBox(vm) {
   const mail = `mailto:${encodeURIComponent(person.email)}?subject=${encodeURIComponent(message.title)}&body=${encodeURIComponent(message.full)}`;
   return `
     <div class="invite-share" role="status">
-      <p><strong>${e(person.displayName || person.email)}</strong> er lagt inn${person.role === "child" ? "" : " som forelder"}.</p>
+      <p><strong>${e(person.displayName || person.email)}</strong> er invitert${person.role === "child" ? "" : " som forelder"}.</p>
       <p class="tiny">KryssAv sender ingen e-post om det. Send invitasjonen selv, så de vet at de skal logge inn.</p>
       ${vm.canShare ? `<button class="primary" type="button" data-action="share-invite" data-email="${e(person.email)}">Del invitasjonen</button>` : ""}
       <div class="pay-actions">
@@ -1298,6 +1299,7 @@ function reminderCard(state, child, notes = "") {
 function parentView(vm) {
   if (vm.screen?.type === "chore") return `<main>${accountLine(vm)}${choreEditor(vm.screen.chore, vm)}</main>`;
   if (vm.screen?.type === "duty") return `<main>${accountLine(vm)}${dutyEditor(vm.screen.duty, vm)}</main>`;
+  if (vm.screen?.type === "parent") return `<main>${parentEditor(vm)}</main>`;
   if (vm.screen?.type === "child") return `<main>${accountLine(vm)}${childEditor(vm.screen.child, vm)}</main>`;
   const tabs = {
     oppgaver: choresTab,
@@ -1657,6 +1659,22 @@ function cycleOptions(selected) {
   return choices.map(([days, label]) => `<option value="${days}" ${days === selected ? "selected" : ""}>${e(label)}</option>`).join("");
 }
 
+function payerFields(child, vm) {
+  const adults = adultsOf(vm.state);
+  const chosen = selectedPayers(child, adults);
+  const first = payerFor({ index: 0 }, child, adults);
+  return `<fieldset class="payer-selection stack">
+    <legend>Hvem betaler lommepengene?</legend>
+    <p class="tiny">Velg én fast betaler eller flere som betaler etter tur.</p>
+    ${adults.map(a => `<label class="checkline"><input type="checkbox" name="payerSelection" value="${e(a.id)}"${chosen.includes(a) ? " checked" : ""}> ${e(a.name)}</label>`).join("")}
+    <label class="field" data-first-payer${chosen.length < 2 ? " hidden" : ""}><span>Hvem starter i ukeplanens første uke?</span>
+      <select name="firstPayer">${adults.map(a => `<option value="${e(a.id)}"${first === a.id ? " selected" : ""}${chosen.includes(a) ? "" : " disabled hidden"}>${e(a.name)}</option>`).join("")}</select>
+    </label>
+    <p class="tiny" data-payer-preview aria-live="polite"></p>
+    <p class="tiny">Du kan velge en annen for én uke under Uker. Tidligere utbetalinger beholdes.</p>
+  </fieldset>`;
+}
+
 function childEditor(child, vm) {
   const isNew = !child?.id;
   const name = child?.name || "";
@@ -1687,11 +1705,7 @@ function childEditor(child, vm) {
       <label class="field"><span>Bonus når så mange oppgaver er godkjent i uken</span><input name="bonusChores" inputmode="numeric" value="${child?.bonusChores || 3}"></label>
       <label class="field"><span>Bonusbeløp i kroner</span><input name="bonusAmount" inputmode="numeric" value="${child?.bonusAmount || 50}"></label>
     </div>
-    <label class="field"><span>Hvem betaler som standard?</span>
-        <select name="payerMode">
-          ${payerModes(adultsOf(vm.state)).map(({ value, label }) => `<option value="${e(value)}" ${child?.payerMode === value ? "selected" : ""}>${e(label)}</option>`).join("")}
-        </select>
-      </label>
+      ${payerFields(child, vm)}
       <h3>Påminnelse</h3>
       <label class="field"><span>Dag og tid</span>
         <span class="add-row">
@@ -2094,7 +2108,7 @@ function parentAccounts(vm) {
     label: person.email,
     person,
     access: sameEmail(person.email, vm.email) || vm.parentEmails?.includes(person.email.toLowerCase())
-      ? "Har tilgang" : vm.parentEmails ? "Invitert" : "Invitasjon registrert",
+      ? "Har tilgang" : vm.parentEmails ? "Invitert" : "Tilgang ukjent",
   }));
   const codes = (vm.codeMembers || []).filter((device) => device.role === "parent").map((device) => ({
     key: `code:${device.userId}`,
@@ -2109,59 +2123,123 @@ function parentAccessActions(account, vm) {
   if (account.device) return `<button class="text-btn" type="button" data-action="remove-code-member" data-user="${e(account.device.userId)}" data-name="forelderen med kode">Fjern tilgang</button>`;
   const { email, displayName } = account.person;
   if (sameEmail(email, vm.email)) return "";
-  return `<button class="text-btn" type="button" data-action="share-invite" data-email="${e(email)}" aria-label="Del invitasjonen til ${e(displayName || email)}">Del invitasjon</button>
-    <button class="text-btn" type="button" data-action="delete-email" data-email="${e(email)}" aria-label="Fjern tilgang for ${e(displayName || email)}">Fjern tilgang</button>`;
+  const pending = account.access === "Invitert";
+  const action = pending ? "Trekk tilbake invitasjon" : "Fjern tilgang";
+  if (!pending && account.access !== "Har tilgang") return "";
+  return `${pending ? `<button class="text-btn" type="button" data-action="share-invite" data-email="${e(email)}">Del invitasjon</button>` : ""}
+    <button class="text-btn" type="button" data-action="delete-email" data-email="${e(email)}" data-pending="${pending}" aria-label="${action} for ${e(displayName || email)}">${action}</button>`;
+}
+
+function familyRow(action, id, name, lines) {
+  return `<button class="edit-main family-row" type="button" data-action="${action}" data-id="${e(id)}">
+    <span class="row-text"><span class="edit-title">${e(name)}</span>
+    ${lines.filter(Boolean).map(line => `<span class="row-sub">${e(line)}</span>`).join("")}</span>
+    <span class="chevron" aria-hidden="true">›</span></button>`;
+}
+
+function familyPayer(vm, child) {
+  const current = periodForDate(vm.today, child);
+  if (!current || weekPaused(vm.state, child, current)) return null;
+  return payerFor(vm.state.periods[current.id] || current, child, adultsOf(vm.state));
+}
+
+function parentPayment(vm, adult) {
+  const names = vm.children.filter(child => familyPayer(vm, child) === adult.id).map(child => child.name);
+  return names.length ? `Betaler for ${listNames(names)} denne uken` : "Betaler ikke denne uken";
+}
+
+function parentEditor(vm) {
+  const adult = adultsOf(vm.state).find(a => a.id === vm.screen.id);
+  const back = '<button class="text-btn" type="button" data-action="close-screen">Tilbake til Familien</button>';
+  if (!adult) return back;
+  const accounts = vm.mode === "cloud" ? parentAccounts(vm) : [];
+  const account = accounts.find(a => a.key === adult.accountRef);
+  const available = accounts.filter(a => !adultsOf(vm.state).some(other => other.accountRef === a.key) && a.access === "Har tilgang");
+  const plan = vm.children.filter(c => selectedPayers(c, adultsOf(vm.state)).some(a => a.id === adult.id));
+  return `${back}
+    <form class="card stack" data-form="save-settings" data-page="foreldre">
+      <h3>${e(adult.name)}</h3>
+      <label class="field"><span>Navn</span><input name="adultName-${e(adult.id)}" required maxlength="40" value="${e(adult.name)}"></label>
+      ${!account && available.length ? `<label class="field"><span>Har forelderen allerede tilgang?</span>
+        <select name="adultAccount-${e(adult.id)}"><option value="">Velg eksisterende konto</option>
+        ${available.map(a => `<option value="${e(a.key)}">${e(a.label)}</option>`).join("")}</select></label>` : ""}
+      <button class="primary" type="submit">Lagre navn${!account && available.length ? " og konto" : ""}</button>
+    </form>
+    <section class="card stack"><h3>Betalingsansvar</h3><p>${e(parentPayment(vm, adult))}</p>
+      ${plan.map(c => familyRow("edit-child", c.id, c.name, [c.payerMode.startsWith("alternate_") ? "Etter tur" : "Fast betaler"])).join("")}
+      <p class="tiny">Velg hvem som betaler i innstillingene for hvert barn.</p></section>
+    ${vm.mode === "cloud" ? `<section class="card stack"><h3>App-tilgang</h3>
+      ${account ? `<p>${e(account.access)} · ${e(account.label)}</p>${parentAccessActions(account, vm)}
+        ${inviteBox(vm)}` : `<p>Ingen konto koblet til. Eksisterende betalingsavtaler beholdes.</p>
+        ${parentInvitation(vm, adult)}`}</section>` : ""}
+    ${!account && adultsOf(vm.state).length > 1 ? `<button type="button" class="text-btn" data-action="remove-adult" data-id="${e(adult.id)}">Fjern ${e(adult.name)} fra betalingsoppsettet</button>` : ""}`;
 }
 
 function familyPage(vm) {
   const adults = adultsOf(vm.state);
-  const accounts = vm.mode === "cloud" ? parentAccounts(vm) : [];
-  const linked = new Map(adults.filter((adult) => adult.accountRef).map((adult) => [adult.accountRef, adult.id]));
-  const weeks = (vm.children || []).flatMap((child) => {
-    const current = periodForDate(vm.today, child);
-    if (!current || weekPaused(vm.state, child, current)) return [];
-    return [{ child, payer: payerFor(vm.state.periods[current.id] || current, child, adults) }];
-  });
-  const unlinked = accounts.filter((account) => !linked.has(account.key));
-  const inviteAdult = adults.find((adult) => adult.id === vm.inviteAdultId);
+  const cloud = vm.mode === "cloud";
+  const accounts = cloud ? parentAccounts(vm) : [];
+  const unlinked = accounts.filter(a => !adults.some(adult => adult.accountRef === a.key));
+  const pending = unlinked.filter(a => a.access === "Invitert");
+  const existing = unlinked.filter(a => a.access !== "Invitert");
+  const adding = cloud && vm.inviteAdultId === "new";
   return `
     <h3>Familien</h3>
-    <form class="card stack" data-form="save-settings" data-page="foreldre">
-      <h3>Foreldre</h3>
-      <p class="tiny">Hvem som betaler, velger du på barnet. En konto kobles til en forelder her. Det endrer hvem kontoen vises ved, ikke hvem som kan logge inn.</p>
-      ${adults.map((adult) => {
-        const account = accounts.find((item) => item.key === adult.accountRef);
-        const payingFor = weeks.filter((week) => week.payer === adult.id).map((week) => week.child.name);
-        return `<div class="adult stack">
-          <label class="field"><span>Navn på forelderen</span><input name="adultName-${e(adult.id)}" required maxlength="40" value="${e(adult.name)}"></label>
-          <p class="tiny">Betaling: ${payingFor.length ? `Betaler denne uken for ${e(listNames(payingFor))}.` : "Ingen barn satt opp med denne forelderen som betaler denne uken."}</p>
-          ${vm.mode === "cloud" ? `<p class="tiny">App-tilgang: ${account ? `${e(account.access)} · ${e(account.label)}` : "Ingen konto koblet til"}.</p>
-            ${unlinked.length || account ? `<label class="field"><span>Koble appkonto til ${e(adult.name)}</span>
-              <select name="adultAccount-${e(adult.id)}"><option value="">Ingen kobling</option>
-                ${accounts.filter((item) => !linked.has(item.key) || linked.get(item.key) === adult.id).map((item) => `<option value="${e(item.key)}"${item === account ? " selected" : ""}>${e(item.label)}</option>`).join("")}
-              </select></label>` : ""}
-            ${account ? parentAccessActions(account, vm) : `<button class="text-btn" type="button" data-action="invite-parent" data-id="${e(adult.id)}">Inviter ${e(adult.name)} til appen</button>`}`
-            : `<p class="tiny">App-tilgang: Prøvemodus.</p>`}
-          ${adults.length > 1 ? `<button class="text-btn" type="button" data-action="remove-adult" data-id="${e(adult.id)}">Fjern ${e(adult.name)} fra betalingsoppsettet</button>` : ""}
-        </div>`;
-      }).join("")}
-      <label class="field" for="new-adult"><span>Navn på ny forelder</span></label>
-      <div class="add-row"><input id="new-adult" name="newAdult" maxlength="40" autocomplete="off"><button class="ghost" type="button" data-action="add-adult">Legg til forelder</button></div>
-      <button class="primary" type="submit">Lagre foreldre</button>
-    </form>
-    ${inviteAdult ? parentInvitation(vm, inviteAdult) : ""}
-    ${unlinked.length ? `<section class="card stack"><h3>Foreldrekontoer uten kobling</h3>
-      <p class="tiny">Velg riktig konto på foreldreraden over og lagre. Kontoene beholder tilgangen sin.</p>
-      ${unlinked.map((account) => `<div class="row"><span>${e(account.label)} · ${e(account.access)}</span><span class="row-actions">${parentAccessActions(account, vm)}</span></div>`).join("")}
-    </section>` : ""}
     ${childrenPage(vm)}
-    <form class="card stack" data-form="save-settings" data-page="familien">
-      <h3>Felles innstillinger</h3>
-      <label class="field"><span>Familienavn</span><input name="familyName" required maxlength="60" value="${e(vm.state.familyName || "")}" placeholder="For eksempel Mamma og Per"></label>
-      <label class="checkline"><input name="autoSubmit" type="checkbox" aria-describedby="auto-submit-help" ${vm.state.settings.autoSubmit ? "checked" : ""}> Ved ukeslutt: send inn det som er huket av</label>
-      <p class="tiny" id="auto-submit-help">På: Det som er huket av, sendes til godkjenning ved ukeslutt. Av: Hvis barnet ikke sender inn uken, stenges den og gir 0 kr.</p>
-      <button class="primary" type="submit">Lagre felles innstillinger</button>
-    </form>`;
+    <section class="card stack">
+      <h3>Foreldre</h3>
+      ${adults.map(adult => {
+        const account = accounts.find(a => a.key === adult.accountRef);
+        const me = account?.person && sameEmail(account.label, vm.email);
+        const status = !cloud ? "" : !account ? "Ingen konto koblet til" :
+          account.access === "Invitert" ? "Venter på svar" : account.access;
+        return familyRow("edit-parent", adult.id, adult.name + (me ? " · Deg" : ""),
+          [parentPayment(vm, adult), [status, account?.label].filter(Boolean).join(" · ")]);
+      }).join("")}
+      ${pending.map(a => `<div class="stack pending-parent">
+        <strong>${e(a.person.displayName || a.label)} · Venter på svar</strong>
+        <span class="tiny">${e(a.label)}</span>${parentAccessActions(a, vm)}</div>`).join("")}
+      ${existing.length ? `<h4>Foreldrekontoer uten kobling</h4>
+        <p class="tiny">Åpne riktig forelder ovenfor for å koble kontoen til en eksisterende betalingsavtale.</p>
+        ${existing.map(a => `<div class="stack"><span>${e(a.label)} · ${e(a.access)}</span>
+          ${a.person && a.access === "Har tilgang" && adults.length < MAX_ADULTS ? `<form class="stack" data-form="existing-parent">
+            <input type="hidden" name="email" value="${e(a.label)}">
+            <label class="field"><span>Navn hvis dette er en annen forelder</span><input name="displayName" required maxlength="40"></label>
+            <button class="ghost" type="submit">Opprett egen foreldrerad</button></form>` : ""}
+          ${parentAccessActions(a, vm)}</div>`).join("")}` : ""}
+      ${cloud && !adding && adults.length + pending.length >= MAX_ADULTS ? `<p class="tiny">Familien kan ha høyst ${MAX_ADULTS} foreldre, inkludert ventende invitasjoner.</p>` : ""}
+      ${cloud && !adding && adults.length + pending.length < MAX_ADULTS ? `<button class="ghost" type="button" data-action="invite-parent">Inviter forelder</button>` : ""}
+      ${adding ? parentInvitation(vm) : ""}
+      ${inviteBox(vm)}
+    </section>
+    <section class="card stack"><h3>Felles innstillinger</h3>
+      <details><summary>${e(vm.state.familyName)} · Automatisk innsending ${vm.state.settings.autoSubmit ? "på" : "av"}</summary>
+      <form class="stack" data-form="save-settings" data-page="familien">
+        <label class="field"><span>Familienavn</span><input name="familyName" required maxlength="60" value="${e(vm.state.familyName || "")}"></label>
+        <label class="checkline"><input name="autoSubmit" type="checkbox" aria-describedby="auto-submit-help" ${vm.state.settings.autoSubmit ? "checked" : ""}> Send det som er huket av til godkjenning ved ukeslutt</label>
+        <p class="tiny" id="auto-submit-help">Når dette er av, må barnet sende inn selv. En uke som ikke sendes inn, gir 0 kr.</p>
+        <button class="primary" type="submit">Lagre felles innstillinger</button>
+      </form></details>
+    </section>`;
+}
+
+function childFamilyRow(vm, child) {
+  const payer = familyPayer(vm, child);
+  const cycle = CYCLE_CHOICES.find(([days]) => days === child.cycleDays)?.[1] || `Hver ${child.cycleDays}. dag`;
+  const bonus = child.bonusAmount > 0 && child.bonusChores > 0
+    ? `Bonus ${formatKr(child.bonusAmount)} ved ${child.bonusChores} godkjente` : "Bonus av";
+  const payment = payer ? `${payerName(payer, adultsOf(vm.state))} betaler denne uken`
+    : `Neste uke starter ${formatShortDate(nextPeriodStart(vm.today, child))}`;
+  const hasPhone = vm.codeMembers?.some(m => m.role === "child" && m.childId === child.id);
+  const invited = vm.state.allowedEmails?.some(p => p.role === "child" && p.childId === child.id);
+  const access = hasPhone || vm.childAccounts?.includes(child.id) ? "Har tilgang" :
+    !vm.childAccounts ? "Tilgang ukjent" : invited ? "Invitert" : "Ingen app-tilgang";
+  const pause = pauseLine(child, vm.today);
+  const start = weekdayName(weekdayOf(child.anchorDate));
+  const end = weekdayName(weekdayOf(addDays(child.anchorDate, child.stayDays)));
+  const schedule = child.cycleDays % 7 ? cycle : cycle + " · " + start + (child.stayDays ? "–" + end : "");
+  return familyRow("edit-child", child.id, child.name, [schedule, pause, payer || !pause ? payment : "",
+    [bonus, vm.mode === "cloud" && access].filter(Boolean).join(" · ")]);
 }
 
 function childrenPage(vm) {
@@ -2175,12 +2253,7 @@ function childrenPage(vm) {
         vm.mode === "cloud" ? `Trykk på et barn for å koble til telefonen til barnet, med e-post${vm.codeLogin ? ", et tall" : ""} eller en kode.` : "",
       ])}
       ${children.length ? "" : `<p>Ingen barn ennå.</p>`}
-      ${children.map((child) => `
-        <div class="edit-row">
-          <button class="edit-main" type="button" data-action="edit-child" data-id="${e(child.id)}">
-            <span>${e(child.name)}</span><span class="tiny">${e(pauseLine(child, vm.today) || `Bonus ${formatKr(child.bonusAmount)} for ${child.bonusChores} godkjente`)}</span><span class="chevron" aria-hidden="true">✎</span>
-          </button>
-        </div>`).join("")}
+      ${children.map(child => childFamilyRow(vm, child)).join("")}
       <button class="ghost" type="button" data-action="new-child">Legg til barn</button>
       ${unlinked.length ? `<h4>Barnekontoer uten kobling</h4>${unlinked.map((person) => `<div class="row"><span>${e(person.email)}</span><button class="text-btn" type="button" data-action="delete-email" data-email="${e(person.email)}">Fjern tilgang</button></div>`).join("")}` : ""}
     </section>`;
@@ -2268,8 +2341,7 @@ function notifyPage(vm) {
 }
 
 // Måtene å legge til en person på (fra 1.27.0): e-post, tallet på telefonen til et barn (bare med codeLogin) og en
-// kode. ui.addWay velger skjemaet. Fra 1.34.0 står et barns måter på kortet «Telefonen til …» under Barna, og en
-// voksens måter under Konto og personvern.
+// kode. ui.addWay velger skjemaet under Familien → Barn eller Familien → Foreldre.
 export const ADD_WAYS = ["email", "number", "code"];
 const ADD_WAY_LABELS = { email: "E-post", number: "Tall", code: "Kode" };
 
@@ -2280,27 +2352,28 @@ function addWays(vm) {
 // En voksen legges til med e-post eller kode. Tallet er bare for et barn (offer_pairing trenger barnet).
 const ACCOUNT_WAYS = ["email", "code"];
 
-function parentInvitation(vm, adult) {
-  const way = vm.addWay === "code" ? "code" : "email";
-  return `
-    <section class="card stack" id="parent-invitation">
-      <h3>Inviter ${e(adult.name)} til appen</h3>
-      <div class="way-choice" role="group" aria-label="Hvordan skal forelderen logge inn?">
-        ${ACCOUNT_WAYS.map((item) => `<button class="ghost" type="button" data-action="add-way" data-way="${item}" aria-pressed="${item === way}">${ADD_WAY_LABELS[item]}</button>`).join("")}
-      </div>
-      ${way === "email" ? `<p class="tiny">Del invitasjonen etterpå. Forelderen logger inn med e-post eller Google og godtar den.</p>
-        <form class="stack" data-form="add-email">
-          <input type="hidden" name="role" value="parent">
-          <input type="hidden" name="adultId" value="${e(adult.id)}">
-          <label class="field"><span>E-post</span><input name="email" type="email" required autocomplete="off" spellcheck="false"></label>
-          <button class="ghost" type="submit">Lag invitasjon</button>
-        </form>${inviteBox(vm)}` : `<p class="tiny">Koden kan brukes én gang og gjelder i fem minutter. Forelderen logger inn med e-post før koden brukes. Oppdater kontolisten etterpå, og koble e-postkontoen på foreldreraden.</p>
-        <form class="stack" data-form="make-code">
-          <input type="hidden" name="who" value="parent">
-          <button class="ghost" type="submit">Lag foreldrekode</button>
-        </form>${joinCodeBox(vm)}
-        <button class="text-btn" type="button" data-action="refresh-family-accounts">Oppdater kontolisten</button>`}
-    </section>`;
+function parentInvitation(vm, adult = null) {
+  const way = !adult && vm.addWay === "code" ? "code" : "email";
+  return `<section class="stack" id="parent-invitation">
+    <h3>${adult ? `Inviter ${e(adult.name)}` : "Inviter forelder"}</h3>
+    <p class="tiny">Forelderen får tilgang til alle barna, oppgavene og pengene når invitasjonen godtas. Betalingsavtalene beholdes.</p>
+    ${adult ? "" : `<div class="way-choice" role="group" aria-label="Hvordan vil du invitere?">
+      ${ACCOUNT_WAYS.map(item => `<button class="ghost" type="button" data-action="add-way" data-way="${item}" aria-pressed="${item === way}">${ADD_WAY_LABELS[item]}</button>`).join("")}
+    </div>`}
+    ${way === "email" ? `<form class="stack" data-form="add-email">
+      <input type="hidden" name="role" value="parent">
+      ${adult ? `<input type="hidden" name="adultId" value="${e(adult.id)}">` : `<label class="field"><span>Navn</span><input name="displayName" maxlength="40" required></label>`}
+      <label class="field"><span>E-post</span><input name="email" type="email" required maxlength="254" autocomplete="off" spellcheck="false"></label>
+      <p class="tiny">Del invitasjonen selv etterpå. Forelderen må logge inn med denne e-postadressen.</p>
+      <button class="primary" type="submit">Lag invitasjon</button>
+    </form>` : `<p class="tiny">Koden kan brukes én gang innen fem minutter. Forelderen må logge inn med sin egen bekreftede e-postadresse. Du kan endre navnet etterpå.</p>
+      <form class="stack" data-form="make-code">
+        <input type="hidden" name="who" value="parent">
+        <button class="ghost" type="submit">Lag foreldrekode</button>
+      </form>${joinCodeBox(vm)}
+      <button class="text-btn" type="button" data-action="refresh-family-accounts">Oppdater kontolisten</button>`}
+    ${adult ? "" : '<button type="button" class="text-btn" data-action="cancel-parent">Avbryt</button>'}
+  </section>`;
 }
 
 function accountPage(vm) {

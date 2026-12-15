@@ -190,6 +190,8 @@ delete from test.ntfy;
 set role authenticated;
 select test.login('cccccccc-0000-0000-0000-000000000005');
 select test.ok((public.redeem_code((select verdi from ny where navn = 'forelderkode')) ->> 'role') = 'parent', 'Den andre voksne bruker koden');
+select test.ok((select count(*) from public.adults where account_ref = 'email:to@forelder.no') = 1,
+  'Verifisert foreldrekode kobles automatisk til én foreldrerad');
 reset role;
 select test.logout();
 select test.ok((select count(*) from test.ntfy) = 0, 'Ingen varsel når en ny forelder kommer inn med kode (1.29.0)');

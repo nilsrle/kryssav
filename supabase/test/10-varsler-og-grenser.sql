@@ -154,7 +154,11 @@ select test.throws_with($$insert into public.chores (id, family_id, child_id, ti
   'høyst 200 oppgaver', 'Oppgave nummer 201');
 delete from public.chores where id like 'vik-oppgave-%';
 
+select test.throws($$insert into public.adults (family_id, id, name, position) select 'f-6', 'voksen-' || n, 'Voksen ' || n, n from generate_series(4, 6) n$$, 'En forelder kan ikke legge til nye betalere uten konto');
+-- Eldre rader fra før kravet om konto.
+reset role;
 insert into public.adults (family_id, id, name, position) select 'f-6', 'voksen-' || n, 'Voksen ' || n, n from generate_series(4, 6) n;
+set role authenticated;
 select test.throws_with($$insert into public.adults (family_id, id, name, position) values ('f-6', 'voksen-7', 'Voksen 7', 7)$$,
   'høyst 6 voksne', 'Voksen nummer 7');
 delete from public.adults where family_id = 'f-6' and id like 'voksen-%';

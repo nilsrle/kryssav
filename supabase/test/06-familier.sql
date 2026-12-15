@@ -52,8 +52,11 @@ select test.ok(not exists (select 1 from public.periods), 'Mor ser ingen uker f�
 select test.ok(not exists (select 1 from public.payouts), 'Mor ser ingen utbetalinger');
 select test.ok(not exists (select 1 from public.adults), 'Mor ser ingen voksne i den andre familien');
 -- Samme id på en voksen kan finnes i to familier.
+-- Eldre rader fra før kravet om konto.
+reset role;
 insert into public.adults (family_id, id, name, position) values ('f-2', 'nils', 'Mor', 0);
-insert into public.adults (id, name, position) values ('far', 'Far', 1);
+insert into public.adults (family_id, id, name, position) values ('f-2', 'far', 'Far', 1);
+set role authenticated;
 select test.ok((select array_agg(family_id || ':' || id order by position) from public.adults) = array['f-2:nils', 'f-2:far'], 'Mor legger til de voksne i Berg');
 select test.throws($$insert into public.adults (family_id, id, name) values ('f-1', 'juks', 'Juks')$$, 'Mor legger til en voksen i den andre familien');
 select test.throws($$update public.adults set family_id = 'f-1' where id = 'far'$$, 'Mor flytter en voksen til den andre familien');
