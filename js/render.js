@@ -760,8 +760,8 @@ const MISSION_LINE = {
   proposed: "En voksen ser på forslaget ditt.",
   waiting: "Den kommer i listen din når neste uke hos {home} starter.",
   open: "Den ligger i listen din under Oppgaver. Huk den av og send den inn med uken.",
-  pending: "Sendt inn. Til godkjenning.",
-  missed: "Ble ikke gjort, så det ga ingen penger. Streaken din er ikke brutt.",
+  pending: "Venter på en voksen.",
+  missed: "Du fikk ingen penger for denne. Du beholder ukene på rad.",
   withdrawn: "Du trakk tilbake forslaget.",
 };
 
@@ -786,7 +786,7 @@ function childMissions(vm) {
     ${offers.map((mission) => `
       <article class="card stack mission">
         <div class="row"><h3>${e(mission.title)}</h3>${MISSION_PILL.countered}</div>
-        <p>Du ba om ${e(formatKr(mission.priceKr))}. En voksen vil gi deg <strong>${e(formatKr(mission.offerKr))}</strong>. Vil du gjøre det for ${e(formatKr(mission.offerKr))}?</p>
+        <p>Du ba om ${e(formatKr(mission.priceKr))}. Vil du gjøre det for <strong>${e(formatKr(mission.offerKr))}</strong> i stedet?</p>
         ${mission.parentNote ? `<p class="tiny">«${e(mission.parentNote)}»</p>` : ""}
         <button class="primary" type="button" data-action="answer-offer" data-accept="1" data-id="${e(mission.id)}" ${locked}>Ja, ${e(formatKr(mission.offerKr))}</button>
         <button class="ghost" type="button" data-action="answer-offer" data-accept="0" data-id="${e(mission.id)}" ${locked}>Nei takk</button>
@@ -795,15 +795,17 @@ function childMissions(vm) {
       ? `<section class="card">${helpTitle("Foreslå en ekstra oppgave", "oppdrag", vm)}${missionHelp(vm)}<p>Du har ${MAX_OPEN_MISSIONS} forslag som venter på svar. Vent til en voksen har svart før du sender flere.</p></section>`
       : showForm ? `<form class="card stack" data-form="propose-mission">
       ${helpTitle("Foreslå en ekstra oppgave", "oppdrag", vm)}
-      ${first ? `<p class="tiny">Ser du noe hjemme som bør fikses? Si hva du vil fikse, hvordan du vil gjøre det, og hvor mye du vil ha for det.</p>
-      <ul class="examples">
-        <li><strong>Noe er ødelagt.</strong> En løs knott eller en sykkel med flatt dekk.</li>
-        <li><strong>Noe er skittent.</strong> Vinduene, bilen eller grillen.</li>
-        <li><strong>Noe kan bli bedre.</strong> Boden, bokhylla eller lekekassa.</li>
-      </ul>` : ""}
+      ${first ? `<details class="mission-examples">
+        <summary>Vis eksempler</summary>
+        <ul class="examples">
+          <li>Vask sykkelen med såpe og vann.</li>
+          <li>Sorter spillene i hylla.</li>
+          <li>Rydd i boden og sett ting på plass.</li>
+        </ul>
+      </details>` : ""}
       ${missionHelp(vm)}
-      <label class="field"><span>Hva vil du fikse?</span><input name="title" maxlength="80" value="${e(draft.title || "")}" placeholder="Den løse knotten på skapet" ${locked}></label>
-      <label class="field"><span>Hvordan vil du fikse det?</span><textarea name="solution" rows="2" maxlength="500" placeholder="Skru den fast med skrutrekker." ${locked}>${e(draft.solution || "")}</textarea></label>
+      <label class="field"><span>Hva vil du gjøre?</span><input name="title" maxlength="80" value="${e(draft.title || "")}" placeholder="Vaske sykkelen" ${locked}></label>
+      <label class="field"><span>Hvordan vil du gjøre det?</span><textarea name="solution" rows="2" maxlength="500" placeholder="Jeg bruker såpe og vann." ${locked}>${e(draft.solution || "")}</textarea></label>
       <label class="field"><span>Hvor mange kroner vil du ha?</span><input name="price" inputmode="numeric" value="${e(draft.priceKr || "")}" placeholder="30" ${locked}></label>
       <button class="primary" type="submit" ${locked}>Send forslaget</button>
       ${first ? "" : `<button class="text-btn" type="button" data-action="close-mission-form">Avbryt</button>`}
@@ -827,9 +829,9 @@ function childMissions(vm) {
 
 function missionHelp(vm) {
   return helpBox("oppdrag", vm, [
-    "Skriv hva du vil fikse, hvordan du vil gjøre det og hvor mye du vil ha for det. En voksen sier ja, foreslår en annen pris eller sier nei.",
+    "Vent på svar før du starter. En voksen kan si ja, foreslå en ny pris eller si nei.",
     `Sier en voksen ja, kommer den ekstra oppgaven i listen din, denne uken eller neste gang du er hos ${homeName(vm.state)}. Du sender den inn sammen med uken, og den teller mot bonusen.`,
-    "Du trenger ikke ekstra oppgaver for å få en hel uke. Blir en ekstra oppgave ikke gjort, får du ikke penger for den, men streaken din fortsetter.",
+    "Ekstra oppgaver er frivillige. Du kan få en hel uke uten å gjøre dem.",
   ]);
 }
 
@@ -841,9 +843,9 @@ function childMine(vm) {
   const streak = streakInfo(state, today, child.id);
   const bird = birdProgress(streak.completedWeeks);
   const missed = current ? state.instances.filter((item) => item.periodId === current.id && item.status === "missed") : [];
-  const failed = current?.closed && missed.length > 0 && !current.paused;
+  const failed = current?.closed && missed.some(item => !item.missionId) && !current.paused;
   const paused = meta ? weekPaused(state, child, meta) : false;
-  // Fuglen og neste antrekk først, så lommeboken. Første dag møter barnet et mål, ikke en null.
+  // Antrekkene følger hele uker, også etter en pause.
   const goal = !bird.next ? "Alle antrekkene er låst opp."
     : streak.completedWeeks === 0 ? `Første hele uke gir fuglen et nytt antrekk: ${bird.next.name}.`
     : `Neste antrekk: ${bird.next.name} etter ${bird.remaining} hele ${bird.remaining === 1 ? "uke" : "uker"} til.`;
@@ -856,16 +858,19 @@ function childMine(vm) {
     : `<p class="tiny">${streak.completedWeeks === 1 ? "1 hel uke" : `${streak.completedWeeks} hele uker`} totalt. Neste hele uke starter en ny rekke.</p>`;
   // Det som gjelder streaken denne uken, står ved fuglen (før 1.23.0 i «Slik virker uken» på Meg).
   const streakNotes = [
-    paused ? "Pause denne uken. Streaken står stille." : "",
-    streak.pendingWouldQualify ? "Streaken oppdateres når uken er godkjent." : "",
-    failed ? "Denne uken ble ikke hel, så streaken starter på nytt." : "",
+    paused ? "Pause denne uken. Du beholder ukene på rad." : "",
+    streak.pendingWouldQualify ? "Uken teller når en voksen har godkjent den." : "",
+    failed ? "Ny sjanse neste uke!" : "",
   ].filter(Boolean).map((line) => `<p class="tiny">${e(line)}</p>`).join("");
   return `
     ${childHeader(vm, false)}
     ${vm.preview ? `<button class="text-btn" type="button" data-action="preview">Tilbake til forelder</button>` : ""}
+    ${childWalletCard(wallet, vm)}
+    ${goalCard(vm)}
     <section class="mascot">
       ${birdMarkup(bird.current.id, "calm", true)}
       <div>
+        <h3>Fuglen min</h3>
         ${bird.current.name === "Fuglen" ? "" : `<p class="lede">${e(bird.current.name)}</p>`}
         <p class="tiny">${e(goal)}</p>
         ${run}
@@ -873,8 +878,6 @@ function childMine(vm) {
         ${paused || !current ? "" : weekBonus(vm, current)}
       </div>
     </section>
-    ${childWalletCard(wallet, vm)}
-    ${goalCard(vm)}
     ${achievedList(vm.state, child?.id)}
     ${childSettings(vm)}
   `;
@@ -949,7 +952,7 @@ function walletEarned(wallet) {
       </dl>`;
 }
 
-// Barnets lommebok viser «Til utbetaling» sammen med reiret. «Til godkjenning» står synlig,
+// Barnets lommebok viser «Du skal få» sammen med reiret. Det som venter på en voksen står synlig,
 // fordi det svarer på om innsendingen kom frem. Betalt, godkjent og hva reiret
 // betyr ligger bak «Se mer», som åpnes og lukkes som en forklaring bak «?» (ui.helpOpen, id «lommebok»).
 function childWalletCard(wallet, vm) {
@@ -958,12 +961,12 @@ function childWalletCard(wallet, vm) {
     <section class="card wallet child-wallet" id="mine-penger" tabindex="-1">
       <div class="wallet-top">
         <div>
-          <h3>Til utbetaling</h3>
+          <h3>Du skal få</h3>
           <p class="wallet-num">${e(formatKr(wallet.owed))}</p>
         </div>
         ${nestMarkup(coinCount(wallet.earned))}
       </div>
-      ${wallet.pendingKr ? `<p class="tiny">Til godkjenning: ${e(formatKr(wallet.pendingKr))}.</p>` : ""}
+      ${wallet.pendingKr ? `<p class="tiny">${e(formatKr(wallet.pendingKr))} venter på svar fra en voksen.</p>` : ""}
       <button class="text-btn wallet-more" type="button" data-action="help" data-id="lommebok" data-open-label="Se mindre" data-closed-label="Se mer" aria-expanded="${open ? "true" : "false"}" aria-controls="help-lommebok">${open ? "Se mindre" : "Se mer"}</button>
       <div class="wallet-detail" id="help-lommebok" ${open ? "" : "hidden"}>
         ${walletEarned(wallet)}
@@ -972,13 +975,13 @@ function childWalletCard(wallet, vm) {
     </section>`;
 }
 
-// Sparemålet på barnets Meg. Uten mål: et skjema. Med mål: fremdriften, og skjemaet bak «Endre målet».
+// På Meg åpner barnet skjemaet ved behov, også første gang.
 function goalForm(vm, goal, label) {
   const locked = vm.preview ? "disabled" : "";
   return `
     <form class="stack" data-form="set-goal">
       <label class="field"><span>Hva sparer du til?</span><input name="title" maxlength="${GOAL_TITLE_MAX}" value="${e(goal?.title || "")}" placeholder="En ny sykkel" ${locked}></label>
-      <label class="field"><span>Hvor mye koster det, i kroner?</span><input name="target" inputmode="numeric" value="${e(goal?.targetKr || "")}" placeholder="500" ${locked}></label>
+      <label class="field"><span>Hva koster det i kroner?</span><input name="target" inputmode="numeric" value="${e(goal?.targetKr || "")}" placeholder="500" ${locked}></label>
       <button class="primary" type="submit" ${locked}>${e(label)}</button>
     </form>`;
 }
@@ -990,20 +993,21 @@ function goalCard(vm) {
   const locked = vm.preview ? "disabled" : "";
   if (!progress) {
     return `
-    <section class="card goal">
-      <h3>Sparemål</h3>
-      <p class="tiny">Har du noe du sparer til? Det du tjener fra nå av, teller mot målet.</p>
-      ${goalForm(vm, null, "Lag sparemål")}
-    </section>`;
+    <details class="card goal goal-new">
+      <summary>Lag sparemål</summary>
+      <p class="tiny">Det du tjener etter at du har laget målet, teller med.</p>
+      ${goalForm(vm, null, "Lagre målet")}
+    </details>`;
   }
   const { goal, earnedKr, leftKr, reached } = progress;
   return `
     <section class="card goal">
+      <p class="tiny">Sparemålet mitt</p>
       <div class="row"><h3>${e(goal.title)}</h3>${reached ? `<span class="pill green">Nådd!</span>` : ""}</div>
       ${goalBar(progress)}
       <p class="tiny">${reached
         ? `Du har tjent ${e(formatKr(earnedKr))} siden du satte målet. Det holder til ${e(goal.title)}.`
-        : `${e(formatKr(leftKr))} igjen. Det du tjener, teller fra da du satte målet.`}</p>
+        : `${e(formatKr(leftKr))} igjen. Vi teller det du har tjent siden du laget målet.`}</p>
       ${reached ? `<button class="primary" type="button" data-action="end-goal" data-reached="1" ${locked}>Lag et nytt mål</button>` : ""}
       <details class="goal-edit">
         <summary>Endre målet</summary>
@@ -1039,8 +1043,8 @@ function achievedList(state, childId) {
   const weeks = weeksAchieved(state, childId);
   if (!weeks.length) return "";
   return `
-    <section class="card">
-      <h3>Det jeg har fått til</h3>
+    <details class="card child-history">
+      <summary>Tidligere uker og betalinger</summary>
       <ul class="pay-list done-list">
         ${weeks.slice(0, WEEKS_SHOWN).map((week) => `
           <li>
@@ -1052,13 +1056,13 @@ function achievedList(state, childId) {
             </span>
             <span class="pills">
               ${week.whole ? `<span class="pill green">Hel uke</span>` : ""}
-              ${!week.paid && week.paidKr > 0 ? `<span class="pill green">Betalt ${e(formatKr(week.paidKr))}</span><span class="pill wait">Til utbetaling ${e(formatKr(week.amountKr - week.paidKr))}</span>`
-                : `<span class="pill ${week.paid ? "green" : "wait"}">${week.paid ? "Betalt" : "Til utbetaling"}</span>`}
+              ${!week.paid && week.paidKr > 0 ? `<span class="pill green">Betalt ${e(formatKr(week.paidKr))}</span><span class="pill wait">Du skal få ${e(formatKr(week.amountKr - week.paidKr))}</span>`
+                : `<span class="pill ${week.paid ? "green" : "wait"}">${week.paid ? "Betalt" : "Du skal få"}</span>`}
             </span>
           </li>`).join("")}
       </ul>
       ${weeks.length > WEEKS_SHOWN ? `<p class="tiny">Viser de ${WEEKS_SHOWN} siste ukene.</p>` : ""}
-    </section>`;
+    </details>`;
 }
 
 // Én fugl i toppen. På Meg står den store fuglen lenger ned, så der vises bare hilsenen.
@@ -1113,7 +1117,7 @@ function childLists(vm, current, open, pending, missed, approved) {
   const empty = !open.length && !pending.length && !missed.length && !approved.length && !choices;
   const pauseCard = paused ? `<section class="card empty-card pause-card"><p><strong>Pause denne uken</strong></p><p class="tiny">${
     open.some((item) => item.checked) ? "Det du har huket av, kan du fortsatt sende inn. " : ""
-  }Streaken din står stille til pausen er over.</p></section>` : "";
+  }Du beholder ukene på rad.</p></section>` : "";
   return {
     side: weekProgress(items, progress, missing) +
       (paused ? "" : weekBonus(vm, current, progress)),
@@ -1127,7 +1131,7 @@ function childLists(vm, current, open, pending, missed, approved) {
       ${done.map(row => choreRow(row, vm, !vm.preview)).join("")}
     </details>` : ""}
     ${todo.length || vm.reorder ? reorderButton(vm, open, closed) : ""}
-    ${pending.length ? `<h2 class="section-title">Til godkjenning</h2>${copyRows(pending, vm.state).map((row) => choreRow(row, vm, false)).join("")}` : ""}
+    ${pending.length ? `<h2 class="section-title">Venter på en voksen</h2>${copyRows(pending, vm.state).map((row) => choreRow(row, vm, false)).join("")}` : ""}
     ${approved.length ? `<h2 class="section-title">Godkjent</h2>${copyRows(approved, vm.state).map((row) => choreRow(row, vm, false)).join("")}` : ""}
     ${missed.length ? `<h2 class="section-title">Ikke gjort</h2>${copyRows(missed, vm.state).map((row) => choreRow(row, vm, false)).join("")}` : ""}
     ${dutiesBlock(vm)}
@@ -1220,7 +1224,7 @@ function weekProgress(items, progress, missing) {
       ${missing ? `<button type="button" class="text-btn" data-action="find-choice">Velg ${missing === 1 ? "1 oppgave" : `${missing} oppgaver`} til ↓</button>` : ""}
       ${all.extra ? `<p class="tiny">Ukelisten: ${e(taskAmountSplit(all))}.</p>` : ""}
       ${checked.extra ? `<p class="tiny">Huket av: ${e(taskAmountSplit(checked))}.</p>` : ""}
-      ${reviewed ? moneyRows([["Huket av", checked.total], ["Til godkjenning", amounts.pending.total], ["Godkjent for oppgaver", amounts.approved.total]]) : ""}
+      ${reviewed ? moneyRows([["Huket av", checked.total], ["Venter på svar", amounts.pending.total], ["Godkjent for oppgaver", amounts.approved.total]]) : ""}
     </section>`;
 }
 
@@ -1271,7 +1275,7 @@ function choreRow(row, vm, interactive, isNext = false) {
     ? `<span class="moves"><button class="tiny-btn" type="button" data-action="up" data-id="${e(item.id)}" aria-label="Flytt opp: ${e(item.title)}">↑</button><button class="tiny-btn" type="button" data-action="down" data-id="${e(item.id)}" aria-label="Flytt ned: ${e(item.title)}">↓</button></span>`
     : "";
   // Merkelappen står først på linjen under navnet (fra 1.23.4), ikke til høyre, så navnet får hele bredden.
-  const pill = item.status === "pending" ? `<span class="pill wait">Til godkjenning</span>`
+  const pill = item.status === "pending" ? `<span class="pill wait">Venter på svar</span>`
     : item.status === "approved" ? `<span class="pill green">Godkjent</span>`
     : item.status === "missed" ? `<span class="pill grey">Ikke gjort</span>`
     : "";

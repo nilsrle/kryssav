@@ -109,7 +109,7 @@ test("fritekst blir tekst på alle skjermene til barnet", () => {
     const html = renderApp(viewModel(state, { role: "child", tab, expandedId: week[3].id }));
     assertSafe(html, `barn, ${tab}`);
     assert.ok(html.includes(escapeHtml(EVIL)), `barn, ${tab}: teksten vises`);
-    if (tab === "meg") assert.ok(html.includes("Det jeg har fått til") && html.includes(`«${escapeHtml(EVIL)}»`), "takken står i historikken");
+    if (tab === "meg") assert.ok(html.includes("Tidligere uker og betalinger") && html.includes(`«${escapeHtml(EVIL)}»`), "takken står i historikken");
   }
   const celebrate = renderApp(viewModel(state, { role: "child", celebrate: { title: EVIL, text: EVIL, quote: EVIL } }));
   assertSafe(celebrate, "feiringen");
@@ -485,7 +485,7 @@ test("barnet ser hva som er neste, hva som er huket av og hva som er sendt inn",
   const sent = renderApp(viewModel(state, { ...quiet, role: "child" }));
   const sentRow = rowOf(sent, open[0].id);
   assert.ok(sentRow.includes('<span class="check is-static" aria-hidden="true">') && !sentRow.includes('data-action="toggle"'), "Innsendt har haken, men ikke som knapp");
-  assert.ok(sentRow.includes('<span class="pill wait">Til godkjenning</span>'), "Merkelappen sier det med ord");
+  assert.ok(sentRow.includes('<span class="pill wait">Venter på svar</span>'), "Merkelappen sier det med ord");
 });
 
 test("tom uke gir en tom tilstand hos barnet og forelderen", () => {
@@ -567,7 +567,7 @@ test("fanen heter Ekstra, og inni ser barnet «ekstra oppgave», «forslag» og 
   assert.equal(approveMission(state, yes.id, DAY).ok, true);
   const tab = renderApp(viewModel(state, { ...quiet, tab: "oppdrag" }));
   assert.ok(tab.includes(">Ny pris<"), "Merket for motbud heter Ny pris");
-  assert.ok(tab.includes("En voksen vil gi deg <strong>40 kr</strong>. Vil du gjøre det for 40 kr?"));
+  assert.ok(tab.includes("Vil du gjøre det for <strong>40 kr</strong> i stedet?"));
   assert.ok(tab.includes("Dine ekstra oppgaver") && tab.includes("En voksen ser på forslaget ditt.") && tab.includes("Du trakk tilbake forslaget."));
   assert.ok(tab.includes("Den ligger i listen din under Oppgaver."));
   assert.ok(tab.includes("Svar fra en voksen:"));
@@ -621,7 +621,7 @@ test("Ekstra: svarene og forslagene først, skjemaet bak «Foreslå noe nytt» (
   const closed = renderApp(viewModel(state, { ...quiet, tab: "oppdrag" }));
   assert.ok(button(closed) && !form(closed), "Skjemaet er lukket");
   assert.match(closed, /<button class="primary new-mission" type="button" data-action="open-mission-form">Foreslå noe nytt<\/button>/);
-  assert.ok(closed.indexOf("En voksen vil gi deg") < closed.indexOf("Foreslå noe nytt"), "Svaret fra en voksen står over knappen");
+  assert.ok(closed.includes("Vil du gjøre det for") && closed.indexOf("Vil du gjøre det for") < closed.indexOf("Foreslå noe nytt"), "Svaret fra en voksen står over knappen");
   assert.ok(closed.indexOf("Foreslå noe nytt") < closed.indexOf("Dine ekstra oppgaver"));
 
   // Åpnet: skjemaet uten eksemplene, med to linjer per tekstfelt og Avbryt.
@@ -632,7 +632,7 @@ test("Ekstra: svarene og forslagene først, skjemaet bak «Foreslå noe nytt» (
   // Fra 1.25.0 er «Hva er galt?» borte. Tittelen sier det samme.
   assert.equal((opened.match(/<textarea name="solution" rows="2"/g) || []).length, 1);
   assert.ok(!opened.includes("Hva er galt?") && !opened.includes('name="problem"'), "Feltet for problemet er borte");
-  assert.ok(opened.includes("Hva vil du fikse?") && opened.includes("Hvordan vil du fikse det?") && opened.includes("Hvor mange kroner vil du ha?"));
+  assert.ok(opened.includes("Hva vil du gjøre?") && opened.includes("Hvordan vil du gjøre det?") && opened.includes("Hvor mange kroner vil du ha?"));
   assert.ok(!opened.includes("hva som er galt"), "Hjelpeteksten spør ikke om hva som er galt");
 
   // Noe som ikke kom frem, holder skjemaet åpent med teksten i.
@@ -879,7 +879,7 @@ test("Meg: fuglen, pengene og sparemålet, og resten under en lukket Innstilling
   assert.ok(!closed.includes("Slik virker uken"), "Reglene for uken står under Oppgaver, ikke på Meg");
   assert.ok(closed.includes('<details class="card settings">'), "Innstillinger er lukket");
   const at = closed.indexOf('class="card settings"');
-  for (const part of ["Til utbetaling", "Sparemål"]) assert.ok(closed.indexOf(part) < at, `${part} står over Innstillinger`);
+  for (const part of ["Du skal få", "Lag sparemål"]) assert.ok(closed.includes(part) && closed.indexOf(part) < at, `${part} står over Innstillinger`);
   for (const part of ["Påminn meg", "Dette vet appen om meg", "Logg ut", "Innlogget som"]) {
     assert.ok(closed.indexOf(part) > at, `${part} ligger under Innstillinger`);
   }
@@ -897,7 +897,7 @@ test("Beskjeden etter «Lagre påminnelse» står ved knappen nederst, ikke øve
   const failed = meg({ error: "Kunne ikke lagre.", notePlace: "reminder" });
   assert.ok(failed.indexOf('<div class="note placed" role="alert">Kunne ikke lagre.</div>') > failed.indexOf('data-action="save-reminder"'), "En feil står også ved knappen");
   const top = meg({ notice: "Du er med i familien." });
-  assert.ok(top.indexOf("Du er med i familien.") < top.indexOf("Til utbetaling"), "Uten sted står beskjeden øverst som før");
+  assert.ok(top.indexOf("Du er med i familien.") < top.indexOf("Du skal få"), "Uten sted står beskjeden øverst som før");
   assert.ok(!top.includes("placed"));
 });
 
@@ -973,11 +973,11 @@ test("Oppgaver: like kopier på én rad med én boks per gang, og en egen sjekkl
   // Sendt inn: samme rad under Venter, med to haker til å se på.
   assert.equal(submitWeek(state, period.id, DAY).ok, true);
   const sent = rowOf(html(), "Ta ut av oppvaskmaskin");
-  assert.ok(sent.includes("Til godkjenning") && sent.includes("2 ganger"));
+  assert.ok(sent.includes("Venter på svar") && sent.includes("2 ganger"));
   assert.equal((sent.match(/class="check is-static"/g) || []).length, 2);
 });
 
-test("Meg: lommeboken viser «Til utbetaling» og reiret, og resten bak «Se mer» (1.23.2)", () => {
+test("Meg: lommeboken viser «Du skal få» og reiret, og resten bak «Se mer» (1.23.2)", () => {
   const { state, week } = (() => {
     const s = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
     const p = Object.values(s.periods).find((item) => item.start <= DAY && item.end >= DAY);
@@ -986,18 +986,18 @@ test("Meg: lommeboken viser «Til utbetaling» og reiret, og resten bak «Se mer
   const meg = (overrides = {}) => renderApp(viewModel(state, { role: "child", notice: "", error: "", dbWarning: "", tab: "meg", ...overrides }));
   const closed = meg();
   const wallet = closed.slice(closed.indexOf('<section class="card wallet child-wallet"'), closed.indexOf("</section>", closed.indexOf("child-wallet")));
-  assert.match(wallet, /<h3>Til utbetaling<\/h3>/);
+  assert.match(wallet, /<h3>Du skal få<\/h3>/);
   assert.match(wallet, /<svg class="nest"/, "Reiret står i lommeboken");
   assert.ok(!closed.includes("nest-card"), "Reiret har ikke et eget kort");
   assert.match(wallet, /aria-expanded="false" aria-controls="help-lommebok">Se mer<\/button>/);
   assert.match(wallet, /id="help-lommebok" hidden>[\s\S]*Godkjent[\s\S]*Reiret fylles/, "Godkjent beløp og reiret står bak «Se mer»");
-  assert.ok(!wallet.includes("Til godkjenning:"), "Ingenting venter");
+  assert.ok(!wallet.includes("venter på svar fra en voksen"), "Ingenting venter");
   const open = meg({ helpOpen: new Set(["lommebok"]) });
   assert.match(open, /aria-expanded="true" aria-controls="help-lommebok">Se mindre<\/button>/);
   assert.match(open, /id="help-lommebok" >/, "Åpen når den er åpnet");
   toggleInstance(state, week[0].id);
   submitWeek(state, week[0].periodId);
-  assert.match(meg(), /Til godkjenning: \d+\s?kr\./, "Det som venter, står synlig");
+  assert.match(meg(), /\d+\s?kr venter på svar fra en voksen\./, "Det som venter, står synlig");
   const parent = renderApp(viewModel(state, { role: "parent", notice: "", error: "", dbWarning: "", tab: "penger" }));
   assert.match(parent, /<dt>Til godkjenning<\/dt><dd>\d+\s?kr<\/dd>/, "Forelderen ser beløpet til godkjenning");
   assert.ok(!parent.includes("help-lommebok"));
@@ -1573,11 +1573,11 @@ test("F-01: pausen velges under barnet, og barnet og de voksne ser den", () => {
   // Barnet ser «Pause denne uken», ingen valg og at streaken står stille.
   const tasks = renderApp(viewModel(state, { ...quiet, role: "child", tab: "oppgaver" }));
   assert.match(tasks, /Pause denne uken/);
-  assert.match(tasks, /Streaken din står stille til pausen er over/);
+  assert.match(tasks, /Du beholder ukene på rad/);
   assert.ok(!tasks.includes("Ingen oppgaver denne uken"));
   assert.ok(!tasks.includes('data-action="pick"'));
   const mine = renderApp(viewModel(state, { ...quiet, role: "child", tab: "meg" }));
-  assert.match(mine, /Pause denne uken\. Streaken står stille\./);
+  assert.match(mine, /Pause denne uken\. Du beholder ukene på rad\./);
 
   // De voksne ser den under Uker, på kortet for barnet og under Barna.
   const weeks = renderApp(viewModel(state, { ...quiet, tab: "uker" }));
@@ -1927,7 +1927,7 @@ test("Ekstra viser godkjenning, Meg viser riktig betalt og ubetalt beløp i samm
   assert.match(page("meg"), /id="mine-penger"[^>]*>[\s\S]*?wallet-num">50 kr/);
   state.payouts.push({ ...payout, id: "annen", amountKr: 70, paid: true });
   assert.match(page("meg"), /Betalt 70 kr/);
-  assert.match(page("meg"), /Til utbetaling 50 kr/);
+  assert.match(page("meg"), /Du skal få 50 kr/);
   assert.ok(markPaid(state, payout.id).ok);
   assert.match(page("meg"), /wallet-num">0 kr/);
   assert.match(page("meg"), />Betalt</);
@@ -1967,4 +1967,20 @@ test("Bonus på Oppgaver og Meg skiller gjort, sendt og godkjent og beholder avt
   const other = blankState();
   other.children[0].bonusAmount = 0;
   assert.doesNotMatch(renderApp(viewModel(materialize(other, DAY), { role: "child" })), /task-bonus/);
+});
+
+test("Ekstra har valgfrie eksempler og Meg viser penger og mål først", () => {
+  const state = materialize(blankState(), DAY);
+  const page = tab => renderApp(viewModel(state, { role: "child", tab, missionDraft: null, notice: "", error: "", dbWarning: "" }));
+  assert.match(page("oppdrag"), /<details class="mission-examples">[\s\S]*Vis eksempler[\s\S]*<\/details>[\s\S]*Hva vil du gjøre/);
+  const period = Object.values(state.periods).find(p => p.start <= DAY && p.end >= DAY);
+  state.payouts.push({ id: "p", childId: "fugl", periodId: period.id, amountKr: 60, paid: false, createdAt: DAY + "T18:00:00Z", thanks: "Takk for hjelpen!" });
+  const meg = page("meg");
+  let previous = -1;
+  for (const part of ['id="mine-penger"', '<details class="card goal goal-new">', 'class="mascot"', '<details class="card child-history">', 'Takk for hjelpen!', 'class="card settings"']) {
+    const index = meg.indexOf(part);
+    assert.ok(index > previous, part);
+    previous = index;
+  }
+  assert.doesNotMatch(meg.replace(/<[^>]*>/g, " "), /streak/i);
 });

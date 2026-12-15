@@ -1025,12 +1025,12 @@ function missionTask(state, mission) {
 }
 
 test("et anbud må ha hva, løsning og pris, men ikke problem (1.25.0)", () => {
-  assert.equal(validateMission({ ...idea, title: " " }).message, "Skriv hva du vil fikse.");
+  assert.equal(validateMission({ ...idea, title: " " }).message, "Skriv hva du vil gjøre.");
   // «Hva er galt?» er borte fra skjemaet. En eldre app sender det fortsatt, og da lagres det.
   assert.equal(validateMission({ ...idea, problem: "" }).ok, true);
   assert.equal(validateMission({ title: idea.title, solution: idea.solution, priceKr: idea.priceKr }).mission.problem, "");
   assert.equal(validateMission({ ...idea, problem: "x".repeat(501) }).ok, false);
-  assert.equal(validateMission({ ...idea, solution: "" }).message, "Skriv hvordan du vil løse det.");
+  assert.equal(validateMission({ ...idea, solution: "" }).message, "Skriv hvordan du vil gjøre det.");
   assert.equal(validateMission({ ...idea, priceKr: "mye" }).ok, false);
   assert.equal(validateMission({ ...idea, priceKr: "0" }).ok, false);
   assert.equal(validateMission({ ...idea, title: "x".repeat(81) }).ok, false);

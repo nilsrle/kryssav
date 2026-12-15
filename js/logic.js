@@ -2169,9 +2169,9 @@ export function validateMission(input = {}) {
   // Feltet «Hva er galt?» er borte fra 1.25.0. Tittelen sier det samme. Eldre anbud har fortsatt teksten.
   const problem = String(input.problem || "").trim();
   const solution = String(input.solution || "").trim();
-  if (!title) return { ok: false, message: "Skriv hva du vil fikse." };
+  if (!title) return { ok: false, message: "Skriv hva du vil gjøre." };
   if (title.length > 80) return { ok: false, message: "Navnet kan ha 80 tegn." };
-  if (!solution) return { ok: false, message: "Skriv hvordan du vil løse det." };
+  if (!solution) return { ok: false, message: "Skriv hvordan du vil gjøre det." };
   if (problem.length > 500 || solution.length > 500) return { ok: false, message: "Problemet og løsningen kan ha 500 tegn hver." };
   const priceKr = parseAmountKr(input.priceKr);
   if (!priceKr) return { ok: false, message: "Skriv prisen som et helt tall, for eksempel 50." };

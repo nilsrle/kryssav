@@ -329,19 +329,19 @@ function activeChild() {
 }
 
 // Bare i minnet. Et annet barn, en annen familie og forhåndsvisning skal aldri få utkastet.
-function missionOwner() {
+function childDraftOwner() {
   const child = activeChild();
   return role() === "child" && child && !ui.preview && ui.authView === "app"
     ? JSON.stringify([session?.user.id, familyId(), child.id]) : null;
 }
 
 function rememberMission(input) {
-  const owner = missionOwner();
+  const owner = childDraftOwner();
   ui.missionDraft = owner && Object.values(input).some(Boolean) ? { owner, input } : null;
 }
 
 function viewModel() {
-  if (ui.missionDraft && ui.missionDraft.owner !== missionOwner()) ui.missionDraft = null;
+  if (ui.missionDraft && ui.missionDraft.owner !== childDraftOwner()) ui.missionDraft = null;
   return {
     mode,
     role: role(),
@@ -1442,6 +1442,7 @@ function updateTask(form) {
 }
 
 document.addEventListener("input", event => {
+  if (event.target.form?.dataset.form === "set-goal") event.target.setCustomValidity("");
   if (event.target.form?.dataset.form === "propose-mission") rememberMission(readMissionForm(event.target.form));
   const form = event.target.closest(taskSelector);
   if (form) updateTask(form);
@@ -2227,6 +2228,11 @@ async function onAction(button) {
       else if (!changed(endGoal(state, child.id))) return false;
       ui.notice = reached ? "Godt jobbet! Lag et nytt mål når du vil." : "Sparemålet er avsluttet.";
     });
+    const next = root.querySelector(".goal-new");
+    if (reached && next && !ui.error) {
+      next.open = true;
+      next.querySelector("input")?.focus();
+    }
     return;
   }
   if (action === "withdraw-mission") {
@@ -3163,9 +3169,15 @@ async function onSubmit(form) {
     const child = activeChild();
     if (!child) return;
     const input = { title: form.querySelector('[name="title"]').value, targetKr: form.querySelector('[name="target"]').value };
+    const checked = validateGoal(input);
+    if (!checked.ok) {
+      const field = form.elements.namedItem(input.title.trim() ? "target" : "title");
+      field.setCustomValidity(checked.message);
+      field.reportValidity();
+      return;
+    }
+    const owner = childDraftOwner();
     await commit(async () => {
-      const checked = validateGoal(input);
-      if (!changed(checked)) return false;
       if (cloudChild()) {
         await childDo("set_goal", { title: checked.goal.title, target_kr: checked.goal.targetKr });
       } else if (!changed(setGoal(state, child.id, input))) {
@@ -3173,6 +3185,13 @@ async function onSubmit(form) {
       }
       ui.notice = `Sparemålet er lagret: ${checked.goal.title}, ${formatKr(checked.goal.targetKr)}.`;
     });
+    // Ved nettfeil kan barnet prøve igjen uten å skrive alt på nytt.
+    const retry = root.querySelector('form[data-form="set-goal"]');
+    if (ui.error && retry && owner && owner === childDraftOwner()) {
+      retry.closest("details").open = true;
+      retry.elements.namedItem("title").value = input.title;
+      retry.elements.namedItem("target").value = input.targetKr;
+    }
     return;
   }
   // Enter i motbudsfeltet sender motbudet. Uten feltet åpent skjer ingenting.

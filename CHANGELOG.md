@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.44.0 – 2026-12-15
+
+- Under Ekstra får barnet tre korte spørsmål om oppgaven, hvordan den skal gjøres og ønsket pris. Flere eksempler ligger bak «Vis eksempler».
+- Meg viser først hva barnet skal få og hvor mye som gjenstår til sparemålet. Barnet kan åpne «Lag sparemål» når det vil, og rette et ugyldig beløp uten å miste teksten.
+- Barnet ser «uker på rad». Tidligere uker, betalinger og takk er samlet i en liste som barnet kan åpne.
+
 ## 1.43.0 – 2026-12-15
 
 - Oppgaver viser det som gjenstår først. Hele rader som barnet har fullført, samles under «Ferdig» frem til innsending.

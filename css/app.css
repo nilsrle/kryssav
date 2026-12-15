@@ -1363,3 +1363,24 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
 .checklist[aria-expanded="true"] { background: var(--color-primary-soft); }
 .finished-tasks { margin-bottom: var(--space-3); }
 .finished-tasks summary { padding-block: var(--space-3); cursor: pointer; font-weight: var(--weight-bold); color: var(--color-primary); }
+
+.mission-examples summary, .child-history summary, .goal-new summary {
+  min-height: var(--tap);
+  padding-block: 11px;
+  color: var(--color-primary);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+.mission-examples summary { font-size: var(--text-sm); }
+.child-history, .goal-new { padding-block: var(--space-2); }
+.child-history[open], .goal-new[open] { padding-bottom: var(--space-4); }
+.child-history[open] summary, .goal-new[open] p { margin-bottom: var(--space-3); }
+.mascot h3 { margin: 0; }
+.mascot .task-bonus { margin: var(--space-2) 0 0; }
+@media (max-width: 480px) {
+  .mascot { grid-template-columns: 30% 1fr; }
+  .mascot .bird { width: 100%; }
+  .mascot .streak { flex-wrap: wrap; }
+  .child-history li { flex-wrap: wrap; }
+  .child-history .pills { flex-flow: row wrap; max-width: 100%; }
+}
