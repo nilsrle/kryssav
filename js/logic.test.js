@@ -668,7 +668,7 @@ test("LOGIC-02: påminnelsen teller bare det som ikke er huket av", () => {
   const all = reminderPlan(state, "fugl", "2026-12-15", 18, 2);
   assert.equal(all.send, true);
   assert.equal(all.openCount, 0);
-  assert.equal(all.body, "Hei Fugl! Du har huket av alt. Husk å trykke Fullfør uke.");
+  assert.equal(all.body, "Hei Fugl! Se over oppgavene dine og send inn uken når du er ferdig.");
   // Med innsending ved ukeslutt går det som er huket av, inn av seg selv.
   updateSettings(state, { autoSubmit: true });
   assert.equal(reminderPlan(state, "fugl", "2026-12-15", 18, 2).reason, "sendes-selv");
@@ -684,7 +684,7 @@ test("LOGIC-03: påminnelse også på ukens siste dag, med egen tekst", () => {
   assert.equal(last.send, true);
   assert.equal(last.lastDay, true);
   assert.equal(last.title, "Siste dag i uken");
-  assert.equal(last.body, "Hei Fugl! I dag er siste dag i uken. Du har fortsatt 7 oppgaver. Husk å trykke Fullfør uke når du er ferdig.");
+  assert.equal(last.body, "Hei Fugl! I dag er siste dag i uken. Du har fortsatt 7 oppgaver. Husk å sende inn uken når du er ferdig.");
   assert.equal(reminderPlan(state, "fugl", "2026-12-18", 17, weekdayOf("2026-12-18")).reason, "feil-tid");
   assert.equal(reminderPlan(state, "fugl", "2026-12-17", 18, weekdayOf("2026-12-17")).reason, "feil-tid");
   markReminded(state, "fugl", "2026-12-18");

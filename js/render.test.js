@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, markPaid, materialize, proposeMission, rejectMission, setGoal, setPause, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
+import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, markPaid, materialize, pickChore, proposeMission, rejectMission, setGoal, setPause, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
 import { ADD_WAYS, HISTORY_SHOWN, MORE_PAGES, createAppView, earnedBoxes, escapeHtml, inviteMessage, planText, renderApp, renderFramed, resendLabel, weekLine } from "./render.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
@@ -869,7 +869,7 @@ test("Send inn: ingen knapp før noe er huket av, lys knapp i listen midt i uken
   for (const item of week.slice(1)) toggleInstance(state, item.id);
   const ready = submit(child(DAY));
   assert.equal(ready[1], "primary sticky above-dock", "Når alt er huket av, er den fast over menyen");
-  assert.match(ready[2], /^Fullfør uke · /);
+  assert.match(ready[2], /^Send til en voksen · /);
 });
 
 test("Meg: fuglen, pengene og sparemålet, og resten under en lukket Innstillinger nederst (1.23.0)", () => {
@@ -982,7 +982,7 @@ test("Meg: lommeboken viser «Til utbetaling» og reiret, og resten bak «Se mer
   })();
   const meg = (overrides = {}) => renderApp(viewModel(state, { role: "child", notice: "", error: "", dbWarning: "", tab: "meg", ...overrides }));
   const closed = meg();
-  const wallet = closed.slice(closed.indexOf('<section class="card wallet child-wallet">'), closed.indexOf("</section>", closed.indexOf("child-wallet")));
+  const wallet = closed.slice(closed.indexOf('<section class="card wallet child-wallet"'), closed.indexOf("</section>", closed.indexOf("child-wallet")));
   assert.match(wallet, /<h3>Til utbetaling<\/h3>/);
   assert.match(wallet, /<svg class="nest"/, "Reiret står i lommeboken");
   assert.ok(!closed.includes("nest-card"), "Reiret har ikke et eget kort");
@@ -1879,4 +1879,53 @@ test("Godkjenn viser oppgavesum, bonus, total og betaler før knappen", () => {
   assert.match(summary, /<dt>Bonus<\/dt><dd>50\s?kr/);
   assert.match(summary, /<dt>Til utbetaling<\/dt><dd>130\s?kr/);
   assert.match(summary, /betaler Fugl etter godkjenning/);
+});
+
+test("Barnets fremdrift og innsending teller valget som mangler, også siste dag", () => {
+  const state = blankState();
+  for (const c of state.chores.slice(0, 2)) Object.assign(c, { choiceGroup: "Vask", choicePick: 1 });
+  materialize(state, DAY);
+  const period = Object.values(state.periods).find(p => p.start <= DAY && DAY <= p.end);
+  const child = () => renderApp(viewModel(state, { role: "child", today: period.end }));
+  for (const item of state.instances.filter(i => i.periodId === period.id)) toggleInstance(state, item.id);
+  const missing = child();
+  assert.match(missing, /5 av 6 gjort/);
+  assert.match(missing, /<progress max="6" value="5"/);
+  assert.match(missing, /data-action="find-choice"/);
+  assert.match(missing, /class="ghost submit-early"[^>]*>Send inn 5 av 6/);
+  assert.match(missing, /Du må fortsatt velge 1 oppgave/);
+  assert.match(missing, /data-action="continue-week" autofocus/);
+  assert.doesNotMatch(missing, /Send til en voksen|Send inn uken for å få/);
+  const option = state.chores[0];
+  assert.ok(pickChore(state, period.id, option.id).ok);
+  const chosen = child();
+  assert.match(chosen, /5 av 6 gjort/);
+  assert.doesNotMatch(chosen, /data-action="find-choice"/);
+  assert.ok(chosen.includes(`<li>${option.title}</li>`));
+  toggleInstance(state, state.instances.find(i => i.periodId === period.id && i.choreId === option.id).id);
+  const ready = child();
+  assert.match(ready, /6 av 6 gjort/);
+  assert.match(ready, /Send til en voksen/);
+  assert.doesNotMatch(ready, /<dialog/);
+});
+
+test("Ekstra viser godkjenning, Meg viser riktig betalt og ubetalt beløp i samme uke", () => {
+  const state = materialize(blankState(), DAY);
+  const { mission } = proposeMission(state, "fugl", { title: "Sykkel", solution: "Vask", priceKr: 50 });
+  assert.ok(approveMission(state, mission.id, DAY).ok);
+  const item = state.instances.find(i => i.missionId === mission.id);
+  toggleInstance(state, item.id);
+  assert.ok(submitWeek(state, item.periodId, DAY).ok);
+  const { payout } = approvePending(state, item.periodId, DAY);
+  const page = tab => renderApp(viewModel(state, { role: "child", tab, missionDraft: null }));
+  assert.match(page("oppdrag"), />Godkjent</);
+  assert.doesNotMatch(page("oppdrag"), /betalt/i);
+  assert.match(page("oppdrag"), /data-to="mine-penger"/);
+  assert.match(page("meg"), /id="mine-penger"[^>]*>[\s\S]*?wallet-num">50 kr/);
+  state.payouts.push({ ...payout, id: "annen", amountKr: 70, paid: true });
+  assert.match(page("meg"), /Betalt 70 kr/);
+  assert.match(page("meg"), /Til utbetaling 50 kr/);
+  assert.ok(markPaid(state, payout.id).ok);
+  assert.match(page("meg"), /wallet-num">0 kr/);
+  assert.match(page("meg"), />Betalt</);
 });

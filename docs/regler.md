@@ -11,7 +11,7 @@ Hvert barn har en ankerdato (første dag), hvor mange dager oppholdet varer, og 
 - 15.–22. januar
 - 29. januar–5. februar
 
-Hver neste aktive uke starter 14 dager etter den forrige. Listen, «Fullfør uke» og påminnelsen følger den aktive uken barnet er i.
+Hver neste aktive uke starter 14 dager etter den forrige. Listen, «Send til en voksen» og påminnelsen følger den aktive uken barnet er i.
 
 Hvert barn har sin egen ukeplan. Søsken kan være hos Mamma og Nils i ulike uker, eller i de samme.
 
@@ -39,7 +39,7 @@ Med brukerens ord: barna skal selv kunne lage arbeidsoppgaver, «gjenkjenne et p
 - Et barn kan ha 5 anbud som venter på svar. Et anbud som venter, kan barnet trekke tilbake.
 - En forelder godkjenner prisen, gir et motbud med en annen pris, eller avslår med en kort beskjed.
 - Et motbud må barnet si ja til før oppdraget settes i gang. Nei takk betyr at anbudet er trukket.
-- Et godkjent oppdrag blir en ekstra oppgave i barnets liste, denne uken eller neste uke hos Mamma og Nils. Det sendes inn med Fullfør uke og godkjennes som de andre oppgavene.
+- Et godkjent oppdrag blir en ekstra oppgave i barnets liste, denne uken eller neste uke hos Mamma og Nils. Det sendes inn med «Send til en voksen» og godkjennes som de andre oppgavene.
 - Oppdraget gir beløpet som ble avtalt, og teller mot bonusen.
 - Et oppdrag gjør ikke uken hel. Blir det ikke gjort, gir det 0 kr, men det bryter ikke rekken. Det flyttes ikke til neste uke.
 - En forelder kan avlyse et godkjent oppdrag til det er sendt inn.
@@ -48,7 +48,7 @@ Med brukerens ord: barna skal selv kunne lage arbeidsoppgaver, «gjenkjenne et p
 
 ## Uken stenges
 
-Fugl trykker **Fullfør uke** når hun vil sende inn. Knappen kommer så snart minst én oppgave er huket av. Den krever ikke at alt er gjort. Midt i uken er den lys og ligger nederst i listen. Når alt er huket av, eller det er siste dag i uken, blir den den mørke knappen som ligger fast over fanene.
+Ved fullført liste trykker Fugl **Send til en voksen**. Ved delvis innsending må hun bekrefte etter å ha sett hvilke oppgaver som gjenstår. «Fortsett med oppgavene» beholder avkrysningene og lar uken stå åpen. Knappen kommer så snart minst én oppgave er huket av. Den krever ikke at alt er gjort. Midt i uken er den lys og ligger nederst i listen. Når alt er huket av, eller det er siste dag i uken og barnet har valgt alle oppgavene, blir den den mørke knappen som ligger fast over fanene.
 
 Da skjer dette:
 
@@ -127,7 +127,7 @@ Lommeboken viser det barnet har til gode: alt som er godkjent og ikke betalt. Ba
 
 ## Redigering
 
-Foreldre ser samme fremdrift på Oversikt, på barnekortet og under Uker. «Se uker» åpner inneværende uke og historikken for valgt barn. Oppgaver som ikke ble gjort, inngår i totalen. Felles oppgaver som et søsken tok, er unntatt. Når barnet velger mellom oppgaver, teller antallet det skal velge. Under en pause vises ingen fremdriftsbrøk.
+Barn og foreldre teller manglende valg én gang per oppgave barnet fortsatt skal velge. Foreldre ser samme fremdrift på Oversikt, på barnekortet og under Uker. «Se uker» åpner inneværende uke og historikken for valgt barn. Oppgaver som ikke ble gjort, inngår i totalen. Felles oppgaver som et søsken tok, er unntatt. Når barnet velger mellom oppgaver, teller antallet det skal velge. Under en pause vises ingen fremdriftsbrøk.
 
 «La barnet velge mellom oppgaver» gjelder personlige oppgaver én gang i uken. Velg minst to og angi hvor mange barnet skal gjøre, minst én og færre enn alle (maksimalt 20). Felles oppgaver, eldre egne områder og oppgaver som allerede hører til et annet valg, er utelatt. Ved endring blir oppgaver som tas ut, faste. Barnets eksisterende valg og påbegynt arbeid teller med. Hvis de overskrider antallet, stoppes endringen. En urørt fast oppgave som legges inn i et valg, forsvinner fra den faste listen og blir tilgjengelig for barnet å velge.
 
@@ -152,7 +152,7 @@ Appen viser hvem som er innlogget, og om rollen er Forelder eller hvilket barn: 
 
 ## Hverdagsplikter
 
-Egen liste. Ingen lønn. Teller ikke på Fullfør uke og ikke i uker på rad. Avhuking gjelder den dagen, og hvert barn huker av sine egne.
+Egen liste. Ingen lønn. Teller ikke på Send til en voksen og ikke i uker på rad. Avhuking gjelder den dagen, og hvert barn huker av sine egne.
 
 ## Grenser
 
@@ -196,7 +196,7 @@ Påminnelsen til barnet (fra 1.18.0, ikke sendt fra 1.29.0 til 1.31.0, som varse
 - Påminnelsen går bare til barnet, på barnets egen telefon, når barnet har slått på varsler. Søsken og de voksne får den ikke. Et trykk på varselet åpner Oppgaver.
 
 - Den kommer på valgt ukedag og på siste dag i barnets uke, på valgt klokkeslett, når barnet er hos Mamma og Nils og uken ikke er sendt inn. Er valgt ukedag ikke med i uken, kommer bare den siste. Høyst én påminnelse om dagen.
-- Den teller bare oppgaver som ikke er huket av (LOGIC-02). Er alt huket av, står det «Du har huket av alt. Husk å trykke Fullfør uke.».
+- Den teller bare oppgaver som ikke er huket av (LOGIC-02). Er alt huket av, står det «Se over oppgavene dine og send inn uken når du er ferdig.».
 - Siste dag heter varselet «Siste dag i uken».
 - Har familien slått på innsending ved ukeslutt, kommer det ingen påminnelse når alt er huket av. Det sendes inn av seg selv.
 - Ingen får samme påminnelse to ganger (fra 1.19.0). Fra 1.32.0 merker databasen påminnelsen og legger den i kø i samme transaksjon. Har barnet ikke slått på varsler, merkes den ikke, så barnet får den hvis varsler slås på senere samme dag, innenfor tiden påminnelsen kan komme.

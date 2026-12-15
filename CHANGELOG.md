@@ -1,5 +1,12 @@
 # Endringslogg
 
+## 1.42.0 – 2026-12-15
+
+- Barn og foreldre teller også oppgaver barnet fortsatt må velge. Barnet ser antall først og kan gå rett til valget.
+- Før delvis innsending ser barnet hva som blir stengt og kan fortsette med oppgavene. Påminnelsen ber barnet se over listen før innsending.
+- Ekstra viser «Godkjent» og en lenke til pengene på Meg. For delvis betalte uker viser Meg både betalt beløp og hva barnet har til gode.
+- Forslag i Ekstra beholdes ved fanebytte for samme barn i samme økt.
+
 ## 1.41.0 – 2026-12-15
 
 - «Flere detaljer» tar med navn og pris fra Ny oppgave. Tilbake gjenoppretter de opprinnelige feltene.

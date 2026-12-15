@@ -6,7 +6,7 @@
  * - Periode: en uke Fugl er hos Mamma og Nils, fra anker-fredag til og med fredagen etter.
  * - Oppgavekatalog: det foreldrene redigerer. Gjelder åpne oppgaver og fremtidige uker.
  * - Instans: en konkret oppgave i en bestemt uke, med eget beløp og status.
- * - Uken stenges når Fugl trykker «Fullfør uke», eller når perioden er over.
+ * - Uken stenges når Fugl trykker «Send til en voksen», eller når perioden er over.
  *   Uferdige oppgaver gir ingen penger og flyttes ikke til neste uke.
  */
 
@@ -1916,6 +1916,7 @@ export function weeksAchieved(state, childId = null) {
         amountKr: sum(payouts, "amountKr"),
         bonusKr: sum(payouts, "bonusKr"),
         paid: payouts.every((item) => item.paid),
+        paidKr: sum(payouts.filter(item => item.paid), "amountKr"),
         thanks: payouts.map((item) => item.thanks).filter(Boolean),
         whole: period ? periodQualifies(state, period, index) : false,
       };
@@ -2055,7 +2056,7 @@ export function reminderKey(childId, day) {
 export const REMINDER_WINDOW_HOURS = 3;
 
 // Påminnelsen kommer på den valgte ukedagen og på ukens siste dag (LOGIC-03), når noe ikke er sendt inn.
-// Den teller bare det som ikke er huket av (LOGIC-02). Er alt huket av, minner den om Fullfør uke.
+// Den teller bare det som ikke er huket av (LOGIC-02). Jobben ser ikke uvalgte oppgaver. Be derfor barnet se over listen før innsending.
 // Har familien slått på innsending ved ukeslutt, sendes det som er huket av, inn av seg selv. Da er det
 // ingen påminnelse når alt er huket av. Fra 1.32.0 sender påminnelsesjobben den som varsel på telefonen,
 // bare til barnet.
@@ -2080,8 +2081,8 @@ export function reminderPlan(state, childId, today, hour, weekday, force = false
   if (!left && settings?.autoSubmit === true) return { send: false, reason: "sendes-selv" };
   const start = lastDay ? `Hei ${child.name}! I dag er siste dag i uken.` : `Hei ${child.name}!`;
   let body;
-  if (!left) body = `${start} Du har huket av alt. Husk å trykke Fullfør uke.`;
-  else if (lastDay) body = `${start} Du har fortsatt ${left} ${left === 1 ? "oppgave" : "oppgaver"}. Husk å trykke Fullfør uke når du er ferdig.`;
+  if (!left) body = `${start} Se over oppgavene dine og send inn uken når du er ferdig.`;
+  else if (lastDay) body = `${start} Du har fortsatt ${left} ${left === 1 ? "oppgave" : "oppgaver"}. Husk å sende inn uken når du er ferdig.`;
   else body = `${start} Du har fortsatt ${left} ${left === 1 ? "oppgave" : "oppgaver"} denne uken. Du rekker det.`;
   return {
     send: true,

@@ -8,7 +8,6 @@ import {
   childById,
   counterMission,
   childrenOf,
-  choresFor,
   adultById,
   adultsOf,
   LIMITS,
@@ -68,7 +67,6 @@ import {
   validateMission,
   withdrawMission,
   formatKr,
-  groupsOf,
   isAppleTouch,
   pushOffer,
   vapidKeyBytes,
@@ -209,6 +207,7 @@ function forgetSignedIn() {
     }
   }
   ui.childId = null;
+  ui.missionDraft = null;
   ui.tab = null;
   ui.preview = false;
   ui.paymentTarget = null;
@@ -329,7 +328,20 @@ function activeChild() {
   return childById(state, ui.childId) || childrenOf(state)[0] || null;
 }
 
+// Bare i minnet. Et annet barn, en annen familie og forhåndsvisning skal aldri få utkastet.
+function missionOwner() {
+  const child = activeChild();
+  return role() === "child" && child && !ui.preview && ui.authView === "app"
+    ? JSON.stringify([session?.user.id, familyId(), child.id]) : null;
+}
+
+function rememberMission(input) {
+  const owner = missionOwner();
+  ui.missionDraft = owner && Object.values(input).some(Boolean) ? { owner, input } : null;
+}
+
 function viewModel() {
+  if (ui.missionDraft && ui.missionDraft.owner !== missionOwner()) ui.missionDraft = null;
   return {
     mode,
     role: role(),
@@ -364,7 +376,7 @@ function viewModel() {
     pendingEmail: ui.pendingEmail,
     resendIn: resendWait(ui.codeSentAt, Date.now()),
     busy: ui.busy,
-    missionDraft: ui.missionDraft,
+    missionDraft: ui.missionDraft?.input || null,
     codeLogin: window.KRYSSAV_CONFIG?.codeLogin === true,
     anonymous: ui.anonymous,
     openFamilies: ui.openFamilies,
@@ -1430,6 +1442,7 @@ function updateTask(form) {
 }
 
 document.addEventListener("input", event => {
+  if (event.target.form?.dataset.form === "propose-mission") rememberMission(readMissionForm(event.target.form));
   const form = event.target.closest(taskSelector);
   if (form) updateTask(form);
 });
@@ -2165,8 +2178,27 @@ async function onAction(button) {
     });
     return;
   }
-  if (action === "submit-week") {
-    if (!confirmSubmit(button.dataset.period)) return;
+  if (action === "find-choice") {
+    const heading = root.querySelector(".choice-heading");
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "start" });
+    return;
+  }
+  if (action === "continue-week") {
+    button.closest("dialog").close();
+    return;
+  }
+  if (action === "submit-week" || action === "confirm-week") {
+    if (ui.busy || ui.preview || !state.periods[button.dataset.period]) return;
+    const dialog = root.querySelector(".week-confirm");
+    if (action === "submit-week" && dialog) {
+      dialog.showModal();
+      return;
+    }
+    if (action === "confirm-week") {
+      if (!dialog?.open || !dialog.contains(button)) return;
+      dialog.close();
+    }
     if (cloudChild()) {
       await commit(async () => {
         await childDo("submit_week", { period_id: button.dataset.period });
@@ -2411,15 +2443,6 @@ async function sendBackItems(periodId, ids, note) {
     const names = result.instances.map((item) => occurrenceLabel(item, weekItems, state.chores)).join(", ");
     ui.notice = result.missed ? `${names} er avvist og gir ingen penger.` : `${names} er sendt tilbake til ${child.name}.`;
   }, kickParentPush, (before) => saveReview(before, () => sendBackCloud(client, periodId, sent.ids, sent.note)));
-}
-
-function confirmSubmit(periodId) {
-  const period = state.periods[periodId];
-  if (!period) return false;
-  const unchecked = state.instances.filter((item) => item.periodId === periodId && item.status === "open" && !item.checked).length;
-  const shortGroup = groupsOf(choresFor(state, period.childId)).some((group) => (period.picks?.[group.name] || []).length < group.pick);
-  if (!unchecked && !shortGroup) return true;
-  return window.confirm("Noen oppgaver er ikke gjort. De blir stengt og gir ingen penger. Vil du sende inn uken likevel?");
 }
 
 function findMission(id) {
@@ -3116,7 +3139,7 @@ async function onSubmit(form) {
     const child = activeChild();
     if (!child) return;
     const input = readMissionForm(form);
-    ui.missionDraft = input;
+    rememberMission(input);
     await commit(async () => {
       const checked = validateMission(input);
       if (!changed(checked)) return false;

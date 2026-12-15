@@ -56,7 +56,7 @@ Regler:
 | --- | --- | --- |
 | `--text-2xl` | 1,6rem | `h1`, «Hei, {navn}» |
 | `--text-xl` | 1,25rem | `h2`, ukeoverskriften når den står alene |
-| `--text-lg` | 1,08rem | `h3`, oppgavenavn, kroner i fremdriften |
+| `--text-lg` | 1,08rem | `h3`, oppgavenavn, antall i fremdriften |
 | `--text-md` | 1rem | Brødtekst |
 | `--text-sm` | 0,92rem | Merkelapper, prøvemodus |
 | `--text-xs` | 0,875rem | Undertekst, 14 px (fra 1.23.5, før 0,82rem). På barnets sider er den minst 16 px |
@@ -101,7 +101,7 @@ Oppgaveraden (`choreRow` i `js/render.js`, `.chore` i `css/app.css`) er mønster
 - Faner (`.dock`): hvit stripe nederst. Den aktive fanen er petrol med hvit tekst. Tellere er oransje med blekk. Fanene har et ikon på 24 px over navnet (`.dock.icons`, `.dock-icon`), tegnet med strek i `currentColor`, så det får samme farge som navnet: barnets fra 1.23.0, de voksnes fra 1.23.5 (`.dock.five`). Navnet står alltid, ikonet er bare hjelp. Hold navnene korte: på en iPhone SE har hver av barnets tre faner 92 px til tekst, og hver av de voksnes fem 61 px. Der er navnene 12 px, og «Oppgaver» bruker 58 px. Ellers er de 13 px. Hos de voksne står telleren på Godkjenn som et merke på ikonet (`.dot.badge`), så den ikke tar plass ved ordet. Fanene står fast nederst for både barnet (`.dock.two`) og de voksne (`.dock.five`, fra 1.23.5), også når siden er kort. `.app` har plass til dem nederst, og `scroll-padding-bottom` ruller et felt som får fokus, fri av dem.
 - Barnets «Send inn»-knapp er lys (`.ghost.submit-early`) og ligger i listen midt i uken. Den blir mørk og fast over fanene først når uken er klar. Bare én ting om gangen skal ligge fast over innholdet.
 - Barnets lommebok (`.child-wallet`): «Til gode» stort til venstre, reiret (116 px) til høyre, og «Se mer» under. Bare ett tall om penger synes før barnet ber om mer.
-- Barnets uke (`.week-line`) er én dempet linje under hilsenen. Fremdriften har kroner til venstre og antall til høyre på samme linje.
+- Barnets uke (`.week-line`) er én dempet linje under hilsenen. Fremdriften viser antall først, kroner etterpå. Stolpen følger antall oppgaver. Ved delvis innsending har «Fortsett med oppgavene» fokus i dialogen.
 - Et skjema barnet bruker sjelden, ligger bak en hovedknapp som sier hva den gjør, for eksempel «Foreslå noe nytt» under Ekstra (`.new-mission`, fra 1.23.3). Det barnet skal se eller svare på, står over knappen. Åpent skjema har «Avbryt» som tekstknapp under hovedknappen.
 - Linjer som åpner mer (`summary`), for eksempel «Flere valg», «Hva appen lagrer», «Send tilbake» og ukene under Uker, er minst 44 px høye (fra 1.23.5). Fra 1.28.0 er «Flere valg» lukket, og en grå linje under (`.summary-sub`, 14 px) sier hva som er valgt. Ukene under Uker har datoene og en grå linje med statusen og tallene.
 - Sletting i et skjema (`.text-btn.delete-link`) er en liten rød lenke under Lagre, ikke en like stor knapp (fra 1.28.0). Sletting av et helt barn eller hele familien har fortsatt en rød knapp bak en `<details>`.
