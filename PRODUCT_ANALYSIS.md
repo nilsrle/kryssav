@@ -1158,6 +1158,8 @@ P-06 (universell utforming) har lav innsats og middels effekt for de fleste bruk
 
 #### P-25 Fuglen som følgesvenn
 
+Se [arbeidsplanen for 16. desember 2026](#p-25-arbeidsplan-for-16-desember-2026) for prioriteringer og tester fra gjennomgangen av 1.46.0.
+
 | | |
 | --- | --- |
 | Beskrivelse | Se I-7. Fuglen sover i bortauker, barnet velger farge og navn, og fuglen får sesongantrekk etter 15 uker. Den sier en kort ting ved avhuking og ved godkjenning. |
@@ -1258,6 +1260,33 @@ P-06 (universell utforming) har lav innsats og middels effekt for de fleste bruk
 ## 12. Anbefalt roadmap
 
 Fasene følger planen for «flere familier». P-04 er fase 3 i den planen, og P-02 og Storage er fase 4. Tiltakene i handlingsplanen i `CODE_REVIEW.md` går parallelt og er nevnt der de er en forutsetning.
+
+### P-25 Arbeidsplan for 16. desember 2026
+
+**Planlagt 15. desember, med utgangspunkt i KryssAv 1.46.0.** Målet er at barnet ser hva det har fått til og får lyst til å gjøre neste oppgave. Punktene 1–5 er foreslått som én leveranse. Kryss av etter testing. Den opprinnelige P-25-beskrivelsen er bakgrunn for videre arbeid.
+
+#### Første leveranse
+
+- [ ] **1. La fuglen reagere under Oppgaver.** Gi kort respons ved første fullførte oppgave, halvveis, én igjen og alle huket av. Eksempel ved siste hake er «Du klarte det! Husk å sende inn.» Bruk én reaksjon når flere milepæler sammenfaller. Unngå gjentakelser ved synkronisering. La barnet dempe reaksjonene og respekter redusert bevegelse.
+- [ ] **2. Gi «Fuglen min» et eget kort under Meg.** Vis en større fugl, ukens fremdrift og en forhåndsvisning av neste antrekk. Skill «3 av 7 oppgaver gjort denne uken» fra «Skjerf · 3 av 6 hele uker». Vis hva en hel uke krever. Feir nytt antrekk ved godkjenning. Vis samlingen også etter siste opplåsing.
+- [ ] **3. Vis «Uker på rad» og personlig rekord.** Vis rekken visuelt, hele uker totalt og beste rekke. Feir en ny rekord. Når alt er sendt inn i tide, vis «Du har gjort din del. Uken teller når en forelder har godkjent den.» Ved brutt rekke beholder barnet rekord, hele uker og antrekk.
+- [ ] **4. Skill bonus fra ukemålet og løft frem ros.** Flytt bonus på Meg til pengene. Bytt ut «Du har gjort nok» når bonuskravet er nådd før listen er ferdig. Eksempel ved 3 av 7 før innsending er «Du har huket av nok for bonus. 4 oppgaver igjen på ukelisten.» Forklar at bonus krever godkjenning. Vis den siste takken fra en forelder når den finnes.
+- [ ] **5. La barnet gi fuglen navn og velge antrekk.** Vis opptjente og kommende antrekk. La barnet velge blant de opptjente og trykke på fuglen for en liten reaksjon. Behold dagens utseende til barnet velger selv. Avklar lagring per barn og familie på tvers av enheter før implementering.
+
+#### Regler og kontroll før levering
+
+- [ ] Start i `js/logic.js` med `streakInfo`, `periodQualifies` og `birdProgress`. Beregn rekord fra historikken. Behold grensene på 1, 3, 6, 10 og 15 hele uker. Test pause, tom uke, brutt rekke, oppgaver overtatt av søsken, valg, ekstraoppdrag og forsinket godkjenning. Betaling, bonusregler og historikk skal være uendret.
+- [ ] Sjekk `childMine`, `childHeader` og `weekBonus` i `js/render.js`, feiringen i `js/app.js`, illustrasjonene i `js/bird.js` og mobilstiler i `css/app.css`. Test første uke, angret hake, delvis innsending, til godkjenning, godkjent uke og alle antrekk låst opp. Sjekk med og uten bonus, på smal skjerm og med redusert bevegelse.
+- [ ] Test at navn og antrekk beholdes etter ny innlogging og ikke blandes mellom barn eller familier. Kjør `npm test`, bygg siden og kjør `npm run test:db` ved databaseendringer. Oppdater dokumentasjon og endringslogg ved levering.
+
+**Avgrensning.** Ingen rangering mellom søsken, triste eller syke fugler, tap av opptjente belønninger, krav om daglig innlogging eller nye valutaer.
+
+#### Etter utprøving med barn
+
+La barnet vise hva som er neste oppgave, hva som gir et antrekk, og hvem som skal gjøre noe etter innsending. Undersøk om fuglen gjør det mer fristende å fortsette. Vurder deretter følgende forslag.
+
+6. **Personlige milepæler** for første oppgave, første hele uke, 25 og 100 godkjente oppgaver, fire uker på rad, første nådde sparemål og første godkjente eget oppdrag.
+7. **Dekorere reiret** med kvister, blader og blomster som barnet får gjennom innsats, uavhengig av kronebeløp.
 
 ### Fase 1: Quick wins (2–3 uker, 10–13 dager)
 
