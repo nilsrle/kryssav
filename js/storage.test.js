@@ -1094,6 +1094,10 @@ test("innloggingen husker koden som er sendt, i en time, og «Send ny kode» ven
   const now = Date.UTC(2026, 11, 13, 12, 0, 0);
   const saved = (value) => JSON.stringify(value);
   assert.deepEqual(readPendingLogin(saved({ email: " ola@example.com ", sentAt: now - 1000 }), now), { email: "ola@example.com", sentAt: now - 1000 });
+  const child = { email: "barn@example.com", sentAt: now, childLogin: true };
+  assert.deepEqual(readPendingLogin(saved(child), now), child);
+  assert.equal(readPendingLogin(saved({ ...child, childLogin: "false" }), now).childLogin, undefined);
+  assert.equal(readPendingLogin(saved(child), now + PENDING_LOGIN_MS), null);
   assert.equal(readPendingLogin(null, now), null);
   assert.equal(readPendingLogin("{ikke json", now), null);
   assert.equal(readPendingLogin(saved({ email: "ola", sentAt: now }), now), null, "Ingen @");

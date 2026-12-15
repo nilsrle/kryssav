@@ -230,19 +230,19 @@ Brukeren spurte 14. desember 2026: «Hvorfor kan jeg legge til et barn under bar
 
 Brukeren bestemte at alle som logger inn, kan opprette en familie, og at et barn kan logge inn både med en kode fra en voksen og med e-post eller Google.
 
-- Opprett en ny familie er av til den er slått på i Supabase (`app_settings.open_families`). Da kan alle som logger inn med en bekreftet e-post, opprette en familie. Eieren har bestemt at alle skal kunne starte en familie, og den er på fra 13. desember 2026. Når den er på, er «Start en ny familie» det første en ny voksen ser etter innlogging, med mindre en familie har invitert e-posten. Da står invitasjonen først. Den som oppretter, blir forelder. Barnet som skrives inn, blir det første barnet, med uke fra i dag hver uke. Den nye familien har ingen oppgaver.
+- Opprett en ny familie er av til den er slått på i Supabase (`app_settings.open_families`). Da kan alle som logger inn med en bekreftet e-post, opprette en familie. Eieren har bestemt at alle skal kunne starte en familie, og den er på fra 13. desember 2026. Vis invitasjoner først. Foreldre uten familie får «Bli med i en familie» og, når det er åpnet for det, «Opprett en ny familie». Ved innlogging som barn vises bare valgene for å bli med. Rollevalget styrer teksten, mens medlemskapet i familien bestemmer tilgangen. Den som oppretter, blir forelder. Barnet som skrives inn, blir det første barnet, med uke fra i dag hver uke. Den nye familien har ingen oppgaver.
 - En konto kan opprette høyst 3 familier, og det kan lages høyst 30 nye familier i timen til sammen. Familiens navn kan ha 60 tegn, den voksne og barnet 40.
 - Lag en kode for et barn under Mer → Familien → Barn → barnet og en foreldrekode under Mer → Familien → Inviter forelder. Kodene kan brukes én gang. Barnekoden varer i 15 minutter og foreldrekoden i 5 minutter.
 - Koden kan skrives med små bokstaver, mellomrom og O i stedet for 0.
 - En voksen må logge inn med e-post eller Google før koden brukes. E-posten havner i familielisten.
-- Et barn kan bruke koden etter å ha logget inn med e-post eller Google, eller uten e-post ved å trykke «Jeg er barn» på innloggingssiden. Uten e-post er telefonen med til en forelder fjerner den under «Hvem er med». Logger barnet ut, trengs en ny kode. Appen spør først.
+- Et barn kan bruke koden etter å ha logget inn med e-post eller Google, eller uten e-post ved å trykke «Jeg er barn» på innloggingssiden. Uten e-post er telefonen med til en forelder fjerner den under Mer → Familien → Barn → barnet. Logger barnet ut, trengs en ny kode. Appen spør først.
 - Den som skriver feil kode 10 ganger i løpet av en time, må vente. En riktig kode virker heller ikke da.
-- Fra 1.22.0 kan et barn uten e-post få et tall i stedet for en kode. Brukeren valgte dette forslaget 13. desember 2026: barnets telefon viser et tall med seks sifre, og en forelder skriver det inn under Mer og velger barnet.
+- Fra 1.22.0 kan et barn uten e-post få et tall i stedet for en kode. Brukeren valgte dette forslaget 13. desember 2026: barnets telefon viser et tall med seks sifre, og en forelder velger barnet under Mer → Familien → Barn → barnet → «Skriv inn tall fra barnets telefon».
   - Barnet trykker «Jeg er barn» og «Vis et tall». Tallet har seks sifre og gjelder i 10 minutter. «Nytt tall» gir et nytt.
   - En forelder skriver tallet på kortet «Telefonen til …» under Mer → Familien → Barn → barnet (fra 1.34.0). Barnet er valgt allerede.
   - Telefonen viser hvem som skrev tallet, familien og barnet. Den er med først når noen trykker «Ja, det stemmer» på den. «Nei» gir et nytt tall. Dette steget er lagt til for barnas sikkerhet: seks sifre kan gjettes, og uten det kunne en fremmed familie koble til telefonen til et barn.
   - Feil tall teller sammen med feil koder: 10 i timen per konto.
-  - Koden fra en voksen virker fortsatt, under «Har du fått en kode?».
+  - Koden fra en voksen virker fortsatt, under «Jeg har fått en kode».
 - KryssAv sender ingen e-post når en forelder legger inn en adresse. Fra 1.22.0 kan forelderen dele invitasjonen selv, rett etter «Legg til» eller med «Del» i listen: på SMS, Messenger, e-post eller det telefonen tilbyr. Brukeren valgte dette forslaget 13. desember 2026. Teksten sier hvem, hvilken familie, hva de skal trykke og hvilken e-post de skal logge inn med. Det er ingen «Del» på din egen e-post.
 - Den som er med i flere familier, for eksempel et barn med to hjem, bytter familie under Mer eller Meg. Rollen kan være forskjellig i hver familie.
 

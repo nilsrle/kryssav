@@ -318,22 +318,31 @@ Hashen er SHA-256 av teksten inne i `<script type="importmap">`, base64. Den end
 
 `personvern.html` har en egen CSP uten skript. Appen ligger på kryssav.no fra 1.24.2, men uten Cloudflare-proxy, så GitHub Pages setter fortsatt hodene. Slås proxyen på senere, kan `frame-ancestors 'none'`, HSTS, `X-Content-Type-Options` og `Referrer-Policy` komme som svarhoder (SEC-09 og OPS-08 i `CODE_REVIEW.md`). Bare faste hoder hører hjemme i Cloudflare. CSP-en med hashen blir i `index.html`, fordi hashen endres i hver versjon.
 
-## Innloggingen i steg (1.21.0)
+## Innloggingen i steg (1.45.0)
 
-`ui.loginStep` i `js/app.js` er `start`, `adult`, `code` eller `child`, og `loginView` i `js/render.js` tegner steget. Knappene har `data-action="login-step"` og `data-step`. `goLoginStep` bytter steg, tømmer feil og beskjed, ruller til toppen og gir overskriften fokus (`tabindex="-1"`), så skjermlesere sier hvor man er. Fra `code` til `adult` («Bruk en annen e-post») glemmes koden som er sendt.
+`ui.loginStep` i `js/app.js` styrer `loginView` i `js/render.js`. `goLoginStep` bytter skjerm og flytter fokus. Innloggingsvalget gir ingen rettigheter. `claim_membership` og den valgte familiens medlemskap styrer den innloggede visningen.
 
-- **`start`**: logoen, én setning, «Legg appen på Hjem-skjerm» eller «Installer app» (`installBlock`) og to knapper (`.role-btn`). «Hva er KryssAv?» er en `details` (`loginIntro`).
-- **`adult`**: `googleLogin` og skjemaet `send-code`. Feltet har `type="email"`, `autocomplete="email"` og `required`, så Enter sender og nettleseren stopper en tom adresse. Er appen åpnet fra hjemskjermen på iPhone (`install.apple && install.standalone`), står e-posten først.
+- `start` viser «Jeg er forelder» og «Jeg er barn» før installasjon og «Slik fungerer KryssAv».
+- `adult` og `child-email` deler `accountStep` med ulik veiledning og tilbakeknapp. `send-code` bruker e-postfeltets `validity` for norsk feilmelding ved feltet. Barn og den installerte iOS-appen får e-post først. Google bruker samme innloggingsklient.
+- `child` tilbyr «Vis et tall», «Jeg har fått en kode» og «Logg inn med e-post». Uten `codeLogin` åpnes `accountStep` direkte for barnet.
 - **`code`**: vises bare når `pendingEmail` finnes. Ellers vises `start`. `verifyCode` bruker bare sifrene i feltet, så «Koden din er 123 456» limt inn virker, gjør knappen grå med «Logger inn …» uten å tegne siden på nytt, og tegner bare ved feil. En `input`-hendelse på `#login-code` med `insertFromPaste`, `insertReplacementText`, `insertFromDrop` eller uten `inputType` sender skjemaet når feltet har minst seks sifre (`requestSubmit`). Tast for tast venter appen på «Logg inn», fordi Supabase kan ha lengre koder. `resendWait` i `js/storage.js` gir sekundene til «Send ny kode» kan trykkes (60, som grensen i Supabase), og `tickResend` oppdaterer bare den knappen hvert sekund. Den kalles etter hver `render()` og stopper seg selv.
-- **`child`**: fra 1.22.0 **Vis et tall** (`start-pairing`), og `joinCodeForm` under «Har du fått en kode?». Feiler `signInAnonymously`, settes steget til `child`, så feilen står der. Går den gjennom, men koden ikke, vises velkomsten for en telefon med kode.
 
-`sendCode` lagrer `{ email, sentAt }` i `kryssav-innlogging`. `restorePending` leser den i `boot` før Supabase-klienten lages. `readPendingLogin` godtar den bare hvis e-posten har `@`, er høyst 320 tegn og tidspunktet er de siste 60 minuttene og ikke i fremtiden. Koden fra Supabase gjelder like lenge. Når `refreshMemberBody` finner en økt, kaller den `resetLogin`, som fjerner nøkkelen og setter steget til `start`. Det gjør også «Logg ut».
+`childLogin` er et visningsvalg. `sessionStorage`-nøkkelen `kryssav-innlogging-barn` overlever Google-retur i samme fane og ny innlasting av velkomsten. `setChildLogin` fjerner valget ved retur til start, foreldrevalg, utlogging eller når en familie er åpnet. Hvis nettleseren nekter lagring, beholdes valget i minnet på siden.
 
-Feil og beskjeder står i steget (`loginNotes`), under overskriften. `renderApp` kaller ikke `notice` for innloggingen eller velkomsten.
+`sendCode` lagrer `{ email, sentAt, childLogin }` i `kryssav-innlogging`. `restorePending` leser den i `boot` før Supabase-klienten lages. `readPendingLogin` godtar den bare hvis e-posten har `@`, er høyst 320 tegn og tidspunktet er de siste 60 minuttene og ikke i fremtiden. Koden fra Supabase gjelder like lenge. Når `refreshMemberBody` finner en økt, kaller den `resetLogin`, som fjerner nøkkelen og setter steget til `start`. Det gjør også «Logg ut».
+
+Feil og beskjeder står i steget (`loginNotes`). `formProblem` holder feil ved skjemaet for familiekode eller ny familie. Når en anonym økt oppstår før en avvist kode, finner `joinWithCode` igjen skjemaet i `phoneView`. Familiekoden ligger bare i feltet og lagres aldri i nettleserlagringen. `renderApp` kaller ikke `notice` for innloggingen eller velkomsten.
 
 Velkomsten (`deniedView`) vises når kontoen ikke er med i en familie. Fra 1.21.0 setter `refreshMemberBody` ingen feil i det tilfellet, så siden ikke begynner med en feilmelding. En feil fra koden, `claim_membership` eller den nye familien vises fortsatt. «Se etter invitasjon» (`recheckInvites`) kjører `queueRefresh`, som kaller `claim_membership` på nytt. Uten invitasjon står «Ingen invitasjon ennå». Overskriften er «Velkommen til KryssAv», eller «Familien er slettet» når det bare finnes en slettet familie, og «Nesten inne» for en telefon med kode. Fra 1.22.0 tegner `phoneView` velkomsten for en telefon uten e-post: tallet, «Er dette familien din?», «Tallet virker ikke lenger» eller «Nesten inne».
 
+Velkomsten viser invitasjoner før familievalgene. Når `openFamilies` er på, kan en forelder med e-post åpne opprettelsesskjemaet. Når opprettelse ikke vises og det ikke finnes en invitasjon eller slettet familie, står «Bli med i en familie» åpen. En bruker som allerede har en familie, kan skrive en kode under kontoinnstillingene.
+
 ## Sjekk av innlogging
+
+1. Prøv begge rollevalg og ugyldig e-post. Sjekk at «Bruk en annen e-post» og «Tilbake» tar barnet tilbake til riktig skjerm, også etter omstart på kodesteget.
+2. Sjekk en ubrukt konto med og uten invitasjon. Test ny sjekk og feil familiekode. Kontroller at ingen familiekode er lagret ved ny innlasting.
+3. Godta en testinvitasjon som barn og kontroller at Oppgaver åpnes. Opprett en testfamilie som forelder og kontroller at Oversikt åpnes. Test også innlogging for eksisterende medlemmer.
+4. Kjør `node --test` og `node scripts/build-site.mjs`. Bruk isolerte testkontoer eller simulerte svar ved manuell testing.
 
 `docs/diagnose.sql` kan kjøres i SQL Editor. Den viser familiene, `auth.users`, `allowed_emails`, `members` og `chores.amount_kr`. Rollen i appen kommer fra `members.role` i familien som er åpen. Skriving krever at `family_role(familien)` returnerer `parent`.
 

@@ -750,7 +750,7 @@ export function readPendingLogin(raw, now) {
   const sentAt = Number(saved?.sentAt);
   if (!email.includes("@") || email.length > 320 || !Number.isFinite(sentAt)) return null;
   if (sentAt > now || now - sentAt >= PENDING_LOGIN_MS) return null;
-  return { email, sentAt };
+  return { email, sentAt, ...(saved.childLogin === true ? { childLogin: true } : {}) };
 }
 
 // Hele sekunder til «Send ny kode» kan trykkes igjen.
