@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 1.37.1 – 2026-12-15
+
+- KryssAv beholder skjermbildet ved synkronisering uten synlige endringer. Varselstatus oppdateres der den vises. En ny versjon av appen avbryter ikke lenger en åpen side med automatisk omlasting.
+
 ## 1.37.0 – 2026-12-15
 
 - Oppgaver har nå ukesbeløp, pluss og minus for antall ganger, egen sjekkliste og valgfri forklaring med bilde. Trykk på ikonet for å bytte det.

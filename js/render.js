@@ -139,6 +139,34 @@ export function renderFramed(href) {
   </section>`;
 }
 
+// Sammenlign det appen ville ha vist, ikke nettleserens HTML. Nettleseren
+// endrer blant annet åpne detaljer og felt mens brukeren er på siden.
+export function createAppView(root) {
+  let previous = null;
+  let offer = null;
+  return {
+    show(vm, background = false) {
+      const html = renderApp(vm);
+      offer = vm.push?.offer;
+      if (background && previous === html) return false;
+      root.innerHTML = html;
+      previous = html;
+      return true;
+    },
+    updatePush(vm) {
+      const card = root.querySelector("[data-push-card]");
+      const line = root.querySelector('.more-menu [data-page="varsler"] .row-sub');
+      if (!card && !line) return;
+      if (card) card.outerHTML = pushSection(vm).trim();
+      if (line) line.textContent = pushStatusLine(vm.push.offer);
+      // Ikke marker andre endringer som vist hvis en synkronisering pågår.
+      const before = renderApp({ ...vm, push: { offer } });
+      previous = before === previous ? renderApp(vm) : null;
+      offer = vm.push.offer;
+    },
+  };
+}
+
 export function renderApp(vm) {
   if (vm.authView === "loading") return `<main class="login"><p>Laster…</p></main>`;
   if (vm.authView === "login") return loginView(vm);
@@ -2357,7 +2385,7 @@ function pushSection(vm) {
         <button class="text-btn" type="button" data-action="push-off"${busy}>Slå av på denne telefonen</button>`
       : "";
   return `
-    <section class="card stack">
+    <section class="card stack" data-push-card>
       ${helpTitle("Varsler på telefonen", "varsler", vm)}
       ${helpBox("varsler", vm, help)}
       <p class="push-state" data-push="${e(offer)}">${e(stateText)}</p>

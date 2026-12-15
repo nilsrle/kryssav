@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, markPaid, materialize, proposeMission, rejectMission, setGoal, setPause, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
-import { ADD_WAYS, HISTORY_SHOWN, MORE_PAGES, earnedBoxes, escapeHtml, inviteMessage, planText, renderApp, renderFramed, resendLabel, weekLine } from "./render.js";
+import { ADD_WAYS, HISTORY_SHOWN, MORE_PAGES, createAppView, earnedBoxes, escapeHtml, inviteMessage, planText, renderApp, renderFramed, resendLabel, weekLine } from "./render.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -1679,4 +1679,47 @@ test("Familien viser riktig uke, overstyring, bonus av og hvem som er valgt", ()
   assert.match(form, /name="payerSelection" value="kim">/);
   assert.match(form, /<option value="mor" selected>/);
   assert.match(form, /<option value="kim" disabled hidden>/);
+});
+
+test("bakgrunnssynkronisering lar uendret innhold stå og viser nye oppgaver", () => {
+  const state = materialize(blankState(), DAY);
+  const vm = viewModel(state, { notice: "", error: "", dbWarning: "" });
+  const writes = [];
+  const view = createAppView({ set innerHTML(html) { writes.push(html); } });
+  assert.equal(view.show(vm, true), true);
+  assert.equal(view.show(structuredClone(vm), true), false);
+  assert.equal(view.show({ ...vm, push: { offer: "on" } }, true), false);
+  state.chores[0].title = "Rydd gangen";
+  assert.equal(view.show(vm, true), true);
+  assert.equal(writes.length, 2);
+  assert.match(writes[1], /Rydd gangen/);
+  // En eksplisitt handling kan måtte nullstille et felt selv om HTML er lik.
+  assert.equal(view.show(vm), true);
+});
+
+test("varselstatus oppdaterer bare kortet eller menylinjen, også ved neste synkronisering", () => {
+  for (const morePage of ["varsler", null]) {
+    const vm = viewModel(materialize(blankState(), DAY), {
+      tab: "mer", morePage, push: { offer: "off" }, error: "", notice: "", dbWarning: "",
+    });
+    const card = {}, line = {};
+    let writes = 0;
+    const view = createAppView({
+      set innerHTML(html) { writes++; },
+      querySelector(selector) {
+        return selector === "[data-push-card]" ? (morePage ? card : null) : (morePage ? null : line);
+      },
+    });
+    view.show(vm);
+    vm.push = { offer: "on" };
+    view.updatePush(vm);
+    if (morePage) assert.match(card.outerHTML, /data-action="push-off"/);
+    else assert.equal(line.textContent, "På for denne telefonen");
+    assert.equal(view.show(vm, true), false);
+    assert.equal(writes, 1);
+    vm.error = "Ny beskjed";
+    vm.push = { offer: "off" };
+    view.updatePush(vm);
+    assert.equal(view.show(vm, true), true);
+  }
 });

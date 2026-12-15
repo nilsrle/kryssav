@@ -6,6 +6,8 @@ En familie kan ha flere barn. Hvert barn har sin egen ukeplan, sine egne oppgave
 
 Foreldre får en bekreftelse når de lagrer en endring. Automatisk lagring skjer i bakgrunnen. Hvis lagringen mislykkes, vises en feilmelding.
 
+Når du kommer tilbake til appen, henter den ferske data i bakgrunnen. Uendret innhold blir stående. En ny versjon tas i bruk neste gang siden lastes. Du kan laste siden på nytt selv hvis du vil ha oppdateringen med en gang.
+
 Siden er statisk og ligger på GitHub Pages:
 
 https://kryssav.no/

@@ -326,6 +326,10 @@ Push til `main` kjører `.github/workflows/pages.yml`, som bygger `_site` med `s
 - Appen skal ikke kunne vises inne i en annen side (SEC-14). Ikke fjern sjekken rundt `boot()` nederst i `js/app.js`.
 - Actions i arbeidsflytene festes til full commit-SHA med versjonen som kommentar (CI-03). Ikke bruk en tag som `@v4`.
 
+## Oppstart og synkronisering
+
+`createAppView` i `js/render.js` beholder skjermbildet når bakgrunnsdata ikke endrer visningen. `setPushOn` oppdaterer bare varselstatusen med `updatePush`. Workeren tar over uten tvungen sidelasting. Appkoden byttes ved neste sidelasting.
+
 ## Når du endrer oppførsel
 
 Oppdater i samme endring: `README.md`, `CHANGELOG.md`, og `docs/regler.md` hvis en regel endres. Oppdater denne filen og `docs/arkitektur.md` hvis flyten, filkartet eller databasen endres. Kjør `npm test`, og `npm run test:db` hvis databasen endres.

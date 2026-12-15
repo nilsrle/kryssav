@@ -73,7 +73,7 @@ import {
   vapidKeyBytes,
 } from "./logic.js";
 import { authNeedsReload, changeFromPayload, createReloadQueue } from "./live.js";
-import { ADD_WAYS, MORE_PAGES, inviteMessage, planText, renderApp, renderFramed, resendLabel } from "./render.js";
+import { ADD_WAYS, MORE_PAGES, inviteMessage, planText, createAppView, renderFramed, resendLabel } from "./render.js";
 import { emailFromRow, exportFamily, payoutsCsv, stateFromTables } from "./map.js";
 import {
   OUTDATED_DATABASE,
@@ -110,6 +110,7 @@ import {
 } from "./storage.js";
 
 const root = document.querySelector("#app");
+const appView = createAppView(root);
 const ui = {
   tab: "oppgaver",
   screen: null,
@@ -458,7 +459,7 @@ function sameKey(subscription, key) {
 function setPushOn(on) {
   if (ui.pushOn === on) return;
   ui.pushOn = on;
-  refreshInstall();
+  if (ui.authView === "app" && state && !ui.busy) appView.updatePush(viewModel());
 }
 
 // Ved oppstart: står varsler på for kontoen som er logget inn, lagres abonnementet på nytt. Telefonen kan ha
@@ -665,7 +666,7 @@ async function openFromPush(tab, family) {
   render();
 }
 
-function render() {
+function render({ background = false } = {}) {
   if (state && mode === "cloud" && loadedDay && loadedDay !== today() && Date.now() > dayReloadAfter) {
     dayReloadAfter = Date.now() + 30000;
     scheduleReload();
@@ -673,7 +674,7 @@ function render() {
   if (state) materialize(state, today());
   root.classList.toggle("child-tabs", ui.authView === "app" && !!state && (role() === "child" || ui.preview));
   const focus = focusKey();
-  root.innerHTML = renderApp(viewModel());
+  if (!appView.show(viewModel(), background)) return;
   const task = root.querySelector(taskSelector);
   if (task) {
     taskInitial.set(task, JSON.stringify(taskValues(task)));
@@ -976,7 +977,7 @@ async function boot() {
   } catch (error) {
     ui.authView = "login";
     ui.error = "Fikk ikke kontakt med innloggingen. Prøv igjen.";
-    root.innerHTML = renderApp(viewModel());
+    appView.show(viewModel());
     console.error(error);
     return;
   }
@@ -1136,7 +1137,6 @@ async function refreshMemberBody() {
     const maintained = await client.rpc("child_action", { action: "maintain", payload: { child_id: member.childId } });
     if (maintained.error) throw new Error(outdatedDatabase(maintained.error) ? OUTDATED_DATABASE : sentence(maintained.error.message));
   }
-  ui.authView = "app";
   state = await reloadCloud();
   loadedDay = today();
   // Bare foreldrene kan kjøre schema.sql, så bare de får beskjed når databasen er eldre enn appen.
@@ -1152,9 +1152,10 @@ async function refreshMemberBody() {
     ui.childAccounts = null;
     ui.parentEmails = null;
   }
+  ui.authView = "app";
   applyPushTarget();
-  syncPush();
   await afterLoad();
+  syncPush();
 }
 
 // Etter en innlasting: hos en forelder lagres det materialize har laget, for eksempel en ny uke.
@@ -1175,7 +1176,7 @@ async function afterLoad() {
     remember();
   }
   maybeCelebrateApproval();
-  render();
+  render({ background: true });
 }
 
 // En hendelse fra sanntid (fra 1.20.0, PERF-08). Bare dataene lastes, ikke medlemskapet. Med changes
@@ -3288,8 +3289,8 @@ function startConfetti() {
 }
 
 function refreshInstall() {
-  if (ui.authView === "loading" || ui.busy || ui.screen || typing()) return;
-  render();
+  if (ui.authView === "loading" || ui.busy || ui.screen || typing() || unsavedInput()) return;
+  render({ background: true });
 }
 
 window.addEventListener("beforeinstallprompt", (event) => {
@@ -3317,14 +3318,8 @@ if ("serviceWorker" in navigator) {
     if (data?.type !== "kryssav-varsel") return;
     openFromPush(String(data.tab || ""), String(data.family || ""));
   });
-  let reloading = false;
-  const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!hadController || reloading) return;
-    if (unsavedInput() || ui.missionDraft) return;
-    reloading = true;
-    location.reload();
-  });
+  // En ny worker tar over nettverkstrafikken straks. Den åpne siden
+  // beholder modulene sine til neste navigasjon, også under oppstart.
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {});
   });
