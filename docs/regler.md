@@ -144,7 +144,7 @@ Appen viser hvem som er innlogget, og om rollen er Forelder eller hvilket barn: 
 - Det som lagres i skjemaet, gjelder alle gangene. Blir det flere ganger, kommer de nye med i den åpne uken. Blir det færre, spør appen først. En gang som ikke er påbegynt, går før en som er påbegynt, og den siste går før den første. Det som er sendt inn, beholdes. «Slett oppgaven» sletter alle gangene.
 - Et eget område eller en oppgave i en valggruppe kan bare være med én gang i uken.
 - Brukeren valgte 13. desember 2026 at like kopier står på én rad i foreldrenes oppgaveliste, med feltet «Ganger per uke», og at «Denne uken» står øverst under Uker (fra 1.24.0). «Lag en kopi» er borte.
-- Brukeren ba 13. desember 2026 om resten av gjennomgangen av voksenvisningen («start med de neste punktene også»). Fra 1.28.0 markeres en utbetaling som betalt bare under Godkjenn → Å betale. Penger viser «Betal under Godkjenn». Ukeplanen for et barn velges som første og siste dag i en uke og hvor ofte en ny uke kommer. Reglene for ukene er de samme.
+- Brukeren ba 13. desember 2026 om resten av gjennomgangen av voksenvisningen («start med de neste punktene også»). Fra 1.28.0 til og med 1.39 ble betaling registrert under Godkjenn. Fra 1.40 registreres betaling bare i Penger. Bekreftelsen gjelder én utbetaling om gangen. Ukeplanen for et barn velges som første og siste dag i en uke og hvor ofte en ny uke kommer. Reglene for ukene er de samme.
 - Brukeren valgte 13. desember 2026 løsning B for barnet: like kopier står på én rad med én boks per gang, for eksempel «Ta ut av oppvaskmaskin» med to bokser og «50 kr per gang · 0 av 2 ganger» (fra 1.23.4). Hver boks er fortsatt en egen oppgave. Barnet huker av hver gang for seg, og hver gang godkjennes, betales og teller i «2 av 7 gjort» for seg. Reglene for penger, streak og stenging er de samme. Kopiene slås bare sammen når navn, beløp, punkter og forklaring er like. Ellers står de hver for seg med «1. gang av 2». Godkjenner en forelder den ene og ikke den andre, står de på hver sin rad.
 - Under Mer ligger Familien, Varsler og Konto og personvern. Barnevalgene i Oppgaver, Uker og Penger beholdes.
 - Når uken er sendt inn, fryses kravene. En ny oppgave etterpå gjelder neste åpne uke, ikke streaken for uken som venter på godkjenning.
@@ -206,7 +206,7 @@ Påminnelsen om ukelønn som ikke er betalt (P-13, som varsel fra 1.32.0):
 
 - Den kommer dagen etter godkjenningen, på familiens tid for påminnelser under Mer → Varsler, når utbetalingen ikke er markert som betalt.
 - Påminnelsen går til alle foreldrene som har slått på varsler. Den sier hvem som skal betale når familien har flere foreldre.
-- Teksten er «Ukelønn som ikke er betalt» og for eksempel «Ola venter på 120 kr. Nils skal betale. Trykk «Marker som betalt» i appen når pengene er sendt.». Et trykk på varselet åpner Godkjenn.
+- Teksten er «Ukelønn som ikke er betalt» og for eksempel «Ola venter på 120 kr. Nils skal betale. Trykk «Marker som betalt» i appen når pengene er sendt.». Et trykk på betalingspåminnelsen åpner Penger.
 - Hver utbetaling gir høyst én påminnelse. En ny utbetaling som ikke er betalt, gir en ny.
 
 Brukeren valgte 13. desember 2026 at oppsettet av varsler skulle være en veiledning i tre steg under Mer → Varsler (1.27.0). Stegene var for ntfy og er borte fra 1.29.0. Det samme valget samlet alle måter å legge til folk på ett sted under Mer → Konto og personvern: e-post, tall og kode. Hvem som kan legge til folk, og hva tallet og koden gir, er det samme som før.

@@ -138,6 +138,7 @@ const ui = {
   // Siden under Mer som er åpen: "familien", "varsler" eller "konto". null er menyen (1.26.0).
   morePage: null,
   paymentTarget: null,
+  allPayments: false,
   // Invitasjoner ligger under Familien. Bare barn kan kobles til med tall.
   addWay: null,
   // Stedet der neste feil eller beskjed skal stå, i stedet for øverst, for eksempel "reminder" (1.23.1).
@@ -353,6 +354,7 @@ function viewModel() {
     missionReply: ui.missionReply,
     morePage: ui.morePage,
     paymentTarget: ui.paymentTarget,
+    allPayments: ui.allPayments,
     addWay: ui.addWay,
     showOlder: ui.showOlder,
     authView: ui.authView,
@@ -634,7 +636,7 @@ function pushTabFor(tab) {
 }
 
 function openPushTab(tab) {
-  Object.assign(ui, { tab, paymentTarget: null, screen: null, morePage: null, addWay: null, settingsOpen: false, missionFormOpen: false, missionReply: null });
+  Object.assign(ui, { tab, allPayments: tab === "penger", paymentTarget: null, screen: null, morePage: null, addWay: null, settingsOpen: false, missionFormOpen: false, missionReply: null });
 }
 
 function readPushTarget() {
@@ -822,6 +824,7 @@ async function commit(work, after = null, save = null) {
   if (ui.busy) return;
   ui.busy = true;
   ui.notice = "";
+  if (ui.tab === "godkjenning") ui.paymentTarget = null;
   const before = state ? structuredClone(state) : null;
   try {
     const result = await work();
@@ -1787,6 +1790,7 @@ async function onAction(button) {
   if (action === "tab") {
     if (button.dataset.child) chooseChild(button.dataset.child);
     ui.tab = button.dataset.tab;
+    ui.allPayments = ui.tab === "penger" && !button.dataset.child;
     ui.paymentTarget = button.dataset.to?.startsWith("betaling-") ? button.dataset.to : null;
     // En beskjed hører til siden den kom på, og blir ikke med til neste fane (1.23.5).
     // I forhåndsvisningen står det fortsatt at ingenting lagres.
@@ -2370,6 +2374,7 @@ async function approveWeek(periodId, thanks) {
     if (!changed(result)) return false;
     approval = result;
     const payout = result.payout;
+    ui.paymentTarget = `betaling-${payout.id}`;
     ui.notice = `Godkjent. ${payerName(payout.payer, adultsOf(state))} betaler ${formatKr(payout.amountKr)}.`;
   }, kickParentPush, (before) => saveReview(before, () => approveCloud(client, approval.payout, approval.instances.map((item) => item.id))));
 }

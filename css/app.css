@@ -1329,3 +1329,9 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
   .home-actions button { justify-content: start; gap: var(--space-3); padding: var(--space-4); }
   .home-actions span:last-child { margin-left: auto; }
 }
+
+.money-picker { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
+.money-picker .kid-card { display: grid; text-align: center; padding: var(--space-2); overflow-wrap: anywhere; }
+.pay-row summary { display: flex; align-items: center; min-height: var(--tap); cursor: pointer; font-size: var(--text-sm); }
+.pay-row summary::before { content: "›"; margin-right: var(--space-2); }
+.pay-row details[open] summary::before { transform: rotate(90deg); }

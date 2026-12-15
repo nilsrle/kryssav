@@ -95,11 +95,11 @@ function worker(names, { network = { ok: false }, putFails = false, copies = nul
       handlers.push({ data, waitUntil: (promise) => { work = promise; } });
       await work;
     },
-    async click(data) {
+    async click(data, title) {
       let work = null;
       let closed = false;
       handlers.notificationclick({
-        notification: { data, close: () => { closed = true; } },
+        notification: { data, title, close: () => { closed = true; } },
         waitUntil: (promise) => { work = promise; },
       });
       await work;
@@ -252,4 +252,15 @@ test("et trykk på varselet åpner appen på riktig fane, eller gir beskjed til 
   assert.equal(JSON.stringify(messages), JSON.stringify([{ type: "kryssav-varsel", tab: "godkjenning", family: "f-2" }]));
   assert.equal(focused, 1);
   assert.deepEqual(open.opened, []);
+});
+
+
+test("betalingspåminnelsen åpner Penger i riktig familie selv med den gamle fanen", async () => {
+  const { blankState, payerReminders } = await import("../js/logic.js");
+  const state = blankState();
+  state.payouts.push({ id: "u", childId: state.children[0].id, amountKr: 50, paid: false, payer: "nils", createdAt: "2026-12-14T11:00:00Z" });
+  const [notice] = payerReminders(state, "2026-12-15", state.settings.reminderHour);
+  const sw = worker([CACHE]);
+  await sw.click({ tab: "godkjenning", family: "f-1" }, notice.title);
+  assert.deepEqual(sw.opened, ["https://eksempel.test/kryssav/?fane=penger&familie=f-1"]);
 });

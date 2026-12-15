@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.40.0 – 2026-12-15
+
+- Foreldre åpner Vipps, kopierer beløp og registrerer betaling under Penger. Med flere barn viser «Alle» familiens ubetalte beløp. Velg et barn for å se lommebok, sparemål og tidligere utbetalinger.
+- Godkjenn samler innsendte uker og forslag. Etter godkjenning åpner «Se utbetaling» det aktuelle beløpet i Penger. Den samme snarveien finnes under Se uker.
+- Betalingspåminnelser åpner Penger. Varsler om innsendte uker åpner fortsatt Godkjenn.
+
 ## 1.39.0 – 2026-12-15
 
 - Foreldre starter på Oversikt med fremdrift, frist og betaler for hvert barn. Snarveier til godkjenning og utbetaling vises når noe venter.
