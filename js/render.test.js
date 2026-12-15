@@ -356,7 +356,9 @@ test("en forelder sletter et barn eller hele familien, kan angre i sju dager, og
   assert.ok(!renderApp(viewModel(state, { ...quiet, deletedFamilies, preview: true, role: "parent" })).includes('data-action="restore-family"'), "Ikke i forhåndsvisningen");
 
   const login = renderApp(viewModel(state, { ...quiet, authView: "login" }));
-  assert.ok(login.includes("Oppgaver hjemme. Lommepenger på en enkel måte."));
+  const slogan = login.indexOf("Små oppgaver. Stor mestring.");
+  const description = login.indexOf("Familiens oppgaver og lommepenger samlet på ett sted.");
+  assert.ok(slogan >= 0 && slogan < description && description < login.indexOf("Jeg er forelder"));
   assert.ok(login.includes('href="./personvern.html"'));
 });
 

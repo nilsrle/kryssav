@@ -225,7 +225,8 @@ function startStep(vm) {
     <main class="login login-start">
       <img class="login-logo" src="./icons/logo-staende.png" alt="" width="480" height="410">
       <h1 class="sr">KryssAv</h1>
-      <p class="login-lead">Oppgaver hjemme. Lommepenger på en enkel måte.</p>
+      <p class="login-lead">Små oppgaver. Stor mestring.</p>
+      <p class="login-description">Familiens oppgaver og lommepenger samlet på ett sted.</p>
       ${loginNotes(vm)}
       <div class="role-choice">
         <button class="role-btn" type="button" data-action="login-step" data-step="adult"><strong>Jeg er forelder</strong><span>Logg inn, opprett en familie eller bli med</span></button>

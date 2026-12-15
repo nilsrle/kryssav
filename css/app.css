@@ -997,7 +997,8 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 
 /* Innloggingen i steg (1.21.0). Forsiden har en liten logo, én setning og to store valg. */
 .login.login-start .login-logo { width: 128px; margin-bottom: var(--space-3); }
-.login .login-lead { margin: 0 0 var(--space-4); font-weight: var(--weight-bold); font-size: var(--text-xl); line-height: 1.3; }
+.login .login-lead { margin: 0 0 var(--space-2); font-weight: var(--weight-bold); font-size: var(--text-xl); line-height: 1.3; text-wrap: balance; }
+.login .login-description { margin: 0 auto var(--space-4); max-width: 36ch; color: var(--color-text-muted); text-wrap: balance; }
 .role-choice { display: grid; gap: var(--space-3); margin: var(--space-4) 0 var(--space-2); }
 .role-btn {
   position: relative;
