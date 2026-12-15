@@ -1,5 +1,13 @@
 # Endringslogg
 
+## 1.38.0 – 2026-12-15
+
+- Barnekortet og Uker teller også det som ikke ble gjort. Oppgaver som et søsken tok, holdes utenfor.
+- Penger åpner riktig utbetaling først under Godkjenn. Kontroller barn, beløp og betaler før du registrerer betaling.
+- Under Uker kan en forelder endre planen og deretter flytte en ubetalt utbetaling med egen bekreftelse. Betalte beløp beholder historikken.
+- Faner åpner øverst. Foreldre får spørsmål før de forlater endrede skjemaer. En påbegynt takk beholdes når en oppgave sendes tilbake og andre fortsatt venter.
+- Tydeligere ord for mulig ukelønn, tilkobling av barnets telefon og påminnelser.
+
 ## 1.37.1 – 2026-12-15
 
 - KryssAv beholder skjermbildet ved synkronisering uten synlige endringer. Varselstatus oppdateres der den vises. En ny versjon av appen avbryter ikke lenger en åpen side med automatisk omlasting.

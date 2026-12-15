@@ -127,6 +127,8 @@ Lommeboken viser det barnet har til gode: alt som er godkjent og ikke betalt. Ba
 
 ## Redigering
 
+Foreldre ser samme fremdrift på barnekortet og under Uker. Oppgaver som ikke ble gjort, inngår i totalen. Felles oppgaver som et søsken tok, er unntatt. Når barnet velger mellom oppgaver, teller antallet det skal velge. Under en pause vises ingen fremdriftsbrøk.
+
 «La barnet velge mellom oppgaver» gjelder personlige oppgaver én gang i uken. Velg minst to og angi hvor mange barnet skal gjøre, minst én og færre enn alle (maksimalt 20). Felles oppgaver, eldre egne områder og oppgaver som allerede hører til et annet valg, er utelatt. Ved endring blir oppgaver som tas ut, faste. Barnets eksisterende valg og påbegynt arbeid teller med. Hvis de overskrider antallet, stoppes endringen. En urørt fast oppgave som legges inn i et valg, forsvinner fra den faste listen og blir tilgjengelig for barnet å velge.
 
 Foreldre kan legge til, gi nytt navn, slette og flytte oppgaver med noen få trykk. Endringen lagres når de trykker Lagre, og bare hvis Supabase bekrefter raden.
@@ -222,7 +224,7 @@ Brukeren spurte 14. desember 2026: «Hvorfor kan jeg legge til et barn under bar
 - Velg minst én forelder. Én betaler fast. To eller flere betaler etter tur i den lagrede rekkefølgen fra valgt startforelder. Starten gjelder barnets første periode i ukeplanen. Hvert barn har sin egen avtale.
 - Nye foreldre blir aldri automatisk med i en eksisterende rotasjon. Ved oppgradering beholdes deltakerne, startforelderen og periodeindeksen. En pause endrer ikke hvordan periodene telles.
 - Under Uker kan en forelder velge en annen betaler for én uke. Dette valget går foran avtalen og kan oppheves ved å velge Standard.
-- Godkjenning lagrer betaler på utbetalingen. En senere endring i planen endrer verken tidligere godkjenninger eller betalinger. Foreldre som er med i en avtale, en overstyring eller en utbetaling, kan ikke slettes fra betalingsoppsettet.
+- Godkjenning lagrer betaler på utbetalingen. En senere endring i planen endrer verken tidligere godkjenninger eller betalinger. Forelderen kan deretter bekrefte bytte til ukens betaler for ett bestemt ubetalt beløp om gangen. En betalt utbetaling kan ikke flyttes. Foreldre som er med i en avtale, en overstyring eller en utbetaling, kan ikke slettes fra betalingsoppsettet.
 
 ## Nye familier og koder
 

@@ -1378,6 +1378,19 @@ export function possessive(name) {
   return /[sxz]$/i.test(text) ? `${text}'` : `${text}s`;
 }
 
+// En oppgave som ikke ble gjort, teller fortsatt i ukens mål. Uvalgte
+// alternativer teller bare opp til antallet barnet faktisk skulle velge.
+function parentProgress(items, period) {
+  const done = items.filter(item => ["checked", "pending", "approved"].includes(weekItemStatus(item))).length;
+  const missed = items.filter(item => item.status === "missed").length;
+  let missing = 0;
+  for (const group of period?.requirements?.groups || []) {
+    const picked = items.filter(item => item.choiceGroup === group.name).length;
+    missing += Math.max(0, group.pick - picked);
+  }
+  return { done, missed, missing, total: items.length + missing };
+}
+
 // Ett kort per barn: her eller borte, frist, hva som er gjort, hva som venter og hva barnet har til gode.
 // Med flere barn er kortene også barnevelgeren.
 function childCards(vm, many) {
@@ -1385,8 +1398,7 @@ function childCards(vm, many) {
     const current = periodForDate(vm.today, child);
     const period = current ? vm.state.periods[current.id] : null;
     const week = current ? vm.state.instances.filter((item) => item.periodId === current.id && item.status !== "taken") : [];
-    const done = week.filter((item) => item.checked || item.status === "pending" || item.status === "approved").length;
-    const total = week.filter((item) => item.status !== "missed").length;
+    const { done, total } = parentProgress(week, period);
     const waiting = vm.state.instances.filter((item) => item.childId === child.id && item.status === "pending").length;
     // På Penger står beløpet stort i lommeboken rett under, så kortet viser det ikke (fra 1.28.0).
     const owed = vm.tab === "penger" ? 0 : walletFor(vm.state, child.id, vm.today).owed;
@@ -1396,7 +1408,7 @@ function childCards(vm, many) {
       ? `Hos ${homeName(vm.state)} · ${period?.closed ? "sendt inn" : deadlineText(vm.today, current.end).replace("Siste dag", "siste dag")}`
       : vm.today < child.anchorDate ? `Første uke starter ${dayLabel(child.anchorDate)}`
       : `Ikke hos ${homeName(vm.state)} nå · neste uke starter ${dayLabel(nextPeriodStart(vm.today, child))}`;
-    const counts = [current ? `${done} av ${total} gjort` : "", waiting ? `${waiting} venter` : ""].filter(Boolean).join(" · ");
+    const counts = [current && total && !weekPaused(vm.state, child, current) ? `${done} av ${total} gjort` : "", waiting ? `${waiting} venter` : ""].filter(Boolean).join(" · ");
     const inner = `
       <span class="kid-top"><strong>${e(child.name)}</strong><span class="kid-owed">${owed ? `${e(formatKr(owed))} til utbetaling` : ""}</span></span>
       <span class="tiny">${e(where)}</span>
@@ -1427,17 +1439,20 @@ function weekOverview(vm) {
   const week = vm.state.instances.filter((item) => item.periodId === current.id && item.status !== "taken");
   const items = week.slice().sort(instanceSort).sort((a, b) => WEEK_ORDER.indexOf(weekItemStatus(a)) - WEEK_ORDER.indexOf(weekItemStatus(b)));
   const left = items.filter((item) => weekItemStatus(item) === "left").length;
-  const done = items.filter((item) => ["checked", "pending", "approved"].includes(weekItemStatus(item))).length;
-  const total = items.filter((item) => item.status !== "missed").length;
+  const { done, total, missing, missed } = parentProgress(items, period);
   const paused = weekPaused(vm.state, child, current);
   const when = paused ? "Pause denne uken" : period?.closed ? "Uken er sendt inn" : deadlineText(vm.today, current.end);
-  const summary = !items.length ? "" : left ? `${left} ${left === 1 ? "oppgave gjenstår" : "oppgaver gjenstår"}` : period?.closed ? "Ingenting gjenstår." : "Alt er huket av.";
+  const remaining = left + missing;
+  const summary = period?.closed
+    ? (missed + missing ? `${missed + missing} ikke gjort.` : "Alle oppgavene er gjort.")
+    : remaining ? `${remaining} ${remaining === 1 ? "oppgave gjenstår" : "oppgaver gjenstår"}` : "Alt er huket av.";
   return `
     <section class="card week-overview">
-      <div class="row"><h3>Denne uken</h3>${items.length ? `<span class="tiny">${done} av ${total} gjort</span>` : ""}</div>
+      <div class="row"><h3>Denne uken</h3>${total && !paused ? `<span class="tiny">${done} av ${total} gjort</span>` : ""}</div>
       <p class="tiny">${e(formatRange(current.start, current.end))} · ${e(when)}</p>
-      ${items.length ? `
+      ${total && !paused ? `
         <p class="week-left">${e(summary)}</p>
+        ${missing && !period?.closed ? `<p class="tiny">Barnet skal fortsatt velge ${missing} ${missing === 1 ? "oppgave" : "oppgaver"}.</p>` : ""}
         <ul class="week-list">
           ${items.map((item) => {
             const status = weekItemStatus(item);
@@ -1455,7 +1470,7 @@ function dockButton(tab, label, current, html = false) {
 
 function choresTab(vm) {
   const child = vm.child;
-  if (!child) return `<section class="card"><h3>Oppgaver</h3><p>Legg til et barn under Mer først.</p></section>`;
+  if (!child) return `<section class="card"><h3>Oppgaver</h3><p>Legg til et barn under Mer → Familien → Barn først.</p></section>`;
   const many = vm.children.length > 1;
   const chores = choresFor(vm.state, child.id).slice().sort((a, b) => a.position - b.position);
   const duties = dutiesFor(vm.state, child.id).slice().sort((a, b) => a.position - b.position);
@@ -1485,7 +1500,7 @@ function choresTab(vm) {
     <section class="card">
       ${helpTitle(many ? `${possessive(child.name)} oppgaver` : "Oppgaver", "oppgaver", vm)}
       ${helpBox("oppgaver", vm, [
-        "Trykk på en oppgave for å endre den. Endringer i åpne oppgaver sees med en gang. En innsendt eller stengt uke endres ikke. Neste uke får en ny liste.",
+        "Trykk på en oppgave for å endre den. Endringer i åpne oppgaver sees med en gang. Innsendte og godkjente oppgaver beholder beløpet. Neste uke får en ny liste.",
         "Skal samme oppgave gjøres flere ganger i uken, åpner du den og bruker pluss eller minus under «Hvor ofte?». Barnet får én boks per gang, og hver gang godkjennes for seg.",
         many ? "Felles oppgaver står hos alle barna. Den som huker av først, tar oppgaven, og den forsvinner hos de andre." : "",
       ])}
@@ -1545,11 +1560,11 @@ function weekTotal(vm, child, many) {
   const amount = krRange(total.minKr, total.maxKr);
   const current = periodForDate(vm.today, child);
   const week = current ? weekAmounts(vm.state.instances.filter((item) => item.periodId === current.id)).all : null;
-  const actual = week?.count ? `<p class="tiny">Ukelisten nå: ${e(taskAmountSplit(week))}${week.extra ? ` = ${e(formatKr(week.total))}` : ""}${total.bonusNeed ? " før eventuell bonus" : ""}.</p>` : "";
+  const actual = week?.count ? `<p class="tiny">Oppgaver på ukelisten: ${e(taskAmountSplit(week))}${week.extra ? ` = ${e(formatKr(week.total))}` : ""}${total.bonusNeed ? " før eventuell bonus" : ""}.</p>` : "";
   if (!total.count) return actual;
   return `
       <div class="chore-total">
-        <span class="row-text"><span class="total-label">Oppgaveoppsettet</span>${parts.length ? `<span class="row-sub">${e(parts.join(" "))}</span>` : ""}</span>
+        <span class="row-text"><span class="total-label">Mulig ukelønn</span>${parts.length ? `<span class="row-sub">${e(parts.join(" "))}</span>` : ""}</span>
         <span class="price total">${e(amount)}</span>
       </div>${actual}`;
 }
@@ -2024,7 +2039,7 @@ function approveRow(item, peers, vm, periodId, over) {
       </div>
       <details class="back">
         <summary>${verb}</summary>
-        <label class="field"><span>Hva må gjøres på nytt?</span><textarea name="note-${e(item.id)}" rows="2" placeholder="Speilet er ikke klart."></textarea></label>
+        <label class="field"><span>${over ? "Hvorfor ble oppgaven avvist?" : "Hva må gjøres på nytt?"}</span><textarea name="note-${e(item.id)}" rows="2" placeholder="Speilet er ikke klart."></textarea></label>
         <button class="ghost danger" type="button" data-action="send-back-one" data-id="${e(item.id)}" data-period="${e(periodId)}">${verb} «${e(title)}»</button>
       </details>
     </li>`;
@@ -2038,22 +2053,25 @@ function toPay(vm) {
   const unpaid = vm.state.payouts.filter((payout) => !payout.paid)
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   if (!unpaid.length) return "";
-  const many = (vm.children || []).length > 1;
+  const selected = unpaid.findIndex(p => `betaling-${p.id}` === vm.paymentTarget);
+  if (selected > 0) unpaid.unshift(...unpaid.splice(selected, 1));
   return `
     <h2 class="section-title" id="a-betale" tabindex="-1">Til utbetaling</h2>
     ${unpaid.map((payout) => {
       const period = vm.state.periods[payout.periodId];
-      const who = many ? `${childName(vm.state, payout.childId)} · ` : "";
+      const who = childName(vm.state, payout.childId);
+      const range = period ? formatRange(period.start, period.end) : "";
+      const label = [who, formatKr(payout.amountKr), range].filter(Boolean).join(", ");
       const days = unpaidDays(payout, vm.today);
       const late = days !== null && days >= PAY_LATE_DAYS ? `<span class="pill coral">${e(unpaidLabel(days))}</span>` : "";
       return `
-      <article class="card pay-row">
-        <div class="row"><strong>${e(payerName(payout.payer, adults))} betaler ${e(formatKr(payout.amountKr))}</strong>${late}</div>
-        <p class="tiny">${e(who)}${period ? e(formatRange(period.start, period.end)) : ""}${payout.bonusKr ? ` · med bonus ${e(formatKr(payout.bonusKr))}` : ""}</p>
+      <article class="card pay-row" id="betaling-${e(payout.id)}" tabindex="-1" aria-label="${e(label)}"${selected >= 0 && unpaid[0] === payout ? ' aria-current="true"' : ""}>
+        <div class="row"><strong>${e(who)} · ${e(formatKr(payout.amountKr))}</strong>${late}</div>
+        <p class="tiny">${e(payerName(payout.payer, adults))} betaler${range ? ` · ${e(range)}` : ""}${payout.bonusKr ? ` · med bonus ${e(formatKr(payout.bonusKr))}` : ""}</p>
         <div class="pay-actions">
-          <button class="primary" type="button" data-action="open-vipps" data-amount="${e(payout.amountKr)}" aria-label="Kopier beløpet ${e(formatKr(payout.amountKr))} og åpne Vipps">Åpne Vipps</button>
-          <button class="ghost" type="button" data-action="copy-amount" data-amount="${e(payout.amountKr)}" aria-label="Kopier beløpet ${e(formatKr(payout.amountKr))}">Kopier beløp</button>
-          <button class="ghost" type="button" data-action="mark-paid" data-id="${e(payout.id)}">Marker som betalt</button>
+          <button class="primary" type="button" data-action="open-vipps" data-amount="${e(payout.amountKr)}" data-id="${e(payout.id)}" aria-label="Åpne Vipps og kopier beløp for ${e(label)}">Åpne Vipps</button>
+          <button class="ghost" type="button" data-action="copy-amount" data-amount="${e(payout.amountKr)}" data-id="${e(payout.id)}" aria-label="Kopier beløp for ${e(label)}">Kopier beløp</button>
+          <button class="ghost" type="button" data-action="mark-paid" data-id="${e(payout.id)}" aria-label="Marker som betalt for ${e(label)}">Marker som betalt</button>
         </div>
       </article>`;
     }).join("")}`;
@@ -2074,7 +2092,7 @@ function olderButton(list, hidden, label) {
 
 function moneyTab(vm) {
   const child = vm.child;
-  if (!child) return `<section class="card"><h3>Penger</h3><p>Legg til et barn under Mer først.</p></section>`;
+  if (!child) return `<section class="card"><h3>Penger</h3><p>Legg til et barn under Mer → Familien → Barn først.</p></section>`;
   const wallet = walletFor(vm.state, child.id, vm.today);
   // Det som ikke er betalt, vises alltid. Av det som er betalt, bare de siste til forelderen ber om mer.
   // Den første som var skjult, får fokus når forelderen trykker «Vis eldre» (data-older-start).
@@ -2095,16 +2113,25 @@ function moneyTab(vm) {
           <div class="row"><strong>${e(formatKr(payout.amountKr))}</strong><span class="pill ${payout.paid ? "green" : "wait"}">${payout.paid ? "Betalt" : "Til utbetaling"}</span></div>
           <p class="tiny">${period ? e(formatRange(period.start, period.end)) : ""} · ${e(payerName(payout.payer, adultsOf(vm.state)))} betaler${payout.bonusKr ? ` · inkludert bonus ${e(formatKr(payout.bonusKr))}` : ""}</p>
           <p class="tiny">${(payout.detail || []).map((line) => `${e(line.title)} ${e(formatKr(line.amountKr))}`).join(" · ")}</p>
-          ${payout.paid ? "" : `<button class="text-btn" type="button" data-action="tab" data-tab="godkjenning" data-to="a-betale">Betal under Godkjenn</button>`}
+          ${payout.paid ? "" : `<button class="text-btn" type="button" data-action="tab" data-tab="godkjenning" data-to="betaling-${e(payout.id)}">Betal under Godkjenn</button>`}
         </article>`;
     }).join("") || `<p class="help">Ingen utbetalinger ennå.</p>`}
     ${olderButton("payouts", wallet.payouts.length - payouts.length, "Vis eldre utbetalinger")}
   `;
 }
 
+function weekPayments(vm, period, child, adults) {
+  const plan = payerFor(period, child, adults);
+  const payouts = vm.state.payouts.filter(p => p.periodId === period.id);
+  return payouts.map(p => `<div class="week-payment">
+    <p class="tiny">${e(formatKr(p.amountKr))} · ${e(payerName(p.payer, adults))} ${p.paid ? "har betalt" : "skal betale"}</p>
+    ${!p.paid && p.payer !== plan ? `<button class="text-btn" type="button" data-action="apply-payer" data-id="${e(p.id)}">Bytt betaler til ${e(payerName(plan, adults))} for ${e(formatKr(p.amountKr))}</button>` : ""}
+  </div>`).join("");
+}
+
 function weeksTab(vm) {
   const child = vm.child;
-  if (!child) return `<section class="card"><h3>Uker</h3><p>Legg til et barn under Mer først.</p></section>`;
+  if (!child) return `<section class="card"><h3>Uker</h3><p>Legg til et barn under Mer → Familien → Barn først.</p></section>`;
   const all = periodSummaries(vm.state, vm.today, child.id).filter((row) => row.period.start <= vm.today);
   if (!all.length) return `<section class="card"><h3>Uker</h3><p>Ingen uker ennå.</p></section>`;
   const rows = showOlder(vm, "weeks") ? all : all.slice(0, HISTORY_SHOWN);
@@ -2116,12 +2143,14 @@ function weeksTab(vm) {
     <details>
       <summary${showOlder(vm, "weeks") && index === HISTORY_SHOWN ? ` data-older-start="weeks"` : ""}><span class="week-range">${e(formatRange(period.start, period.end))}</span><span class="row-sub">${e(weekLine(vm.state, period, instances, status))}</span></summary>
       ${instances.map((item) => `<p class="status-line"><span>${e(occurrenceLabel(item, instances, vm.state.chores))}</span><span class="status-kr">${e(itemStatus(item))} · ${e(formatKr(item.amountKr))}</span></p>`).join("")}
-      <label class="field week-payer"><span>Hvem betaler denne uken?</span>
+      ${weekPayments(vm, period, child, adults)}
+      <label class="field week-payer"><span>Betaler ved ny godkjenning</span>
         <select data-action="payer" data-period="${e(period.id)}">
           <option value="" ${period.payerOverride ? "" : "selected"}>Standard (${e(payerName(payerFor({ ...period, payerOverride: null }, child, adults), adults))})</option>
           ${adults.map((adult) => `<option value="${e(adult.id)}" ${period.payerOverride === adult.id ? "selected" : ""}>${e(adult.name)}</option>`).join("")}
         </select>
       </label>
+      <p class="tiny">Valget gjelder bare denne uken. Godkjente beløp beholder betaleren. Du kan bytte betaler for beløp som ikke er betalt ennå.</p>
     </details>
   `).join("")}${olderButton("weeks", all.length - rows.length, "Vis eldre uker")}</section>`;
 }
@@ -2136,6 +2165,8 @@ export function weekLine(state, period, instances, status) {
     const count = instances.filter((item) => weekItemStatus(item) === key).length;
     return count ? `${count} ${count === 1 ? one : many}` : "";
   }).filter(Boolean);
+  const { missing } = parentProgress(instances, period);
+  if (missing) counts.push(`${missing} ikke valgt`);
   const approvedKr = (state.payouts || []).filter((payout) => payout.periodId === period.id).reduce((sum, payout) => sum + payout.amountKr, 0);
   return [STATUS[status] || status, counts.join(", "), approvedKr ? `${formatKr(approvedKr)} godkjent` : ""].filter(Boolean).join(" · ");
 }
@@ -2212,14 +2243,19 @@ function familyRow(action, id, name, lines) {
     <span class="chevron" aria-hidden="true">›</span></button>`;
 }
 
-function familyPayer(vm, child) {
+function familyPayers(vm, child) {
   const current = periodForDate(vm.today, child);
-  if (!current || weekPaused(vm.state, child, current)) return null;
-  return payerFor(vm.state.periods[current.id] || current, child, adultsOf(vm.state));
+  if (!current || weekPaused(vm.state, child, current)) return [];
+  const period = vm.state.periods[current.id] || current;
+  const payouts = vm.state.payouts.filter(p => p.periodId === current.id);
+  const payers = payouts.map(p => p.payer);
+  if (!period.closed || !payers.length || vm.state.instances.some(i => i.periodId === current.id && i.status === "pending"))
+    payers.push(payerFor(period, child, adultsOf(vm.state)));
+  return [...new Set(payers)];
 }
 
 function parentPayment(vm, adult) {
-  const names = vm.children.filter(child => familyPayer(vm, child) === adult.id).map(child => child.name);
+  const names = vm.children.filter(child => familyPayers(vm, child).includes(adult.id)).map(child => child.name);
   return names.length ? `Betaler for ${listNames(names)} denne uken` : "Betaler ikke denne uken";
 }
 
@@ -2299,11 +2335,11 @@ function familyPage(vm) {
 }
 
 function childFamilyRow(vm, child) {
-  const payer = familyPayer(vm, child);
+  const payer = listNames(familyPayers(vm, child).map(id => payerName(id, adultsOf(vm.state))));
   const cycle = CYCLE_CHOICES.find(([days]) => days === child.cycleDays)?.[1] || `Hver ${child.cycleDays}. dag`;
   const bonus = child.bonusAmount > 0 && child.bonusChores > 0
     ? `Bonus ${formatKr(child.bonusAmount)} ved ${child.bonusChores} godkjente` : "Bonus av";
-  const payment = payer ? `${payerName(payer, adultsOf(vm.state))} betaler denne uken`
+  const payment = payer ? `${payer} betaler denne uken`
     : `Neste uke starter ${formatShortDate(nextPeriodStart(vm.today, child))}`;
   const hasPhone = vm.codeMembers?.some(m => m.role === "child" && m.childId === child.id);
   const invited = vm.state.allowedEmails?.some(p => p.role === "child" && p.childId === child.id);
@@ -2402,7 +2438,7 @@ function notifyPage(vm) {
     ${pushSection(vm)}
     <form class="card stack" data-form="save-settings" data-page="varsler">
       <h3>Påminnelse</h3>
-      <p class="tiny">Barna får påminnelsen som varsel på sin egen telefon når de har slått på varsler. Den kommer på dagen og klokkeslettet under, og på siste dag i uken, hvis noe ikke er sendt inn. Hvert barn kan få sin egen tid under Barna.</p>
+      <p class="tiny">Barna får påminnelsen som varsel på sin egen telefon når de har slått på varsler. Den kommer på dagen og klokkeslettet under, og på siste dag i uken, hvis noe ikke er sendt inn. Velg Mer → Familien → Barn og åpne barnet for å endre tidspunktet for bare det barnet.</p>
       <p class="tiny">Er en ukelønn ikke markert som betalt dagen etter, får de voksne med varsler på en påminnelse på klokkeslettet under.</p>
       ${reminderRan ? `<p class="tiny">Påminnelsen kjørte sist ${e(reminderRan)}.</p>` : ""}
       <label class="field"><span>Standard påminnelse</span>
@@ -2418,7 +2454,7 @@ function notifyPage(vm) {
 // Måtene å legge til en person på (fra 1.27.0): e-post, tallet på telefonen til et barn (bare med codeLogin) og en
 // kode. ui.addWay velger skjemaet under Familien → Barn eller Familien → Foreldre.
 export const ADD_WAYS = ["email", "number", "code"];
-const ADD_WAY_LABELS = { email: "E-post", number: "Tall", code: "Kode" };
+const ADD_WAY_LABELS = { email: "Inviter med e-post", number: "Skriv inn tall fra barnets telefon", code: "Lag en engangskode" };
 
 function addWays(vm) {
   return vm.codeLogin ? ADD_WAYS : ADD_WAYS.filter((way) => way !== "number");

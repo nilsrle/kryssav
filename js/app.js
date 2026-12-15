@@ -25,6 +25,7 @@ import {
   instanceSort,
   osloToday,
   payerName,
+  formatRange,
   payerFor,
   nextPeriodStart,
   pausedOn,
@@ -135,6 +136,7 @@ const ui = {
   missionReply: null,
   // Siden under Mer som er åpen: "familien", "varsler" eller "konto". null er menyen (1.26.0).
   morePage: null,
+  paymentTarget: null,
   // Invitasjoner ligger under Familien. Bare barn kan kobles til med tall.
   addWay: null,
   // Stedet der neste feil eller beskjed skal stå, i stedet for øverst, for eksempel "reminder" (1.23.1).
@@ -205,6 +207,7 @@ function forgetSignedIn() {
     }
   }
   ui.childId = null;
+  ui.paymentTarget = null;
   ui.showOlder.clear();
 }
 
@@ -346,6 +349,7 @@ function viewModel() {
     missionFormOpen: ui.missionFormOpen,
     missionReply: ui.missionReply,
     morePage: ui.morePage,
+    paymentTarget: ui.paymentTarget,
     addWay: ui.addWay,
     showOlder: ui.showOlder,
     authView: ui.authView,
@@ -627,7 +631,7 @@ function pushTabFor(tab) {
 }
 
 function openPushTab(tab) {
-  Object.assign(ui, { tab, screen: null, morePage: null, addWay: null, settingsOpen: false, missionFormOpen: false, missionReply: null });
+  Object.assign(ui, { tab, paymentTarget: null, screen: null, morePage: null, addWay: null, settingsOpen: false, missionFormOpen: false, missionReply: null });
 }
 
 function readPushTarget() {
@@ -653,6 +657,8 @@ function applyPushTarget() {
 
 async function openFromPush(tab, family) {
   if (mode !== "cloud" || !session || !state) return;
+  const task = root.querySelector(taskSelector);
+  if ((parentHasDraft() || (task && taskDirty(task))) && !confirmDiscard()) return;
   const target = PUSH_TABS.includes(tab) ? tab : null;
   if (family && family !== familyId() && ui.families.some((item) => item.id === family)) {
     pushTarget = target;
@@ -674,7 +680,9 @@ function render({ background = false } = {}) {
   if (state) materialize(state, today());
   root.classList.toggle("child-tabs", ui.authView === "app" && !!state && (role() === "child" || ui.preview));
   const focus = focusKey();
+  const restoreReview = reviewDrafts();
   if (!appView.show(viewModel(), background)) return;
+  restoreReview();
   const task = root.querySelector(taskSelector);
   if (task) {
     taskInitial.set(task, JSON.stringify(taskValues(task)));
@@ -1262,6 +1270,42 @@ function unsavedInput() {
   return [...document.querySelectorAll("form input, form textarea, form select")].some(fieldChanged);
 }
 
+// Bare felt på samme godkjenningsside og for samme konto og familie
+// kan få tilbake en kladd. Ingen takk eller beskjed lagres på telefonen.
+let reviewOwner = null;
+function reviewDrafts() {
+  const owner = state && role() === "parent" && !ui.preview && ui.authView === "app" && ui.tab === "godkjenning"
+    ? JSON.stringify([session?.user.id, familyId()]) : null;
+  const drafts = [];
+  if (owner && owner === reviewOwner) {
+    for (const field of root.querySelectorAll('form[data-form="approve"] textarea')) {
+      if (fieldChanged(field)) drafts.push([field.form.dataset.period, field.name, field.value]);
+    }
+  }
+  reviewOwner = owner;
+  return () => {
+    for (const [period, name, value] of drafts) {
+      const form = root.querySelector(`form[data-form="approve"][data-period="${CSS.escape(period)}"]`);
+      const field = form?.elements.namedItem(name);
+      if (!field) continue;
+      field.value = value;
+      const details = field.closest("details");
+      if (details) details.open = true;
+    }
+  };
+}
+
+function parentHasDraft(except = null, preserveReviews = false) {
+  if (!state || role() !== "parent" || ui.preview || ui.authView !== "app") return false;
+  return [...root.querySelectorAll("form[data-form]")].some(form =>
+    form !== except && !form.matches(taskSelector) && !(preserveReviews && form.dataset.form === "approve") &&
+    [...form.querySelectorAll("input:not([type=hidden]), textarea, select")].some(fieldChanged));
+}
+
+function confirmDiscard() {
+  return confirm("Forkaste endringene du ikke har lagret?");
+}
+
 function fieldChanged(field) {
   // Uten selected i HTML er det første valget standard.
   if (field.tagName === "SELECT") return field.selectedIndex !== Math.max(0, [...field.options].findIndex((option) => option.defaultSelected));
@@ -1375,7 +1419,7 @@ document.addEventListener("input", event => {
 
 window.addEventListener("beforeunload", event => {
   const form = root.querySelector(taskSelector);
-  if (form && taskDirty(form)) {
+  if ((form && taskDirty(form)) || parentHasDraft()) {
     event.preventDefault();
     event.returnValue = true;
   }
@@ -1475,6 +1519,7 @@ document.addEventListener("submit", (event) => {
   const form = event.target.closest("form[data-form]");
   if (!form) return;
   event.preventDefault();
+  if (parentHasDraft(form, form.dataset.form !== "switch-family") && !confirmDiscard()) return;
   ui.notePlace = form.closest("[data-notes]")?.dataset.notes || null;
   onSubmit(form);
 });
@@ -1525,7 +1570,7 @@ function updatePayerPreview(form) {
     return;
   }
   const who = payerName(payerFor(active, plan, adults), adults);
-  note.textContent = `${current ? "Denne uken" : "Neste gang"} betaler ${who}.` +
+  note.textContent = `${current ? "Denne uken" : "Neste gang"} betaler ${who} ved ny godkjenning. Godkjente beløp er uendret.` +
     (active.payerOverride ? " Valget under Uker går foran planen." : "");
 }
 
@@ -1569,9 +1614,12 @@ document.addEventListener("change", async (event) => {
     }
   }
   if (target.dataset.action === "payer") {
+    const id = target.dataset.period;
     await commit(() => {
-      setPayerOverride(state, target.dataset.period, target.value);
+      setPayerOverride(state, id, target.value);
+      ui.notice = "Ukens betalingsplan er lagret. Godkjente beløp er uendret.";
     });
+    reopenWeek(id);
   }
 });
 
@@ -1581,6 +1629,14 @@ function showImageButtons(form, hasImage) {
   if (label) label.textContent = hasImage ? "Bytt bilde" : "Velg bilde";
   const remove = form.querySelector('[data-action="remove-image"]');
   if (remove) remove.hidden = !hasImage;
+}
+
+function reopenWeek(id) {
+  const select = root.querySelector(`select[data-period="${CSS.escape(id)}"]`);
+  if (!select) return;
+  select.closest("details").open = true;
+  select.focus({ preventScroll: true });
+  select.scrollIntoView({ block: "center" });
 }
 
 async function onAction(button) {
@@ -1593,6 +1649,10 @@ async function onAction(button) {
     if (!["remove-image", "delete-chore"].includes(action) && taskDirty(task) &&
         !confirm("Forkaste endringene du ikke har lagret?")) return;
   }
+  const leavesPage = ["tab", "more-page", "more-back", "close-screen", "pick-child", "role", "preview", "logout", "accept-invite", "restore-family"].includes(action);
+  const safe = ["help", "step", "add-point", "remove-point", "icon-menu", "remove-image", "payer"].includes(action);
+  const submitting = ["counter-mission", "reject-mission"].includes(action) ? button.closest("form") : null;
+  if (!safe && parentHasDraft(submitting, !leavesPage) && !confirmDiscard()) return;
   if (action === "choices" || action === "new-chore") {
     const chore = state.chores.find(c => c.id === button.dataset.id);
     ui.screen = action === "choices" ? { type: "choices", name: chore?.choiceGroup?.trim() || "" } : { type: "chore", chore: null };
@@ -1715,11 +1775,14 @@ async function onAction(button) {
   }
   if (action === "pick-child") {
     chooseChild(button.dataset.child);
+    ui.notice = ui.error = "";
     render();
+    window.scrollTo(0, 0);
     return;
   }
   if (action === "tab") {
     ui.tab = button.dataset.tab;
+    ui.paymentTarget = button.dataset.to || null;
     // En beskjed hører til siden den kom på, og blir ikke med til neste fane (1.23.5).
     // I forhåndsvisningen står det fortsatt at ingenting lagres.
     ui.notice = ui.preview ? PREVIEW_NOTICE : "";
@@ -1735,11 +1798,17 @@ async function onAction(button) {
     ui.morePage = null;
     ui.addWay = null;
     render();
-    // «Betal under Godkjenn» på Penger går rett til «Å betale» (fra 1.28.0).
+    // Bruk utbetalingens id, også når samme barn har flere ubetalte uker.
     const to = button.dataset.to ? root.querySelector(`#${CSS.escape(button.dataset.to)}`) : null;
     if (to) {
-      to.scrollIntoView({ block: "start" });
+      to.scrollIntoView({ block: "center" });
       to.focus({ preventScroll: true });
+    } else {
+      if (button.dataset.to) {
+        ui.notice = "Denne utbetalingen står ikke lenger som ubetalt. Sjekk historikken under Penger.";
+        render();
+      }
+      window.scrollTo(0, 0);
     }
     return;
   }
@@ -2074,6 +2143,8 @@ async function onAction(button) {
   if (action === "send-back-one") {
     const form = button.closest("form");
     const note = form?.elements.namedItem(`note-${button.dataset.id}`)?.value || "";
+    if (note.trim() && form.querySelectorAll(".approve-row").length === 1 && form.elements.thanks.value.trim() &&
+        !confirm("Dette er siste oppgave. Sender du den tilbake, blir takken du skrev fjernet. Fortsette?")) return;
     await sendBackItems(button.dataset.period, [button.dataset.id], note);
     return;
   }
@@ -2156,8 +2227,33 @@ async function onAction(button) {
     }, kickParentPush);
     return;
   }
-  if (action === "mark-paid") {
-    await commit(() => markPaid(state, button.dataset.id));
+  if (action === "apply-payer" || action === "mark-paid") {
+    const payout = state.payouts.find(item => item.id === button.dataset.id);
+    if (!payout || payout.paid || ui.busy) return;
+    const period = state.periods[payout.periodId];
+    const label = [childName(payout.childId), formatKr(payout.amountKr),
+      period && formatRange(period.start, period.end)].filter(Boolean).join(" · ");
+    const adults = adultsOf(state);
+    const old = payerName(payout.payer, adults);
+    if (action === "apply-payer") {
+      if (!period) return;
+      const next = payerFor(period, planFor(state, period), adults);
+      if (!confirm(`${label}
+Bytt betaler fra ${old} til ${payerName(next, adults)} for denne utbetalingen?`)) return;
+      await commit(() => {
+        payout.payer = next;
+        ui.notice = `${payerName(next, adults)} skal betale ${formatKr(payout.amountKr)}.`;
+      });
+      reopenWeek(period.id);
+      return;
+    }
+    if (!confirm(`${label}
+Registrere at ${old} har betalt? Dette overfører ikke penger.`)) return;
+    await commit(() => {
+      if (!changed(markPaid(state, payout.id))) return false;
+      ui.paymentTarget = null;
+      ui.notice = `${label} er registrert som betalt.`;
+    });
     return;
   }
   // Nedlastingen lages av det som er lastet på denne telefonen. Ingenting sendes noe sted.
@@ -2176,6 +2272,7 @@ async function onAction(button) {
   }
   // Bare tallet kopieres, så det kan limes rett inn i Vipps eller nettbanken.
   if (action === "copy-amount") {
+    ui.paymentTarget = button.closest(".pay-row")?.id || null;
     const amount = Math.round(Number(button.dataset.amount) || 0);
     if (await copyAmount(amount)) {
       ui.error = "";
@@ -2190,6 +2287,7 @@ async function onAction(button) {
   // Vipps har ingen lenke som fyller inn mottaker og beløp for en privat overføring.
   // Beløpet kopieres, og Vipps-appen åpnes. Barnets telefonnummer lagres ikke.
   if (action === "open-vipps") {
+    ui.paymentTarget = button.closest(".pay-row")?.id || null;
     const amount = Math.round(Number(button.dataset.amount) || 0);
     const copied = await copyAmount(amount);
     ui.error = "";

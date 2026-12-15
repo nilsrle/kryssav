@@ -1143,3 +1143,26 @@ test("valgt rotasjon og en ventende forelder blir med gjennom lagring uten å en
   assert.deepEqual(read.children[0].payerIds, ["nils", "mor"]);
   assert.equal(read.allowedEmails.at(-1).createParent, true);
 });
+
+test("betaler og betalingsstatus endres bare på samme ubetalte post i familien", async () => {
+  const before = familyState();
+  before.payouts = [{ id: "u", periodId: "uke", childId: "fugl", amountKr: 150, payer: "nils", paid: false }];
+  for (const change of [{ payer: "mor" }, { paid: true, paidAt: "2026-12-15T12:30:00Z" }]) {
+    const after = structuredClone(before);
+    Object.assign(after.payouts[0], change);
+    const filters = {};
+    let data = [{ id: "u" }];
+    const client = { from(table) {
+      assert.equal(table, "payouts");
+      return {
+        update() { return this; },
+        eq(field, value) { filters[field] = value; return this; },
+        select() { return { data }; },
+      };
+    } };
+    await saveCloud(client, before, after);
+    assert.deepEqual(filters, { family_id: "f-1", id: "u", paid: false, amount_kr: 150, payer: "nils" });
+    data = [];
+    await assert.rejects(saveCloud(client, before, after), /Utbetalingen er endret/);
+  }
+});

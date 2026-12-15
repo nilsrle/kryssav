@@ -339,7 +339,7 @@ export function returnedColumns(table, key = "id") {
   return table === "chores" ? "id,title,amount_kr" : key;
 }
 
-async function applyPlan(client, table, diff, key = "id", familyId = null) {
+async function applyPlan(client, table, diff, key = "id", familyId = null, payouts = []) {
   // Id-ene til de voksne og e-postene gjelder bare i familien. Andre id-er er felles for alle familiene.
   const familyKey = (key === "email" || table === "adults") && familyId;
   const { upserts, remove } = diff;
@@ -360,6 +360,18 @@ async function applyPlan(client, table, diff, key = "id", familyId = null) {
   // Like endringer på flere rader sendes samlet, for eksempel nytt beløp på alle åpne kopier av en oppgave.
   const groups = new Map();
   for (const { id, patch } of diff.patches || []) {
+    // En annen forelder kan ha registrert betaling mens kortet var åpent.
+    if (table === "payouts" && ("payer" in patch || patch.paid)) {
+      const old = payouts.find(item => item.id === id);
+      const conflict = "Utbetalingen er endret. Last inn siden på nytt og kontroller beløpet og betaleren.";
+      if (!old || old.paid) throw new Error(conflict);
+      const query = scoped(client.from(table).update(patch), familyId)
+        .eq("id", id).eq("paid", false).eq("amount_kr", old.amountKr).eq("payer", old.payer);
+      const result = await query.select("id");
+      if (!result.error && !result.data?.length) throw new Error(conflict);
+      await expectWrite(result, table, [{ id, ...patch }]);
+      continue;
+    }
     const text = JSON.stringify(patch);
     if (!groups.has(text)) groups.set(text, { patch, ids: [] });
     groups.get(text).ids.push(id);
@@ -629,7 +641,7 @@ export async function saveCloud(client, beforeState, afterState) {
   // Utbetalingen lagres før uken og oppgavene. Id-en er laget av oppgavene som ble godkjent,
   // så feiler resten, kan forelderen godkjenne på nytt og få den samme raden, ikke en til.
   // Andre veien ville oppgavene stått som godkjent uten utbetaling.
-  await applyPlan(client, "payouts", plan.payouts, "id", familyId);
+  await applyPlan(client, "payouts", plan.payouts, "id", familyId, beforeState?.payouts);
   await applyPlan(client, "periods", plan.periods, "id", familyId);
   // Et oppdrag lagres før oppgaven som peker på det.
   await applyPlan(client, "missions", plan.missions, "id", familyId);
