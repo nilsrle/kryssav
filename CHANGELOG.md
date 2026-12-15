@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.46.0 – 2026-12-15
+
+- Installasjonsruten viser appikonet og veiledning for enheten. Den ligger under «Slik fungerer KryssAv» og åpner hjelp hvis nettleseren avviser installasjonen.
+- «Ikke nå» skjuler ruten på forsiden i denne nettleseren. Mer og Meg → Innstillinger beholder installasjon og hjelp.
+- Nettleserbuffer 76. Ingen databaseendring.
+
 ## 1.45.2 – 2026-12-15
 
 - «Slik fungerer KryssAv» forklarer oppgaver med og uten lønn, barnas egne forslag, godkjenning og betaling, sparemål og ukeplaner i ett eller to hjem. De fem punktene ligger sammenfoldet under rollevalgene. Nettleserbuffer 75.

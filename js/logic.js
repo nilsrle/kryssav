@@ -2117,10 +2117,20 @@ export function isAppleTouch(userAgent = "", maxTouchPoints = 0) {
   return /Macintosh/.test(userAgent) && maxTouchPoints > 1;
 }
 
-export function installOffer({ standalone = false, canPrompt = false, apple = false } = {}) {
-  if (standalone) return "none";
+// Enheten bestemmer bare teksten. Bare et tilbud fra nettleseren gir en installeringsknapp.
+export function installDevice(userAgent = "", maxTouchPoints = 0) {
+  if (isAppleTouch(userAgent, maxTouchPoints)) return "ios";
+  if (/Android/i.test(userAgent)) return "android";
+  if (/Macintosh/.test(userAgent) && /Version\/.*Safari\//.test(userAgent)) return "mac";
+  return "desktop";
+}
+
+export function installOffer(install = {}, settings = false) {
+  const { standalone, installed, dismissed, canPrompt, apple, device, outcome } = install;
+  if (standalone || installed || (dismissed && !settings)) return "none";
   if (canPrompt) return "prompt";
-  if (apple) return "apple";
+  if (apple || device === "ios") return "apple";
+  if (settings || outcome || device === "android" || device === "mac") return "guide";
   return "none";
 }
 

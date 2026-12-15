@@ -226,6 +226,12 @@ Brukeren spurte 14. desember 2026: «Hvorfor kan jeg legge til et barn under bar
 - Under Uker kan en forelder velge en annen betaler for én uke. Dette valget går foran avtalen og kan oppheves ved å velge Standard.
 - Godkjenning lagrer betaler på utbetalingen. En senere endring i planen endrer verken tidligere godkjenninger eller betalinger. Forelderen kan deretter bekrefte bytte til ukens betaler for ett bestemt ubetalt beløp om gangen. En betalt utbetaling kan ikke flyttes. Foreldre som er med i en avtale, en overstyring eller en utbetaling, kan ikke slettes fra betalingsoppsettet.
 
+## Installere KryssAv
+
+- Brukeren velger selv om appen skal installeres. «Ikke nå» gjelder bare forsiden i den aktuelle nettleseren. Valget gjelder også ved neste besøk og etter utlogging.
+- Foreldre finner installasjon under Mer og barn under Meg → Innstillinger. Ruten er skjult når appen kjører i eget appvindu.
+- «Installer KryssAv» krever et tilbud fra nettleseren. Hvis brukeren avbryter dialogen eller den ikke kan åpnes, kan brukeren fortsatt lese veiledningen.
+
 ## Nye familier og koder
 
 Brukeren bestemte at alle som logger inn, kan opprette en familie, og at et barn kan logge inn både med en kode fra en voksen og med e-post eller Google.

@@ -322,7 +322,7 @@ Hashen er SHA-256 av teksten inne i `<script type="importmap">`, base64. Den end
 
 `ui.loginStep` i `js/app.js` styrer `loginView` i `js/render.js`. `goLoginStep` bytter skjerm og flytter fokus. Innloggingsvalget gir ingen rettigheter. `claim_membership` og den valgte familiens medlemskap styrer den innloggede visningen.
 
-- `start` viser «Jeg er forelder» og «Jeg er barn» før installasjon og «Slik fungerer KryssAv».
+- `start` viser «Jeg er forelder» og «Jeg er barn», deretter «Slik fungerer KryssAv», eventuell installasjon og Personvern.
 - `adult` og `child-email` deler `accountStep` med ulik veiledning og tilbakeknapp. `send-code` bruker e-postfeltets `validity` for norsk feilmelding ved feltet. Barn og den installerte iOS-appen får e-post først. Google bruker samme innloggingsklient.
 - `child` tilbyr «Vis et tall», «Jeg har fått en kode» og «Logg inn med e-post». Uten `codeLogin` åpnes `accountStep` direkte for barnet.
 - **`code`**: vises bare når `pendingEmail` finnes. Ellers vises `start`. `verifyCode` bruker bare sifrene i feltet, så «Koden din er 123 456» limt inn virker, gjør knappen grå med «Logger inn …» uten å tegne siden på nytt, og tegner bare ved feil. En `input`-hendelse på `#login-code` med `insertFromPaste`, `insertReplacementText`, `insertFromDrop` eller uten `inputType` sender skjemaet når feltet har minst seks sifre (`requestSubmit`). Tast for tast venter appen på «Logg inn», fordi Supabase kan ha lengre koder. `resendWait` i `js/storage.js` gir sekundene til «Send ny kode» kan trykkes (60, som grensen i Supabase), og `tickResend` oppdaterer bare den knappen hvert sekund. Den kalles etter hver `render()` og stopper seg selv.
@@ -336,6 +336,16 @@ Feil og beskjeder står i steget (`loginNotes`). `formProblem` holder feil ved s
 Velkomsten (`deniedView`) vises når kontoen ikke er med i en familie. Fra 1.21.0 setter `refreshMemberBody` ingen feil i det tilfellet, så siden ikke begynner med en feilmelding. En feil fra koden, `claim_membership` eller den nye familien vises fortsatt. «Se etter invitasjon» (`recheckInvites`) kjører `queueRefresh`, som kaller `claim_membership` på nytt. Uten invitasjon står «Ingen invitasjon ennå». Overskriften er «Velkommen til KryssAv», eller «Familien er slettet» når det bare finnes en slettet familie, og «Nesten inne» for en telefon med kode. Fra 1.22.0 tegner `phoneView` velkomsten for en telefon uten e-post: tallet, «Er dette familien din?», «Tallet virker ikke lenger» eller «Nesten inne».
 
 Velkomsten viser invitasjoner før familievalgene. Når `openFamilies` er på, kan en forelder med e-post åpne opprettelsesskjemaet. Når opprettelse ikke vises og det ikke finnes en invitasjon eller slettet familie, står «Bli med i en familie» åpen. En bruker som allerede har en familie, kan skrive en kode under kontoinnstillingene.
+
+## Installasjon fra 1.46.0
+
+`installDevice` i `js/logic.js` skiller iPhone og iPad (inkludert iPad med Mac-identifikasjon), Android, Safari på Mac og andre datamaskiner. `installOffer` skiller forsiden fra innstillinger. Når ingen dialog er tilgjengelig, viser innstillingene manuell veiledning. På forsiden får vanlige datamaskiner bare ruten når nettleseren har gitt et tilbud. Mobil og Safari på Mac kan også vise «Vis hvordan» direkte.
+
+`createInstaller` i `js/live.js` beholder nettleserens engangstilbud. `js/app.js` fanger `beforeinstallprompt` og kaller `prompt()` direkte fra klikket. «Ikke nå» bruker ikke opp tilbudet. Bare den handlingen setter `kryssav-skjul-installasjon` til `1` i `localStorage`. Nøkkelen har ingen konto- eller familie-id og beholdes ved utlogging. Ved sperret lagring virker valget til siden lastes på nytt.
+
+En avbrutt dialog gir manuell veiledning. Ved feil åpnes den automatisk. Et nytt tilbud kan gi en ny knapp. `appinstalled` skjuler ruten i den åpne siden, og `standalone` skjuler den i appvinduet. `createAppView.updateInstall` oppdaterer bare `data-install-slot`, slik at eksisterende skjemafelt og åpne detaljer ellers på siden beholdes.
+
+Test `js/live.test.js`, `js/logic.test.js` og `js/render.test.js`. Kontroller også at «Ikke nå» virker etter omlasting, og at Mer og Meg → Innstillinger fortsatt gir tilgang. Ved test på en fysisk enhet, prøv både avbrutt dialog og oppstart fra installert ikon.
 
 ## Sjekk av innlogging
 
