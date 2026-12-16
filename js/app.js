@@ -1,5 +1,11 @@
 import {
   addDays,
+  birdAwards,
+  birdProgress,
+  birdReaction,
+  streakInfo,
+  taskProgress,
+  wornOutfit,
   diffDays,
   answerOffer,
   approveMission,
@@ -845,15 +851,16 @@ function sentence(text) {
 // reload false hopper over omlastingen etter et steg som følges av flere, for eksempel når en rad med
 // kopier flyttes (fra 1.23.4). Siste steg laster inn på nytt. En feil laster alltid inn på nytt.
 async function childDo(action, payload = {}, reload = true) {
+  const tables = action === "set_bird" ? [...CHILD_TABLES, "children"] : CHILD_TABLES;
   const { error } = await client.rpc("child_action", { action, payload: { ...payload, child_id: member?.childId } });
   if (error) {
-    state = await reloadCloud(CHILD_TABLES);
+    state = await reloadCloud(tables);
     remember();
     throw new Error(outdatedDatabase(error) ? OUTDATED_DATABASE : sentence(error.message));
   }
   if (PUSH_ACTIONS.has(action)) kickPush();
   if (!reload) return;
-  state = await reloadCloud(CHILD_TABLES);
+  state = await reloadCloud(tables);
   remember();
 }
 
@@ -983,11 +990,11 @@ function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// En hilsen fra en forelder blir stående til barnet lukker feiringen selv.
-function celebrate(title, text, quote = "") {
-  ui.celebrate = { title, text, quote };
+// Takk, nye antrekk og rekorder blir stående til barnet lukker feiringen selv.
+function celebrate(title, text, quote = "", { outfit = "", record = 0 } = {}) {
+  ui.celebrate = { title, text, quote, outfit };
   clearTimeout(celebrateTimer);
-  if (quote) return;
+  if (quote || outfit || record) return;
   celebrateTimer = setTimeout(() => {
     ui.celebrate = null;
     render();
@@ -1018,7 +1025,11 @@ function maybeCelebrateApproval() {
   const thanks = fresh.filter((item) => item.thanks).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]?.thanks || "";
   fresh.forEach((item) => seen.add(item.id));
   localStorage.setItem("kryssav-sett-utbetaling", JSON.stringify([...seen]));
-  celebrate("Godkjent!", `Du fikk ${formatKr(amount)}.`, thanks);
+  const { outfits, record } = birdAwards(state, today(), child.id, fresh);
+  const lines = [`Du fikk ${formatKr(amount)}.`];
+  for (const outfit of outfits) lines.push(`Nytt antrekk til fuglen din – ${outfit.name}!`);
+  if (record) lines.push(`Ny personlig rekord! ${record} ${record === 1 ? "uke" : "uker"} på rad.`);
+  celebrate("Godkjent!", lines.join(" "), thanks, { outfit: outfits.at(-1)?.id, record });
 }
 
 async function boot() {
@@ -1714,8 +1725,28 @@ function reopenWeek(id) {
   select.scrollIntoView({ block: "center" });
 }
 
+// Vis bare på direkte trykk. Synkronisering skal aldri spille av reaksjonen på nytt.
+function greetBird(message, target) {
+  if (!message || !target) return;
+  document.querySelector(".bird-reply")?.remove();
+  const reply = document.createElement("div");
+  reply.className = "bird-reply";
+  reply.setAttribute("role", "status");
+  document.body.append(reply);
+  reply.textContent = message;
+  const bird = target.querySelector(".bird");
+  bird?.classList.add("happy");
+  setTimeout(() => bird?.classList.remove("happy"), 750);
+  setTimeout(() => reply.remove(), 3200);
+}
+
 async function onAction(button) {
   const action = button.dataset.action;
+  if (action === "greet-bird") {
+    greetBird(`Hei, ${activeChild()?.name || "du"}!`, button);
+    return;
+  }
+  document.querySelector(".bird-reply")?.remove();
   const task = root.querySelector(taskSelector);
   if (task) {
     if (ui.busy) return;
@@ -2079,6 +2110,7 @@ async function onAction(button) {
     if (!instance || instance.status !== "open" || ui.busy) return;
     if (action === "toggle" && instance.doneCriteria.length) return;
     const criterion = action === "criterion" ? decodeURIComponent(button.dataset.criterion) : null;
+    const owner = childDraftOwner();
     const wasChecked = instance.checked;
     await commit(async () => {
       if (cloudChild()) {
@@ -2090,6 +2122,13 @@ async function onAction(button) {
       }
       if (!wasChecked && state.instances.find(item => item.id === id)?.checked && ui.expandedId === id) ui.expandedId = null;
     });
+    const child = activeChild();
+    if (!wasChecked && !ui.error && owner && owner === childDraftOwner() && !child.birdQuiet &&
+        state.instances.find(item => item.id === id)?.checked) {
+      const period = state.periods[instance.periodId];
+      const items = state.instances.filter(item => item.periodId === instance.periodId && item.status !== "taken");
+      greetBird(birdReaction(taskProgress(items, period)), root.querySelector(".split-side .top"));
+    }
     // Når en rad flytter til Ferdig, skal tastaturet fortsatt ha et synlig mål.
     if (document.activeElement === document.body && ui.tab !== "meg" && !ui.error) {
       const next = root.querySelector(".next-tag")?.closest("article")?.querySelector("button.check:not(.complete)");
@@ -3171,6 +3210,35 @@ function clockTime(iso) {
 
 async function onSubmit(form) {
   const kind = form.dataset.form;
+  if (kind === "set-bird") {
+    const child = activeChild();
+    const owner = childDraftOwner();
+    if (!child || !owner) return;
+    const data = new FormData(form);
+    const name = String(data.get("birdName") || "").trim();
+    const outfit = data.get("outfit");
+    const quiet = data.has("quiet");
+    const progress = birdProgress(streakInfo(state, today(), child.id).completedWeeks);
+    if (name.length > 24 || (outfit !== "auto" && wornOutfit({ birdOutfit: outfit }, progress).id !== outfit)) return;
+    await commit(async () => {
+      if (cloudChild()) await childDo("set_bird", { name, outfit, quiet });
+      else Object.assign(child, { birdName: name, birdOutfit: outfit, birdQuiet: quiet });
+      ui.notice = "Fuglen din er lagret.";
+    });
+    const closet = root.querySelector(".bird-closet");
+    if (closet && owner === childDraftOwner()) {
+      if (ui.error) {
+        closet.open = true;
+        const fields = closet.querySelector("form").elements;
+        fields.namedItem("birdName").value = name;
+        fields.namedItem("outfit").value = outfit;
+        fields.namedItem("quiet").checked = quiet;
+      } else {
+        closet.querySelector("summary").focus({ preventScroll: true });
+      }
+    }
+    return;
+  }
   if (kind === "send-code") {
     const email = form.elements.namedItem("email");
     if (!email.validity.valid) {

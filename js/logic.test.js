@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   addDays,
+  birdReaction,
+  birdAwards,
+  taskProgress,
+  wornOutfit,
   saveChoices,
   indexInstances,
   formatKr,
@@ -2128,4 +2132,39 @@ test("to påbegynte oppgaver kan ikke presses inn i ett valg", () => {
   const before = structuredClone(state);
   assert.equal(saveChoices(state, "fugl", "", ["bad", "gang"], 1).ok, false);
   assert.deepEqual(state, before);
+});
+
+test("Fuglen gir én reaksjon ved hver milepæl, også på korte lister", () => {
+  const reaction = (done, total = 7) => birdReaction({ done, total });
+  assert.equal(reaction(0), "");
+  assert.match(reaction(1), /Første/);
+  assert.equal(reaction(3), "");
+  assert.match(reaction(4), /halvveis/);
+  assert.match(reaction(6), /én igjen/);
+  assert.match(reaction(7), /sende inn/);
+  assert.match(reaction(1, 1), /sende inn/);
+  assert.match(reaction(1, 2), /én igjen/);
+  const progress = taskProgress([{ status: "open", checked: true }], { requirements: { groups: [{ name: "Velg", pick: 1 }] } });
+  assert.equal(progress.total, 2);
+  assert.match(birdReaction(progress), /én igjen/);
+});
+
+test("Rekord og antrekk følger godkjente hele uker, også etter brudd", () => {
+  const state = materialize(blankState(), "2026-12-15");
+  for (const i of state.instances) toggleInstance(state, i.id);
+  submitWeek(state, "fugl_2026-12-11", "2026-12-18");
+  assert.equal(streakInfo(state, "2026-12-20", "fugl").best, 0);
+  approvePending(state, "fugl_2026-12-11", "2026-12-20");
+  materialize(state, "2026-12-26");
+  materialize(state, "2027-01-02");
+  const info = streakInfo(state, "2027-01-02", "fugl");
+  assert.equal(info.streak, 0);
+  assert.equal(info.best, 1);
+  const awards = birdAwards(state, "2027-01-02", "fugl", state.payouts);
+  assert.equal(awards.record, 1);
+  assert.deepEqual(awards.outfits.map(o => o.id), ["bow"]);
+  assert.deepEqual(birdAwards(state, "2027-01-02", "fugl", []), { record: 0, outfits: [] });
+  assert.equal(wornOutfit({ birdOutfit: "stars" }, birdProgress(1)).id, "bow");
+  assert.equal(wornOutfit({ birdOutfit: "base" }, birdProgress(15)).id, "base");
+  assert.equal(wornOutfit({ birdOutfit: "auto" }, birdProgress(15)).id, "stars");
 });

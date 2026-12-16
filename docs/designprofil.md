@@ -168,7 +168,7 @@ Ikonene er sjekket i faktisk størrelse med sirkel (Android), avrundet firkant (
 
 ## Fuglen
 
-`birdMarkup` i `js/bird.js` tegner den samme fuglen som i logoen. Omrisset er sporet fra logoen i et felt på 200 x 140 og står i `BODY`. Øyet er krem, og glad fugl har en buet strek i stedet. Antrekkene (sløyfe på halen, lue, skjerf, krone og stjerner) er oransje med en mørkere oransje kant (`#C97F0A`). Reiret og flammen bruker de samme fargene. Fuglen i toppen og på Meg er pynt (`aria-hidden`) og ikke en knapp.
+`birdMarkup` i `js/bird.js` tegner den samme fuglen som i logoen. Omrisset er sporet fra logoen i et felt på 200 x 140 og står i `BODY`. Øyet er krem, og glad fugl har en buet strek i stedet. Antrekkene (sløyfe på halen, lue, skjerf, krone og stjerner) er oransje med en mørkere oransje kant (`#C97F0A`). Reiret og flammen bruker de samme fargene. Fuglen i toppen er pynt. På Meg har den store fuglen en knapp med navnet «Hils på …». Barnet ser neste antrekk i et eget felt. Illustrasjonene har `aria-hidden`, og alle antrekk har tekst. Ved redusert bevegelse vises meldingen uten hopp.
 
 ## Tilgjengelighet
 

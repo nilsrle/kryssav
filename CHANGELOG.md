@@ -1,5 +1,12 @@
 # Endringslogg
 
+## 1.47.0 – 2026-12-16
+
+- Innloggingssiden informerer om pilotfasen og hvordan vi ivaretar opplysningene til familien.
+- Fuglen heier ved fire milepæler under Oppgaver. Barnet kan dempe meldingene.
+- «Fuglen min» på Meg viser ukens oppgaver, neste antrekk, uker på rad og personlig rekord. Godkjenning feirer nye antrekk og rekorder. Bonus står ved pengene, og siste takk er synlig på Meg.
+- Barnet kan gi fuglen navn, hilse på den og velge et opptjent antrekk. Valgene følger barnet i den enkelte familien. Kjør `supabase/schema.sql` før klienten publiseres.
+
 ## 1.46.0 – 2026-12-15
 
 - Installasjonsruten viser appikonet og veiledning for enheten. Den ligger under «Slik fungerer KryssAv» og åpner hjelp hvis nettleseren avviser installasjonen.

@@ -2,6 +2,9 @@ import { birdMarkup, flameMarkup, nestMarkup } from "./bird.js";
 import {
   addDays,
   birdProgress,
+  BIRD_UNLOCKS,
+  wornOutfit,
+  taskProgress,
   bonusProgress,
   CHORE_ICONS,
   childName,
@@ -198,7 +201,7 @@ function celebrateOverlay(vm) {
     <div class="overlay">
       <div class="celebrate" role="dialog" aria-modal="true" aria-label="${e(vm.celebrate.title)}">
         <canvas id="confetti"></canvas>
-        ${birdMarkup(bird.current.id, "happy")}
+        ${birdMarkup(vm.celebrate.outfit || wornOutfit(vm.child, bird).id, "happy")}
         <h2>${e(vm.celebrate.title)}</h2>
         <p>${e(vm.celebrate.text)}</p>
         ${vm.celebrate.quote ? `<blockquote class="thanks"><p>«${e(vm.celebrate.quote)}»</p><footer>Hilsen fra en forelder</footer></blockquote>` : ""}
@@ -249,6 +252,7 @@ function startStep(vm) {
       </div>
       ${loginIntro()}
       ${installBlock(vm)}
+      <p class="tiny pilot-note">KryssAv er i pilotfasen og fungerer stabilt i daglig bruk. Vi tar vare på opplysningene dine mens vi videreutvikler appen.</p>
       <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a></p>
     </main>`;
 }
@@ -886,6 +890,34 @@ function missionHelp(vm) {
   ]);
 }
 
+function birdCloset(child, bird, preview) {
+  const selected = child.birdOutfit === "auto" || !child.birdOutfit ? "auto" : wornOutfit(child, bird).id;
+  return `<details class="bird-closet">
+    <summary>Navn, antrekk og reaksjoner</summary>
+    <form class="stack" data-form="set-bird">
+      <fieldset class="stack" aria-label="Fuglen min" ${preview ? "disabled" : ""}>
+        <label class="field"><span>Hva heter fuglen?</span>
+          <input name="birdName" maxlength="24" autocomplete="off" placeholder="Velg et navn" value="${e(child.birdName || "")}">
+        </label>
+        <label class="checkline"><input type="radio" name="outfit" value="auto" ${selected === "auto" ? "checked" : ""}>Bruk alltid nyeste antrekk</label>
+        <div class="outfits">
+          ${BIRD_UNLOCKS.map(o => {
+            const locked = o.at > bird.done;
+            return `<label>
+              <input type="radio" name="outfit" value="${o.id}" ${locked ? "disabled" : selected === o.id ? "checked" : ""}>
+              ${birdMarkup(o.id, "calm", true)}
+              <strong>${o.at ? o.name : "Uten pynt"}</strong>
+              <span class="tiny">${locked ? `Etter ${o.at} ${o.at === 1 ? "hel uke" : "hele uker"}` : "Tilgjengelig"}</span>
+            </label>`;
+          }).join("")}
+        </div>
+        <label class="checkline"><input type="checkbox" name="quiet" ${child.birdQuiet ? "checked" : ""}>Demp reaksjoner på Oppgaver</label>
+        <button type="submit" class="primary">Lagre fuglen</button>
+      </fieldset>
+    </form>
+  </details>`;
+}
+
 function childMine(vm) {
   const { state, today, child } = vm;
   const meta = periodForDate(today, child);
@@ -896,38 +928,54 @@ function childMine(vm) {
   const missed = current ? state.instances.filter((item) => item.periodId === current.id && item.status === "missed") : [];
   const failed = current?.closed && missed.some(item => !item.missionId) && !current.paused;
   const paused = meta ? weekPaused(state, child, meta) : false;
-  // Antrekkene følger hele uker, også etter en pause.
-  const goal = !bird.next ? "Alle antrekkene er låst opp."
-    : streak.completedWeeks === 0 ? `Første hele uke gir fuglen et nytt antrekk: ${bird.next.name}.`
-    : `Neste antrekk: ${bird.next.name} etter ${bird.remaining} hele ${bird.remaining === 1 ? "uke" : "uker"} til.`;
+  const outfit = wornOutfit(child, bird);
+  const progress = current && !paused && isHere(today, child)
+    ? taskProgress(state.instances.filter(i => i.periodId === current.id && i.status !== "taken"), current) : null;
+  const thanks = state.payouts.filter(p => p.childId === child.id && p.thanks)
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]?.thanks;
+  const dots = "<i></i>".repeat(Math.min(streak.streak, 12)) + (streak.streak > 12 ? "…" : "");
   const run = streak.completedWeeks === 0 ? ""
     : streak.streak > 0 ? `
-      <article class="stat streak">
+      <article class="streak">
         <div class="badge">${flameMarkup()}<b>${streak.streak}</b></div>
-        <div><p class="muted">${streak.streak === 1 ? "uke" : "uker"} på rad</p><p class="tiny">${streak.completedWeeks === 1 ? "1 hel uke" : `${streak.completedWeeks} hele uker`} totalt</p></div>
+        <div><p class="muted">${streak.streak === 1 ? "uke" : "uker"} på rad</p><div class="week-dots" aria-hidden="true">${dots}</div><p class="tiny">${streak.completedWeeks === 1 ? "1 hel uke" : `${streak.completedWeeks} hele uker`} totalt</p></div>
       </article>`
     : `<p class="tiny">${streak.completedWeeks === 1 ? "1 hel uke" : `${streak.completedWeeks} hele uker`} totalt. Neste hele uke starter en ny rekke.</p>`;
   // Det som gjelder streaken denne uken, står ved fuglen (før 1.23.0 i «Slik virker uken» på Meg).
   const streakNotes = [
     paused ? "Pause denne uken. Du beholder ukene på rad." : "",
-    streak.pendingWouldQualify ? "Uken teller når en voksen har godkjent den." : "",
+    streak.pendingWouldQualify ? "Du har gjort din del. Uken teller når en forelder har godkjent den." : "",
     failed ? "Ny sjanse neste uke!" : "",
   ].filter(Boolean).map((line) => `<p class="tiny">${e(line)}</p>`).join("");
   return `
     ${childHeader(vm, false)}
     ${vm.preview ? `<button class="text-btn" type="button" data-action="preview">Tilbake til forelder</button>` : ""}
-    ${childWalletCard(wallet, vm)}
+    ${childWalletCard(wallet, vm, paused || !current ? "" : weekBonus(vm, current))}
     ${goalCard(vm)}
-    <section class="mascot">
-      ${birdMarkup(bird.current.id, "calm", true)}
-      <div>
-        <h3>Fuglen min</h3>
-        ${bird.current.name === "Fuglen" ? "" : `<p class="lede">${e(bird.current.name)}</p>`}
-        <p class="tiny">${e(goal)}</p>
-        ${run}
-        ${streakNotes}
-        ${paused || !current ? "" : weekBonus(vm, current)}
+    ${thanks ? `<blockquote class="card thanks"><p>«${e(thanks)}»</p><footer>Siste takk fra en forelder</footer></blockquote>` : ""}
+    <section class="card bird-card">
+      <h2>Fuglen min</h2>
+      <div class="mascot">
+        <button type="button" class="bird-tap" data-action="greet-bird" aria-label="Hils på ${e(child.birdName || "fuglen")}">
+          ${birdMarkup(outfit.id, "calm", true)}
+        </button>
+        <div>
+          ${child.birdName ? `<h3>${e(child.birdName)}</h3>` : ""}
+          ${progress?.total ? `<p><strong>${progress.done} av ${progress.total}</strong> ${progress.total === 1 ? "oppgave" : "oppgaver"} gjort denne uken</p>
+          <progress max="${progress.total}" value="${progress.done}" aria-label="Oppgaver denne uken"></progress>`
+            : `<p class="tiny">${paused ? "Pause denne uken" : "Ingen oppgaver nå"}</p>`}
+        </div>
       </div>
+      ${bird.next ? `<div class="next-outfit">
+        ${birdMarkup(bird.next.id, "calm", true)}
+        <div><p class="tiny">Neste antrekk</p><strong>${bird.next.name} · ${bird.done} av ${bird.next.at} ${bird.next.at === 1 ? "hel uke" : "hele uker"}</strong></div>
+      </div>` : "<p>Du har fått alle antrekkene!</p>"}
+      <p class="tiny">For å få en hel uke må du sende inn alle de vanlige oppgavene i tide og få dem godkjent. Ekstra oppgaver er frivillige.</p>
+      ${birdCloset(child, bird, vm.preview)}
+      <h3>Uker på rad</h3>
+      ${run || '<p class="tiny">Den første hele uken starter rekken din.</p>'}
+      ${streak.best ? `<p>Personlig rekord · <strong>${streak.best} ${streak.best === 1 ? "uke" : "uker"}</strong></p>` : ""}
+      ${streakNotes}
     </section>
     ${achievedList(vm.state, child?.id)}
     ${childSettings(vm)}
@@ -1006,7 +1054,7 @@ function walletEarned(wallet) {
 // Barnets lommebok viser «Du skal få» sammen med reiret. Det som venter på en voksen står synlig,
 // fordi det svarer på om innsendingen kom frem. Betalt, godkjent og hva reiret
 // betyr ligger bak «Se mer», som åpnes og lukkes som en forklaring bak «?» (ui.helpOpen, id «lommebok»).
-function childWalletCard(wallet, vm) {
+function childWalletCard(wallet, vm, bonus) {
   const open = vm.helpOpen?.has("lommebok");
   return `
     <section class="card wallet child-wallet" id="mine-penger" tabindex="-1">
@@ -1017,6 +1065,7 @@ function childWalletCard(wallet, vm) {
         </div>
         ${nestMarkup(coinCount(wallet.earned))}
       </div>
+      ${bonus}
       ${wallet.pendingKr ? `<p class="tiny">${e(formatKr(wallet.pendingKr))} venter på svar fra en voksen.</p>` : ""}
       <button class="text-btn wallet-more" type="button" data-action="help" data-id="lommebok" data-open-label="Se mindre" data-closed-label="Se mer" aria-expanded="${open ? "true" : "false"}" aria-controls="help-lommebok">${open ? "Se mindre" : "Se mer"}</button>
       <div class="wallet-detail" id="help-lommebok" ${open ? "" : "hidden"}>
@@ -1122,7 +1171,7 @@ function childHeader(vm, mascot = true) {
   return `
     <header class="top compact">
       <div><h1>Hei, ${e(vm.child?.name || "du")}</h1></div>
-      ${mascot ? birdMarkup(bird.current.id, vm.celebrate ? "happy" : "calm", true) : ""}
+      ${mascot ? birdMarkup(wornOutfit(vm.child, bird).id, vm.celebrate ? "happy" : "calm", true) : ""}
     </header>
   `;
 }
@@ -1137,9 +1186,11 @@ function weekBonus(vm, period, progress = taskProgress(
   if (earned) return `<p class="tiny task-bonus">Bonus godkjent · ${e(formatKr(earned.bonusKr))}</p>`;
   if (awarded || !need || !amount || need > possible) return "";
   const left = need - progress.done;
+  const remaining = progress.total - progress.done;
   const message = left > 0
     ? `Gjør ${left} ${left === 1 ? "oppgave" : "oppgaver"} til og få ${left === 1 ? "den" : "dem"} godkjent.`
-    : period.closed ? "Venter på godkjenning." : "Du har gjort nok. En voksen må godkjenne først.";
+    : period.closed ? "Venter på godkjenning."
+    : `Du har huket av nok for bonus. ${remaining ? `${remaining} ${remaining === 1 ? "oppgave" : "oppgaver"} igjen på ukelisten. ` : ""}En voksen må godkjenne først.`;
   return `<p class="tiny task-bonus"><strong>${e(formatKr(amount))} i bonus</strong> · ${message}</p>`;
 }
 
@@ -1537,19 +1588,6 @@ function parentView(vm) {
 export function possessive(name) {
   const text = String(name || "").trim();
   return /[sxz]$/i.test(text) ? `${text}'` : `${text}s`;
-}
-
-// En oppgave som ikke ble gjort, teller fortsatt i ukens mål. Uvalgte
-// alternativer teller bare opp til antallet barnet faktisk skulle velge.
-function taskProgress(items, period) {
-  const done = items.filter(item => ["checked", "pending", "approved"].includes(weekItemStatus(item))).length;
-  const missed = items.filter(item => item.status === "missed").length;
-  let missing = 0;
-  for (const group of period?.requirements?.groups || []) {
-    const picked = items.filter(item => item.choiceGroup === group.name).length;
-    missing += Math.max(0, group.pick - picked);
-  }
-  return { done, missed, missing, total: items.length + missing };
 }
 
 // Ett kort per barn: her eller borte, frist, hva som er gjort, hva som venter og hva barnet har til gode.
@@ -2763,6 +2801,7 @@ function aboutMe(vm) {
         <li>Oppgavene dine, hva du har huket av, og beskjedene du har fått.</li>
         <li>De ekstra oppgavene du har foreslått.</li>
         <li>Sparemålet ditt, og de du har hatt før.</li>
+        <li>Navnet på fuglen, antrekket og om du har dempet reaksjonene.</li>
         <li>Pengene du har tjent, og takken du har fått.</li>
         <li>Har du slått på varsler: adressen telefonen din får varsler på. Den slettes når du slår av varsler eller logger ut.</li>
       </ul>

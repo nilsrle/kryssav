@@ -359,6 +359,7 @@ test("en forelder sletter et barn eller hele familien, kan angre i sju dager, og
   const slogan = login.indexOf("Små oppgaver. Stor mestring.");
   const description = login.indexOf("Familiens oppgaver og lommepenger samlet på ett sted.");
   assert.ok(slogan >= 0 && slogan < description && description < login.indexOf("Jeg er forelder"));
+  assert.match(login, /Jeg er barn[\s\S]*KryssAv er i pilotfasen[\s\S]*Vi tar vare på opplysningene dine[\s\S]*Personvern/);
   assert.ok(login.includes('href="./personvern.html"'));
 });
 
@@ -2062,7 +2063,7 @@ test("Bonus på Oppgaver og Meg skiller gjort, sendt og godkjent og beholder avt
   const items = state.instances.filter(i => i.status === "open").slice(0, 3);
   assert.match(page(), /Gjør 3 oppgaver til/);
   for (const item of items) toggleInstance(state, item.id);
-  assert.match(page(), /Du har gjort nok/);
+  assert.match(page(), /Du har huket av nok for bonus/);
   assert.doesNotMatch(page(), /Bonus godkjent/);
   assert.ok(submitWeek(state, items[0].periodId, DAY).ok);
   assert.match(page(), /Venter på godkjenning/);
@@ -2083,9 +2084,37 @@ test("Ekstra har valgfrie eksempler og Meg viser penger og mål først", () => {
   const meg = page("meg");
   let previous = -1;
   for (const part of ['id="mine-penger"', '<details class="card goal goal-new">', 'class="mascot"', '<details class="card child-history">', 'Takk for hjelpen!', 'class="card settings"']) {
-    const index = meg.indexOf(part);
+    const index = meg.indexOf(part, previous + 1);
     assert.ok(index > previous, part);
     previous = index;
   }
   assert.doesNotMatch(meg.replace(/<[^>]*>/g, " "), /streak/i);
+});
+
+test("Fuglen viser ukemålet, neste antrekk og siste takk. Hele samlingen kan åpnes etter 15 uker", () => {
+  const state = materialize(blankState(), DAY);
+  state.children[0].birdName = EVIL;
+  const page = () => renderApp(viewModel(state, { role: "child", tab: "meg", notice: "", error: "", dbWarning: "" }));
+  const first = page();
+  assertSafe(first, "Fuglens navn");
+  assert.match(first, /Sløyfe · 0 av 1 hel uke/);
+  assert.match(first, /value="bow" disabled/);
+  assert.match(first, /0 av 7<\/strong> oppgaver gjort denne uken/);
+  for (const i of state.instances) toggleInstance(state, i.id);
+  const id = state.instances[0].periodId;
+  assert.ok(submitWeek(state, id, DAY).ok);
+  assert.match(page(), /Du har gjort din del/);
+  assert.ok(approvePending(state, id, DAY, DAY + "T14:00:00Z", "Så fint det ble!").ok);
+  assert.match(page(), /Så fint det ble![\s\S]*Siste takk fra en forelder/);
+  assert.ok(page().indexOf("Bonus godkjent") < page().indexOf("Fuglen min"));
+  for (let n = 1; n < 15; n++) {
+    const key = "uke" + n;
+    state.periods[key] = { ...state.periods[id], id: key, requirements: { fixedIds: [], groups: [] } };
+    state.instances.push({ ...state.instances[0], id: key, periodId: key, originPeriodId: key });
+  }
+  const full = page();
+  assert.match(full, /Du har fått alle antrekkene/);
+  assert.match(full, /Personlig rekord · <strong>15 uker/);
+  assert.match(full, /value="stars"/);
+  assert.doesNotMatch(full, /value="stars" disabled/);
 });

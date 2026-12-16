@@ -52,6 +52,9 @@ export function childToRow(child) {
   return {
     id: value.id,
     name: value.name,
+    bird_name: value.birdName,
+    bird_outfit: value.birdOutfit,
+    bird_quiet: value.birdQuiet,
     position: value.position,
     anchor_date: value.anchorDate,
     cycle_days: value.cycleDays,
@@ -81,6 +84,9 @@ export function childFromRow(row, index = 0) {
     payerIds: row.payer_ids,
     reminderWeekday: row.reminder_weekday,
     reminderHour: row.reminder_hour,
+    birdName: row.bird_name,
+    birdOutfit: row.bird_outfit,
+    birdQuiet: row.bird_quiet,
     pauseFrom: row.pause_from ?? null,
     pauseUntil: row.pause_until ?? null,
   }, index);

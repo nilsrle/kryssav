@@ -2208,6 +2208,12 @@ begin
 end;
 $$;
 
+alter table public.children add column if not exists bird_name text not null default ''
+  check (char_length(bird_name) <= 24 and bird_name !~ '[[:cntrl:]]');
+alter table public.children add column if not exists bird_outfit text not null default 'auto'
+  check (bird_outfit in ('auto','base','bow','beanie','scarf','crown','stars'));
+alter table public.children add column if not exists bird_quiet boolean not null default false;
+
 create or replace function public.child_action(action text, payload jsonb)
 returns void
 language plpgsql
@@ -2253,6 +2259,40 @@ begin
 
   if action = 'maintain' then
     return;
+  elsif action = 'set_bird' then
+    if jsonb_typeof(payload->'name') is distinct from 'string'
+      or char_length(btrim(payload->>'name')) > 24 or payload->>'name' ~ '[[:cntrl:]]'
+      or jsonb_typeof(payload->'quiet') is distinct from 'boolean'
+      or coalesce(payload->>'outfit','') not in ('auto','base','bow','beanie','scarf','crown','stars') then
+      raise exception 'sjekk navnet og antrekket';
+    end if;
+    -- Samme krav som periodQualifies. Bare opptjente antrekk kan velges.
+    if payload->>'outfit' not in ('auto','base') and (
+      with own as (
+        select * from public.chore_instances
+        where child_id = me and status <> 'taken' and mission_id is null
+      )
+      select count(*) from public.periods p
+      where p.child_id = me and not p.paused and p.start_date <= today
+        and exists (select 1 from own i where i.origin_period_id = p.id)
+        and not exists (select 1 from own i where i.origin_period_id = p.id
+          and (i.status <> 'approved' or i.submitted_on is null or i.submitted_on > p.end_date))
+        and not exists (
+          select 1 from jsonb_array_elements_text(p.requirements->'fixedIds') f(id)
+          where not exists (select 1 from public.chore_instances i
+            where i.period_id = p.id and i.chore_id = f.id
+              and (i.status = 'taken' or (i.status = 'approved' and i.submitted_on <= p.end_date))))
+        and not exists (
+          select 1 from jsonb_array_elements(p.requirements->'groups') g(item)
+          where (select count(*) from own i where i.origin_period_id = p.id
+            and i.choice_group = g.item->>'name') < (g.item->>'pick')::int)
+    ) < (case payload->>'outfit' when 'bow' then 1 when 'beanie' then 3
+      when 'scarf' then 6 when 'crown' then 10 when 'stars' then 15 end) then
+      raise exception 'velg et antrekk du har fått';
+    end if;
+    update public.children set bird_name = btrim(payload->>'name'),
+      bird_outfit = payload->>'outfit', bird_quiet = (payload->>'quiet')::boolean
+      where id = me;
   elsif action in ('set_checked', 'set_criterion') then
     select * into instance from public.chore_instances where id = payload->>'instance_id' and child_id = me;
     if instance.id is not null and instance.shared then
@@ -3732,6 +3772,6 @@ drop function if exists public.format_range(date, date);
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.36.0')
+  values (true, '1.47.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 

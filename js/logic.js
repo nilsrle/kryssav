@@ -448,6 +448,9 @@ export function normalizeChild(input = {}, position = 0) {
     payerMode: PAYER_MODE.test(String(child.payerMode || "")) ? child.payerMode : DEFAULT_CHILD.payerMode,
     reminderWeekday: optionalInt(child.reminderWeekday, 0, 6, 2),
     reminderHour: optionalInt(child.reminderHour, 0, 23, 18),
+    birdName: String(child.birdName || "").trim().slice(0, 24),
+    birdOutfit: BIRD_UNLOCKS.some(o => o.id === child.birdOutfit) ? child.birdOutfit : "auto",
+    birdQuiet: child.birdQuiet === true,
     pauseFrom: pause.from,
     pauseUntil: pause.until,
   };
@@ -1135,11 +1138,11 @@ function waitingOnApproval(state, period, index = null) {
   return own.some((item) => item.status === "pending");
 }
 
-export function streakInfo(state, today, childId = null) {
+export function streakInfo(state, today, childId = null, awaiting = null) {
   const periods = Object.values(state.periods)
     .filter((period) => !childId || period.childId === childId)
     .sort((a, b) => a.start.localeCompare(b.start));
-  let streak = 0;
+  let streak = 0, best = 0;
   let completedWeeks = 0;
   let pendingWouldQualify = false;
   const index = indexInstances(state);
@@ -1149,7 +1152,9 @@ export function streakInfo(state, today, childId = null) {
     if (period.paused) continue;
     const qualifies = periodQualifies(state, period, index);
     if (qualifies) {
+      if (awaiting?.has(period.id)) continue;
       streak += 1;
+      best = Math.max(best, streak);
       completedWeeks += 1;
       continue;
     }
@@ -1160,7 +1165,7 @@ export function streakInfo(state, today, childId = null) {
     if (periodIsEmpty(state, period, index)) continue;
     if (period.end < today || period.closed) streak = 0;
   }
-  return { streak, completedWeeks, pendingWouldQualify };
+  return { streak, best, completedWeeks, pendingWouldQualify };
 }
 
 export function birdProgress(completedWeeks) {
@@ -1178,6 +1183,41 @@ export function birdProgress(completedWeeks) {
     next,
     done: completedWeeks,
     remaining: next ? next.at - completedWeeks : 0,
+  };
+}
+
+// Uvalgte oppgaver teller med frem til barnet har gjort alle påkrevde valg.
+export function taskProgress(items, period) {
+  const done = items.filter(item => item.status === "open" ? item.checked : ["pending", "approved"].includes(item.status)).length;
+  const missed = items.filter(item => item.status === "missed").length;
+  let missing = 0;
+  for (const group of period?.requirements?.groups || []) {
+    const picked = items.filter(item => item.choiceGroup === group.name).length;
+    missing += Math.max(0, group.pick - picked);
+  }
+  return { done, missed, missing, total: items.length + missing };
+}
+
+export function wornOutfit(child, progress) {
+  return BIRD_UNLOCKS.find(o => o.id === child?.birdOutfit && o.at <= progress.done) || progress.current;
+}
+
+export function birdReaction({ done, total }) {
+  if (!done || done > total) return "";
+  if (done === total) return "Du klarte det! Husk å sende inn.";
+  if (done === total - 1) return "Bare én igjen!";
+  if (done === 1) return "Første oppgave i boks!";
+  return done === Math.ceil(total / 2) ? "Du er halvveis!" : "";
+}
+
+// Sammenlign med rekken da de nylig godkjente ukene fortsatt ventet på svar.
+export function birdAwards(state, today, childId, fresh) {
+  const weeks = new Set(fresh.filter(p => p.childId === childId).map(p => p.periodId));
+  const before = streakInfo(state, today, childId, weeks);
+  const now = streakInfo(state, today, childId);
+  return {
+    outfits: BIRD_UNLOCKS.filter(o => o.at > before.completedWeeks && o.at <= now.completedWeeks),
+    record: now.best > before.best ? now.best : 0,
   };
 }
 

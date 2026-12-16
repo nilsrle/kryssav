@@ -210,10 +210,10 @@ h3 { font-size: var(--text-lg); }
 .bird { width: 140px; height: auto; }
 .nest { width: 100%; height: auto; }
 .progress-count { margin: 0; white-space: nowrap; }
-.mascot .streak { margin-top: var(--space-2); padding: var(--space-2) 10px; }
-.mascot .streak .badge { width: 48px; height: 48px; }
-.mascot .streak .badge b { font-size: 1.1rem; bottom: 5px; }
-.mascot .streak .flame { width: 32px; height: 32px; }
+.bird-card .streak { margin-top: var(--space-2); padding: var(--space-2) 10px; }
+.bird-card .streak .badge { width: 48px; height: 48px; }
+.bird-card .streak .badge b { font-size: 1.1rem; bottom: 5px; }
+.bird-card .streak .flame { width: 32px; height: 32px; }
 .bird.happy { transform-origin: center bottom; animation: hop 0.7s ease; }
 @keyframes hop {
   0%, 100% { transform: translateY(0); }
@@ -798,6 +798,8 @@ details.advanced .summary-sub { display: block; color: var(--color-text-muted); 
 .invites { border: 2px solid var(--color-accent); }
 .invites h2 { margin: 0; font-size: var(--text-lg); }
 .invite p { margin: 0 0 var(--space-2); }
+.login-start .pilot-note { margin: var(--space-4) auto 0; padding-top: var(--space-3); border-top: 1px solid var(--color-border); max-width: 46ch; line-height: 1.5; }
+.login-start .pilot-note + .privacy-link { margin-top: var(--space-2); }
 .privacy-link { margin-top: 18px; }
 .privacy-link a, .privacy a, a.tap-link { color: inherit; }
 /* En lenke alene på linjen får like stort treffområde som en knapp (1.23.5). */
@@ -1094,6 +1096,7 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 
 /* Dialoger. */
 .overlay {
+  overflow: auto;
   position: fixed;
   inset: 0;
   background: var(--color-overlay);
@@ -1412,11 +1415,38 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
 .child-history[open], .goal-new[open] { padding-bottom: var(--space-4); }
 .child-history[open] summary, .goal-new[open] p { margin-bottom: var(--space-3); }
 .mascot h3 { margin: 0; }
-.mascot .task-bonus { margin: var(--space-2) 0 0; }
+
 @media (max-width: 480px) {
-  .mascot { grid-template-columns: 30% 1fr; }
+  .mascot { grid-template-columns: 42% minmax(0, 1fr); }
   .mascot .bird { width: 100%; }
-  .mascot .streak { flex-wrap: wrap; }
+  .bird-card .streak { gap: 12px; }
   .child-history li { flex-wrap: wrap; }
   .child-history .pills { flex-flow: row wrap; max-width: 100%; }
 }
+
+/* Fuglen min */
+.bird-card h2, .bird-card p { margin: 0; }
+.bird-card h3 { overflow-wrap: anywhere; }
+.bird-card > h3 { margin: var(--space-3) 0 var(--space-2); }
+.bird-card > p { margin-block: var(--space-2); }
+.bird-tap { border: 0; padding: 0; background: transparent; border-radius: var(--radius-md); }
+.bird-tap .bird { display: block; max-width: 100%; }
+.bird-card progress { display: block; margin-top: 8px; width: 100%; height: 12px; accent-color: var(--color-primary); }
+.next-outfit { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: var(--radius-md); background: var(--color-primary-soft); }
+.next-outfit .bird { width: 62px; flex: none; }
+.bird-closet { border-bottom: 1px solid var(--color-border); }
+.bird-closet summary { padding-block: 14px; cursor: pointer; font-weight: var(--weight-bold); }
+.bird-closet fieldset { border: 0; min-width: 0; padding: 0; margin: 0 0 14px; }
+.outfits { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.outfits label { display: grid; justify-items: center; align-content: start; text-align: center; border: 2px solid var(--color-border); padding: 8px 4px; border-radius: var(--radius-md); cursor: pointer; }
+.outfits label:has(:checked) { border-color: var(--color-primary); background: var(--color-primary-soft); }
+.outfits label:has(:disabled) { cursor: default; background: var(--color-bg); }
+.outfits .bird { width: min(82px,100%); }
+.bird-closet input[type=radio] { width: 20px; height: 20px; accent-color: var(--color-primary); }
+@media (max-width: 425px) { .outfits { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+.bird-reply { position: fixed; z-index: 6; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: 90vw; background: var(--color-primary); color: white; border-radius: 18px; padding: 12px 18px; text-align: center; pointer-events: none; font-weight: var(--weight-bold); }
+.week-dots { display: flex; gap: 4px; flex-wrap: wrap; }
+.week-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--color-primary); }
+.bird-card .streak .badge { flex: none; }
+.bird-card .streak { background: var(--color-bg); border-radius: var(--radius-md); }
+.bird-card .streak p { margin-block: 4px; }
