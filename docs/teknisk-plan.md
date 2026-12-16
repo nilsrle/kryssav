@@ -1,0 +1,53 @@
+# KryssAv · Teknisk plan 1.54–1.60
+
+**Start her på en ny enhet.** Hent siste `main` i `nilsrle/kryssav`. Les `AGENTS.md` og dette dokumentet. Kontroller [endringsloggen](../CHANGELOG.md) før du velger første åpne punkt.
+
+**Status 16. desember 2026.** [1.53.0](https://github.com/nilsrle/kryssav/commit/f07ad63827be2b3a9bc94f475173a5d8e7827a6f) er publisert på kryssav.no med samme skjemaversjon i Supabase. Begge GitHub-kjøringene besto, med 324 apptester og databasetestene. Filene på nettstedet ble verifisert mot bygget. Gjennomgangen er ferdig. Ingen av optimaliseringene nedenfor er utført.
+
+**Foreslått neste oppgave**
+> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Utfør 1.54, mål før og etter, kjør testene og rapporter resultatet. Vent med publisering til jeg ber om det.
+
+Versjonsnumrene er forslag. Den tekniske planen foreslår å utsette videre arbeid med fuglen etter [personlighetene i 1.53](fuglegarderoben.md). De tidligere ideene om personlige bakgrunner, to reisemål som pilot, postkort og sesongkalender kan tas opp igjen med nye versjonsnumre. Oppdater status, målinger og lenke til commit etter hvert trinn.
+
+## 1.54 · Første arbeidsøkt
+
+Ingen planlagte endringer i databasen eller opptjeningsreglene.
+
+- [ ] **Mål først.** Lag en repeterbar lokal ytelsestest med syntetiske data for 4, 52, 156 og 260 uker. Se målingene under. Hold tidsmålinger adskilt fra stabile regresjonstester.
+- [ ] **PERF-06 · Hurtigbuffer.** I [sw.js](../sw.js#L96) venter `networkFirst` på `cache.put` før nettverkssvaret returneres. La det ferske svaret gå videre straks. Hold lagringen av en klonet respons i live med `event.waitUntil`. Behold reserve ved tregt eller manglende nett. I [scripts/sw.test.mjs](../scripts/sw.test.mjs) skal ny respons vinne selv om skrivingen står stille eller feiler. Test også at tregt nett fortsatt kan gi reserve og oppdatere kopien senere.
+- [ ] **PERF-07 · Fuglens fremgang.** [childMine](../js/render.js#L1023) beregner fremgang, deretter beregner [childHeader](../js/render.js#L1267) den igjen selv når `mascot` er falsk. Hopp over skjulte beregninger. Gjenbruk én beregning per barn per visning når også feiring vises. Unngå å gjenbruke gammel fremgang etter godkjenning, endret uke eller familiebytte.
+- [ ] **PERF-08 · Tidligere uker.** [weeksAchieved](../js/logic.js#L2070) lager detaljer for alle uker før [achievedList](../js/render.js#L1240) viser åtte. Velg de siste åtte relevante ukene før detaljberegning. Behold riktig sortering, telling av eldre uker og flere utbetalinger samme uke. Vurder å vente med detaljene til listen åpnes. Ikke begrens grunnlaget for lommebok, plagg eller rekorder.
+- [ ] Kjør `npm test` og `node scripts/build-site.mjs`. Kontroller mobilvisning, nettutfall og versjonsbytte. Følg `AGENTS.md` for cacheversjon, importkart, CSP og dokumentasjon. Før inn før- og ettermålinger.
+
+## Videre prioritering
+
+| Trinn | Funn og tiltak | Hva som skal verifiseres |
+|---|---|---|
+| 1.55 · Middels risiko | **PERF-01.** [childDo](../js/app.js#L862) kjører en RPC og [reloadCloud](../js/app.js#L333) leser fem tabeller ved hvert sjekklistepunkt. Returner berørte rader eller ID-er og gjenbruk [refreshRows](../js/storage.js#L561). | Mål om høyst to forespørsler for et vanlig kryss. Behold full innlasting som reserve. Test samtidige endringer, søsken, felles oppgaver, angre og ukeskifte. `maintain_periods` kan endre mer enn raden barnet trykket på. |
+| 1.56 · Middels risiko | **PERF-03.** [Oppstart](../js/app.js#L1160) venter blant annet på appinnstillinger, medlemskap, familiedata, skjemainfo og kontoer. Parallelliser uavhengige kall og utsett sekundære data. | Mål tid til brukbar oppgaveliste på mobilnett. Kontroller medlemskap før visning, flere familier, invitasjoner og innloggingsfeil. |
+| 1.57 · Middels risiko | **PERF-04 og PERF-05.** [commit](../js/app.js#L887), [afterLoad](../js/app.js#L1254) og [planCloudSave](../js/storage.js#L282) kopierer eller sammenligner hele datasett. [createAppView](../js/render.js#L149) genererer hele visningen før bakgrunnssjekken og erstatter normalt hele roten. | Fjern overflødige kopier først. Mål effekten før delvis oppdatering av rad, beløp og fremgang. Behold tilbakerulling, fokus, rulling og åpne skjemaer. |
+| 1.58 · Middels risiko | Del opp `onAction` og `onSubmit` og samle kode etter fagområde. Start med fuglen. Skill synkronisering, innlogging, lagring og visninger. Organiser CSS etter komponent. | Små, testbare flyttinger med uendret oppførsel. Behold vanlig JavaScript, SVG og dagens publiseringsløp. |
+| 1.59 · Høy risiko | **PERF-02.** [loadTables](../js/storage.js#L507) leser hele den synlige familiehistorikken. Del i aktive data, beregnede sammendrag og detaljhistorikk ved behov. | Sammenlign beløp, bonus, betalinger, rekorder, plagg og eksport mot full historikk. Test mer enn 1 000 rader, pauser og flere barn. |
+| 1.60 · Middels risiko | Automatiser cacheversjon, importkart og CSP-hash. Innfør versjonerte migreringer ved siden av samlet `supabase/schema.sql`. | Test både ny database og oppgradering. Bruk felles scenarioer for forretningsregler i JavaScript og SQL. |
+
+## Målinger fra 1.53
+
+Node.js 24.22.3, ett barn, syv oppgaver per uke, én betalt utbetaling per avsluttet uke og en aktiv uke. Median av 15 kjøringer etter fire oppvarminger i siste serie. Bruk samme maskin ved sammenligning. Tidene omfatter lokal kode, uten nettverk, database og nettleserens tegning av skjermen.
+
+| Operasjon | 4 uker | 52 uker | 260 uker |
+|---|---:|---:|---:|
+| Oppgaveforekomster | 35 | 371 | 1 827 |
+| JSON for forekomster, ukomprimert | 20 KiB | 218 KiB | 1 076 KiB |
+| `structuredClone` | 0,097 ms | 1,053 ms | 4,900 ms |
+| `materialize` | 0,026 ms | 0,147 ms | 1,159 ms |
+| `planCloudSave` uten endringer | 0,144 ms | 1,753 ms | 8,369 ms |
+| HTML for Oppgaver | 0,081 ms | 0,190 ms | 0,571 ms |
+| HTML for Meg | 0,163 ms | 0,766 ms | 3,447 ms |
+
+**Reproduksjon.** Bruk `blankState` og `materialize` med 2026-12-16. Legg til avsluttede uker med låste krav, godkjente kopier av de syv oppgavene og én betalt utbetaling per uke. Kjør `materialize` igjen. Mål funksjonene separat med `performance.now()`. Bruk `tablesFromState(state).instances` til størrelsesmålingen og `renderApp` med barnerolle til HTML.
+
+**Kontrollert test av PERF-06.** Simulert forespørsel til `js/config.js?v=83` med umiddelbart nettverkssvar, gammel hurtigbuffer og 3,4 sekunders forsinket skriving ga gammel kopi etter 3 011 ms. Hyppigheten i produksjon er ukjent.
+
+**Omfang.** 17 515 linjer egen appkode fordelt på 12 990 i klienten, 3 848 i SQL og 677 i backend og varslinger. Med 12 397 testlinjer og 224 linjer utviklingsverktøy blir det 30 136 linjer. Kommentarer og tomlinjer er inkludert. Tredjepartsbiblioteker er utelatt.
+
+Funn-ID-ene PERF-01 til PERF-08 gjelder denne gjennomgangen av 1.53. Eldre gjennomganger bruker noen av de samme numrene om andre funn. Bruk filnavnet og versjonen som referanse.

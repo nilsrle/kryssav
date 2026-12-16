@@ -1,5 +1,7 @@
 # Kodegjennomgang: KryssAv, sikkerhet, drift og kodekvalitet
 
+**Nyere gjennomgang av ytelse og forenkling** · [Teknisk plan 1.54–1.60](docs/teknisk-plan.md), basert på 1.53.
+
 | | |
 | --- | --- |
 | Dato | 12. desember 2026 |
