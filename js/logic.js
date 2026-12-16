@@ -454,6 +454,7 @@ export function normalizeChild(input = {}, position = 0) {
     birdGoal: BIRD_GOALS.find(g => g.id === child.birdGoal)?.id ?? null,
     favorite: validWardrobe(child.favorite) ? { ...child.favorite } : null,
     birdQuiet: child.birdQuiet === true,
+    birdPersonality: personalityId(child.birdPersonality),
     pauseFrom: pause.from,
     pauseUntil: pause.until,
   };
@@ -1205,12 +1206,52 @@ export function wornOutfit(child, progress) {
   return BIRD_UNLOCKS.find(o => o.id === child?.birdOutfit && o.at <= progress.done) || progress.current;
 }
 
-export function birdReaction({ done, total }) {
+export const BIRD_PERSONALITIES = {
+  calm: {
+    label: "Rolig", greeting: "Hei",
+    first: ["Første oppgave i boks!", "God start. Én oppgave er gjort."],
+    half: ["Du er halvveis!", "Halvveis nå. Bra jobbet."],
+    last: ["Bare én igjen!", "Én oppgave igjen nå."],
+    done: ["Du klarte det! Husk å sende inn.", "Alt er gjort. Nå kan du sende inn."],
+  },
+  silly: {
+    label: "Tøysete", greeting: "Pip pip",
+    first: ["Oi! Jeg rakk ikke å blunke!", "Første kryss! Jeg mistet nesten en fjær."],
+    half: ["Halvveis! Jeg feirer med én vinge.", "Halvveis! Gi meg en high five med vingen!"],
+    last: ["Én igjen! Jeg holder nebbet.", "Bare én igjen. Jeg varmer opp danseføttene!"],
+    done: ["Alle i boks! Tid for å sende inn.", "Ferdig! Jeg danser, du kan sende inn."],
+  },
+  cool: {
+    label: "Kul", greeting: "Yo",
+    first: ["Nice. Den satt.", "Første kryss. Smooth."],
+    half: ["Halvveis. Fin flyt.", "Halve lista i boks."],
+    last: ["Én igjen. Du har den.", "Siste nå."],
+    done: ["I mål. Klar til å sende inn.", "Ferdig. Husk å sende inn."],
+  },
+  energetic: {
+    label: "Energisk", greeting: "Heia",
+    first: ["Yes! Du er i gang!", "For en start! Første kryss!"],
+    half: ["Halvveis! Heia deg!", "Hurra! Halve lista er gjort!"],
+    last: ["Bare én igjen! Heia!", "Siste oppgave! Du klarer det!"],
+    done: ["Hurra! Nå kan du sende inn!", "Du klarte alle! Husk å sende inn!"],
+  },
+  silent: { label: "Stille" },
+};
+
+export function personalityId(value) {
+  return typeof value === "string" && Object.hasOwn(BIRD_PERSONALITIES, value) ? value : "calm";
+}
+
+// Samme milepæler for alle. Stille bruker teksten bare til skjermlesere.
+export function birdReaction({ done, total }, personality = "calm", week = 0) {
   if (!done || done > total) return "";
-  if (done === total) return "Du klarte det! Husk å sende inn.";
-  if (done === total - 1) return "Bare én igjen!";
-  if (done === 1) return "Første oppgave i boks!";
-  return done === Math.ceil(total / 2) ? "Du er halvveis!" : "";
+  const lines = BIRD_PERSONALITIES[personalityId(personality)];
+  const variant = Math.abs(week) % 2;
+  const message = key => (lines[key] || BIRD_PERSONALITIES.calm[key])[variant];
+  if (done === total) return message("done");
+  if (done === total - 1) return message("last");
+  if (done === 1) return message("first");
+  return done === Math.ceil(total / 2) ? message("half") : "";
 }
 
 // Sammenlign med rekken da de nylig godkjente ukene fortsatt ventet på svar.

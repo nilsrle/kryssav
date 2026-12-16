@@ -2188,3 +2188,18 @@ test("Meg viser ett mål, skiller godkjenning fra innsending og låser forelderv
   assert.match(page(), /Du fikk plagget![\s\S]*Klart til bruk/);
   assert.match(page(), /data-action="dress-try" data-id="detective"/);
 });
+
+test("Innstillingene viser fem personligheter, egen demping og låst forhåndsvisning", () => {
+  const state = materialize(blankState(), DAY);
+  const child = state.children[0];
+  child.birdQuiet = true;
+  child.birdPersonality = "silly";
+  const form = preview => renderApp(viewModel(state, { role: "child", tab: "meg", child, preview }))
+    .split('data-form="set-bird"')[1].split("</form>")[0];
+  assert.equal(form(false).match(/name="personality"/g).length, 5);
+  assert.match(form(false), /value="silly" checked/);
+  assert.match(form(false), /name="quiet" checked/);
+  assert.match(form(true), /fieldset[^>]+disabled/);
+  child.birdPersonality = EVIL;
+  assert.match(form(false), /value="calm" checked/);
+});

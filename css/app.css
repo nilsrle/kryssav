@@ -1619,3 +1619,38 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
 .goal-options small { display: block; font-size: var(--text-sm); font-weight: var(--weight-medium); }
 .dress-locks > button { min-height: 44px; }
 .bird-rules[open] { padding-bottom: 12px; }
+
+/* Samme milepæler, ulike uttrykk. */
+.personalities legend { font-weight: var(--weight-bold); margin-bottom: 4px; }
+.personality {
+  display: flex; align-items: center; gap: 12px; min-height: 56px;
+  margin-top: 6px; padding: 9px 12px; border: 1px solid var(--color-border);
+  border-radius: var(--radius-md); cursor: pointer;
+}
+.personality input[type=radio] { flex: none; width: 20px; height: 20px; margin: 0; padding: 0; accent-color: var(--color-primary); }
+.personality .bird { width: 46px; flex: none; margin-left: auto; }
+.personality small { display: block; font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.personality:has(:checked) { background: var(--color-primary-soft); border-color: var(--color-primary); }
+.personality:has(:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.bird-reply.bird-silent {
+  width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; white-space: nowrap;
+}
+.bird[data-cheer] { transform-origin: 50% 85%; }
+.bird[data-cheer] > g > circle { transform-box: fill-box; transform-origin: center; transform: scaleY(.35); }
+.bird[data-cheer=silly] > g > circle { transform: scale(1.35); }
+.bird[data-cheer=cool] > g > circle { transform: rotate(-18deg) scaleY(.4); }
+.bird[data-cheer=energetic] > g > circle { transform: scale(1.05, 1.4); }
+@media (prefers-reduced-motion: no-preference) {
+  .bird[data-cheer=calm] { animation: bird-nod .74s; }
+  .bird[data-cheer=silly] { animation: bird-wiggle .8s; }
+  .bird[data-cheer=cool] { animation: bird-lean .76s; }
+  .bird[data-cheer=energetic] { animation: hop .45s 2; }
+  .bird[data-cheer=silent] { animation: hop .7s; }
+}
+@keyframes bird-nod { 45% { transform: rotate(8deg) translateY(2px); } }
+@keyframes bird-wiggle {
+  23% { transform: rotate(-17deg); }
+  50% { transform: rotate(15deg) translateY(-5px); }
+  75% { transform: rotate(-9deg); }
+}
+@keyframes bird-lean { 30%, 65% { transform: rotate(-11deg) translateX(3px); } }

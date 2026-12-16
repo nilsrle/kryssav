@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.53.0 – 2026-12-16
+
+- Barnet kan prøve fem personligheter under «Meg → Innstillinger for fuglen». Valget påvirker hilsenen, bevegelsene og hvordan fuglen heier på Oppgaver.
+- Tidligere demping beholdes. «Stille» skjuler snakkebobler. Redusert bevegelse gir en reaksjon uten animasjon.
+- Kjør `supabase/schema.sql` før publisering for å lagre valg av personlighet på barnets profil.
+
 ## 1.52.0 – 2026-12-16
 
 - «Fuglen min» viser ett plaggmål med fremgang og «Prøv». Barnet kan velge mål på Meg eller i garderoben. «Slik får du plagg» samler regler, ukerekke og rekord.

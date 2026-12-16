@@ -135,6 +135,10 @@ Fra 1.50 følger `bird_favorite` samme barneprofil som `bird_wardrobe`. `set_war
 
 `children.bird_goal` følger barneprofilen og endres via `child_action('set_bird_goal')`. Null gir automatisk valg. `birdGoal` beregner visningen fra `wardrobeProgress` og `streakInfo`. Innsendte oppgaver påvirker bare venteteksten og prioriteringen. Valg av mål er uavhengig av `ui.dressing` og `set_wardrobe`.
 
+### Fuglepersonligheter i 1.53
+
+`children.bird_personality` har standardverdien `calm`. `child_action('set_bird')` validerer valget og beholder forrige verdi når eldre klienter utelater feltet. `planCloudSave` utelater feltet ved foreldres lagring. `birdReaction` velger replikk ut fra milepæl og periodeindeks. `cheerBird` viser bevegelsen på riktig fugl, også ved lokal forhåndsvisning før lagring.
+
 ### Fuglen i 1.47.0
 
 `streakInfo` finner beste rekke fra hele historikken. `birdAwards` sammenligner med historikken mens de nye godkjenningene fortsatt ventet. `maybeCelebrateApproval` viser resultatet sammen med utbetalingen. `birdReaction` velger høyst én melding etter en lagret hake, også ved siste sjekkpunkt. Synkronisering utløser ingen slike meldinger.

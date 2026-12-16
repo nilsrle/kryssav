@@ -1,5 +1,9 @@
 set role authenticated;
 select test.login('22222222-2222-2222-2222-222222222222');
+select test.ok(exists(select 1 from public.children where id='fugl' and bird_personality='calm'), 'Rolig fra start');
+select public.child_action('set_bird','{"child_id":"fugl","name":"Pip","quiet":true,"personality":"cool"}');
+select test.throws_with($$select public.child_action('set_bird','{"child_id":"fugl","name":"Pip","quiet":false,"personality":"unknown"}')$$,'personlighet','Avvis ukjent personlighet');
+select test.throws_with($$select public.child_action('set_bird','{"child_id":"per","name":"Pip","quiet":true,"personality":"silent"}')$$,'velg hvilket barn','Søsken kan ikke endre personlighet');
 select public.child_action('set_bird', '{"child_id":"fugl","name":" Pip ","quiet":true,"outfit":"base"}');
 select test.throws_with($$select public.child_action('set_bird', '{"child_id":"per","name":"Min","quiet":false,"outfit":"auto"}')$$, 'velg hvilket barn', 'Kan ikke endre søsken');
 select test.throws_with($$select public.child_action('set_bird', '{"child_id":"fugl","name":"Pip","quiet":false,"outfit":"stars"}')$$, 'velg et antrekk', 'Låst antrekk');
@@ -13,6 +17,8 @@ reset role;
 select test.logout();
 set role authenticated;
 select test.login('22222222-2222-2222-2222-222222222222');
+select test.ok(exists(select 1 from public.children where id='fugl' and bird_personality='cool'), 'Eldre klient og ny innlogging beholder personlighet');
+select test.ok(exists(select 1 from public.children where id='fugl-berg' and bird_personality='calm'), 'Uavhengig personlighet i annen familie');
 select test.ok(exists(select 1 from public.children where id='fugl' and bird_name='Pip' and bird_quiet and bird_outfit='base'), 'Samme fugl ved ny innlogging');
 select test.ok(exists(select 1 from public.children where id='fugl' and bird_goal='shades'),'Målet følger profilen');
 select test.ok(exists(select 1 from public.children where id='fugl-berg' and bird_goal is null),'Målet er separat i annen familie');

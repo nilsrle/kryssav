@@ -3,7 +3,7 @@ import test from "node:test";
 import { birdMarkup, birdTricks } from "./bird.js";
 import {
   addDays,
-  birdReaction,
+  birdReaction, BIRD_PERSONALITIES, personalityId,
   birdClothes,
   wardrobeProgress, newGarments, CHRISTMAS, GARMENTS, birdGoal,
   validWardrobe,
@@ -2280,4 +2280,18 @@ test("Eget plaggmål overstyrer automatisk fremgang, innsending gir ingen plagg"
   assert.equal(goal("ukjent").garment.id, "phones");
   for (let i = 0; i < 75; i++) state.instances.push({ childId: "a", status: "approved" });
   assert.equal(goal(null, 15), undefined);
+});
+
+test("Personligheter varierer mellom uker og holder seg til de samme milepælene", () => {
+  for (const style of Object.keys(BIRD_PERSONALITIES)) {
+    const line = (done, week) => birdReaction({ done, total: 7 }, style, week);
+    for (const done of [1, 4, 6, 7]) {
+      assert.ok(line(done, 0));
+      assert.notEqual(line(done, 0), line(done, 1));
+      assert.equal(line(done, 0), line(done, 2));
+    }
+    for (const done of [0, 2, 3, 5]) assert.equal(line(done, 0), "");
+    for (const week of [0, 1]) assert.match(birdReaction({ done: 1, total: 1 }, style, week), /sende inn/);
+  }
+  for (const id of [null, undefined, "constructor", "ukjent"]) assert.equal(personalityId(id), "calm");
 });

@@ -3,7 +3,7 @@ import {
   addDays,
   wardrobeProgress, validWardrobe, isFavorite,
   hasGarment,
-  BIRD_GOALS, birdGoal,
+  BIRD_GOALS, birdGoal, BIRD_PERSONALITIES, personalityId,
   birdClothes,
   GARMENTS,
   SLOTS,
@@ -961,6 +961,7 @@ function dressingRoom(vm) {
 }
 
 function birdCloset(child, preview) {
+  const current = personalityId(child.birdPersonality);
   return `<details class="bird-closet">
     <summary>Innstillinger for fuglen</summary>
     <form class="stack" data-form="set-bird">
@@ -968,6 +969,15 @@ function birdCloset(child, preview) {
         <label class="field"><span>Hva heter fuglen?</span>
           <input name="birdName" maxlength="24" autocomplete="off" placeholder="Velg et navn" value="${e(child.birdName || "")}">
         </label>
+        <fieldset class="personalities">
+          <legend>Hvordan skal fuglen heie?</legend>
+          ${Object.entries(BIRD_PERSONALITIES).map(([id, style]) => `
+            <label class="personality">
+              <input type="radio" name="personality" value="${id}" ${current === id ? "checked" : ""}>
+              <span><strong>${style.label}</strong><small>${style.first ? `«${style.first[0]}»` : "Ingen snakkebobler"}</small></span>
+              ${birdMarkup("base", "calm", true)}
+            </label>`).join("")}
+        </fieldset>
         <label class="checkline"><input type="checkbox" name="quiet" ${child.birdQuiet ? "checked" : ""}>Demp reaksjoner på Oppgaver</label>
         <button type="submit" class="primary">Lagre fuglen</button>
       </fieldset>
@@ -2889,7 +2899,7 @@ function aboutMe(vm) {
         <li>Oppgavene dine, hva du har huket av, og beskjedene du har fått.</li>
         <li>De ekstra oppgavene du har foreslått.</li>
         <li>Sparemålet ditt, og de du har hatt før.</li>
-        <li>Navnet på fuglen, plaggene du har valgt og om du har dempet reaksjonene.</li>
+        <li>Navnet og personligheten til fuglen, plaggene du har valgt og om du har dempet reaksjonene.</li>
         <li>Pengene du har tjent, og takken du har fått.</li>
         <li>Har du slått på varsler: adressen telefonen din får varsler på. Den slettes når du slår av varsler eller logger ut.</li>
       </ul>

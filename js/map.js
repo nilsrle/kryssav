@@ -58,6 +58,7 @@ export function childToRow(child) {
     bird_favorite: value.favorite,
     bird_goal: value.birdGoal,
     bird_quiet: value.birdQuiet,
+    bird_personality: value.birdPersonality,
     position: value.position,
     anchor_date: value.anchorDate,
     cycle_days: value.cycleDays,
@@ -93,6 +94,7 @@ export function childFromRow(row, index = 0) {
     favorite: row.bird_favorite,
     birdGoal: row.bird_goal,
     birdQuiet: row.bird_quiet,
+    birdPersonality: row.bird_personality,
     pauseFrom: row.pause_from ?? null,
     pauseUntil: row.pause_until ?? null,
   }, index);

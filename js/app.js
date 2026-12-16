@@ -4,7 +4,7 @@ import {
   birdAwards,
   wardrobeProgress,
   newGarments,
-  birdReaction,
+  birdReaction, BIRD_PERSONALITIES, personalityId,
   streakInfo,
   taskProgress,
   birdClothes,
@@ -1697,6 +1697,10 @@ function updatePlan(form, moved) {
 document.addEventListener("change", async (event) => {
   const target = event.target;
 
+  if (target.name === "personality" && target.form?.dataset.form === "set-bird") {
+    cheerBird(target.closest("label").querySelector(".bird"), personalityId(target.value));
+    return;
+  }
   if (target.type === "file" && target.form?.dataset.form === "save-chore") {
     const file = target.files?.[0];
     if (!file) return;
@@ -1754,22 +1758,28 @@ function playBirdTrick(button) {
   const trick = tricks[index];
   button.dataset.turn = String(index + 1);
   button.dataset.trick = trick?.id || "hello";
-  greetBird(trick?.message || `Hei, ${child.name || "du"}!`);
+  const style = personalityId(child.birdPersonality);
+  const hello = BIRD_PERSONALITIES[style].greeting;
+  greetBird(trick?.message || (hello ? `${hello}, ${child.name || "du"}!` : "Fuglen hilser."), style);
   setTimeout(() => { delete button.dataset.trick; }, 1450);
 }
 
-function greetBird(message, target) {
+function greetBird(message, style, target = null) {
   if (!message) return;
   document.querySelector(".bird-reply")?.remove();
   const reply = document.createElement("div");
-  reply.className = "bird-reply";
+  reply.className = style === "silent" ? "bird-reply bird-silent" : "bird-reply";
   reply.setAttribute("role", "status");
   document.body.append(reply);
   reply.textContent = message;
-  const bird = target?.querySelector(".bird");
-  bird?.classList.add("happy");
-  setTimeout(() => bird?.classList.remove("happy"), 750);
+  if (target) cheerBird(target.querySelector(".bird"), style);
   setTimeout(() => reply.remove(), 3200);
+}
+
+function cheerBird(bird, style) {
+  if (!bird || bird.dataset.cheer) return;
+  bird.dataset.cheer = style;
+  setTimeout(() => { delete bird.dataset.cheer; }, 950);
 }
 
 function birdSettingsChanged() {
@@ -2268,7 +2278,8 @@ async function onAction(button) {
         state.instances.find(item => item.id === id)?.checked) {
       const period = state.periods[instance.periodId];
       const items = state.instances.filter(item => item.periodId === instance.periodId && item.status !== "taken");
-      greetBird(birdReaction(taskProgress(items, period)), root.querySelector(".split-side .top"));
+      const style = personalityId(child.birdPersonality);
+      greetBird(birdReaction(taskProgress(items, period), style, period.index), style, root.querySelector(".split-side .top"));
     }
     // Når en rad flytter til Ferdig, skal tastaturet fortsatt ha et synlig mål.
     if (document.activeElement === document.body && ui.tab !== "meg" && !ui.error) {
@@ -3358,10 +3369,11 @@ async function onSubmit(form) {
     const data = new FormData(form);
     const name = String(data.get("birdName") || "").trim();
     const quiet = data.has("quiet");
+    const personality = personalityId(data.get("personality"));
     if (name.length > 24) return;
     await commit(async () => {
-      if (cloudChild()) await childDo("set_bird", { name, quiet });
-      else Object.assign(child, { birdName: name, birdQuiet: quiet });
+      if (cloudChild()) await childDo("set_bird", { name, quiet, personality });
+      else Object.assign(child, { birdName: name, birdQuiet: quiet, birdPersonality: personality });
       ui.notice = "Fuglen din er lagret.";
     });
     const closet = root.querySelector(".bird-closet");
@@ -3371,6 +3383,7 @@ async function onSubmit(form) {
         const fields = closet.querySelector("form").elements;
         fields.namedItem("birdName").value = name;
         fields.namedItem("quiet").checked = quiet;
+        fields.namedItem("personality").value = personality;
       } else {
         closet.querySelector("summary").focus({ preventScroll: true });
       }

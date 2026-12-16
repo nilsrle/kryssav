@@ -115,6 +115,8 @@ Fra 1.50 kan hvert barn huske ett favorittantrekk. Juleplagg er gratis hele åre
 
 Fra 1.52 kan barnet feste ett plaggmål. Det blir stående etter opplåsing til barnet bytter eller velger automatisk. Automatisk valg prioriterer mål som bare venter på godkjenning, deretter størst andel fullført. Ved lik andel kommer ukemålet først. Ingen mål endrer opptjening, penger eller antrekk.
 
+Fra 1.53 velger barnet hvordan fuglen heier. Stille skjuler snakkebobler, også ved manuelle triks. Demping slår av reaksjoner på avkrysninger uansett personlighet. Godkjenninger, takk og opptjente plagg er uendret.
+
 ## Pause
 
 Brukeren valgte pause eller ferieuke (F-01) 14. desember 2026. Det kom i 1.33.0.

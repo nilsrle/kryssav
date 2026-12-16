@@ -2217,6 +2217,8 @@ alter table public.children add column if not exists bird_quiet boolean not null
 alter table public.children add column if not exists bird_wardrobe jsonb;
 alter table public.children add column if not exists bird_favorite jsonb;
 alter table public.children add column if not exists bird_goal text;
+alter table public.children add column if not exists bird_personality text not null default 'calm'
+  check (bird_personality in ('calm','silly','cool','energetic','silent'));
 
 create or replace function public.child_action(action text, payload jsonb)
 returns void
@@ -2306,6 +2308,9 @@ begin
         case when clothes->>'tail' = 'bow' then 1 else 0 end,
         case when clothes->>'effect' = 'stars' then 15 else 0 end);
     else
+      if payload ? 'personality' and coalesce(payload->>'personality','') not in ('calm','silly','cool','energetic','silent') then
+        raise exception 'velg en personlighet for fuglen';
+      end if;
       if jsonb_typeof(payload->'name') is distinct from 'string'
         or char_length(btrim(payload->>'name')) > 24 or payload->>'name' ~ '[[:cntrl:]]'
         or jsonb_typeof(payload->'quiet') is distinct from 'boolean'
@@ -2355,6 +2360,7 @@ begin
     else
       -- Eldre apper sender også outfit ved navneendring. Behold en egen kombinasjon.
       update public.children set bird_name = btrim(payload->>'name'),
+        bird_personality = coalesce(payload->>'personality', bird_personality),
         bird_outfit = coalesce(payload->>'outfit', bird_outfit), bird_quiet = (payload->>'quiet')::boolean
         where id = me;
     end if;
@@ -3837,6 +3843,6 @@ drop function if exists public.format_range(date, date);
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.52.0')
+  values (true, '1.53.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 
