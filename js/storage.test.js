@@ -3,7 +3,7 @@ import test from "node:test";
 import { approveMission, approvePending, blankState as freshState, counterMission, deleteChore, endGoal, materialize, proposeMission, removeAdult, sendBack, setChildReminder, setGoal, setPause, submitWeek, toggleDuty, toggleInstance, updateFamily, updateSettings, upsertChild, upsertChore } from "./logic.js";
 import { EXPORT_FORMAT, exportFamily, payoutsCsv, stateFromTables, tablesFromState } from "./map.js";
 import { readFileSync } from "node:fs";
-import { childCheck, DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING } from "./storage.js";
+import { readMembership, childCheck, DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING } from "./storage.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -1234,4 +1234,30 @@ test("childCheck bruker gammel RPC bare ved manglende funksjon, aldri ved ukjent
     assert.deepEqual(calls, code === "PGRST202" ? ["child_check", "child_action"] : ["child_check"]);
     assert.deepEqual(error, code === "PGRST202" ? null : { code });
   }
+});
+
+test("oppstart venter på invitasjoner før den leser alle medlemskap for riktig konto", async () => {
+  const rows = [{ user_id: "u", family_id: "f" }, { user_id: "u", family_id: "g" }];
+  const client = readClient({ members: [...rows, { user_id: "annen", family_id: "f" }] });
+  let release;
+  client.rpc = name => {
+    assert.equal(name, "claim_membership");
+    return new Promise(resolve => { release = resolve; });
+  };
+  const pending = readMembership(client, "u");
+  assert.deepEqual(client.calls, []);
+  const claim = { data: { ok: true, invites: [{ family_id: "h" }] } };
+  release(claim);
+  assert.deepEqual(await pending, { claim, rows, error: null });
+  assert.equal(client.calls.length, 1);
+  assert.deepEqual(client.calls[0].filters, [["user_id", "u"]]);
+});
+
+test("oppstart leser ingen medlemsrader etter avvist tilgang eller feil", async () => {
+  const client = readClient({});
+  for (const claim of [{ data: { ok: false, invites: [] } }, { error: { message: "Avvist" } }]) {
+    client.rpc = async () => claim;
+    assert.deepEqual(await readMembership(client, "u"), { claim });
+  }
+  assert.deepEqual(client.calls, []);
 });

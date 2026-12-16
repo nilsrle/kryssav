@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 1.56.0 – 2026-12-16
+
+- Appen henter uavhengige data samtidig ved innlogging og familievalg. Den sjekker fortsatt tilgangen før den henter familiens oppgaver.
+- Ved kontobytte eller utlogging under oppstart forkastes det gamle svaret. Supabase forblir på 1.55.0.
+
 ## 1.55.0 – 2026-12-16
 
 - Et vanlig kryss eller sjekklistepunkt henter nå den oppdaterte oppgaven i samme svar. Hvis flere rader endres, henter appen barnets data på nytt.

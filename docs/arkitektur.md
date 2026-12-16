@@ -249,6 +249,12 @@ Første gang `schema.sql` fra 1.4.0 kjøres, finnes ingen rad i `families`. Da l
 
 Standardoppgavene legges bare inn når `settings` ikke har noen rad, altså første gang. Å kjøre filen på nytt setter ikke beløpene tilbake og legger ikke tilbake oppgaver som er slettet. Før 1.19.0 la filen også inn tre eksempeladresser (`bytt-ut-…`). Nå legges den første e-posten inn for hånd (README). Standarden for et nytt barn, og for `settings`, er dagens dato i Oslo og én uke om gangen (7 og 6), som i `create_family` og i prøvemodus (`DEFAULT_CHILD` og `blankState(today)` i `js/logic.js`). Testene bruker en egen, fast ukeplan (`TEST_PLAN`), så de ikke avhenger av datoen (DEMO-01). Utbetalinger, uker, godkjenninger, hverdagsplikter og påminnelsesloggen har ingen setninger i filen som endrer eksisterende rader.
 
+## Oppstart i 1.56
+
+`readMembership` og appinnstillingene hentes samtidig. Invitasjoner kan endre medlemskap, så `claim_membership` fullføres før spørringen mot `members`. Først etter valg av et bekreftet medlemskap hentes familieinnholdet. For barn venter `readFamilyTables` på `child_action` med `maintain` før tabellene leses. Navn til familievelgeren hentes parallelt.
+
+Foreldre henter skjemastatus og kontoliste samtidig med familiedata. Dette gir riktig tilgangsstatus og eventuelle databasevarsler ved første visning. Et kontobytte etter `getSession` legges i kø også mens første lasting pågår. Svar for forrige konto eller familie forkastes før visning.
+
 ## Avkryssing i 1.55
 
 `child_check` kaller `child_action` for `set_checked` og `set_criterion`. Databasen låser raden før sjekklisten leses på nytt. Felles oppgaver beholder fast låserekkefølge. Med `security invoker` gjelder barnets vanlige lesetilgang for svaret.

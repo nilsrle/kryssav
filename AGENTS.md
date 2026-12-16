@@ -257,6 +257,8 @@ Arbeidet med fuglen og «Uker på rad» er beskrevet i [P-25 i prosjektplanen](P
 - Fra 1.48 brukes `birdClothes` for å tegne dagens kombinasjon. Garderoben under Meg bruker `ui.dressing`, `GARMENTS` og `child_action('set_wardrobe')`. Hold låsekravene i klienten og SQL like. Test eldre antrekk, låste plagg, ny innlogging og søsken med `supabase/test/23-fuglen.sql` og klienttestene. Se [planen](docs/fuglegarderoben.md).
 - Fra 1.49 sammenhold `TASK_GARMENTS` og `wardrobeProgress` med `set_wardrobe`. Test tersklene med godkjente forekomster, også uten betaling. Hold lokale feiringer adskilt per familie og barn.
 - Fra 1.51 skal nye plagg ha et triks i `birdTricks`. Test også redusert bevegelse. Triks på Meg starter bare ved direkte trykk og skal aldri utløse lagring.
+- Fra 1.56 må `readMembership` vente på `claim_membership` før medlemsradene leses. Barnets vedlikehold må fullføres før `loadTables`. Kontroller konto og familie før visning.
+
 - Fra 1.55 bruker `child_check` samme regler som `child_action`. Test ukeskifte og søsken før du endrer når én rad kan brukes. Ikke gjenta en skriving ved ukjent utfall.
 
 - Fra 1.54 skal oppgaveindeks og fuglens fremgang bare deles innenfor ett kall til `renderApp`. Kjør `npm run benchmark` separat fra regresjonstestene.

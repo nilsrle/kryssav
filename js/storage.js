@@ -502,6 +502,14 @@ export const CLOUD_TABLES = {
   goals: { key: "goals", order: ["id"], live: true },
 };
 
+// claim_membership kan opprette medlemskap. Les derfor radene først etter svaret.
+export async function readMembership(client, userId) {
+  const claim = await client.rpc("claim_membership");
+  if (claim.error || claim.data?.ok === false) return { claim };
+  const { data: rows, error } = await client.from("members").select("*").eq("user_id", userId).order("family_id");
+  return { claim, rows, error };
+}
+
 // Leser alle tabellene i familien som er åpen, som rader fra databasen. stateFromTables i js/map.js
 // gjør dem om til appens state. Familiens rad i public.families har påminnelsen og emnene.
 export async function loadTables(client, familyId) {

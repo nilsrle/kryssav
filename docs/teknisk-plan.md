@@ -2,10 +2,10 @@
 
 **Start her på en ny enhet.** Hent siste `main` i `nilsrle/kryssav`. Les `AGENTS.md` og dette dokumentet. Kontroller [endringsloggen](../CHANGELOG.md) før du velger første åpne punkt.
 
-**Status 16. desember 2026.** [1.54.0](https://github.com/nilsrle/kryssav/commit/3b10793ef96c21e509fd1cb40fad588de862ab21) er publisert og verifisert på kryssav.no. Begge GitHub-kjøringene besto. Supabase er oppdatert til 1.55.0.
+**Status 16. desember 2026.** [1.55.0](https://github.com/nilsrle/kryssav/commit/865ce5ad161f53f23f8f8b5b2e9498f28f9babf9) er publisert og verifisert på kryssav.no. Begge GitHub-kjøringene besto. Supabase er oppdatert til 1.55.0. Klientversjon 1.56 bruker samme skjema.
 
 **Foreslått neste oppgave**
-> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Etter publisering av 1.55, utfør 1.56, mål før og etter, kjør testene og rapporter resultatet. Vent med publisering til jeg ber om det.
+> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Utfør 1.57, mål før og etter, kjør testene og rapporter resultatet. Vent med publisering til jeg ber om det.
 
 Versjonsnumrene er forslag. Den tekniske planen foreslår å utsette videre arbeid med fuglen etter [personlighetene i 1.53](fuglegarderoben.md). De tidligere ideene om personlige bakgrunner, to reisemål som pilot, postkort og sesongkalender kan tas opp igjen med nye versjonsnumre. Oppdater status, målinger og lenke til commit etter hvert trinn.
 
@@ -39,11 +39,25 @@ Tid i ms for å lage HTML, før → etter. Fem serier per versjon kjørt annenhv
 
 I Chromium med mobilvisning og simulert svartid på 80 ms per HTTP-kall gikk medianen for vanlige kryss fra 177 til 90 ms og for sjekklistepunkter fra 175 til 85 ms. Fem målinger etter én oppvarming per handling. Testen målte kallene i `childDo` med en lokal testserver, uten reell databasetid, sanntid eller tegning av skjermen. Mål i produksjon separat.
 
+## 1.56 · Oppstart (PERF-03)
+
+- [x] Hent appinnstillinger og medlemskap parallelt. Vent med familiedata til medlemskapet er kontrollert og med barnets oppgaver til uken er oppdatert.
+- [x] Hent familienavn, skjemastatus og foreldrenes kontoliste parallelt med familiedata. Behold varsler og tilgangsstatus ved første visning for å unngå ny tegning.
+- [x] 332 tester besto. Chromium-testen dekket også invitasjon, manglende medlemskap, avvist innlogging, utlogging og kontobytte under oppstart.
+
+Tid fra navigasjon til hovedmenyen var i dokumentet med testdata i Chromium (375 × 812, 80 ms simulert forsinkelse per Supabase-kall, uten service worker). Median av fem starter etter én oppvarming. Dette er lokale målinger med variasjon mellom kjøringene. Faktisk mobilnett og tid til første trykk er ikke målt.
+
+| Konto | 1.55 | 1.56 |
+|---|---:|---:|
+| Barn, én familie | 649 ms | 583 ms |
+| Forelder, én familie | 781 ms | 478 ms |
+| Barn, flere familier | 820 ms | 758 ms |
+| Forelder, flere familier | 853 ms | 635 ms |
+
 ## Videre prioritering
 
 | Trinn | Funn og tiltak | Hva som skal verifiseres |
 |---|---|---|
-| 1.56 · Middels risiko | **PERF-03.** [Oppstart](../js/app.js#L1160) venter blant annet på appinnstillinger, medlemskap, familiedata, skjemainfo og kontoer. Parallelliser uavhengige kall og utsett sekundære data. | Mål tid til brukbar oppgaveliste på mobilnett. Kontroller medlemskap før visning, flere familier, invitasjoner og innloggingsfeil. |
 | 1.57 · Middels risiko | **PERF-04 og PERF-05.** [commit](../js/app.js#L887), [afterLoad](../js/app.js#L1254) og [planCloudSave](../js/storage.js#L282) kopierer eller sammenligner hele datasett. [createAppView](../js/render.js#L149) genererer hele visningen før bakgrunnssjekken og erstatter normalt hele roten. | Fjern overflødige kopier først. Mål effekten før delvis oppdatering av rad, beløp og fremgang. Behold tilbakerulling, fokus, rulling og åpne skjemaer. |
 | 1.58 · Middels risiko | Del opp `onAction` og `onSubmit` og samle kode etter fagområde. Start med fuglen. Skill synkronisering, innlogging, lagring og visninger. Organiser CSS etter komponent. | Små, testbare flyttinger med uendret oppførsel. Behold vanlig JavaScript, SVG og dagens publiseringsløp. |
 | 1.59 · Høy risiko | **PERF-02.** [loadTables](../js/storage.js#L507) leser hele den synlige familiehistorikken. Del i aktive data, beregnede sammendrag og detaljhistorikk ved behov. | Sammenlign beløp, bonus, betalinger, rekorder, plagg og eksport mot full historikk. Test mer enn 1 000 rader, pauser og flere barn. |

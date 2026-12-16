@@ -92,6 +92,7 @@ import {
   isConfigured,
   loadLocal,
   loadTables,
+  readMembership,
   refreshRows,
   childCheck,
   applySaved,
@@ -1100,8 +1101,9 @@ async function boot() {
   if (location.search.includes("code=")) {
     history.replaceState({}, "", location.pathname);
   }
-  await queueRefresh();
+  // Etter getSession skal også et kontobytte under første lasting havne i køen.
   bootstrapping = false;
+  await queueRefresh();
 }
 
 // Sanntid bare for familien som er åpen, og bare for tabellene appen viser.
@@ -1167,8 +1169,14 @@ async function refreshMemberBody() {
   if (ui.loginStep !== "start" || ui.pendingEmail) resetLogin();
   ui.email = session.user.email || "";
   ui.anonymous = session.user.is_anonymous === true;
-  await loadAppSettings();
-  const claim = await client.rpc("claim_membership");
+  const userId = session.user.id;
+  const [{ claim, rows, error }, openFamilies] = await Promise.all([
+    readMembership(client, userId),
+    loadAppSettings(userId),
+  ]);
+  if (session?.user.id !== userId) return;
+  ui.openFamilies = openFamilies;
+  ui.settingsUser = userId;
   ui.invites = (claim.data?.invites || []).map((invite) => ({
     familyId: invite.family_id,
     familyName: invite.family_name || "",
@@ -1205,7 +1213,6 @@ async function refreshMemberBody() {
     render();
     return;
   }
-  const { data: rows, error } = await client.from("members").select("*").eq("user_id", session.user.id).order("family_id");
   if (error && outdatedDatabase(error)) throw new Error(OUTDATED_DATABASE);
   if (error || !rows?.length) {
     // Ikke med i noen familie ennå. Velkomsten sier hva man kan gjøre, så her trengs ingen feil (1.21.0).
@@ -1220,32 +1227,39 @@ async function refreshMemberBody() {
   if (ui.pairing) setPairing(null);
   if (rows.some((row) => !row.family_id)) throw new Error(OUTDATED_DATABASE);
   const data = pickMembership(rows);
-  await loadFamilies(rows);
   member = { ...data, childId: data.child_id || null };
   localStorage.setItem(FAMILY_KEY, data.family_id);
   subscribeFamily(data.family_id);
   ui.memberName = data.display_name || data.email;
-  if (data.role === "child") {
-    if (!member.childId) {
-      member = null;
-      state = null;
-      baseline = null;
-      ui.authView = "denied";
-      ui.error = `${ui.email || "Kontoen"} er ikke koblet til et barn ennå. En forelder kobler den til under Mer → Familien → Barn.`;
-      render();
-      return;
-    }
-    const maintained = await client.rpc("child_action", { action: "maintain", payload: { child_id: member.childId } });
-    if (maintained.error) throw new Error(outdatedDatabase(maintained.error) ? OUTDATED_DATABASE : sentence(maintained.error.message));
+  if (data.role === "child" && !member.childId) {
+    member = null;
+    state = null;
+    baseline = null;
+    ui.authView = "denied";
+    const families = await readFamilies(rows);
+    if (session?.user.id !== userId) return;
+    ui.families = families;
+    ui.error = `${ui.email || "Kontoen"} er ikke koblet til et barn ennå. En forelder kobler den til under Mer → Familien → Barn.`;
+    render();
+    return;
   }
-  state = await reloadCloud();
+  // Hent familien først etter tilgangskontrollen. Barnets uke må være
+  // oppdatert før vi leser oppgavene. Resten kan hentes samtidig.
+  const parent = data.role === "parent";
+  const [tables, info, families] = await Promise.all([
+    readFamilyTables(data),
+    parent ? schemaInfo(client).catch(() => ({ version: null, reminderRanAt: null })) : null,
+    readFamilies(rows),
+    parent ? loadFamilyAccounts() : null,
+  ]);
+  if (session?.user.id !== userId || familyId() !== data.family_id) return;
+  ui.families = families;
+  cloudTables = tables;
+  state = stateFromTables(tables);
   loadedDay = today();
-  // Bare foreldrene kan kjøre schema.sql, så bare de får beskjed når databasen er eldre enn appen.
-  if (data.role === "parent") {
-    const info = await schemaInfo(client).catch(() => ({ version: null, reminderRanAt: null }));
+  if (parent) {
     ui.dbWarning = databaseWarning(info.version) || reminderWarning(info);
     ui.reminderRanAt = info.reminderRanAt;
-    await loadFamilyAccounts();
   } else {
     ui.dbWarning = "";
     ui.reminderRanAt = null;
@@ -1258,6 +1272,14 @@ async function refreshMemberBody() {
   applyPushTarget();
   await afterLoad();
   syncPush();
+}
+
+async function readFamilyTables(data) {
+  if (data.role === "child") {
+    const { error } = await client.rpc("child_action", { action: "maintain", payload: { child_id: data.child_id } });
+    if (error) throw new Error(outdatedDatabase(error) ? OUTDATED_DATABASE : sentence(error.message));
+  }
+  return loadTables(client, data.family_id);
 }
 
 // Etter en innlasting: hos en forelder lagres det materialize har laget, for eksempel en ny uke.
@@ -1303,36 +1325,33 @@ async function refreshData(work) {
 }
 
 // Om appen tar imot nye familier. Leses én gang per innlogging. En eldre database har ikke tabellen, og da er svaret nei.
-async function loadAppSettings() {
-  if (ui.settingsUser === session.user.id) return;
+async function loadAppSettings(userId) {
+  if (ui.settingsUser === userId) return ui.openFamilies;
   try {
     const { data, error } = await client.from("app_settings").select("open_families").limit(1);
-    ui.openFamilies = !error && data?.[0]?.open_families === true;
+    return !error && data?.[0]?.open_families === true;
   } catch {
-    ui.openFamilies = false;
+    return false;
   }
-  ui.settingsUser = session.user.id;
 }
 
 // Navnene på familiene kontoen er med i, til «Bytt familie». Bare når den er med i flere.
-async function loadFamilies(rows) {
-  if (rows.length < 2) {
-    ui.families = [];
-    return;
-  }
+async function readFamilies(rows) {
+  if (rows.length < 2) return [];
   const { data, error } = await client.from("families").select("id, name").in("id", rows.map((row) => row.family_id));
   const names = new Map((error ? [] : data || []).map((family) => [family.id, family.name]));
-  ui.families = rows.map((row) => ({ id: row.family_id, role: row.role, name: names.get(row.family_id) || "" }));
+  return rows.map((row) => ({ id: row.family_id, role: row.role, name: names.get(row.family_id) || "" }));
 }
 
 // Foreldrenes medlemskap og telefonene som logget inn med kode. Bare foreldrene leser dette.
 async function loadFamilyAccounts(refreshInvites = false) {
+  const owner = member;
   const id = familyId();
   const [{ data, error }, invites] = await Promise.all([
     client.from("members").select("user_id, child_id, role, email, via, created_at").eq("family_id", id).order("created_at"),
     refreshInvites ? selectAll(client, "allowed_emails", CLOUD_TABLES.allowed_emails.order, id) : null,
   ]);
-  if (familyId() !== id || member?.role !== "parent") return;
+  if (member !== owner || familyId() !== id || member?.role !== "parent") return;
   if (invites && !invites.error && cloudTables?.family?.id === id && state?.familyId === id) {
     cloudTables.emails = invites.data;
     state.allowedEmails = invites.data.map(emailFromRow);
