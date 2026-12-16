@@ -1,5 +1,12 @@
 # Endringslogg
 
+## 1.62.0 – 2026-12-16
+
+- Klient: trygg `localStorage`-håndtering i privat modus, innstrammet `safeImage` til kun inline bilder, sikker `ensureClient` med auth-lytter, opprydding av objekt-URL-er og raskere tegning av foreldrevisninger og konfetti.
+- Tilgjengelighet og tregt nett: feiringsmodalen bruker native `<dialog>`, skykall har 20 s tidsavbrudd, appen viser frakoblet-varsel og `aria-busy`, og delvise lagringsfeil laster siste tilstand fra skyen på nytt.
+- Database (skjema 1.62.0) og varsler: `push_outbox` bruker lån + `push_ack` i stedet for sletting før levering, `send-push` krever familiemedlemskap, `approve_week` fjerner taus `on conflict do nothing`, `child_action` låser uken og sorterer deterministisk, `allowed_emails` har case-insensitiv unikhet og 11 manglende FK-indekser er lagt til.
+- Påminnelsesjobben deler opp bolker over 1000 mot `queue_reminders` (som peker direkte til fanen `penger`), og både jobben og Cloudflare-workeren har tidsavbrudd, opprydding av svarstrømmer og `traces` aktivert.
+
 ## 1.61.0 – 2026-12-16
 
 - Kortere startfil for kodeagenter, kodekart, prioriteringer og felles rutine for å fortsette på en ny enhet.

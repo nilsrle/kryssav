@@ -1093,25 +1093,21 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 .login-start .install { margin-top: var(--space-3); }
 
 /* Dialoger. */
-.overlay {
-  overflow: auto;
-  position: fixed;
-  inset: 0;
-  background: var(--color-overlay);
-  display: grid;
-  place-items: center;
-  /* Over fanene nederst (.dock.two har 6), så hele skjermen blir mørkere (1.23.1). */
-  z-index: 7;
-  padding: 20px;
-}
 .celebrate {
   background: var(--color-surface);
+  color: var(--color-text);
+  border: none;
   border-radius: var(--radius-xl);
   padding: var(--space-5) 20px 20px;
   text-align: center;
-  width: min(360px, 100%);
+  width: min(360px, calc(100% - 40px));
+  max-height: 90dvh;
+  overflow: auto;
   position: relative;
   box-shadow: var(--shadow-md);
+}
+.celebrate::backdrop {
+  background: var(--color-overlay);
 }
 .celebrate > * { position: relative; z-index: 1; }
 .celebrate h2 { margin: var(--space-2) 0 0; }
@@ -1119,6 +1115,10 @@ button.kid-card.on { border-color: var(--color-primary); box-shadow: inset 0 0 0
 .thanks { margin: 10px 0 14px; padding: 10px var(--space-3); background: var(--color-accent-soft); border-radius: var(--radius-md); }
 .thanks p { margin: 0; font-weight: var(--weight-bold); font-size: 1.05rem; }
 .thanks footer { color: var(--color-text-muted); font-size: var(--text-xs); margin-top: var(--space-1); }
+
+/* Tregt nettverk: dempet arbeidsmarkering kun når en lagring tar litt tid. */
+#app.is-busy { cursor: progress; }
+#app.is-busy button { opacity: 0.72; }
 
 /* Godkjenn: én rad per oppgave, med «Send tilbake» på raden. Fra 1.24.1 er «Send tilbake» en grå knapp
    uten pil, så den ikke ser ut som en feilmelding. Knappen som sender, er rød. */

@@ -42,7 +42,9 @@ export async function dispatch(env, fetchImpl = fetch) {
     },
     // test = false. Fra 1.29.0 bruker jobben ikke valget, men workflowen har det fortsatt, så det sendes.
     body: JSON.stringify({ ref: "main", inputs: { test: "false" } }),
+    signal: AbortSignal.timeout(15000),
   });
+  await response.body?.cancel?.().catch(() => {});
   if (!response.ok) throw new Error(`GitHub svarte ${response.status}. ${hintFor(response.status)}`);
   return response.status;
 }

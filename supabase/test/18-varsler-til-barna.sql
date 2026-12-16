@@ -189,6 +189,7 @@ select test.ok(not exists (select 1 from sendt18 where endpoint = 'https://fcm.g
   'Eva får ikke barnas varsler');
 select test.ok((select bool_and(family_id = 'f-18') from sendt18), 'Alle varslene sier at de gjelder familien Moe');
 select test.ok((select count(*) from public.push_take(100)) = 0, 'Køen er tom etterpå');
+select test.ok(public.push_ack((select array_agg(distinct id) from sendt18)) = 15, 'Alle femten varslene bekreftes');
 reset role;
 select test.logout();
 

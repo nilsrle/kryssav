@@ -2221,3 +2221,30 @@ test("Meg og feiringen deler fuglens fremgang kun i samme tegning", () => {
   assert.match(next, /1 godkjenning igjen/);
   assert.equal(scans, 4);
 });
+
+test("oppgaveskjemaet slipper bare gjennom trygge data-URL-er i data-image", () => {
+  const state = materialize(blankState(), DAY);
+  const chore = state.chores[0];
+  chore.instructionImage = "https://sporingsserver.example/pixel.png";
+  const external = renderApp(viewModel(state, { role: "parent", screen: { type: "chore", chore } }));
+  assert.match(external, /data-image=""/);
+  assert.doesNotMatch(external, /sporingsserver\.example/);
+  chore.instructionImage = "data:image/jpeg;base64,/9j/4AAQ";
+  const inline = renderApp(viewModel(state, { role: "parent", screen: { type: "chore", chore } }));
+  assert.match(inline, /data-image="data:image\/jpeg;base64,\/9j\/4AAQ"/);
+});
+
+test("feiringen bruker native dialog og offline-varsel vises når nettet er borte", () => {
+  const state = materialize(blankState(), DAY);
+  const celebrated = renderApp(viewModel(state, { role: "child", celebrate: { title: "Godkjent!", text: "Flott!" } }));
+  assert.match(celebrated, /<dialog class="celebrate" aria-labelledby="celebrate-title">/);
+  assert.match(celebrated, /<h2 id="celebrate-title">Godkjent!<\/h2>/);
+  assert.match(celebrated, /<canvas id="confetti" aria-hidden="true"><\/canvas>/);
+  assert.match(celebrated, /data-action="close-celebrate" autofocus/);
+
+  const offlineHtml = renderApp(viewModel(state, { mode: "cloud", role: "parent", offline: true }));
+  assert.match(offlineHtml, /offline-banner/);
+  assert.match(offlineHtml, /Ingen nettforbindelse/);
+  const onlineHtml = renderApp(viewModel(state, { mode: "cloud", role: "parent", offline: false }));
+  assert.doesNotMatch(onlineHtml, /offline-banner/);
+});

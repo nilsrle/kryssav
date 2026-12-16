@@ -240,11 +240,13 @@ export function renderApp(vm) {
   if (vm.authView === "denied") return deniedView(vm);
   const role = vm.preview ? "child" : vm.role;
   // Kun dette kallet deler beregningene. Neste tegning får alltid ferske data.
+  const index = vm.state ? indexInstances(vm.state) : null;
   if ((role === "child" && vm.child) || (vm.celebrate && !vm.celebrate.outfit)) {
-    const index = indexInstances(vm.state);
     const streak = streakInfo(vm.state, vm.today, vm.child?.id, null, index);
     const bird = wardrobeProgress(vm.state, vm.child?.id, streak.completedWeeks, streak.pendingWeeks);
     vm = { ...vm, index, streak, bird };
+  } else if (index) {
+    vm = { ...vm, index };
   }
   const body = role === "parent" ? parentView(vm) : childView(vm);
   return `${notice(vm)}${invitesCard(vm)}${deletedFamiliesCard(vm)}${body}${celebrateOverlay(vm)}`;
@@ -253,16 +255,14 @@ export function renderApp(vm) {
 function celebrateOverlay(vm) {
   if (!vm.celebrate) return "";
   return `
-    <div class="overlay">
-      <div class="celebrate" role="dialog" aria-modal="true" aria-label="${e(vm.celebrate.title)}">
-        <canvas id="confetti"></canvas>
-        ${birdMarkup(vm.celebrate.outfit || birdClothes(vm.child, vm.bird), "happy")}
-        <h2>${e(vm.celebrate.title)}</h2>
-        <p>${e(vm.celebrate.text)}</p>
-        ${vm.celebrate.quote ? `<blockquote class="thanks"><p>«${e(vm.celebrate.quote)}»</p><footer>Hilsen fra en forelder</footer></blockquote>` : ""}
-        <button class="primary" type="button" data-action="close-celebrate">Hurra</button>
-      </div>
-    </div>`;
+    <dialog class="celebrate" aria-labelledby="celebrate-title">
+      <canvas id="confetti" aria-hidden="true"></canvas>
+      ${birdMarkup(vm.celebrate.outfit || birdClothes(vm.child, vm.bird), "happy")}
+      <h2 id="celebrate-title">${e(vm.celebrate.title)}</h2>
+      <p>${e(vm.celebrate.text)}</p>
+      ${vm.celebrate.quote ? `<blockquote class="thanks"><p>«${e(vm.celebrate.quote)}»</p><footer>Hilsen fra en forelder</footer></blockquote>` : ""}
+      <button class="primary" type="button" data-action="close-celebrate" autofocus>Hurra</button>
+    </dialog>`;
 }
 
 // Googles «G» slik Google selv tegner den på innloggingsknapper. Fargene skal ikke endres.
@@ -750,8 +750,11 @@ function notice(vm) {
       </div>`
     : "";
   const database = vm.dbWarning ? `<div class="local-banner" role="status"><span>${e(vm.dbWarning)}</span></div>` : "";
+  const offline = vm.offline
+    ? `<div class="local-banner offline-banner" role="status"><span>Ingen nettforbindelse. Endringer lagres i skyen når du er på nett igjen.</span></div>`
+    : "";
   // Hører beskjeden til et sted lenger ned (vm.notePlace), står den der, ved knappen som ble trykket (1.23.1).
-  return local + database + (vm.notePlace ? "" : notes(vm));
+  return local + offline + database + (vm.notePlace ? "" : notes(vm));
 }
 
 function notes(vm, extra = "") {
@@ -1507,7 +1510,7 @@ function choiceSection(state, period) {
 function choreRow(row, vm, interactive, isNext = false) {
   const item = row[0];
   const many = row.length > 1;
-  const peers = vm.state.instances.filter((other) => other.periodId === item.periodId);
+  const peers = vm.index?.byPeriod.get(item.periodId) || vm.state.instances.filter((other) => other.periodId === item.periodId);
   const turnOf = (copy) => occurrenceOf(copy, peers, vm.state.chores);
   const nameOf = (copy) => {
     const { index, count } = turnOf(copy);
@@ -1648,12 +1651,16 @@ function overview(vm) {
     </section>`;
 }
 
+function periodItems(vm, periodId) {
+  return vm.index?.byPeriod.get(periodId) || vm.state.instances.filter((item) => item.periodId === periodId);
+}
+
 function overviewChild(vm, child, pending, unpaid) {
   const { state, today } = vm;
   const current = periodForDate(today, child);
   const period = current && state.periods[current.id];
   const paused = current && weekPaused(state, child, current);
-  const items = current ? state.instances.filter(i => i.periodId === current.id && i.status !== "taken") : [];
+  const items = current ? periodItems(vm, current.id).filter(i => i.status !== "taken") : [];
   const { done, total, missed, missing } = taskProgress(items, period);
   const left = total - done - missed;
   const waiting = pending.filter(i => i.childId === child.id);
@@ -1746,7 +1753,7 @@ function childCards(vm, many) {
   const cards = (vm.children || []).map((child) => {
     const current = periodForDate(vm.today, child);
     const period = current ? vm.state.periods[current.id] : null;
-    const week = current ? vm.state.instances.filter((item) => item.periodId === current.id && item.status !== "taken") : [];
+    const week = current ? periodItems(vm, current.id).filter((item) => item.status !== "taken") : [];
     const { done, total } = taskProgress(week, period);
     const waiting = vm.state.instances.filter((item) => item.childId === child.id && item.status === "pending").length;
     // På Penger står beløpet stort i lommeboken rett under, så kortet viser det ikke (fra 1.28.0).
@@ -1785,7 +1792,7 @@ function weekOverview(vm) {
   const current = child ? periodForDate(vm.today, child) : null;
   if (!current) return "";
   const period = vm.state.periods[current.id];
-  const week = vm.state.instances.filter((item) => item.periodId === current.id && item.status !== "taken");
+  const week = periodItems(vm, current.id).filter((item) => item.status !== "taken");
   const items = week.slice().sort(instanceSort).sort((a, b) => WEEK_ORDER.indexOf(weekItemStatus(a)) - WEEK_ORDER.indexOf(weekItemStatus(b)));
   const left = items.filter((item) => weekItemStatus(item) === "left").length;
   const { done, total, missing, missed } = taskProgress(items, period);
@@ -2010,7 +2017,7 @@ function choreEditor(chore, vm) {
   const group = chore?.choiceGroup && groupsOf(choresFor(vm.state, who)).find(g => g.name === chore.choiceGroup.trim());
   return `
     <button class="text-btn" type="button" data-action="close-screen">Tilbake</button>
-    <form class="card stack" data-form="save-chore" data-id="${e(chore?.id || "")}" data-position="${chore?.position ?? ""}" data-image="${e(chore?.instructionImage || "")}">
+    <form class="card stack" data-form="save-chore" data-id="${e(chore?.id || "")}" data-position="${chore?.position ?? ""}" data-image="${e(safeImage(chore?.instructionImage) || "")}">
       <h3>${isNew ? "Ny oppgave" : "Rediger oppgave"}</h3>
       <div class="field"><label for="task-title">Hva skal gjøres?</label>
         <div class="task-line">
@@ -2358,7 +2365,7 @@ function weekApprovals(vm, groups) {
       const child = planFor(vm.state, period);
       const range = formatRange(period.start, period.end);
       const preview = approvalPreview(vm.state, periodId);
-      const peers = vm.state.instances.filter((item) => item.periodId === periodId);
+      const peers = periodItems(vm, periodId);
       const payer = payerName(preview.payer, adults);
       return `
       <form class="card stack approve" data-form="approve" data-period="${e(periodId)}" id="vurder-${e(periodId)}" tabindex="-1">

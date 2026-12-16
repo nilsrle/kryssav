@@ -25,6 +25,7 @@ test("workeren ber GitHub kjøre påminnelsen på main, med test = false", async
   assert.equal(options.headers.Authorization, `Bearer ${TOKEN}`);
   assert.equal(options.headers.Accept, "application/vnd.github+json");
   assert.ok(options.headers["User-Agent"], "GitHub krever User-Agent");
+  assert.ok(options.signal instanceof AbortSignal, "fetch har tidsavbrudd");
   assert.deepEqual(JSON.parse(options.body), { ref: "main", inputs: { test: "false" } });
 
   // Et annet repo, og et svar med innhold, går også.
@@ -88,5 +89,6 @@ test("workeren og workflowen er enige om navn, input og plan", () => {
   assert.match(config, /"main": "remind\.js"/);
   assert.match(config, /"crons": \["8,38 \* \* \* \*"\]/);
   assert.match(config, /"workers_dev": false/);
+  assert.match(config, /"traces": \{\s*"enabled": true\s*\}/);
   assert.ok(!/GITHUB_TOKEN"\s*:/.test(config), "Tokenet står aldri i oppsettet");
 });

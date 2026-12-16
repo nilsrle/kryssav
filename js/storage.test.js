@@ -4,7 +4,7 @@ import test from "node:test";
 import { achievementHistory, bonusProgress, periodSummaries, addDays, streakInfo, walletFor, wardrobeProgress, approveMission, approvePending, blankState as freshState, counterMission, deleteChore, endGoal, materialize, proposeMission, removeAdult, sendBack, setChildReminder, setGoal, setPause, submitWeek, toggleDuty, toggleInstance, updateFamily, updateSettings, upsertChild, upsertChore } from "./logic.js";
 import { EXPORT_FORMAT, exportFamily, payoutsCsv, stateFromTables, tablesFromState } from "./map.js";
 import { readFileSync } from "node:fs";
-import { sameData, readMembership, childCheck, DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadActiveTables, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING } from "./storage.js";
+import { sameData, readMembership, childCheck, DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, fetchWithTimeout, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, saveLocal, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadActiveTables, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING, storageGet, storageSet, storageRemove } from "./storage.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -240,13 +240,13 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(olderVersion("1.10.0", "1.7.0"), false);
   assert.equal(olderVersion("2.0", "1.7.0"), false);
   assert.equal(databaseWarning(DB_VERSION), "");
-  assert.equal(databaseWarning("1.59.1"), "");
+  assert.equal(databaseWarning("1.62.1"), "");
   assert.equal(databaseWarning(null), "");
-  assert.match(databaseWarning("1.52.0"), /trenger 1\.59\.0/);
-  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.59\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.59\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.59\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.59\.0/);
+  assert.match(databaseWarning("1.59.0"), /trenger 1\.62\.0/);
+  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.62\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.62\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.62\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.62\.0/);
   assert.match(databaseWarning(""), /eldre enn 1\.7\.0/);
 
   const answer = (result) => ({ from: () => ({ select: () => ({ limit: async () => result }) }) });
@@ -1477,4 +1477,96 @@ test("bare en manglende ukevisning utløser lesing av originalene", async () => 
     else await assert.rejects(read, { code });
     assert.equal(client.calls.some(c => c.table === "chore_instances"), code === "PGRST205");
   }
+});
+
+test("storage-hjelperne tåler blokkert lagring og saveLocal gir tydelig feilmelding", () => {
+  const blocked = {
+    getItem() { throw new Error("SecurityError"); },
+    setItem() { throw new Error("QuotaExceededError"); },
+    removeItem() { throw new Error("SecurityError"); },
+  };
+  assert.equal(storageGet("k", "standard", blocked), "standard");
+  assert.equal(storageSet("k", "v", blocked), false);
+  assert.equal(storageRemove("k", blocked), false);
+
+  const memory = new Map();
+  const ok = {
+    getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+    setItem: (k, v) => memory.set(k, String(v)),
+    removeItem: (k) => memory.delete(k),
+  };
+  assert.equal(storageSet("a", "1", ok), true);
+  assert.equal(storageGet("a", null, ok), "1");
+  assert.equal(storageRemove("a", ok), true);
+  assert.equal(storageGet("a", "tom", ok), "tom");
+
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { value: blocked, configurable: true });
+  try {
+    assert.throws(() => saveLocal(blankState()), /Lagringsplassen kan være full eller slått av/);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+    else delete globalThis.localStorage;
+  }
+});
+
+test("fetchWithTimeout setter tidsavbrudd, beholder avbrytelse fra kaller, og explainSaveError forklarer tidsavbrudd", async () => {
+  const seen = [];
+  const wrapped = fetchWithTimeout(async (url, init) => {
+    seen.push({ url, signal: init.signal });
+    return new Response("ok");
+  }, 5000);
+  await wrapped("https://x.supabase.co/rest/v1/families");
+  assert.equal(seen[0].signal instanceof AbortSignal, true);
+  assert.equal(seen[0].signal.aborted, false);
+
+  const caller = new AbortController();
+  caller.abort(new Error("stopp"));
+  await wrapped("https://x.supabase.co/rest/v1/families", { signal: caller.signal });
+  assert.equal(seen[1].signal.aborted, true);
+
+  const timeoutError = Object.assign(new Error("The operation timed out"), { name: "TimeoutError" });
+  assert.match(explainSaveError(timeoutError, "chores"), /Nettverket svarte ikke i tide ved lagring av chores/);
+});
+
+test("saveCloud merker feil som delvis (partial) bare når minst én tidligere tabell ble lagret", async () => {
+  const before = materialize(blankState(), "2026-12-01");
+  before.familyId = "f-1";
+  const after = structuredClone(before);
+  after.adults[0].name = "Mamma Ny";
+  after.chores[0].title = "Nytt navn";
+
+  const makeClient = (failTable) => ({
+    from(table) {
+      const done = (rows) => ({
+        select: async () => (table === failTable
+          ? { data: null, error: { message: "nettverksfeil" } }
+          : { data: rows, error: null }),
+      });
+      return {
+        upsert: (rows) => done(rows),
+        update: (patch) => ({
+          eq: () => ({
+            in: (_k, ids) => done(ids.map((id) => ({ id, ...patch, title: after.chores[0].title, amount_kr: after.chores[0].amountKr }))),
+            select: async () => (table === failTable ? { data: null, error: { message: "nettverksfeil" } } : { data: [{ id: "f-1" }], error: null }),
+          }),
+          in: (_k, ids) => ({
+            eq: () => done(ids.map((id) => ({ id, ...patch, title: after.chores[0].title, amount_kr: after.chores[0].amountKr }))),
+            select: async () => (table === failTable ? { data: null, error: { message: "nettverksfeil" } } : { data: ids.map((id) => ({ id, ...patch })), error: null }),
+          }),
+        }),
+        delete: () => ({ in: () => ({ eq: () => ({ select: async () => ({ data: [], error: null }) }) }) }),
+      };
+    },
+  });
+
+  // Feil på aller første tabell (adults): ingenting lagret, så partial er falsy.
+  const firstFail = await saveCloud(makeClient("adults"), before, after).catch((err) => err);
+  assert.ok(firstFail instanceof Error);
+  assert.equal(Boolean(firstFail.partial), false);
+
+  // Feil på neste tabell (chores) etter at adults ble lagret: partial er true.
+  const secondFail = await saveCloud(makeClient("chores"), before, after).catch((err) => err);
+  assert.ok(secondFail instanceof Error);
+  assert.equal(secondFail.partial, true);
 });
