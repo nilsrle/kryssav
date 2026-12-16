@@ -1,6 +1,6 @@
 # P-25 · Fuglegarderoben
 
-1.48 til 1.51 er publisert. Utprøving med barn gjenstår.
+1.48 til 1.52 er publisert. Utprøving med barn gjenstår.
 
 ## Mål
 Barnet skal kunne prøve et plagg, se hvordan det passer sammen med resten, og lagre en egen stil uten hjelp. Garderoben skal være frivillig. Oppgaver, utbetalinger og sparemål skal fortsatt være lette å finne.
@@ -61,6 +61,13 @@ Fremgang beregnes fra godkjente oppgaver i historikken. De fire kategoriene beho
 - [x] Støtt trykk, Enter og mellomrom. Ved redusert bevegelse skal barnet få en kort tekst uten animasjon.
 - [x] Behold vanlige reaksjoner på Oppgaver og la garderoben være i ro. Ingen lyd eller nye lagrede data.
 - [ ] La barn prøve om de oppdager at flere plagg gir flere triks.
+
+## 1.52 · Ett plaggmål
+
+- [x] Gi garderoben en tydelig plass. Samle regler, ukerekke og personlig rekord.
+- [x] La barnet velge ett mål fra Meg eller garderoben og gå tilbake til automatisk valg.
+- [x] Skill innsendt fra godkjent arbeid. Åpne prøving uten å bytte favoritt eller antrekk.
+- [ ] Sjekk med barn om de forstår når de kan vente på en voksen.
 
 ## Før publisering
 

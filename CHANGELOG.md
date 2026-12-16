@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.52.0 – 2026-12-16
+
+- «Fuglen min» viser ett plaggmål med fremgang og «Prøv». Barnet kan velge mål på Meg eller i garderoben. «Slik får du plagg» samler regler, ukerekke og rekord.
+- Når barnet har sendt inn nok arbeid, vises «Venter på godkjenning». Godkjenning er fortsatt nødvendig for å få plagget.
+- Kjør `supabase/schema.sql` før publisering for å lagre målet på barnets profil.
+
 ## 1.51.0 – 2026-12-16
 
 - På «Meg» kan barnet trykke på fuglen for å se et triks. Med flere plagg viser fuglen ett triks om gangen. Uten plagg hilser den.

@@ -172,6 +172,8 @@ Ikonene er sjekket i faktisk størrelse med sirkel (Android), avrundet firkant (
 
 Bare fuglen under «Fuglen min» viser plaggtriks. Knappen heter «Vis triks» eller «Si hei». Vis én kort reaksjon om gangen, uten lyd. Ved redusert bevegelse beholdes tekst og eventuelle rekvisitter i ro.
 
+På Meg kommer «Kle på fuglen» rett under fuglen. Vis ett plagg med fremdrift, kort status, «Prøv» og målvalg. Hold ukeregler og rekord samlet i «Slik får du plagg».
+
 Garderoben bruker fire kategorier. Hodetelefoner og detektivhatt ligger under «Hode», kappe under «Hals» og solbriller under «Pynt». Vis hvilket plagg et bytte erstatter. På smale skjermer får hodeplagg to kolonner slik at lange navn får plass.
 
 I desember ligger «Prøv juleantrekk» over kategoriene. «Prøv favoritten» vises når barnet har en annen lagret favoritt. Stjernen, teksten på lagreknappen og `aria-pressed` viser hva som lagres.

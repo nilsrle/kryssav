@@ -2096,7 +2096,7 @@ test("Fuglen viser ukemålet, neste antrekk og siste takk. Hele samlingen kan å
   const page = () => renderApp(viewModel(state, { role: "child", tab: "meg", notice: "", error: "", dbWarning: "" }));
   const first = page();
   assertSafe(first, "Fuglens navn");
-  assert.match(first, /Sløyfe · 0 av 1 hel uke/);
+  assert.match(first, /<strong>Sløyfe<\/strong>[\s\S]*1 hel uke igjen/);
   assert.match(first, /Kle på fuglen/);
   assert.match(first, /0 av 7<\/strong> oppgaver gjort denne uken/);
   for (const i of state.instances) toggleInstance(state, i.id);
@@ -2112,7 +2112,7 @@ test("Fuglen viser ukemålet, neste antrekk og siste takk. Hele samlingen kan å
     state.instances.push({ ...state.instances[0], id: key, periodId: key, originPeriodId: key });
   }
   const full = page();
-  assert.match(full, /Solbriller · 21 av 25 godkjente oppgaver/);
+  assert.match(full, /<strong>Solbriller<\/strong>[\s\S]*4 godkjenninger igjen/);
   assert.match(full, /Personlig rekord · <strong>15 uker/);
   const dressing = { auto: false, slot: "effect", clothes: { head: "cap", neck: "", tail: "", effect: "stars" } };
   const room = renderApp(viewModel(state, { role: "child", tab: "meg", dressing }));
@@ -2174,4 +2174,17 @@ test("Fuglen på Meg viser triks for tilgjengelige plagg og hilser uten plagg", 
   assert.match(page(), /aria-label="Vis triks · Pip"/);
   assert.match(page(), /class="piece-cap"/);
   assert.doesNotMatch(page("oppgaver"), /Vis triks|piece-cap/);
+});
+
+test("Meg viser ett mål, skiller godkjenning fra innsending og låser foreldervisningen", () => {
+  const state = materialize(blankState(), DAY);
+  state.children[0].birdGoal = "detective";
+  const item = { ...state.instances[0], id: "eget", missionId: "egen", status: "pending" };
+  state.instances.push(item);
+  const page = (preview = false) => renderApp(viewModel(state, { role: "child", tab: "meg", preview }));
+  assert.match(page(), /Mitt mål[\s\S]*Detektivhatt[\s\S]*Venter på godkjenning/);
+  assert.doesNotMatch(page(true), /data-action="(bird-goal|dress-try)"/);
+  item.status = "approved";
+  assert.match(page(), /Du fikk plagget![\s\S]*Klart til bruk/);
+  assert.match(page(), /data-action="dress-try" data-id="detective"/);
 });

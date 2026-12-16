@@ -3,7 +3,7 @@ import {
   addDays,
   wardrobeProgress, validWardrobe, isFavorite,
   hasGarment,
-  TASK_GARMENTS,
+  BIRD_GOALS, birdGoal,
   birdClothes,
   GARMENTS,
   SLOTS,
@@ -947,7 +947,9 @@ function dressingRoom(vm) {
     ${locked.length ? `<div class="dress-locks" id="dress-locks">
       <p>Ta av låste plagg for å lagre antrekket.</p>
       ${locked.map(g => `<div><span>${g.name} · ${garmentGoal(g, progress)}</span>
-        <button type="button" class="text-btn" data-action="dress-remove" data-id="${g.slot}" aria-label="Ta av ${g.name}">Ta av</button></div>`).join("")}
+        <button type="button" class="text-btn" data-action="dress-remove" data-id="${g.slot}" aria-label="Ta av ${g.name}">Ta av</button></div>
+        <button class="text-btn" type="button" data-action="bird-goal" data-item="${g.id}" data-id="${child.birdGoal === g.id ? "" : g.id}"
+          aria-pressed="${child.birdGoal === g.id}">${child.birdGoal === g.id ? "✓ Vises på Meg · Fjern" : `Vis ${g.name.toLowerCase()} på Meg`}</button>`).join("")}
     </div>` : ""}
     <button type="button" class="dress-auto" data-action="dress-auto" role="switch" aria-checked="${auto}">Bruk ukeantrekk automatisk</button>
     ${!auto && !locked.length ? `<button type="button" class="dress-star" data-action="dress-star" aria-pressed="${starred}">
@@ -973,21 +975,54 @@ function birdCloset(child, preview) {
   </details>`;
 }
 
+function birdGoalCard(child, progress, outfit, preview) {
+  const target = birdGoal(progress, child.birdGoal);
+  if (!target) return "<p>Du har fått alle plaggene!</p>";
+  const { garment: g, remaining, waiting, earned } = target;
+  const selected = child.birdGoal === g.id;
+  const options = BIRD_GOALS.filter(item => (!selected || item.id !== g.id) && !hasGarment(item, progress));
+  const label = !remaining ? "Du fikk plagget!" : selected ? "Mitt mål" : "Neste plagg";
+  const status = waiting ? "Venter på godkjenning" : !remaining ? "Klart til bruk" :
+    g.metric === "missions" ? garmentGoal(g, progress) : g.metric === "tasks" ?
+      `${remaining} ${remaining === 1 ? "godkjenning" : "godkjenninger"} igjen` :
+      `${remaining} ${remaining === 1 ? "hel uke" : "hele uker"} igjen`;
+  return `<div class="bird-target">
+    <div class="next-outfit" role="status">
+      ${birdMarkup({ ...outfit, [g.slot]: g.id }, "calm", true)}
+      <div><p class="tiny">${label}</p><strong>${g.name}</strong>
+        ${remaining && g.metric !== "missions" ? `<progress value="${earned}" max="${g.at}" aria-label="${garmentGoal(g, progress)}"></progress>` : ""}
+        <p class="tiny">${status}</p>
+      </div>
+    </div>
+    ${preview ? "" : `<div class="target-actions">
+      <button type="button" class="text-btn" data-action="dress-try" data-id="${g.id}">Prøv</button>
+      ${options.length || selected ? `<details class="goal-choice">
+        <summary>${selected ? "Endre mål" : "Velg mål"}</summary>
+        <div class="goal-options">
+          ${selected ? '<button type="button" data-action="bird-goal" data-id="">Velg automatisk</button>' : ""}
+          ${options.map(item => `<button type="button" data-action="bird-goal" data-id="${item.id}">
+            ${birdMarkup({ [item.slot]: item.id }, "calm", true)}
+            <span>${item.name}<small>${garmentGoal(item, progress)}</small></span>
+          </button>`).join("")}
+        </div>
+      </details>` : ""}
+    </div>`}
+  </div>`;
+}
+
 function childMine(vm) {
   const { state, today, child } = vm;
   const meta = periodForDate(today, child);
   const current = meta ? state.periods[meta.id] || null : null;
   const wallet = walletFor(state, child.id, today);
   const streak = streakInfo(state, today, child.id);
-  const bird = wardrobeProgress(state, child.id, streak.completedWeeks);
+  const bird = wardrobeProgress(state, child.id, streak.completedWeeks, streak.pendingWeeks);
   const missed = current ? state.instances.filter((item) => item.periodId === current.id && item.status === "missed") : [];
   const failed = current?.closed && missed.some(item => !item.missionId) && !current.paused;
   const paused = meta ? weekPaused(state, child, meta) : false;
   const outfit = birdClothes(child, bird);
   const tricks = birdTricks(outfit);
   const hint = tricks.length ? "Vis triks" : "Si hei";
-  const nextTask = TASK_GARMENTS.find(g => !hasGarment(g, bird));
-  const next = GARMENTS.find(g => g.id === bird.next?.id) || nextTask;
   const progress = current && !paused && isHere(today, child)
     ? taskProgress(state.instances.filter(i => i.periodId === current.id && i.status !== "taken"), current) : null;
   const thanks = state.payouts.filter(p => p.childId === child.id && p.thanks)
@@ -1026,18 +1061,17 @@ function childMine(vm) {
             : `<p class="tiny">${paused ? "Pause denne uken" : "Ingen oppgaver nå"}</p>`}
         </div>
       </div>
-      ${next ? `<div class="next-outfit">
-        ${birdMarkup({ ...outfit, [next.slot]: next.id }, "calm", true)}
-        <div><p class="tiny">Neste plagg</p><strong>${next.name} · ${garmentGoal(next, bird)}</strong></div>
-      </div>` : "<p>Du har fått alle plaggene!</p>"}
-      ${nextTask && nextTask !== next ? `<p class="tiny"><strong>${nextTask.name}</strong> · ${garmentGoal(nextTask, bird)}</p>` : ""}
-      <p class="tiny">For å få en hel uke må du sende inn alle de vanlige oppgavene i tide og få dem godkjent. Ekstra oppgaver er frivillige.</p>
       ${vm.preview ? "" : '<button class="ghost dress-open" type="button" data-action="dress-open">Kle på fuglen</button>'}
-      ${birdCloset(child, vm.preview)}
+      ${birdGoalCard(child, bird, outfit, vm.preview)}
+      <details class="bird-rules">
+      <summary>Slik får du plagg</summary>
+      <p class="tiny">Du får plagg for godkjente oppgaver og hele uker. For å få en hel uke må du sende inn alle de vanlige oppgavene i tide og få dem godkjent. Ekstra oppgaver er frivillige.</p>
       <h3>Uker på rad</h3>
       ${run || '<p class="tiny">Den første hele uken starter rekken din.</p>'}
       ${streak.best ? `<p>Personlig rekord · <strong>${streak.best} ${streak.best === 1 ? "uke" : "uker"}</strong></p>` : ""}
       ${streakNotes}
+      </details>
+      ${birdCloset(child, vm.preview)}
     </section>
     ${achievedList(vm.state, child?.id)}
     ${childSettings(vm)}

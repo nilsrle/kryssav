@@ -5,7 +5,7 @@ import {
   addDays,
   birdReaction,
   birdClothes,
-  wardrobeProgress, newGarments, CHRISTMAS, GARMENTS,
+  wardrobeProgress, newGarments, CHRISTMAS, GARMENTS, birdGoal,
   validWardrobe,
   BIRD_UNLOCKS,
   birdAwards,
@@ -2258,4 +2258,26 @@ test("Bare interaktive fugler får rekvisitter som passer til antrekket", () => 
   assert.match(bird, /trick-lens/);
   assert.match(bird, /trick-flake/);
   assert.doesNotMatch(bird, /trick-notes/);
+});
+
+test("Eget plaggmål overstyrer automatisk fremgang, innsending gir ingen plagg", () => {
+  const state = { instances: Array.from({ length: 24 }, () => ({ childId: "a", status: "approved" })) };
+  const goal = (id, weeks = 0, pending = 0) => birdGoal(wardrobeProgress(state, "a", weeks, pending), id);
+  assert.equal(goal().garment.id, "shades");
+  assert.equal(goal("phones").remaining, 26);
+  state.instances.push({ childId: "b", status: "pending" }, { childId: "a", status: "open" });
+  assert.equal(goal().waiting, false);
+  assert.equal(goal(null, 0, 1).garment.id, "bow");
+  assert.equal(goal("crown", 8, 2).waiting, true);
+  state.instances.push({ childId: "a", status: "pending", missionId: "egen" });
+  assert.equal(goal().waiting, true);
+  assert.equal(goal("detective").waiting, true);
+  assert.equal(goal("shades").remaining, 1);
+  assert.equal(goal("phones").waiting, false);
+  state.instances.at(-1).status = "approved";
+  assert.equal(goal("shades").remaining, 0);
+  assert.equal(goal("detective").waiting, false);
+  assert.equal(goal("ukjent").garment.id, "phones");
+  for (let i = 0; i < 75; i++) state.instances.push({ childId: "a", status: "approved" });
+  assert.equal(goal(null, 15), undefined);
 });

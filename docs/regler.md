@@ -113,6 +113,8 @@ Fra 1.49 gir 25 godkjente oppgaver solbriller, 50 gir hodetelefoner og 100 gir k
 
 Fra 1.50 kan hvert barn huske ett favorittantrekk. Juleplagg er gratis hele året. Desembersnarveien bytter hodeplagg, skjerf og pynt og beholder halen.
 
+Fra 1.52 kan barnet feste ett plaggmål. Det blir stående etter opplåsing til barnet bytter eller velger automatisk. Automatisk valg prioriterer mål som bare venter på godkjenning, deretter størst andel fullført. Ved lik andel kommer ukemålet først. Ingen mål endrer opptjening, penger eller antrekk.
+
 ## Pause
 
 Brukeren valgte pause eller ferieuke (F-01) 14. desember 2026. Det kom i 1.33.0.

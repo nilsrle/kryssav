@@ -131,6 +131,10 @@ Fra 1.50 følger `bird_favorite` samme barneprofil som `bird_wardrobe`. `set_war
 
 `birdTricks` i `js/bird.js` velger triks fra antrekket som `birdClothes` har validert. `playBirdTrick` i `js/app.js` holder tur og aktivt triks på knappen. Nye trykk ignoreres i 1,45 sekunder mens trikset vises. Når visningen tegnes på nytt, starter rekkefølgen på nytt uten automatisk avspilling. Ingen lagring eller databaseendring.
 
+### Plaggmål i 1.52
+
+`children.bird_goal` følger barneprofilen og endres via `child_action('set_bird_goal')`. Null gir automatisk valg. `birdGoal` beregner visningen fra `wardrobeProgress` og `streakInfo`. Innsendte oppgaver påvirker bare venteteksten og prioriteringen. Valg av mål er uavhengig av `ui.dressing` og `set_wardrobe`.
+
 ### Fuglen i 1.47.0
 
 `streakInfo` finner beste rekke fra hele historikken. `birdAwards` sammenligner med historikken mens de nye godkjenningene fortsatt ventet. `maybeCelebrateApproval` viser resultatet sammen med utbetalingen. `birdReaction` velger høyst én melding etter en lagret hake, også ved siste sjekkpunkt. Synkronisering utløser ingen slike meldinger.

@@ -451,6 +451,7 @@ export function normalizeChild(input = {}, position = 0) {
     birdName: String(child.birdName || "").trim().slice(0, 24),
     birdOutfit: BIRD_UNLOCKS.some(o => o.id === child.birdOutfit) ? child.birdOutfit : "auto",
     wardrobe: validWardrobe(child.wardrobe) ? { ...child.wardrobe } : null,
+    birdGoal: BIRD_GOALS.find(g => g.id === child.birdGoal)?.id ?? null,
     favorite: validWardrobe(child.favorite) ? { ...child.favorite } : null,
     birdQuiet: child.birdQuiet === true,
     pauseFrom: pause.from,
@@ -1146,7 +1147,7 @@ export function streakInfo(state, today, childId = null, awaiting = null) {
     .sort((a, b) => a.start.localeCompare(b.start));
   let streak = 0, best = 0;
   let completedWeeks = 0;
-  let pendingWouldQualify = false;
+  let pendingWeeks = 0;
   const index = indexInstances(state);
   for (const period of periods) {
     if (period.start > today) continue;
@@ -1161,13 +1162,13 @@ export function streakInfo(state, today, childId = null, awaiting = null) {
       continue;
     }
     if (waitingOnApproval(state, period, index)) {
-      pendingWouldQualify = true;
+      pendingWeeks++;
       continue;
     }
     if (periodIsEmpty(state, period, index)) continue;
     if (period.end < today || period.closed) streak = 0;
   }
-  return { streak, best, completedWeeks, pendingWouldQualify };
+  return { streak, best, completedWeeks, pendingWeeks, pendingWouldQualify: pendingWeeks > 0 };
 }
 
 export function birdProgress(completedWeeks) {
@@ -1250,15 +1251,40 @@ export const GARMENTS = [
   { id: "royal", name: "Lue med krone", slot: "head", at: 10 },
 ];
 
-// Hver forekomst har én unik id. Betalinger og sjekklistepunkter teller ikke her.
-export function wardrobeProgress(state, childId, weeks) {
-  let tasks = 0, missions = 0;
+export const BIRD_GOALS = GARMENTS.filter(g => g.at > 0 && g.id !== "royal");
+
+// Hver forekomst har én unik id. Bare godkjente oppgaver åpner plagg.
+export function wardrobeProgress(state, childId, weeks, pendingWeeks = 0) {
+  let tasks = 0, missions = 0, pendingTasks = 0, pendingMissions = 0;
   for (const item of state.instances) {
-    if (item.childId !== childId || item.status !== "approved") continue;
-    tasks++;
-    if (item.missionId) missions++;
+    if (item.childId !== childId) continue;
+    if (item.status === "approved") {
+      tasks++;
+      if (item.missionId) missions++;
+    } else if (item.status === "pending") {
+      pendingTasks++;
+      if (item.missionId) pendingMissions++;
+    }
   }
-  return { ...birdProgress(weeks), tasks, missions };
+  return { ...birdProgress(weeks), tasks, missions,
+    pending: { done: pendingWeeks, tasks: pendingTasks, missions: pendingMissions } };
+}
+
+export function garmentTarget(garment, progress) {
+  const metric = garment.metric || "done";
+  const earned = progress[metric];
+  const remaining = Math.max(0, garment.at - earned);
+  return { garment, earned, remaining, waiting: remaining > 0 && progress.pending[metric] >= remaining };
+}
+
+export function birdGoal(progress, selected) {
+  const chosen = BIRD_GOALS.find(g => g.id === selected);
+  if (chosen) return garmentTarget(chosen, progress);
+  // Ved lik fremgang prioriteres ukemålet. Innsendt arbeid vises først.
+  const candidates = [BIRD_GOALS.find(g => g.id === progress.next?.id),
+    ...TASK_GARMENTS.filter(g => !hasGarment(g, progress))].filter(Boolean);
+  return candidates.map(g => garmentTarget(g, progress)).sort((a, b) =>
+    Number(b.waiting) - Number(a.waiting) || b.earned / b.garment.at - a.earned / a.garment.at)[0];
 }
 
 export function hasGarment(item, progress) {

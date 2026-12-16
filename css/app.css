@@ -1431,8 +1431,8 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
 .bird-card progress { display: block; margin-top: 8px; width: 100%; height: 12px; accent-color: var(--color-primary); }
 .next-outfit { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: var(--radius-md); background: var(--color-primary-soft); }
 .next-outfit .bird { width: 62px; flex: none; }
-.bird-closet { border-bottom: 1px solid var(--color-border); }
-.bird-closet summary { padding-block: 14px; cursor: pointer; font-weight: var(--weight-bold); }
+.bird-closet, .bird-rules { border-bottom: 1px solid var(--color-border); }
+.bird-closet summary, .bird-rules summary { padding-block: 14px; cursor: pointer; font-weight: var(--weight-bold); }
 .bird-closet fieldset { border: 0; min-width: 0; padding: 0; margin: 0 0 14px; }
 .bird-reply { position: fixed; z-index: 6; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: 90vw; background: var(--color-primary); color: white; border-radius: 18px; padding: 12px 18px; text-align: center; pointer-events: none; font-weight: var(--weight-bold); }
 .week-dots { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -1602,3 +1602,20 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
   [data-trick=phones] .trick-notes,
   [data-trick=snow] .trick-flake { opacity: 1; }
 }
+
+.bird-target { margin-top: 14px; border-radius: var(--radius-md); background: var(--color-primary-soft); }
+.bird-target .next-outfit > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bird-target progress { margin: 5px 0; }
+.target-actions { position: relative; border-top: 1px solid var(--color-border); min-height: 46px; }
+.target-actions > button { position: absolute; right: 12px; top: 0; min-height: 46px; }
+.goal-choice summary { padding: 12px 76px 12px 14px; cursor: pointer; font-weight: var(--weight-bold); min-height: 46px; }
+.goal-options { padding: 0 8px 8px; display: grid; gap: 5px; }
+.goal-options button {
+  display: flex; align-items: center; gap: 10px; border-radius: var(--radius-md);
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  padding: 8px 12px; font-weight: var(--weight-bold); min-height: 46px; text-align: left;
+}
+.goal-options .bird { width: 44px; flex: none; }
+.goal-options small { display: block; font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.dress-locks > button { min-height: 44px; }
+.bird-rules[open] { padding-bottom: 12px; }

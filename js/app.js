@@ -8,7 +8,7 @@ import {
   streakInfo,
   taskProgress,
   birdClothes,
-  GARMENTS,
+  GARMENTS, BIRD_GOALS,
   SLOTS,
   validWardrobe, CHRISTMAS, isFavorite,
   diffDays,
@@ -860,7 +860,7 @@ function sentence(text) {
 // reload false hopper over omlastingen etter et steg som følges av flere, for eksempel når en rad med
 // kopier flyttes (fra 1.23.4). Siste steg laster inn på nytt. En feil laster alltid inn på nytt.
 async function childDo(action, payload = {}, reload = true) {
-  const tables = ["set_bird", "set_wardrobe"].includes(action) ? [...CHILD_TABLES, "children"] : CHILD_TABLES;
+  const tables = ["set_bird", "set_wardrobe", "set_bird_goal"].includes(action) ? [...CHILD_TABLES, "children"] : CHILD_TABLES;
   const { error } = await client.rpc("child_action", { action, payload: { ...payload, child_id: member?.childId } });
   if (error) {
     state = await reloadCloud(tables);
@@ -1772,20 +1772,30 @@ function greetBird(message, target) {
   setTimeout(() => reply.remove(), 3200);
 }
 
+function birdSettingsChanged() {
+  const form = root.querySelector('[data-form="set-bird"]');
+  return form && [...form.elements].some(field => field.matches("input") && fieldChanged(field));
+}
+
 async function dressBird(action, id) {
   const child = activeChild();
   const owner = childDraftOwner();
   if (!child || !owner || ui.busy || ui.tab !== "meg") return;
   const progress = wardrobeProgress(state, child.id, streakInfo(state, today(), child.id).completedWeeks);
   const draft = ui.dressing;
-  if (action === "dress-open") {
-    const settings = root.querySelector('[data-form="set-bird"]');
-    if (settings && [...settings.elements].some(field => field.matches("input") && fieldChanged(field))) {
-      if (!confirm("Åpne garderoben uten å lagre endringene i innstillingene?")) return;
-    }
+  if (action === "dress-open" || action === "dress-try") {
+    if (birdSettingsChanged() && !confirm("Åpne garderoben uten å lagre endringene i innstillingene?")) return;
     ui.notice = ui.error = "";
     ui.dressing = { owner, slot: "head", clothes: birdClothes(child, progress),
       auto: !child.wardrobe && child.birdOutfit === "auto", scroll: window.scrollY };
+    if (action === "dress-try") {
+      const item = BIRD_GOALS.find(g => g.id === id);
+      if (item) {
+        ui.dressing.slot = item.slot;
+        ui.dressing.clothes[item.slot] = item.id;
+        ui.dressing.auto = false;
+      }
+    }
     render();
     window.scrollTo(0, 0);
     root.querySelector("#dress-title")?.focus({ preventScroll: true });
@@ -1850,6 +1860,28 @@ async function dressBird(action, id) {
 
 async function onAction(button) {
   const action = button.dataset.action;
+  if (action === "bird-goal") {
+    const child = activeChild();
+    const owner = childDraftOwner();
+    const goal = button.dataset.id || null;
+    if (!owner || !child || ui.busy || ui.tab !== "meg" ||
+      (goal && !BIRD_GOALS.some(g => g.id === goal))) return;
+    if (birdSettingsChanged() && !confirm("Bytte mål uten å lagre endringene i innstillingene?")) return;
+    ui.error = "";
+    await commit(() => true, null, async before => {
+      if (cloudChild()) return childDo("set_bird_goal", { goal });
+      childById(before, child.id).birdGoal = goal;
+      saveLocal(before);
+      state = before;
+    });
+    if (owner === childDraftOwner()) {
+      const target = ui.dressing ? root.querySelector(`[data-action="bird-goal"][data-item="${button.dataset.item}"]`)
+        : root.querySelector(".goal-choice summary") || root.querySelector(".dress-open");
+      target?.focus({ preventScroll: true });
+      if (!ui.dressing && !ui.error) root.querySelector(".bird-target")?.scrollIntoView({ block: "nearest" });
+    }
+    return;
+  }
   if (action === "greet-bird") {
     playBirdTrick(button);
     return;

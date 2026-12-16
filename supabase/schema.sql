@@ -2216,6 +2216,7 @@ alter table public.children add column if not exists bird_quiet boolean not null
 
 alter table public.children add column if not exists bird_wardrobe jsonb;
 alter table public.children add column if not exists bird_favorite jsonb;
+alter table public.children add column if not exists bird_goal text;
 
 create or replace function public.child_action(action text, payload jsonb)
 returns void
@@ -2264,6 +2265,12 @@ begin
 
   if action = 'maintain' then
     return;
+  elsif action = 'set_bird_goal' then
+    if not (payload ? 'goal') or (payload->>'goal' is not null and
+      payload->>'goal' not in ('bow','beanie','scarf','crown','stars','shades','phones','cape','detective')) then
+      raise exception 'velg et gyldig plaggmål';
+    end if;
+    update public.children set bird_goal = payload->>'goal' where id = me;
   elsif action in ('set_bird', 'set_wardrobe') then
     if action = 'set_wardrobe' then
       clothes := nullif(payload->'clothes', 'null'::jsonb);
@@ -3830,6 +3837,6 @@ drop function if exists public.format_range(date, date);
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.50.0')
+  values (true, '1.52.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 
