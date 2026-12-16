@@ -1,4 +1,4 @@
-import { birdMarkup, flameMarkup } from "./bird.js";
+import { birdMarkup, birdTricks, flameMarkup } from "./bird.js";
 import {
   addDays,
   wardrobeProgress, validWardrobe, isFavorite,
@@ -984,6 +984,8 @@ function childMine(vm) {
   const failed = current?.closed && missed.some(item => !item.missionId) && !current.paused;
   const paused = meta ? weekPaused(state, child, meta) : false;
   const outfit = birdClothes(child, bird);
+  const tricks = birdTricks(outfit);
+  const hint = tricks.length ? "Vis triks" : "Si hei";
   const nextTask = TASK_GARMENTS.find(g => !hasGarment(g, bird));
   const next = GARMENTS.find(g => g.id === bird.next?.id) || nextTask;
   const progress = current && !paused && isHere(today, child)
@@ -1013,8 +1015,9 @@ function childMine(vm) {
     <section class="card bird-card">
       <h2>Fuglen min</h2>
       <div class="mascot">
-        <button type="button" class="bird-tap" data-action="greet-bird" aria-label="Hils på ${e(child.birdName || "fuglen")}">
-          ${birdMarkup(outfit, "calm", true)}
+        <button type="button" class="bird-tap" data-action="greet-bird" aria-label="${hint} · ${e(child.birdName || "Fuglen min")}">
+          ${birdMarkup(outfit, "calm", true, true)}
+          <span>${hint}</span>
         </button>
         <div>
           ${child.birdName ? `<h3>${e(child.birdName)}</h3>` : ""}

@@ -109,7 +109,46 @@ function accessory(id) {
 
 const RANK = ["base", "bow", "beanie", "scarf", "crown", "stars"];
 
-export function birdMarkup(unlockId = "base", mood = "calm", decorative = false) {
+// Bare den store fuglen på Meg får rekvisitter og bevegelige lag.
+const TRICKS = {
+  cap: "Capsen på snei. Hei på deg!",
+  beanie: "Lua spretter!",
+  crown: "Jeg bukker og takker!",
+  phones: "Dansepause!",
+  detective: "Aha! Jeg fant et spor!",
+  santa: "Oi! Hvor ble du av?",
+  scarf: "Skjerf i vinden!",
+  bandana: "Full fart i tørkleet!",
+  cape: "Klar for avgang!",
+  holly: "Ding, ding! Der var julebjella!",
+  bow: "Se på halen min!",
+  shades: "Så du at jeg blunket?",
+  stars: "En snurr i stjernedryss!",
+  snow: "Atsjo! Snø på nebbet!",
+};
+
+export function birdTricks(clothes) {
+  return [clothes.head, clothes.neck, clothes.tail, clothes.effect]
+    .map(id => id === "royal" ? "crown" : id)
+    .filter(id => Object.hasOwn(TRICKS, id))
+    .map(id => ({ id, message: TRICKS[id] }));
+}
+
+function props(clothes) {
+  const lens = clothes.head === "detective" ? `<g class="trick-lens">
+    <path d="M137 45l-24 25" stroke="#AD6427" stroke-width="11" stroke-linecap="round"/>
+    <circle cx="152" cy="30" r="22" stroke="#513821" stroke-width="5" fill="#97E3EF" fill-opacity=".4"/>
+    <path d="M141 22q4-7 13-6" fill="none" stroke="white" stroke-width="4" stroke-linecap="round"/>
+  </g>` : "";
+  const notes = clothes.head === "phones" ? `<path class="trick-notes" fill="#7256B5"
+    d="M45 9v-28l34-7V3a8 7 0 1 1-6-7v-13l-22 5V9a8 7 0 1 1-6-7Z"/>` : "";
+  const flakes = clothes.effect === "snow" ? `<g class="trick-flake">
+    <path d="M191 13v-24m-10 6 20 12m0-12-20 12" stroke="#22829F" stroke-width="4" stroke-linecap="round"/>
+  </g>` : "";
+  return lens + notes + flakes;
+}
+
+export function birdMarkup(unlockId = "base", mood = "calm", decorative = false, interactive = false) {
   const reached = Math.max(0, RANK.indexOf(unlockId));
   const clothes = typeof unlockId === "object" && unlockId;
   const layers = clothes
@@ -118,7 +157,10 @@ export function birdMarkup(unlockId = "base", mood = "calm", decorative = false)
     : RANK.slice(1, reached + 1);
   const cape = clothes?.neck === "cape" ? `<path d="M120 42C72 10 50 62 4 10Q14 39 8 53Q57 99 118 57Z" fill="#E74A49" stroke="#9A2435" stroke-width="2.5"/>
     <path d="M105 44C72 27 45 71 14 33Q39 78 105 44" fill="#AC2539"/>` : "";
-  const extras = layers.map(accessory).join("");
+  const extras = layers.map(id => {
+    const svg = accessory(id);
+    return interactive && svg ? `<g class="piece-${id}">${svg}</g>` : svg;
+  }).join("");
   return `
     <svg class="bird ${mood}" viewBox="0 0 220 200" ${decorative ? `aria-hidden="true"` : `role="img" aria-label="Fuglen"`}>
       <ellipse cx="128" cy="188" rx="52" ry="7" fill="#E9E4D6"/>
@@ -126,7 +168,7 @@ export function birdMarkup(unlockId = "base", mood = "calm", decorative = false)
         ${cape}<polygon points="${BEAK}" fill="${ORANGE}" stroke="${ORANGE}" stroke-width="3" stroke-linejoin="round"/>
         <path d="${BODY}" fill="${PETROL}"/>
         ${eye(mood === "happy")}
-        ${extras}
+        ${extras}${interactive ? props(clothes) : ""}
       </g>
     </svg>
   `;

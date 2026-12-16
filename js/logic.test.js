@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { birdMarkup } from "./bird.js";
+import { birdMarkup, birdTricks } from "./bird.js";
 import {
   addDays,
   birdReaction,
   birdClothes,
-  wardrobeProgress, newGarments, CHRISTMAS,
+  wardrobeProgress, newGarments, CHRISTMAS, GARMENTS,
   validWardrobe,
   BIRD_UNLOCKS,
   birdAwards,
@@ -2234,4 +2234,28 @@ test("Juleantrekket er gratis, beholder halepynt og følger vanlige låsekrav", 
   for (const slot of Object.keys(CHRISTMAS)) {
     assert.notEqual(birdMarkup(clothes), birdMarkup({ ...clothes, [slot]: "" }));
   }
+});
+
+test("Hvert plagg har et triks og kombinasjoner gir én tur per kategori", () => {
+  const empty = { head: "", neck: "", tail: "", effect: "" };
+  assert.deepEqual(birdTricks(empty), []);
+  for (const { id, slot } of GARMENTS) {
+    const clothes = { ...empty, [slot]: id };
+    const tricks = birdTricks(clothes);
+    assert.equal(tricks.length, 1, id);
+    assert.ok(tricks[0].message.length);
+    assert.equal(tricks[0].id, id === "royal" ? "crown" : id);
+  }
+  const full = birdClothes(null, birdProgress(15));
+  assert.deepEqual(birdTricks(full).map(t => t.id), ["crown", "scarf", "bow", "stars"]);
+  assert.deepEqual(birdTricks({ head: "toString", effect: "unknown" }), []);
+});
+
+test("Bare interaktive fugler får rekvisitter som passer til antrekket", () => {
+  const dressed = { head: "detective", effect: "snow" };
+  assert.doesNotMatch(birdMarkup(dressed), /trick-|piece-/);
+  const bird = birdMarkup(dressed, "calm", true, true);
+  assert.match(bird, /trick-lens/);
+  assert.match(bird, /trick-flake/);
+  assert.doesNotMatch(bird, /trick-notes/);
 });

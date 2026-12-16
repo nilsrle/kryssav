@@ -1,6 +1,6 @@
 # P-25 · Fuglegarderoben
 
-1.48, 1.49 og 1.50 er publisert. Utprøving med barn gjenstår.
+1.48 til 1.51 er publisert. Utprøving med barn gjenstår.
 
 ## Mål
 Barnet skal kunne prøve et plagg, se hvordan det passer sammen med resten, og lagre en egen stil uten hjelp. Garderoben skal være frivillig. Oppgaver, utbetalinger og sparemål skal fortsatt være lette å finne.
@@ -54,6 +54,13 @@ Fremgang beregnes fra godkjente oppgaver i historikken. De fire kategoriene beho
 - [x] Lagre én favoritt per barn. La barnet prøve, bytte og fjerne favoritten. Avbryt uten å endre profilen.
 - [x] Vis juleantrekk som snarvei i desember. Behold nisselue, juleskjerf og snøfnugg som frie valg hele året.
 - [ ] Prøv med barn før flere favoritter eller nye belønningssystemer vurderes.
+
+## 1.51 · Plaggtriks på Meg
+
+- [x] Bruk det aktuelle antrekket. La hvert plagg få tur, og la fuglen hilse når den ikke har plagg.
+- [x] Støtt trykk, Enter og mellomrom. Ved redusert bevegelse skal barnet få en kort tekst uten animasjon.
+- [x] Behold vanlige reaksjoner på Oppgaver og la garderoben være i ro. Ingen lyd eller nye lagrede data.
+- [ ] La barn prøve om de oppdager at flere plagg gir flere triks.
 
 ## Før publisering
 

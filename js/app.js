@@ -1,3 +1,4 @@
+import { birdTricks } from "./bird.js";
 import {
   addDays,
   birdAwards,
@@ -1743,15 +1744,29 @@ function reopenWeek(id) {
 }
 
 // Vis bare på direkte trykk. Synkronisering skal aldri spille av reaksjonen på nytt.
+function playBirdTrick(button) {
+  if (button.dataset.trick) return;
+  const child = activeChild();
+  if (!child) return;
+  const progress = wardrobeProgress(state, child.id, streakInfo(state, today(), child.id).completedWeeks);
+  const tricks = birdTricks(birdClothes(child, progress));
+  const index = Number(button.dataset.turn || 0) % (tricks.length || 1);
+  const trick = tricks[index];
+  button.dataset.turn = String(index + 1);
+  button.dataset.trick = trick?.id || "hello";
+  greetBird(trick?.message || `Hei, ${child.name || "du"}!`);
+  setTimeout(() => { delete button.dataset.trick; }, 1450);
+}
+
 function greetBird(message, target) {
-  if (!message || !target) return;
+  if (!message) return;
   document.querySelector(".bird-reply")?.remove();
   const reply = document.createElement("div");
   reply.className = "bird-reply";
   reply.setAttribute("role", "status");
   document.body.append(reply);
   reply.textContent = message;
-  const bird = target.querySelector(".bird");
+  const bird = target?.querySelector(".bird");
   bird?.classList.add("happy");
   setTimeout(() => bird?.classList.remove("happy"), 750);
   setTimeout(() => reply.remove(), 3200);
@@ -1836,7 +1851,7 @@ async function dressBird(action, id) {
 async function onAction(button) {
   const action = button.dataset.action;
   if (action === "greet-bird") {
-    greetBird(`Hei, ${activeChild()?.name || "du"}!`, button);
+    playBirdTrick(button);
     return;
   }
   document.querySelector(".bird-reply")?.remove();

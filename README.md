@@ -172,7 +172,7 @@ I **Penger** betyr **Huket av** at oppgavene fortsatt må sendes inn. Når de er
 
 ### Fuglen min
 
-Fuglen heier når barnet gjør den første oppgaven, er halvveis, har én igjen eller er ferdig. På korte lister kommer én melding om gangen. På **Meg → Fuglen min** kan barnet trykke på fuglen for å hilse og se ukens fremdrift og neste plagg. Åpne **Innstillinger for fuglen** for å gi fuglen navn eller dempe meldingene under Oppgaver.
+Fuglen heier når barnet gjør den første oppgaven, er halvveis, har én igjen eller er ferdig. På korte lister kommer én melding om gangen. På **Meg → Fuglen min** ser barnet ukens fremdrift og neste plagg. Trykk på **Vis triks** for å se fuglen danse med hodetelefoner eller finne spor med detektivhatten. Ved neste trykk får et annet plagg tur. Uten plagg står det **Si hei**. Med redusert bevegelse svarer fuglen uten animasjon. Åpne **Innstillinger for fuglen** for å gi fuglen navn eller dempe meldingene under Oppgaver.
 
 Under **Kle på fuglen** kan barnet velge hodeplagg, pynt på halsen og halen og stjerner. Caps og halstørkle er tilgjengelige fra første dag. Barnet kan prøve låste plagg og se hva som skal til for å få dem. Velg **Ta av** for å fjerne et låst plagg, **Ingen** for å tømme en kategori eller **Avbryt** for å gå tilbake uten å lagre. **Bruk antrekket** lagrer kombinasjonen. **Bruk ukeantrekk automatisk** gir automatisk nye antrekk etter hvert som barnet gjør hele uker.
 

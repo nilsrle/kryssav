@@ -127,6 +127,10 @@ Fra 1.50 følger `bird_favorite` samme barneprofil som `bird_wardrobe`. `set_war
 
 `ui.dressing` holder en kopi til barnet velger «Bruk antrekket». `childDraftOwner` avgrenser utkastet til riktig konto, familie og barn. `child_action('set_wardrobe')` validerer hele kombinasjonen med de samme ukekravene som `set_bird`. Null gjenoppretter automatisk antrekk. Eldre klienter kan lagre navn og demping uten å fjerne kombinasjonen. `planCloudSave` utelater feltet, mens eksporten inkluderer det. Kjør databaseskjemaet før klienten publiseres.
 
+### Plaggtriks i 1.51
+
+`birdTricks` i `js/bird.js` velger triks fra antrekket som `birdClothes` har validert. `playBirdTrick` i `js/app.js` holder tur og aktivt triks på knappen. Nye trykk ignoreres i 1,45 sekunder mens trikset vises. Når visningen tegnes på nytt, starter rekkefølgen på nytt uten automatisk avspilling. Ingen lagring eller databaseendring.
+
 ### Fuglen i 1.47.0
 
 `streakInfo` finner beste rekke fra hele historikken. `birdAwards` sammenligner med historikken mens de nye godkjenningene fortsatt ventet. `maybeCelebrateApproval` viser resultatet sammen med utbetalingen. `birdReaction` velger høyst én melding etter en lagret hake, også ved siste sjekkpunkt. Synkronisering utløser ingen slike meldinger.

@@ -2160,3 +2160,18 @@ test("Desember viser snarvei til jul, plagg og favoritt er tilgjengelige hele å
   dressing.clothes.tail = "bow";
   assert.doesNotMatch(page("2027-01-01"), /data-action="dress-star"/);
 });
+
+test("Fuglen på Meg viser triks for tilgjengelige plagg og hilser uten plagg", () => {
+  const state = materialize(blankState(), DAY);
+  const child = state.children[0];
+  child.birdName = "Pip";
+  const page = (tab = "meg") => renderApp(viewModel(state, { role: "child", tab, child }));
+  assert.match(page(), /aria-label="Si hei · Pip"/);
+  child.wardrobe = { head: "phones", neck: "", tail: "", effect: "" };
+  assert.doesNotMatch(page(), /Vis triks|trick-notes/);
+  child.wardrobe.head = "cap";
+  child.birdQuiet = true;
+  assert.match(page(), /aria-label="Vis triks · Pip"/);
+  assert.match(page(), /class="piece-cap"/);
+  assert.doesNotMatch(page("oppgaver"), /Vis triks|piece-cap/);
+});

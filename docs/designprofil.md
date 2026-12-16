@@ -170,6 +170,8 @@ Ikonene er sjekket i faktisk størrelse med sirkel (Android), avrundet firkant (
 
 `birdMarkup` i `js/bird.js` tegner den samme fuglen som i logoen. Omrisset er sporet fra logoen i et felt på 200 x 140 og står i `BODY`. Øyet er krem, og glad fugl har en buet strek i stedet. Antrekkene (sløyfe på halen, lue, skjerf, krone og stjerner) er oransje med en mørkere oransje kant (`#C97F0A`). Flammen bruker de samme fargene. Capsen er blågrønn og halstørkleet er korallrødt. Garderoben har en stor forhåndsvisning over fire kategorier. Valg har tekst, ramme og avkrysning. Låste plagg kan prøves. Fuglen i toppen er pynt. På Meg har den store fuglen en knapp med navnet «Hils på …». Barnet ser neste plagg i et eget felt. Illustrasjonene har `aria-hidden`, og alle antrekk har tekst. Ved redusert bevegelse vises meldingen uten hopp.
 
+Bare fuglen under «Fuglen min» viser plaggtriks. Knappen heter «Vis triks» eller «Si hei». Vis én kort reaksjon om gangen, uten lyd. Ved redusert bevegelse beholdes tekst og eventuelle rekvisitter i ro.
+
 Garderoben bruker fire kategorier. Hodetelefoner og detektivhatt ligger under «Hode», kappe under «Hals» og solbriller under «Pynt». Vis hvilket plagg et bytte erstatter. På smale skjermer får hodeplagg to kolonner slik at lange navn får plass.
 
 I desember ligger «Prøv juleantrekk» over kategoriene. «Prøv favoritten» vises når barnet har en annen lagret favoritt. Stjernen, teksten på lagreknappen og `aria-pressed` viser hva som lagres.

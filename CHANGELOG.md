@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 1.51.0 – 2026-12-16
+
+- På «Meg» kan barnet trykke på fuglen for å se et triks. Med flere plagg viser fuglen ett triks om gangen. Uten plagg hilser den.
+- Triksene er lydløse. Ved redusert bevegelse vises en kort melding uten animasjon.
+
 ## 1.50.0 – 2026-12-16
 
 - «Prøv juleantrekk» viser nisselue, juleskjerf og snøfnugg i desember. Plaggene kan velges enkeltvis hele året.

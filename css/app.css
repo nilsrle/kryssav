@@ -1499,3 +1499,106 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
 }
 .dress-star { width: 100%; margin-bottom: 12px; }
 .dress-star[aria-pressed=true] { background: var(--color-accent-soft); border-color: var(--color-primary); }
+
+/* Meg · triks starter bare ved trykk. Skyggen blir igjen på bakken. */
+.bird-tap span {
+  display: inline-block; padding: 6px 12px; border-radius: 99px;
+  background: var(--color-primary-soft); color: var(--color-primary);
+  font-size: var(--text-sm); font-weight: var(--weight-bold);
+}
+.bird-tap[data-trick] span { background: var(--color-accent-soft); }
+.bird-tap .bird { overflow: visible; }
+.bird-tap .bird > g { translate: 0 0; }
+:where(.bird-tap .bird > g > :is(g, circle), .bird-tap .piece-stars polygon) {
+  transform-box: fill-box; transform-origin: center;
+}
+.trick-lens, .trick-notes, .trick-flake { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .bird-tap[data-trick=hello] .bird { animation: hop .7s ease; }
+  [data-trick=cap] .piece-cap { transform-origin: left bottom; animation: tip-cap 1s; }
+  [data-trick=beanie] .piece-beanie { animation: bounce-hat .53s 2; }
+  [data-trick=shades] .piece-shades { animation: lower-shades 1.2s; }
+  [data-trick=shades] .bird > g > circle { animation: wink 1.2s; }
+  [data-trick=phones] .bird > g { animation: dance .64s 2; }
+  [data-trick=phones] .trick-notes { animation: notes-up 1.28s; }
+  [data-trick=detective] .trick-lens { animation: magnify 1.3s; }
+  [data-trick=santa] .piece-santa { animation: slip-hat 1.32s; }
+  [data-trick=bow] .piece-bow { animation: wag .36s 3; }
+  [data-trick=holly] .piece-holly { animation: wag .45s 2; }
+  [data-trick=bandana] .piece-bandana, [data-trick=scarf] .piece-scarf {
+    transform-origin: top right; animation: flutter .39s 3;
+  }
+  [data-trick=crown] .bird > g { animation: royal-bow 1.25s; }
+  [data-trick=cape] .bird > g { animation: fly-loop 1.35s; }
+  [data-trick=stars] .bird > g { animation: twirl 1.3s; }
+  [data-trick=stars] .piece-stars polygon { animation: sparkle 1.2s; }
+  [data-trick=snow] .trick-flake { animation: land-flake 1.3s; }
+  [data-trick=snow] .bird > g { animation: sneeze 1.3s; }
+  .bird-tap .bird > g { transform-origin: 110px 78px; }
+}
+@keyframes tip-cap {
+  35%, 60% { transform: translateY(-7px) rotate(-19deg); }
+  83% { transform: rotate(4deg); }
+}
+@keyframes bounce-hat { 40% { transform: translateY(-27px) rotate(-9deg); } }
+@keyframes lower-shades { 30%, 70% { transform: translateY(18px) rotate(8deg); } }
+@keyframes wink { 36%, 61% { transform: scaleY(1); } 45%, 53% { transform: scaleY(.16); } }
+@keyframes dance {
+  22% { rotate: -10deg; translate: -6px -9px; }
+  50% { rotate: 0deg; translate: 0 0; }
+  77% { rotate: 9deg; translate: 6px -10px; }
+}
+@keyframes notes-up {
+  0% { transform: translateY(22px); }
+  22%, 70% { opacity: 1; }
+  100% { transform: translate(-9px,-14px) rotate(14deg); }
+}
+@keyframes magnify {
+  0%, 100% { transform: translate(-32px,33px) scale(.35); }
+  27%, 76% { transform: none; opacity: 1; }
+  53% { transform: scale(1.23); opacity: 1; }
+}
+@keyframes slip-hat {
+  28%, 55% { transform: translateY(24px) rotate(7deg); }
+  65% { transform: translate(-6px,15px) rotate(-8deg); }
+  81% { transform: translateY(-5px) rotate(5deg); }
+}
+@keyframes wag { 25% { transform: rotate(22deg); } 75% { transform: rotate(-22deg); } }
+@keyframes flutter { 50% { transform: rotate(13deg) skewX(8deg); } }
+@keyframes royal-bow {
+  15% { rotate: -4deg; }
+  44%, 65% { rotate: 27deg; translate: -12px 7px; }
+}
+@keyframes fly-loop {
+  15% { translate: -10px 4px; rotate: 7deg; }
+  39% { translate: 14px -18px; rotate: -12deg; scale: .88; }
+  61% { translate: -10px -35px; rotate: -7deg; scale: .72; }
+  83% { translate: -17px -6px; rotate: 8deg; scale: .94; }
+}
+@keyframes twirl {
+  15% { rotate: -10deg; }
+  52% { rotate: 180deg; scale: .75; }
+  88% { rotate: 368deg; }
+  100% { rotate: 360deg; }
+}
+@keyframes sparkle {
+  40% { transform: translateY(-9px) scale(1.7); }
+  75% { transform: translateY(25px) scale(.6); }
+}
+@keyframes land-flake {
+  0% { transform: translate(-20px,-38px) rotate(-90deg); }
+  20%, 62% { opacity: 1; }
+  49%, 62% { transform: translateY(13px); }
+  85% { opacity: 0; transform: translate(24px,4px) rotate(80deg); }
+}
+@keyframes sneeze {
+  40% { rotate: 0deg; }
+  59% { rotate: -9deg; }
+  70% { rotate: 15deg; }
+  82% { rotate: -5deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-trick=detective] .trick-lens,
+  [data-trick=phones] .trick-notes,
+  [data-trick=snow] .trick-flake { opacity: 1; }
+}
