@@ -2,10 +2,10 @@
 
 **Start her på en ny enhet.** Hent siste `main` i `nilsrle/kryssav`. Les `AGENTS.md` og dette dokumentet. Kontroller [endringsloggen](../CHANGELOG.md) før du velger første åpne punkt.
 
-**Status 16. desember 2026.** Utgivelsen 1.59.0 bruker Supabase 1.59.0. Forrige klient var [1.58.0](https://github.com/nilsrle/kryssav/commit/0f295b9c442aee3fd9473b90558caa3fb7bf35ca).
+**Status 16. desember 2026.** [1.59.0](https://github.com/nilsrle/kryssav/commit/5aa1e49301bc9a89f34a43041be2fabe2dd37ee3) er publisert med Supabase 1.59.0. Alle 30 filer ble verifisert. Utgivelsen 1.60 bruker samme database.
 
 **Foreslått neste oppgave**
-> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Start på 1.60. Vent med publisering til jeg ber om det.
+> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Kontroller status for 1.60 før videre arbeid. Vent med publisering til jeg ber om det.
 
 Versjonsnumrene er forslag. Den tekniske planen foreslår å utsette videre arbeid med fuglen etter [personlighetene i 1.53](fuglegarderoben.md). De tidligere ideene om personlige bakgrunner, to reisemål som pilot, postkort og sesongkalender kan tas opp igjen med nye versjonsnumre. Oppdater status, målinger og lenke til commit etter hvert trinn.
 
@@ -90,11 +90,13 @@ I én lokal Chromium-serie med syv oppgaver tok oppdatering av HTML og layout om
 - [x] I femårseksempelet falt oppgavedelen fra 1 108 til 499 KiB. Samlet anslag etter begge tiltakene er 654 KiB, ca. 65 % mindre enn ved start. Målingen i `scripts/benchmark.mjs` bruker en syntetisk kopi av radformatet. Faktisk lastetid og kostnad i produksjon er ikke målt.
 - [x] Supabase 1.59.0 er installert på PostgreSQL 17.12. Verifisert lesetilgang, sperre for anonyme, tilgangsregler og samsvar i antall oppgaver.
 
-## Videre prioritering
+## 1.60 · Versjonering og oppgraderinger
 
-| Trinn | Funn og tiltak | Hva som skal verifiseres |
-|---|---|---|
-| 1.60 · Middels risiko | Automatiser cacheversjon, importkart og CSP-hash. Innfør versjonerte migreringer ved siden av samlet `supabase/schema.sql`. | Test både ny database og oppgradering. Bruk felles scenarioer for forretningsregler i JavaScript og SQL. |
+- [x] Generer cacheversjon, importkart, forhåndslasting og CSP-hash med `npm run assets`. Kontroller resultatet i GitHub Actions via `npm test`.
+- [x] Testet oppgradering fra 1.59 i Chromium og omstart uten nett med historikk og fuglegarderobe.
+- [x] Versjonert migrering for 1.55 → 1.59 ved siden av samlet skjema. Testet også lokalt fra Git-versjon 0f295b9 med syntetiske data. Ny kjøring ble avvist av versjonskontrollen.
+- [x] Ni delte tilfeller for valg av betaler i JavaScript og PostgreSQL. 360 tester besto i Node, og databasetestene besto på PostgreSQL 17.
+- Ved publisering kontrolleres begge GitHub-kjøringene og filene på kryssav.no. Ingen ny migrering i produksjon.
 
 ## Målinger fra 1.53
 

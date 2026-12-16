@@ -20,7 +20,7 @@ test("CSP-hashen i index.html passer importkartet", () => {
   const hash = createHash("sha256").update(map).digest("base64");
   assert.ok(
     policy(index)["script-src"].includes(`'sha256-${hash}'`),
-    `Importkartet er endret. Bytt hashen i script-src i index.html til 'sha256-${hash}'`,
+    "Importkartet er endret. Kjør npm run assets.",
   );
 });
 

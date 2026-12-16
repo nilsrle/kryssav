@@ -243,6 +243,18 @@ python3 -m http.server 4173
 
 Åpne http://127.0.0.1:4173/
 
+Etter endringer i appfilene kjører du `npm run assets` før `npm test`. Ta med endringene i `index.html`, `personvern.html` og `sw.js` i samme commit. Versjonen er et tall beregnet fra filene. Gjentatt kjøring med samme innhold gir samme resultat. Dokumentasjon og tester påvirker ikke tallet.
+
+### Databaseoppgraderinger fra 1.60
+
+Bruk `supabase/schema.sql` ved ny installasjon. [Migreringene](supabase/migrations/) dekker endringer fra skjema 1.55.0. Første fil gjelder 1.55.0 → 1.59.0 og er allerede installert på kryssav.no. Versjon 1.60 krever ingen databaseoppdatering.
+
+Ved neste skjemaendring oppdaterer du både det samlede skjemaet og en ny fil med tidsstempel i `supabase/migrations/`. Sjekk startversjonen under lås, kjør endringen i én transaksjon og sett ny versjon til slutt. Verifiser `public.schema_version`, tilgang og bevarte data. GitHub Pages kjører aldri migreringer i produksjon. Eldre migreringer fra før 1.55 er ikke med i mappen.
+
+`npm run test:db` skal bare kjøres på en testserver. Den oppretter og sletter egne testdatabaser. Den tester også oppgraderingen med eksisterende oppgaver og utbetalinger. Testene i JavaScript og SQL deler [eksempler på betalerrotasjon](supabase/test/fixtures/betalere.csv).
+
+### Målinger og tidligere endringer
+
 Fra 1.59 viser `npm run benchmark` også hvor mye plass pliktkryss og påminnelser tar i en syntetisk familie med opptil fem års historikk. Tallene gjelder ukomprimert JSON. Appen henter bare dagens rader fra disse to tabellene ved oppstart.
 
 Fra 1.58 kan du teste innloggingssteg, synkronisering og garderoben samlet med `node --test js/login.test.js js/live.test.js js/wardrobe.test.js`. Testene bruker lokale data og sender ingen e-post.
@@ -298,7 +310,7 @@ Beskytt `main`, så ingen kan publisere uten en pull request med grønne tester 
 
 Fra 1.20.2 har `index.html` en Content Security Policy. Nettleseren laster bare appens egne filer, snakker bare med Supabase-prosjektet og Turnstile, og kjører ingen skript eller stil som står i selve HTML-en. Lurer noen inn HTML i appen, kjøres den ikke. GitHub Pages kan ikke sende svarhoder, så regelen står som en meta-tag i siden. Appen starter heller ikke inne i en annen side, så ingen kan legge den i en usynlig ramme og lure en forelder til å trykke.
 
-Når du endrer `?v=`, endres hashen for importkartet. `npm test` feiler da og skriver hashen som skal inn i `script-src` i `index.html`. Bytter du Supabase-prosjekt eller legger til en tjeneste på nett, må adressen inn i CSP-en også. Detaljene står i [docs/arkitektur.md](docs/arkitektur.md#sikkerhetsregler-i-nettleseren-csp).
+`npm run assets` oppdaterer hashen i `script-src` når importkartet endres. `npm test` kontrollerer den uavhengig. Bytter du Supabase-prosjekt eller legger til en tjeneste på nett, må adressen inn i CSP-en også. Detaljene står i [docs/arkitektur.md](docs/arkitektur.md#sikkerhetsregler-i-nettleseren-csp).
 
 Hvis `deploy` feiler med «No artifacts named "github-pages"», har GitHub ikke rukket å vise opplastingen ennå. Åpne kjøringen under Actions og trykk **Re-run failed jobs**. Da publiseres de samme filene uten ny opplasting.
 

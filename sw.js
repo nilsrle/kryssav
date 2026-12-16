@@ -1,4 +1,4 @@
-const CACHE = "kryssav-v90";
+const CACHE = "kryssav-v57113901408258";
 // Appens cacher heter kryssav-v og et tall. Før 1.16.0 het de fugl-v og et tall, og de slettes også.
 // Andre apper på samme adresse (for eksempel andre GitHub Pages-sider på nilsrle.github.io) har
 // sine egne cacher, og dem rører vi ikke (FUGL-05).
@@ -9,17 +9,17 @@ const ASSETS = [
   "./",
   "./index.html",
   "./personvern.html",
-  "./css/app.css?v=90",
-  "./js/config.js?v=90",
-  "./js/app.js?v=90",
-  "./js/logic.js?v=90",
-  "./js/render.js?v=90",
-  "./js/storage.js?v=90",
-  "./js/map.js?v=90",
-  "./js/live.js?v=90",
-  "./js/bird.js?v=90",
-  "./js/wardrobe.js?v=90",
-  "./js/login.js?v=90",
+  "./css/app.css?v=57113901408258",
+  "./js/app.js?v=57113901408258",
+  "./js/bird.js?v=57113901408258",
+  "./js/wardrobe.js?v=57113901408258",
+  "./js/login.js?v=57113901408258",
+  "./js/config.js?v=57113901408258",
+  "./js/live.js?v=57113901408258",
+  "./js/logic.js?v=57113901408258",
+  "./js/map.js?v=57113901408258",
+  "./js/render.js?v=57113901408258",
+  "./js/storage.js?v=57113901408258",
   "./fonts/dm-sans-5.3.1-latin.woff2",
   "./fonts/dm-sans-5.3.1-latin-ext.woff2",
   "./vendor/supabase-js-2.120.0.js",

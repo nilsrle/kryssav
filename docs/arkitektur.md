@@ -257,6 +257,12 @@ Standardoppgavene legges bare inn når `settings` ikke har noen rad, altså før
 
 `loadTables` i `js/storage.js` tar imot et valgfritt utvalg tabeller og forrige datasett. Delvis henting brukes bare når både familie-ID og eventuell aktiv dato stemmer. Ellers leses hele familien på nytt.
 
+## Versjonering i 1.60
+
+`npm run assets` leser `SITE_FILES` og `SITE_DIRS` fra byggeskriptet. Det lager importkartet, forhåndslastingen og listen over lokale JS- og CSS-filer fra samme liste. `config.js` er et vanlig skript og forhåndslastes ikke som modul. Før beregning normaliseres genererte felt med versjon 0. SHA-256 av sorterte filnavn, lengder og innhold gir de første 48 bitene som desimaltall i cache-navn og adresser. CSP bruker hele SHA-256 av det ferdige importkartet. Testene verifiserer filene uten å skrive i arbeidsmappen.
+
+Skjemaet ligger fortsatt samlet i `supabase/schema.sql`. Første migrering i `supabase/migrations/` har samme ID som den installerte 1.59-endringen. Den lokale filen har i tillegg en kontroll av startversjonen for å hindre gjentakelse. `supabase/test/migrering/03-ukehistorikk.sql` gjenskaper forskjellen mot 1.55 i en transaksjon og ruller tilbake etter sammenligningen.
+
 ## Dagens data og eksport i 1.59
 
 `loadActiveTables` sender Oslo-datoen til `loadTables`. Bare `duty_checks` og `reminder_log` får dagsfilter. `refreshRows` bruker samme dato ved lesing av enkeltrader og hele tabeller. Perioder og utbetalinger beholdes. For oppgaver henter `readTable` visningen `week_tasks`, sortert på periode-ID og filtrert på familie. PostgreSQL bruker leserens RLS-regler gjennom `security_invoker`. Godkjente og ikke utførte oppgaver fra stengte uker med sluttdato før dagens Oslo-dato får et sammendrag. Andre oppgaver beholder alle felt. Visningen er beregnet ved lesing og trenger ingen synkroniseringsjobb.
@@ -388,7 +394,7 @@ Fra 1.20.2 (SEC-09) har `index.html` en Content Security Policy som meta-tag. Gi
 | `object-src`, `base-uri` | `'none'` | Ingen plugins, og ingen `<base>` som kan flytte relative adresser. |
 | `form-action` | `'self'` | Skjemaene sendes aldri til en annen adresse. |
 
-Hashen er SHA-256 av teksten inne i `<script type="importmap">`, base64. Den endres hver gang `?v=` endres. `scripts/csp.test.mjs` regner den ut og skriver den nye når den ikke passer. Testen sjekker også at Supabase-adressen i `config.js` står i `connect-src`. Bytter du Supabase-prosjekt, må CSP-en endres samtidig.
+Hashen er SHA-256 av teksten inne i `<script type="importmap">`, base64. Den endres hver gang `?v=` endres. `scripts/assets.mjs` setter den, og `scripts/csp.test.mjs` beregner den på nytt som kontroll. Testen sjekker også at Supabase-adressen i `config.js` står i `connect-src`. Bytter du Supabase-prosjekt, må CSP-en endres samtidig.
 
 `frame-ancestors` virker ikke i en meta-tag. Derfor sjekker `js/app.js` om siden er lagt inn i en annen side (`window.self !== window.top`), og viser da bare `renderFramed` med en lenke som åpner appen i en egen fane (SEC-14). Appen starter ikke, så ingen knapp kan trykkes gjennom en usynlig ramme.
 

@@ -1,0 +1,10 @@
+navn,modus,utvalg,uke,overstyring,forventet
+fast,mor,,3,,mor
+start,alternate_far,,0,,far
+neste,alternate_far,,1,,mor
+ny runde,alternate_far,,2,,far
+valgt rekkefølge,alternate_mor,far|mor,1,,far
+én valgt,alternate_mor,mor,7,,mor
+overstyrt,alternate_mor,mor,7,far,far
+ukjent overstyring,far,,1,borte,far
+ukjent betaler,borte,,0,,mor

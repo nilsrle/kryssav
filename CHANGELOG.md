@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.60.0 – 2026-12-16
+
+- `npm run assets` beregner cacheversjonen og oppdaterer adressene, importkartet og CSP-hashen samlet. Testene stopper publisering ved utdaterte filer.
+- Første versjonerte migrering dekker det allerede installerte skjemaet 1.59.0. Ingen ny databaseendring i 1.60.
+- JavaScript og PostgreSQL tester de samme ni tilfellene for valg av betaler.
+
 ## 1.59.0 – 2026-12-16
 
 - Appen henter et sammendrag per uke. Tidligere uker beholder navn, beløp og status for hver oppgave. Oppgaver som venter på godkjenning, har fortsatt alle detaljer.
