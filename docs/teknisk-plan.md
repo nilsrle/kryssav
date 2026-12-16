@@ -2,10 +2,10 @@
 
 **Start her på en ny enhet.** Hent siste `main` i `nilsrle/kryssav`. Les `AGENTS.md` og dette dokumentet. Kontroller [endringsloggen](../CHANGELOG.md) før du velger første åpne punkt.
 
-**Status 16. desember 2026.** [1.56.0](https://github.com/nilsrle/kryssav/commit/b5a43a7610d54986d2aa5936a8a60dde7352952c) er publisert og verifisert på kryssav.no. Begge GitHub-kjøringene besto. Supabase er oppdatert til 1.55.0. 1.57 er testet lokalt og venter på publisering. Ingen databaseendring.
+**Status 16. desember 2026.** [1.57.0](https://github.com/nilsrle/kryssav/commit/8c20ddbf083a11ae0258e09c12567177e7c64dd9) er klientversjonen for kryssav.no. Supabase bruker fortsatt 1.55.0. Ingen databaseendring.
 
 **Foreslått neste oppgave**
-> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Etter publisering av 1.57, utfør 1.58, mål før og etter, kjør testene og rapporter resultatet. Vent med publisering til jeg ber om det.
+> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Utfør 1.58, mål før og etter, kjør testene og rapporter resultatet. Vent med publisering til jeg ber om det.
 
 Versjonsnumrene er forslag. Den tekniske planen foreslår å utsette videre arbeid med fuglen etter [personlighetene i 1.53](fuglegarderoben.md). De tidligere ideene om personlige bakgrunner, to reisemål som pilot, postkort og sesongkalender kan tas opp igjen med nye versjonsnumre. Oppdater status, målinger og lenke til commit etter hvert trinn.
 
