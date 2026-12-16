@@ -257,6 +257,12 @@ Standardoppgavene legges bare inn når `settings` ikke har noen rad, altså før
 
 `loadTables` i `js/storage.js` tar imot et valgfritt utvalg tabeller og forrige datasett. Delvis henting brukes bare når både familie-ID og eventuell aktiv dato stemmer. Ellers leses hele familien på nytt.
 
+## Utgivelseskontroll i 1.61
+
+`scripts/project.mjs` lager [status](status.md) fra versjonskildene i repoet. Status for GitHub-kjøringene hentes separat med `--live`. Dette unngår en ekstra commit til main etter utrulling. Endring av plan, utgave eller cache krever ny statusfil. Testene oppdager avvik.
+
+`scripts/verify-production.mjs` bruker curl mot det faste produksjonsdomenet. GitHub kjører den etter deploy i en egen jobb med lesetilgang. En mislykket sammenligning stopper godkjenning av resultatet. Se [publisering](publisering.md).
+
 ## Versjonering i 1.60
 
 `npm run assets` leser `SITE_FILES` og `SITE_DIRS` fra byggeskriptet. Det lager importkartet, forhåndslastingen og listen over lokale JS- og CSS-filer fra samme liste. `config.js` er et vanlig skript og forhåndslastes ikke som modul. Før beregning normaliseres genererte felt med versjon 0. SHA-256 av sorterte filnavn, lengder og innhold gir de første 48 bitene som desimaltall i cache-navn og adresser. CSP bruker hele SHA-256 av det ferdige importkartet. Testene verifiserer filene uten å skrive i arbeidsmappen.

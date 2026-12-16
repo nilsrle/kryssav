@@ -234,6 +234,19 @@ Uten konfigurasjon brukes `localStorage` på telefonen. Da finnes en bryter med 
 
 Fra 1.30.0 kan de voksne få varsler på telefonen, uten en egen app (Web Push). Hver voksen slår dem på under Mer → Varsler, på sin egen telefon. De får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud. Databasen legger varselet i en kø, og funksjonen `send-push` hos Supabase krypterer og sender det (`supabase/functions/send-push/`). Fra 1.31.0 kan barna også slå på varsler, under Meg → Innstillinger. De får varsel når uken er godkjent, når en oppgave må gjøres på nytt, og når en voksen svarer på et anbud. Fra 1.32.0 kommer påminnelsen også som varsel: til barnet når det har noe igjen i uken, og til de voksne når en ukelønn ikke er betalt dagen etter. Se [Varsler på telefonen](#varsler-på-telefonen-1300). ntfy ble fjernet i 1.29.0, fordi ingen tok det i bruk. Påminnelsesjobben kjører i GitHub Actions (`scripts/remind.mjs`), og en liten Cloudflare Worker starter den to ganger i timen (`worker/remind.js`). Den sender påminnelsene og stenger uker som er gått ut, selv om ingen har åpnet appen. Har familien valgt det, sendes det som er huket av, inn samtidig. Etter sju dager sletter jobben en slettet familie for godt. Foreldrene ser når den kjørte sist.
 
+## Utvikling og prosjektstatus
+
+[Status](docs/status.md) · [Kodekart](docs/kodekart.md) · [Plan](docs/prosjektplan.md) · [Ny enhet og publisering](docs/publisering.md)
+
+| Kommando | Resultat |
+|---|---|
+| `npm run status` | Utgave, forventet skjema, neste forslag og lokal Git-status |
+| `npm run status -- --live` | Også GitHub-kjøringer for gjeldende commit |
+| `npm run status:write` | Oppdatert statusfil fra endringslogg, skjema, cache og plan |
+| `npm run verify` | Node-tester og lokalt bygg |
+| `npm run release` | Klargjøring inkludert databasetester på isolert testserver. Oppretter og sletter testdatabasene |
+| `npm run verify:production` | Nytt bygg og sammenligning av alle filene på kryssav.no |
+
 ## Kjøre lokalt
 
 ```bash
@@ -279,7 +292,7 @@ På localhost kan du legge `?dato=2027-01-06` etter adressen for å se appen som
 
 ## GitHub Pages
 
-Workflow-filen `.github/workflows/pages.yml` publiserer appen når noe pushes til `main`. Den har to jobber: `build` tester, bygger og laster opp filene, og `deploy` publiserer dem.
+Workflow-filen `.github/workflows/pages.yml` publiserer appen når noe pushes til `main`. Jobben `build` tester og bygger, `deploy` publiserer og `verify` kontrollerer produksjon mot samme commit.
 
 Bare filene appen trenger, publiseres: de to sidene, skriptene, stilarket, manifestet, service workeren og ikonene. `scripts/build-site.mjs` kopierer dem til mappen `_site`, og det er den som lastes opp. README, `supabase/`, `docs/`, `worker/`, testene, skriptene og `package.json` ligger bare i repoet. Bygget stopper hvis en side, manifestet, `sw.js` eller et skript peker på en fil som ikke er med. Lager du en ny fil som appen laster, skriv den inn i `SITE_FILES` i `scripts/build-site.mjs`. Du kan bygge selv med `node scripts/build-site.mjs` og se hva som er med i `_site`. Bygget tømmer mappen det skriver til, så det stopper hvis mappen er repoet, en mappe over det eller en annen mappe i repoet enn `_site`.
 

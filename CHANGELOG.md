@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.61.0 – 2026-12-16
+
+- Kortere startfil for kodeagenter, kodekart, prioriteringer og felles rutine for å fortsette på en ny enhet.
+- Generert prosjektstatus og kommandoer for å klargjøre en utgivelse og kontrollere produksjon.
+- GitHub Pages verifiserer alle filene på kryssav.no etter utrulling. Ingen endring av appfiler eller databaseskjema.
+
 ## 1.60.0 – 2026-12-16
 
 - `npm run assets` beregner cacheversjonen og oppdaterer adressene, importkartet og CSP-hashen samlet. Testene stopper publisering ved utdaterte filer.

@@ -1,11 +1,6 @@
 # KryssAv · Teknisk plan 1.54–1.60
 
-**Start her på en ny enhet.** Hent siste `main` i `nilsrle/kryssav`. Les `AGENTS.md` og dette dokumentet. Kontroller [endringsloggen](../CHANGELOG.md) før du velger første åpne punkt.
-
-**Status 16. desember 2026.** [1.59.0](https://github.com/nilsrle/kryssav/commit/5aa1e49301bc9a89f34a43041be2fabe2dd37ee3) er publisert med Supabase 1.59.0. Alle 30 filer ble verifisert. Utgivelsen 1.60 bruker samme database.
-
-**Foreslått neste oppgave**
-> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Kontroller status for 1.60 før videre arbeid. Vent med publisering til jeg ber om det.
+**Fullført.** [1.60.0](https://github.com/nilsrle/kryssav/commit/c0057564d71ec403ac2e8ca9fac21bb57c91ba7f) ble publisert 16. desember 2026 med skjema 1.59.0. Se [prosjektstatus](status.md) og [videre plan](prosjektplan.md).
 
 Versjonsnumrene er forslag. Den tekniske planen foreslår å utsette videre arbeid med fuglen etter [personlighetene i 1.53](fuglegarderoben.md). De tidligere ideene om personlige bakgrunner, to reisemål som pilot, postkort og sesongkalender kan tas opp igjen med nye versjonsnumre. Oppdater status, målinger og lenke til commit etter hvert trinn.
 

@@ -7,6 +7,11 @@
     "benchmark": "node scripts/benchmark.mjs",
     "test:db": "bash scripts/test-db.sh",
     "start": "python3 -m http.server 4173",
-    "assets": "node scripts/assets.mjs"
+    "assets": "node scripts/assets.mjs",
+    "status": "node scripts/project.mjs",
+    "verify": "npm test && node scripts/build-site.mjs",
+    "release": "npm run assets && npm run status:write && npm run verify && npm run test:db",
+    "verify:production": "node scripts/build-site.mjs && node scripts/verify-production.mjs",
+    "status:write": "node scripts/project.mjs --write"
   }
 }

@@ -1,11 +1,8 @@
-# Bidra
+# Bidra til KryssAv
 
-Små endringer i tekst og oppsett gjøres rett i filene. Det finnes ikke noe byggesteg.
+Start i [kodekartet](docs/kodekart.md) og les [prosjektstatus](docs/status.md).
+Kodeagenter følger [AGENTS.md](AGENTS.md).
 
-Før du er ferdig:
-
-1. Kjør `npm test`. Har du endret `supabase/schema.sql`, kjør også `npm run test:db` (trenger en lokal Postgres).
-2. Oppdater `README.md` og `CHANGELOG.md`.
-3. Hvis en regel for uker, penger, godkjenning eller stenging endres, oppdater også `docs/regler.md`.
-
-Les `AGENTS.md` hvis du er en kodeagent. `CLAUDE.md`, `GEMINI.md` og `.github/copilot-instructions.md` peker dit.
+1. Oppdater README, CHANGELOG og relevante oppslag. Ved endrede regler oppdateres [reglene](docs/regler.md) og testene.
+2. Kjør `npm run assets`, `npm run status:write` og `npm run verify`.
+3. Følg [publiseringsrutinen](docs/publisering.md) for den komplette testsuiten på en isolert testdatabase.
