@@ -255,16 +255,14 @@ export function renderApp(vm) {
 function celebrateOverlay(vm) {
   if (!vm.celebrate) return "";
   return `
-    <div class="overlay">
-      <div class="celebrate" role="dialog" aria-modal="true" aria-label="${e(vm.celebrate.title)}">
-        <canvas id="confetti"></canvas>
-        ${birdMarkup(vm.celebrate.outfit || birdClothes(vm.child, vm.bird), "happy")}
-        <h2>${e(vm.celebrate.title)}</h2>
-        <p>${e(vm.celebrate.text)}</p>
-        ${vm.celebrate.quote ? `<blockquote class="thanks"><p>«${e(vm.celebrate.quote)}»</p><footer>Hilsen fra en forelder</footer></blockquote>` : ""}
-        <button class="primary" type="button" data-action="close-celebrate">Hurra</button>
-      </div>
-    </div>`;
+    <dialog class="celebrate" aria-labelledby="celebrate-title">
+      <canvas id="confetti" aria-hidden="true"></canvas>
+      ${birdMarkup(vm.celebrate.outfit || birdClothes(vm.child, vm.bird), "happy")}
+      <h2 id="celebrate-title">${e(vm.celebrate.title)}</h2>
+      <p>${e(vm.celebrate.text)}</p>
+      ${vm.celebrate.quote ? `<blockquote class="thanks"><p>«${e(vm.celebrate.quote)}»</p><footer>Hilsen fra en forelder</footer></blockquote>` : ""}
+      <button class="primary" type="button" data-action="close-celebrate" autofocus>Hurra</button>
+    </dialog>`;
 }
 
 // Googles «G» slik Google selv tegner den på innloggingsknapper. Fargene skal ikke endres.
@@ -752,8 +750,11 @@ function notice(vm) {
       </div>`
     : "";
   const database = vm.dbWarning ? `<div class="local-banner" role="status"><span>${e(vm.dbWarning)}</span></div>` : "";
+  const offline = vm.offline
+    ? `<div class="local-banner offline-banner" role="status"><span>Ingen nettforbindelse. Endringer lagres i skyen når du er på nett igjen.</span></div>`
+    : "";
   // Hører beskjeden til et sted lenger ned (vm.notePlace), står den der, ved knappen som ble trykket (1.23.1).
-  return local + database + (vm.notePlace ? "" : notes(vm));
+  return local + offline + database + (vm.notePlace ? "" : notes(vm));
 }
 
 function notes(vm, extra = "") {

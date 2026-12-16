@@ -205,6 +205,31 @@ export function saveLocal(state) {
   }
 }
 
+export const FETCH_TIMEOUT_MS = 20000;
+
+export function fetchWithTimeout(baseFetch = globalThis.fetch, timeoutMs = FETCH_TIMEOUT_MS) {
+  return (input, init = {}) => {
+    const timer = typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(timeoutMs) : null;
+    if (!timer) return baseFetch(input, init);
+    let signal = timer;
+    if (init?.signal) {
+      if (typeof AbortSignal.any === "function") {
+        signal = AbortSignal.any([init.signal, timer]);
+      } else {
+        const controller = new AbortController();
+        const abort = (source) => controller.abort(source.reason);
+        if (init.signal.aborted) abort(init.signal);
+        else {
+          init.signal.addEventListener("abort", () => abort(init.signal), { once: true });
+          timer.addEventListener("abort", () => abort(timer), { once: true });
+        }
+        signal = controller.signal;
+      }
+    }
+    return baseFetch(input, { ...init, signal });
+  };
+}
+
 // Supabase-biblioteket ligger i vendor/ (fra 1.20.0, PERF-11 og SEC-09). Før ble det hentet fra esm.sh ved
 // oppstart, uten integritetssjekk. Versjonen står i filnavnet. Se docs/arkitektur.md for hvordan det bygges.
 export async function createClient(url, key) {
@@ -223,10 +248,16 @@ export async function createClient(url, key) {
       flowType: "pkce",
       ...(storage ? { storage } : {}),
     },
+    global: {
+      fetch: fetchWithTimeout(),
+    },
   });
 }
 
 export function explainSaveError(error, table) {
+  if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+    return `Nettverket svarte ikke i tide ved lagring av ${table}. Sjekk tilkoblingen og prøv igjen.`;
+  }
   const code = String(error?.code || "");
   const raw = [error?.message, error?.details, error?.hint].filter(Boolean).join(" ");
   if (code === "42501" || /row-level security/i.test(raw)) {
@@ -404,37 +435,52 @@ export function returnedColumns(table, key = "id") {
   return table === "chores" ? "id,title,amount_kr" : key;
 }
 
-async function applyPlan(client, table, diff, key = "id", familyId = null, payouts = []) {
+async function applyPlan(client, table, diff, key = "id", familyId = null, payouts = [], state = { committed: 0 }) {
   // Id-ene til de voksne og e-postene gjelder bare i familien. Andre id-er er felles for alle familiene.
   const familyKey = (key === "email" || table === "adults") && familyId;
   const { upserts, remove } = diff;
+  const step = async (work) => {
+    try {
+      await work();
+      state.committed += 1;
+    } catch (error) {
+      if (state.committed > 0 && error && typeof error === "object") error.partial = true;
+      throw error;
+    }
+  };
   if (remove.length) {
-    const deleted = await scoped(client.from(table).delete().in(key, remove), familyId).select(key);
-    if (deleted.error) throw new Error(explainSaveError(deleted.error, table));
-    const gone = new Set((deleted.data || []).map((row) => row[key]));
-    const missing = remove.filter((id) => !gone.has(id));
-    if (missing.length) await confirmRemoved(client, table, key, missing, familyId);
+    await step(async () => {
+      const deleted = await scoped(client.from(table).delete().in(key, remove), familyId).select(key);
+      if (deleted.error) throw new Error(explainSaveError(deleted.error, table));
+      const gone = new Set((deleted.data || []).map((row) => row[key]));
+      const missing = remove.filter((id) => !gone.has(id));
+      if (missing.length) await confirmRemoved(client, table, key, missing, familyId);
+    });
   }
   // Svaret trenger bare nøkkelen, og for katalogen navnet og beløpet (confirmUpsert). Før kom hele
   // raden tilbake, også bildet (PERF-12, fra 1.20.0).
   const returning = returnedColumns(table, key);
   if (upserts.length) {
-    const conflict = familyKey ? `family_id,${key}` : key;
-    await expectWrite(await client.from(table).upsert(upserts, { onConflict: conflict }).select(returning), table, upserts);
+    await step(async () => {
+      const conflict = familyKey ? `family_id,${key}` : key;
+      await expectWrite(await client.from(table).upsert(upserts, { onConflict: conflict }).select(returning), table, upserts);
+    });
   }
   // Like endringer på flere rader sendes samlet, for eksempel nytt beløp på alle åpne kopier av en oppgave.
   const groups = new Map();
   for (const { id, patch } of diff.patches || []) {
     // En annen forelder kan ha registrert betaling mens kortet var åpent.
     if (table === "payouts" && ("payer" in patch || patch.paid)) {
-      const old = payouts.find(item => item.id === id);
-      const conflict = "Utbetalingen er endret. Last inn siden på nytt og kontroller beløpet og betaleren.";
-      if (!old || old.paid) throw new Error(conflict);
-      const query = scoped(client.from(table).update(patch), familyId)
-        .eq("id", id).eq("paid", false).eq("amount_kr", old.amountKr).eq("payer", old.payer);
-      const result = await query.select("id");
-      if (!result.error && !result.data?.length) throw new Error(conflict);
-      await expectWrite(result, table, [{ id, ...patch }]);
+      await step(async () => {
+        const old = payouts.find(item => item.id === id);
+        const conflict = "Utbetalingen er endret. Last inn siden på nytt og kontroller beløpet og betaleren.";
+        if (!old || old.paid) throw new Error(conflict);
+        const query = scoped(client.from(table).update(patch), familyId)
+          .eq("id", id).eq("paid", false).eq("amount_kr", old.amountKr).eq("payer", old.payer);
+        const result = await query.select("id");
+        if (!result.error && !result.data?.length) throw new Error(conflict);
+        await expectWrite(result, table, [{ id, ...patch }]);
+      });
       continue;
     }
     const text = JSON.stringify(patch);
@@ -442,8 +488,10 @@ async function applyPlan(client, table, diff, key = "id", familyId = null, payou
     groups.get(text).ids.push(id);
   }
   for (const { patch, ids } of groups.values()) {
-    const query = scoped(client.from(table).update(patch).in(key, ids), familyId);
-    await expectWrite(await query.select(returning), table, ids.map((id) => ({ [key]: id, ...patch })));
+    await step(async () => {
+      const query = scoped(client.from(table).update(patch).in(key, ids), familyId);
+      await expectWrite(await query.select(returning), table, ids.map((id) => ({ [key]: id, ...patch })));
+    });
   }
 }
 
@@ -774,6 +822,8 @@ export async function childCheck(client, args, tables) {
 }
 
 // Lagrer forskjellen mellom beforeState og afterState. Gir planen, så appen kan oppdatere radene den har lest.
+// Hvis et steg feiler etter at minst én tidligere tabell ble lagret, settes error.partial = true slik at
+// appen kan hente faktisk skytilstand på nytt i stedet for å rulle tilbake til en utdatert lokal kopi.
 export async function saveCloud(client, beforeState, afterState) {
   const familyId = afterState.familyId || null;
   if (!familyId) throw new Error(OUTDATED_DATABASE);
@@ -781,24 +831,31 @@ export async function saveCloud(client, beforeState, afterState) {
     throw new Error("Familien ble byttet under lagringen. Ingenting ble lagret. Prøv igjen.");
   }
   const plan = planCloudSave(beforeState, afterState);
-  await applyPlan(client, "adults", plan.adults, "id", familyId);
-  await applyPlan(client, "children", plan.children, "id", familyId);
-  await applyPlan(client, "chores", plan.chores, "id", familyId);
-  await applyPlan(client, "duties", plan.duties, "id", familyId);
+  const progress = { committed: 0 };
+  await applyPlan(client, "adults", plan.adults, "id", familyId, [], progress);
+  await applyPlan(client, "children", plan.children, "id", familyId, [], progress);
+  await applyPlan(client, "chores", plan.chores, "id", familyId, [], progress);
+  await applyPlan(client, "duties", plan.duties, "id", familyId, [], progress);
   // Utbetalingen lagres før uken og oppgavene. Id-en er laget av oppgavene som ble godkjent,
   // så feiler resten, kan forelderen godkjenne på nytt og få den samme raden, ikke en til.
   // Andre veien ville oppgavene stått som godkjent uten utbetaling.
-  await applyPlan(client, "payouts", plan.payouts, "id", familyId, beforeState?.payouts);
-  await applyPlan(client, "periods", plan.periods, "id", familyId);
+  await applyPlan(client, "payouts", plan.payouts, "id", familyId, beforeState?.payouts, progress);
+  await applyPlan(client, "periods", plan.periods, "id", familyId, [], progress);
   // Et oppdrag lagres før oppgaven som peker på det.
-  await applyPlan(client, "missions", plan.missions, "id", familyId);
-  await applyPlan(client, "chore_instances", plan.instances, "id", familyId);
-  await applyPlan(client, "duty_checks", plan.dutyChecks, "id", familyId);
-  await applyPlan(client, "allowed_emails", plan.emails, "email", familyId);
+  await applyPlan(client, "missions", plan.missions, "id", familyId, [], progress);
+  await applyPlan(client, "chore_instances", plan.instances, "id", familyId, [], progress);
+  await applyPlan(client, "duty_checks", plan.dutyChecks, "id", familyId, [], progress);
+  await applyPlan(client, "allowed_emails", plan.emails, "email", familyId, [], progress);
   if (plan.settings) {
-    const { id, ...row } = plan.settings;
-    const result = await client.from("families").update(row).eq("id", id).select("id");
-    await expectWrite(result, "familiens innstillinger", [plan.settings]);
+    try {
+      const { id, ...row } = plan.settings;
+      const result = await client.from("families").update(row).eq("id", id).select("id");
+      await expectWrite(result, "familiens innstillinger", [plan.settings]);
+      progress.committed += 1;
+    } catch (error) {
+      if (progress.committed > 0 && error && typeof error === "object") error.partial = true;
+      throw error;
+    }
   }
   return plan;
 }

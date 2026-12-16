@@ -138,6 +138,7 @@ const ui = {
   // Når påminnelsen kjørte sist (OPS-03). Bare foreldrene ser det.
   reminderRanAt: null,
   error: "",
+  offline: typeof navigator !== "undefined" && navigator.onLine === false,
   celebrate: null,
   preview: false,
   previewFrom: null,
@@ -225,8 +226,24 @@ const reloads = createReloadQueue({
   reload: work => queueRefresh(work),
 });
 let celebrateTimer = null;
+let busyTimer = null;
 let baseline = null;
 let bootstrapping = false;
+
+function setBusy(active) {
+  ui.busy = active;
+  clearTimeout(busyTimer);
+  busyTimer = null;
+  if (active) {
+    root.setAttribute("aria-busy", "true");
+    busyTimer = setTimeout(() => {
+      if (ui.busy) root.classList.add("is-busy");
+    }, 300);
+  } else {
+    root.removeAttribute("aria-busy");
+    root.classList.remove("is-busy");
+  }
+}
 const queueRefresh = createRefreshQueue(refreshMember, refreshData);
 const subscribeFamily = createFamilySubscription(CLOUD_TABLES, reloads);
 const installer = createInstaller();
@@ -308,6 +325,7 @@ function viewModel() {
     screen: ui.screen,
     notice: ui.notice,
     error: ui.error,
+    offline: mode === "cloud" && ui.offline,
     dbWarning: mode === "cloud" && role() === "parent" ? ui.dbWarning || "" : "",
     reminderRanAt: mode === "cloud" && role() === "parent" ? ui.reminderRanAt : null,
     celebrate: ui.celebrate,
@@ -676,8 +694,20 @@ function render({ background = false } = {}) {
   if (ui.screen?.type === "child") updatePayerPreview(root.querySelector('[data-form="save-child"]'));
   tickResend();
   if (ui.celebrate) {
-    const overlay = root.querySelector(".overlay");
-    if (overlay && !overlay.contains(document.activeElement)) overlay.querySelector("[data-action='close-celebrate']")?.focus({ preventScroll: true });
+    const dialog = root.querySelector("dialog.celebrate");
+    if (dialog) {
+      if (!dialog.open && typeof dialog.showModal === "function") dialog.showModal();
+      dialog.oncancel = (event) => {
+        event.preventDefault();
+        closeCelebrate();
+      };
+      dialog.onclick = (event) => {
+        if (event.target === dialog) closeCelebrate();
+      };
+      if (!dialog.contains(document.activeElement)) {
+        dialog.querySelector("[data-action='close-celebrate']")?.focus({ preventScroll: true });
+      }
+    }
     startConfetti();
   }
 }
@@ -742,6 +772,20 @@ async function persist(before, { background = false } = {}) {
     if (cloudTables && cloudTables.family?.id === state.familyId) cloudTables = applySaved(cloudTables, plan);
   } catch (error) {
     quietUntil = 0;
+    const isPartial = Boolean(error?.partial);
+    const isTimeout = error?.name === "TimeoutError" || error?.name === "AbortError";
+    let resynced = false;
+    if (isPartial || isTimeout) {
+      // Noen tabeller kan ha blitt lagret før feilen eller tidsavbruddet. Hent faktisk tilstand fra skyen
+      // slik at skjermen ikke viser en utdatert, tilbakerullet kopi.
+      try {
+        state = await reloadCloud();
+        remember();
+        resynced = true;
+      } catch {
+        // Fallback: commit() ruller tilbake til baseline.
+      }
+    }
     // Rollen ble lest da familien ble lastet, og reglene i databasen stopper feil rolle uansett.
     // Bare når lagringen feiler, spør appen hva databasen mener, for å forklare feilen (PERF-06).
     const databaseRole = await familyRole(client, familyId()).catch(() => null);
@@ -749,7 +793,13 @@ async function persist(before, { background = false } = {}) {
       const got = databaseRole.data || "ingen";
       throw new Error(`Databasen sier at rollen er «${got}», ikke forelder. ${identityLine()} Google-e-posten må stå i allowed_emails som parent, og members.user_id må være samme id som i auth.users. Se docs/diagnose.sql.`);
     }
-    throw new Error(`${error.message || "Kunne ikke lagre."} ${identityLine()}`);
+    const reason = isTimeout
+      ? "Nettverket svarte ikke i tide. Sjekk tilkoblingen og prøv igjen."
+      : error.message || "Kunne ikke lagre.";
+    const partialNote = isPartial
+      ? (resynced ? " Noe ble lagret før det stoppet, og appen hentet siste tilstand på nytt." : " Noe kan ha blitt lagret før det stoppet. Last inn siden på nytt.")
+      : "";
+    throw new Error(`${reason}${partialNote} ${identityLine()}`);
   }
   remember();
   if (!background && !ui.notice) ui.notice = "Lagret.";
@@ -811,7 +861,7 @@ function changed(result) {
 // save lagrer i stedet for persist, for eksempel godkjenningen, som databasen lagrer samlet.
 async function commit(work, after = null, save = null) {
   if (ui.busy) return;
-  ui.busy = true;
+  setBusy(true);
   ui.notice = "";
   if (ui.tab === "godkjenning") ui.paymentTarget = null;
   // Barnets RPC lagrer selv. Baseline er fortsatt tilgjengelig ved feil.
@@ -828,10 +878,12 @@ async function commit(work, after = null, save = null) {
   } catch (error) {
     if (baseline) state = structuredClone(baseline);
     ui.notice = "";
-    ui.error = error.message || "Kunne ikke lagre.";
+    ui.error = error?.name === "TimeoutError" || error?.name === "AbortError"
+      ? "Nettverket svarte ikke i tide. Sjekk tilkoblingen og prøv igjen."
+      : error.message || "Kunne ikke lagre.";
     render();
   } finally {
-    ui.busy = false;
+    setBusy(false);
   }
 }
 
@@ -925,15 +977,20 @@ function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function closeCelebrate() {
+  clearTimeout(celebrateTimer);
+  celebrateTimer = null;
+  if (!ui.celebrate) return;
+  ui.celebrate = null;
+  render();
+}
+
 // Takk, nye antrekk og rekorder blir stående til barnet lukker feiringen selv.
 function celebrate(title, text, quote = "", { outfit = "", record = 0 } = {}) {
   ui.celebrate = { title, text, quote, outfit };
   clearTimeout(celebrateTimer);
   if (quote || outfit || record) return;
-  celebrateTimer = setTimeout(() => {
-    ui.celebrate = null;
-    render();
-  }, 4200);
+  celebrateTimer = setTimeout(closeCelebrate, 4200);
 }
 
 // Utbetalingene barnet allerede har sett feiringen for. En ødelagt verdi skal ikke stoppe appen.
@@ -1876,7 +1933,7 @@ async function onAction(button) {
     if (ui.busy || !client || !familyId()) return;
     const name = button.dataset.name || "barnet";
     if (!confirm(`Fjerne telefonen til ${name}? Den trenger en ny kode for å komme inn igjen.`)) return;
-    ui.busy = true;
+    setBusy(true);
     try {
       const { error } = await client.rpc("remove_code_member", { p_family: familyId(), p_user: button.dataset.user });
       if (error) {
@@ -1888,7 +1945,7 @@ async function onAction(button) {
     } catch {
       ui.error = "Fikk ikke kontakt. Prøv igjen.";
     } finally {
-      ui.busy = false;
+      setBusy(false);
     }
     await queueRefresh({ data: true });
     return;
@@ -2037,8 +2094,7 @@ async function onAction(button) {
     return;
   }
   if (action === "close-celebrate") {
-    ui.celebrate = null;
-    render();
+    closeCelebrate();
     return;
   }
   if (action === "expand" || action === "checklist") {
@@ -3653,6 +3709,19 @@ window.matchMedia("(display-mode: standalone)").addEventListener?.("change", ref
 // Telefonen kan ha sovet med appen åpen. Da kan sanntid ha falt ut, og listen lastes på nytt.
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && mode === "cloud" && session && state) scheduleReload();
+});
+
+window.addEventListener("offline", () => {
+  ui.offline = true;
+  if (mode === "cloud") render();
+});
+
+window.addEventListener("online", () => {
+  ui.offline = false;
+  if (mode === "cloud") {
+    render();
+    if (session && state) scheduleReload();
+  }
 });
 
 if ("serviceWorker" in navigator) {

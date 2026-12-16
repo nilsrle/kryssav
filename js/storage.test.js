@@ -4,7 +4,7 @@ import test from "node:test";
 import { achievementHistory, bonusProgress, periodSummaries, addDays, streakInfo, walletFor, wardrobeProgress, approveMission, approvePending, blankState as freshState, counterMission, deleteChore, endGoal, materialize, proposeMission, removeAdult, sendBack, setChildReminder, setGoal, setPause, submitWeek, toggleDuty, toggleInstance, updateFamily, updateSettings, upsertChild, upsertChore } from "./logic.js";
 import { EXPORT_FORMAT, exportFamily, payoutsCsv, stateFromTables, tablesFromState } from "./map.js";
 import { readFileSync } from "node:fs";
-import { sameData, readMembership, childCheck, DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, saveLocal, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadActiveTables, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING, storageGet, storageSet, storageRemove } from "./storage.js";
+import { sameData, readMembership, childCheck, DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, fetchWithTimeout, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, saveLocal, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadActiveTables, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING, storageGet, storageSet, storageRemove } from "./storage.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -1508,4 +1508,65 @@ test("storage-hjelperne tåler blokkert lagring og saveLocal gir tydelig feilmel
     if (previous) Object.defineProperty(globalThis, "localStorage", previous);
     else delete globalThis.localStorage;
   }
+});
+
+test("fetchWithTimeout setter tidsavbrudd, beholder avbrytelse fra kaller, og explainSaveError forklarer tidsavbrudd", async () => {
+  const seen = [];
+  const wrapped = fetchWithTimeout(async (url, init) => {
+    seen.push({ url, signal: init.signal });
+    return new Response("ok");
+  }, 5000);
+  await wrapped("https://x.supabase.co/rest/v1/families");
+  assert.equal(seen[0].signal instanceof AbortSignal, true);
+  assert.equal(seen[0].signal.aborted, false);
+
+  const caller = new AbortController();
+  caller.abort(new Error("stopp"));
+  await wrapped("https://x.supabase.co/rest/v1/families", { signal: caller.signal });
+  assert.equal(seen[1].signal.aborted, true);
+
+  const timeoutError = Object.assign(new Error("The operation timed out"), { name: "TimeoutError" });
+  assert.match(explainSaveError(timeoutError, "chores"), /Nettverket svarte ikke i tide ved lagring av chores/);
+});
+
+test("saveCloud merker feil som delvis (partial) bare når minst én tidligere tabell ble lagret", async () => {
+  const before = materialize(blankState(), "2026-12-01");
+  before.familyId = "f-1";
+  const after = structuredClone(before);
+  after.adults[0].name = "Mamma Ny";
+  after.chores[0].title = "Nytt navn";
+
+  const makeClient = (failTable) => ({
+    from(table) {
+      const done = (rows) => ({
+        select: async () => (table === failTable
+          ? { data: null, error: { message: "nettverksfeil" } }
+          : { data: rows, error: null }),
+      });
+      return {
+        upsert: (rows) => done(rows),
+        update: (patch) => ({
+          eq: () => ({
+            in: (_k, ids) => done(ids.map((id) => ({ id, ...patch, title: after.chores[0].title, amount_kr: after.chores[0].amountKr }))),
+            select: async () => (table === failTable ? { data: null, error: { message: "nettverksfeil" } } : { data: [{ id: "f-1" }], error: null }),
+          }),
+          in: (_k, ids) => ({
+            eq: () => done(ids.map((id) => ({ id, ...patch, title: after.chores[0].title, amount_kr: after.chores[0].amountKr }))),
+            select: async () => (table === failTable ? { data: null, error: { message: "nettverksfeil" } } : { data: ids.map((id) => ({ id, ...patch })), error: null }),
+          }),
+        }),
+        delete: () => ({ in: () => ({ eq: () => ({ select: async () => ({ data: [], error: null }) }) }) }),
+      };
+    },
+  });
+
+  // Feil på aller første tabell (adults): ingenting lagret, så partial er falsy.
+  const firstFail = await saveCloud(makeClient("adults"), before, after).catch((err) => err);
+  assert.ok(firstFail instanceof Error);
+  assert.equal(Boolean(firstFail.partial), false);
+
+  // Feil på neste tabell (chores) etter at adults ble lagret: partial er true.
+  const secondFail = await saveCloud(makeClient("chores"), before, after).catch((err) => err);
+  assert.ok(secondFail instanceof Error);
+  assert.equal(secondFail.partial, true);
 });
