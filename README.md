@@ -243,6 +243,8 @@ python3 -m http.server 4173
 
 Åpne http://127.0.0.1:4173/
 
+Fra 1.57 beholder barnets oppgaveliste uendrede kort ved avkryssing. Lagringen hopper over uendret historikk. Målingene ligger i [teknisk plan](docs/teknisk-plan.md).
+
 Fra 1.56 hentes uavhengige data parallelt under oppstart. Medlemskapet kontrolleres før familiedata leses. Appen bruker fortsatt databaseskjema 1.55.0.
 
 Kjør `npm run benchmark` for å måle lokal ytelse med 4–260 uker syntetisk historikk. Sammenlign på samme maskin med samme Node-versjon. Se [teknisk plan](docs/teknisk-plan.md) for metode og målinger.

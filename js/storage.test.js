@@ -3,7 +3,7 @@ import test from "node:test";
 import { approveMission, approvePending, blankState as freshState, counterMission, deleteChore, endGoal, materialize, proposeMission, removeAdult, sendBack, setChildReminder, setGoal, setPause, submitWeek, toggleDuty, toggleInstance, updateFamily, updateSettings, upsertChild, upsertChore } from "./logic.js";
 import { EXPORT_FORMAT, exportFamily, payoutsCsv, stateFromTables, tablesFromState } from "./map.js";
 import { readFileSync } from "node:fs";
-import { readMembership, childCheck, DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING } from "./storage.js";
+import { sameData, readMembership, childCheck, DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING } from "./storage.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -1260,4 +1260,43 @@ test("oppstart leser ingen medlemsrader etter avvist tilgang eller feil", async 
     assert.deepEqual(await readMembership(client, "u"), { claim });
   }
   assert.deepEqual(client.calls, []);
+});
+
+test("sameData ser endringer i krav og rekkefølge, uavhengig av nøkkelrekkefølge", () => {
+  const a = { picks: ["a", "b"], groups: [{ name: "x", pick: 2 }] };
+  assert.ok(sameData(a, { groups: [{ pick: 2, name: "x" }], picks: ["a", "b"] }));
+  assert.ok(!sameData(a, { ...a, picks: ["b", "a"] }));
+  assert.ok(!sameData(a, { ...a, groups: [{ name: "x", pick: 1 }] }));
+  assert.ok(!sameData([], {}));
+  assert.ok(!sameData({ key: null }, { other: null }));
+});
+
+test("lagringsplanen tar med endrede uker og oppgaver når resten av historikken er lik", () => {
+  const before = materialize(blankState(), "2026-12-02");
+  const after = structuredClone(before);
+  const item = after.instances[0];
+  item.checked = true;
+  after.periods[item.periodId].feedback = "Godt jobbet";
+  const plan = planCloudSave(before, after);
+  assert.deepEqual(plan.instances.patches, [{ id: item.id, patch: { checked: true } }]);
+  assert.deepEqual(plan.periods.patches, [{ id: item.periodId, patch: { feedback: "Godt jobbet" } }]);
+  assert.deepEqual(plan.payouts, { upserts: [], patches: [], remove: [] });
+  const tables = tablesFromState(before);
+  const updated = applySaved(tables, plan);
+  assert.equal(updated.payouts, tables.payouts);
+  assert.notEqual(updated.instances, tables.instances);
+  assert.equal(tables.instances[0].checked, false);
+});
+
+test("sanntid gjenbruker bare tabellene når serveren bekrefter en uendret rad", async () => {
+  const item = { id: "i", family_id: "f", checked: true, criteria_done: ["a"] };
+  const tables = { instances: [item] };
+  const changes = [{ table: "chore_instances", type: "UPDATE", row: item }];
+  const read = rows => refreshRows(readClient({ chore_instances: rows }), "f", tables, changes);
+  assert.equal(await read([structuredClone(item)]), tables);
+  const changed = await read([{ ...item, criteria_done: ["b"] }]);
+  assert.notEqual(changed, tables);
+  assert.deepEqual(changed.instances[0].criteria_done, ["b"]);
+  assert.deepEqual((await read([])).instances, []);
+  assert.deepEqual(tables.instances[0].criteria_done, ["a"]);
 });

@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 1.57.0 – ikke publisert
+
+- Når barnet krysser av, beholder appen uendrede oppgavekort, tastaturfokus og en åpen «Ferdig»-liste. En bekreftelse fra sanntid med samme data utløser ingen ny tegning.
+- Appen lager færre kopier av historikken og hopper over uendrede uker, oppgaver og utbetalinger når den planlegger lagring. Databaseskjemaet er fortsatt 1.55.0.
+
 ## 1.56.0 – 2026-12-16
 
 - Appen henter uavhengige data samtidig ved innlogging og familievalg. Den sjekker fortsatt tilgangen før den henter familiens oppgaver.

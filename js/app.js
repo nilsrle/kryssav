@@ -93,6 +93,7 @@ import {
   loadLocal,
   loadTables,
   readMembership,
+  sameData,
   refreshRows,
   childCheck,
   applySaved,
@@ -821,7 +822,7 @@ async function persist(before, { background = false } = {}) {
   if (role() !== "parent") {
     throw new Error(`${identityLine()} Bare en forelder kan lagre beløp og oppgaver.`);
   }
-  const prior = before || (baseline ? structuredClone(baseline) : null);
+  const prior = before || baseline;
   quietUntil = Date.now() + 4000;
   try {
     const plan = await saveCloud(client, prior, state);
@@ -900,9 +901,10 @@ async function commit(work, after = null, save = null) {
   ui.busy = true;
   ui.notice = "";
   if (ui.tab === "godkjenning") ui.paymentTarget = null;
-  const before = state ? structuredClone(state) : null;
+  // Barnets RPC lagrer selv. Baseline er fortsatt tilgjengelig ved feil.
+  const before = state && !cloudChild() && (mode === "cloud" || save) ? structuredClone(state) : null;
   try {
-    const result = await work();
+    const result = await work(before);
     if (result === false) {
       render();
       return;
@@ -1288,14 +1290,14 @@ async function afterLoad() {
     const loaded = structuredClone(state);
     materialize(state, today());
     baseline = loaded;
-    if (JSON.stringify(state) !== JSON.stringify(loaded)) {
+    if (!sameData(state, loaded)) {
       // En lagringsfeil her betyr ikke at kontoen mangler tilgang. Listen vises med feilen.
       try {
         await persist(loaded, { background: true });
       } catch (error) {
         ui.error = error.message || "Kunne ikke lagre.";
       }
-    } else remember();
+    }
   } else {
     remember();
   }
@@ -1315,7 +1317,13 @@ async function refreshData(work) {
   if (!session || !member || !state || !cloudTables || cloudTables.family?.id !== familyId()) return refreshMember();
   try {
     if (work.data) cloudTables = await loadTables(client, familyId());
-    else cloudTables = await refreshRows(client, familyId(), cloudTables, work.changes);
+    else {
+      const before = cloudTables;
+      const next = await refreshRows(client, familyId(), before, work.changes);
+      // En sanntidsmelding kan bekrefte krysset vi nettopp har vist.
+      if (next === before && cloudChild() && today() === loadedDay) return;
+      cloudTables = next;
+    }
     state = stateFromTables(cloudTables);
     if (ui.morePage === "familien" && role() === "parent" && (work.data || work.changes?.some(change => change.table === "adults"))) await loadFamilyAccounts(true);
   } catch {
@@ -3558,8 +3566,7 @@ async function onSubmit(form) {
         + `Den åpne uken mister ${fewer === 1 ? "den" : "dem"}, og en gang som ikke er påbegynt, går først. Det som er sendt inn, beholdes.`;
       if (!confirm(question)) return;
     }
-    const before = state ? structuredClone(state) : null;
-    await commit(() => {
+    await commit(before => {
       const result = saveChoreRow(state, input);
       if (!changed(result)) return false;
       for (const chore of result.chores) {

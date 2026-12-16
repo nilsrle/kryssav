@@ -1,6 +1,7 @@
 import { DEFAULT_ADULTS, blankState, formatMoment, normalizeAdult, normalizeChild, normalizeSettings, upgradeLegacyState } from "./logic.js";
 import {
   choreFromRow,
+  choreToRow,
   dutyFromRow,
   emailFromRow,
   goalFromRow,
@@ -233,7 +234,9 @@ function confirmUpsert(sent, returned, table) {
 export function missingChoreAmount(before, after, chore) {
   const previous = before?.chores?.find((item) => item.id === chore.id);
   if (previous && storedAmount(previous.amountKr) === storedAmount(chore.amountKr)) return null;
-  const plan = planCloudSave(before, after).chores;
+  const current = after.chores.find(item => item.id === chore.id);
+  if (!current) return chore;
+  const plan = rowDiff(previous ? [choreToRow(previous)] : [], [choreToRow(current)]);
   const row = plan.upserts.find((item) => item.id === chore.id) || plan.patches.find((item) => item.id === chore.id)?.patch;
   if (row && storedAmount(row.amount_kr) === storedAmount(chore.amountKr)) return null;
   return chore;
@@ -244,11 +247,27 @@ async function expectWrite(result, table, sent) {
   return confirmUpsert(sent, result.data, table);
 }
 
-// Kolonnene som er endret på en rad. Verdiene sammenlignes som JSON, også lister og objekter.
+// Data fra appen og Supabase er vanlige objekter og lister. Stopp ved første
+// forskjell uten å lage to store JSON-strenger. Rekkefølge teller i lister.
+export function sameData(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!sameData(a[i], b[i])) return false;
+    return true;
+  }
+  if (Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const key of keys) if (!Object.hasOwn(b, key) || !sameData(a[key], b[key])) return false;
+  return true;
+}
+
 function changedColumns(old, row) {
   const changed = {};
-  for (const [column, value] of Object.entries(row)) {
-    if (JSON.stringify(old[column]) !== JSON.stringify(value)) changed[column] = value;
+  for (const column of Object.keys(row)) {
+    if (!sameData(old[column], row[column])) changed[column] = row[column];
   }
   return changed;
 }
@@ -265,7 +284,6 @@ function rowDiff(beforeRows, afterRows, key = "id") {
   const remove = [];
   for (const [id, row] of after) {
     const old = before.get(id);
-    if (old && JSON.stringify(old) === JSON.stringify(row)) continue;
     if (old) {
       const changed = changedColumns(old, row);
       if (Object.keys(changed).length) patches.push({ id, patch: changed });
@@ -282,9 +300,17 @@ function rowDiff(beforeRows, afterRows, key = "id") {
 export function planCloudSave(beforeState, afterState) {
   // Barnets valg følger eksporten, men lagres bare gjennom child_action.
   const profiles = rows => rows.map(({ bird_name, bird_outfit, bird_wardrobe, bird_favorite, bird_goal, bird_personality, bird_quiet, ...profile }) => profile);
-  const after = tablesFromState(afterState);
+  // Uendret historikk gir ingen skriving. Unngå å bygge to sett med like
+  // databaserader når en forelder for eksempel redigerer et navn.
+  const skip = {};
+  if (beforeState && beforeState.familyId === afterState.familyId) {
+    for (const key of ["instances", "periods", "payouts"]) {
+      if (sameData(beforeState[key], afterState[key])) skip[key] = key === "periods" ? {} : [];
+    }
+  }
+  const after = tablesFromState({ ...afterState, ...skip });
   const before = beforeState
-    ? tablesFromState(beforeState)
+    ? tablesFromState({ ...beforeState, ...skip })
     : { adults: [], children: [], chores: [], duties: [], periods: [], missions: [], instances: [], payouts: [], dutyChecks: [], emails: [], settings: null };
   return {
     adults: rowDiff(before.adults, after.adults),
@@ -565,7 +591,7 @@ export const ROW_BATCH = 100;
 // leses bare radene hendelsene gjelder, med id. En rad som ikke kommer tilbake, er slettet eller ikke
 // lenger synlig, og fjernes. En sletting har bare primærnøkkelen. Den kan gjelde en annen familie, for
 // Supabase filtrerer ikke slettinger. Id-ene er unike på tvers av familiene, unntatt de voksne, der
-// family_id er med i nøkkelen og sjekkes. Mangler id-en, leses hele tabellen. Gir en ny tables.
+// family_id er med i nøkkelen og sjekkes. Mangler id-en, leses hele tabellen. Beholder tables når radene er uendret.
 export async function refreshRows(client, familyId, tables, changes) {
   const next = { ...tables };
   const work = new Map();
@@ -592,7 +618,7 @@ export async function refreshRows(client, familyId, tables, changes) {
     const { data, error } = await client.from("families").select("*").eq("id", familyId).maybeSingle();
     if (error) throw error;
     if (!data) throw new Error("Fant ikke familien. Logg ut og inn igjen.");
-    next.family = data;
+    if (!sameData(tables.family, data)) next.family = data;
   }
   for (const [table, item] of work) {
     const spec = CLOUD_TABLES[table];
@@ -610,9 +636,12 @@ export async function refreshRows(client, familyId, tables, changes) {
       fetched.push(...(data || []));
     }
     const gone = new Set([...item.fetch, ...item.remove]);
-    next[spec.key] = (tables[spec.key] || []).filter((row) => !gone.has(row.id)).concat(fetched).sort(compareRows(spec.order));
+    const rows = tables[spec.key] || [];
+    const previous = rows.filter(row => gone.has(row.id));
+    if (sameData(previous, fetched)) continue;
+    next[spec.key] = rows.filter(row => !gone.has(row.id)).concat(fetched).sort(compareRows(spec.order));
   }
-  return next;
+  return Object.keys(next).every(key => next[key] === tables[key]) ? tables : next;
 }
 
 // Legger det som nettopp ble lagret, inn i radene appen har lest (fra 1.20.0, PERF-08). Hendelsene fra
@@ -623,6 +652,7 @@ export function applySaved(tables, plan) {
   for (const spec of Object.values(CLOUD_TABLES)) {
     const diff = plan[spec.key];
     if (!diff) continue;
+    if (!diff.remove?.length && !diff.upserts?.length && !diff.patches?.length) continue;
     const key = spec.key === "emails" ? "email" : "id";
     const rows = new Map((tables[spec.key] || []).map((row) => [row[key], row]));
     for (const id of diff.remove || []) rows.delete(id);

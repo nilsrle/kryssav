@@ -249,6 +249,12 @@ Første gang `schema.sql` fra 1.4.0 kjøres, finnes ingen rad i `families`. Da l
 
 Standardoppgavene legges bare inn når `settings` ikke har noen rad, altså første gang. Å kjøre filen på nytt setter ikke beløpene tilbake og legger ikke tilbake oppgaver som er slettet. Før 1.19.0 la filen også inn tre eksempeladresser (`bytt-ut-…`). Nå legges den første e-posten inn for hånd (README). Standarden for et nytt barn, og for `settings`, er dagens dato i Oslo og én uke om gangen (7 og 6), som i `create_family` og i prøvemodus (`DEFAULT_CHILD` og `blankState(today)` i `js/logic.js`). Testene bruker en egen, fast ukeplan (`TEST_PLAN`), så de ikke avhenger av datoen (DEMO-01). Utbetalinger, uker, godkjenninger, hverdagsplikter og påminnelsesloggen har ingen setninger i filen som endrer eksisterende rader.
 
+## Lagring og oppgavekort i 1.57
+
+`commit` deler øyeblikksbildet med oppgaveredigeringen. Barnets databasehandlinger beholder siste lagrede `baseline` til bruk ved feil. Ved uendret innlasting for en forelder brukes kopien fra før `materialize` videre. `sameData` sammenligner vanlige objekter og lister felt for felt. `planCloudSave` utelater uendret historikk før konvertering til databaserader.
+
+Når sanntid bekrefter uendrede rader, returnerer `refreshRows` samme tabellobjekt. Barnets visning kan da hoppe over ny behandling samme dag. Ved endringer lager `createAppView` fortsatt HTML. For samme barn, familie og dato kan `updateTaskPage` beholde like kort og oppdatere de endrede kortene i begge kolonnene. Ved annen navigasjon, overlegg eller endret struktur brukes full tegning.
+
 ## Oppstart i 1.56
 
 `readMembership` og appinnstillingene hentes samtidig. Invitasjoner kan endre medlemskap, så `claim_membership` fullføres før spørringen mot `members`. Først etter valg av et bekreftet medlemskap hentes familieinnholdet. For barn venter `readFamilyTables` på `child_action` med `maintain` før tabellene leses. Navn til familievelgeren hentes parallelt.

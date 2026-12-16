@@ -2,10 +2,10 @@
 
 **Start her på en ny enhet.** Hent siste `main` i `nilsrle/kryssav`. Les `AGENTS.md` og dette dokumentet. Kontroller [endringsloggen](../CHANGELOG.md) før du velger første åpne punkt.
 
-**Status 16. desember 2026.** [1.55.0](https://github.com/nilsrle/kryssav/commit/865ce5ad161f53f23f8f8b5b2e9498f28f9babf9) er publisert og verifisert på kryssav.no. Begge GitHub-kjøringene besto. Supabase er oppdatert til 1.55.0. Klientversjon 1.56 bruker samme skjema.
+**Status 16. desember 2026.** [1.56.0](https://github.com/nilsrle/kryssav/commit/b5a43a7610d54986d2aa5936a8a60dde7352952c) er publisert og verifisert på kryssav.no. Begge GitHub-kjøringene besto. Supabase er oppdatert til 1.55.0. 1.57 er testet lokalt og venter på publisering. Ingen databaseendring.
 
 **Foreslått neste oppgave**
-> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Utfør 1.57, mål før og etter, kjør testene og rapporter resultatet. Vent med publisering til jeg ber om det.
+> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Etter publisering av 1.57, utfør 1.58, mål før og etter, kjør testene og rapporter resultatet. Vent med publisering til jeg ber om det.
 
 Versjonsnumrene er forslag. Den tekniske planen foreslår å utsette videre arbeid med fuglen etter [personlighetene i 1.53](fuglegarderoben.md). De tidligere ideene om personlige bakgrunner, to reisemål som pilot, postkort og sesongkalender kan tas opp igjen med nye versjonsnumre. Oppdater status, målinger og lenke til commit etter hvert trinn.
 
@@ -54,11 +54,28 @@ Tid fra navigasjon til hovedmenyen var i dokumentet med testdata i Chromium (375
 | Barn, flere familier | 820 ms | 758 ms |
 | Forelder, flere familier | 853 ms | 635 ms |
 
+## 1.57 · Kopiering og tegning (PERF-04 og PERF-05)
+
+- [x] Fjernet overflødige kopier ved avkryssing, oppgaveredigering og innlasting. Beholdt kopi til bruk ved feil.
+- [x] Sammenlign data før konvertering av uendret historikk. Hopp over ny tegning når sanntid bekrefter barnets lagrede kryss.
+- [x] Oppdater endrede oppgavekort, beløp og fremgang. Kontrollert mot full tegning i Chromium. Tastaturfokus på en urørt rad, rulleposisjonen og åpen «Ferdig» ble bevart.
+- [x] 335 tester og bygg besto. Testet sjekkliste, avkryssing, angre og avvist lagring med simulert Supabase i Chromium.
+
+Tid for å lage lagringsplan ved uendrede data i `npm run benchmark`. Median av tre serier per versjon kjørt annenhver gang på samme maskin. Tallene omfatter ikke selve lagringen i Supabase.
+
+| Uker | 1.56 | 1.57 |
+|---:|---:|---:|
+| 4 | 0,220 ms | 0,082 ms |
+| 52 | 2,004 ms | 0,596 ms |
+| 156 | 5,763 ms | 1,517 ms |
+| 260 | 10,562 ms | 3,667 ms |
+
+I én lokal Chromium-serie med syv oppgaver tok oppdatering av HTML og layout omtrent 5,1 ms før og 4,1 ms etter (30 vekslinger etter seks oppvarminger). Dette er en indikasjon, og omfatter ikke nettverk eller maling av skjermen.
+
 ## Videre prioritering
 
 | Trinn | Funn og tiltak | Hva som skal verifiseres |
 |---|---|---|
-| 1.57 · Middels risiko | **PERF-04 og PERF-05.** [commit](../js/app.js#L887), [afterLoad](../js/app.js#L1254) og [planCloudSave](../js/storage.js#L282) kopierer eller sammenligner hele datasett. [createAppView](../js/render.js#L149) genererer hele visningen før bakgrunnssjekken og erstatter normalt hele roten. | Fjern overflødige kopier først. Mål effekten før delvis oppdatering av rad, beløp og fremgang. Behold tilbakerulling, fokus, rulling og åpne skjemaer. |
 | 1.58 · Middels risiko | Del opp `onAction` og `onSubmit` og samle kode etter fagområde. Start med fuglen. Skill synkronisering, innlogging, lagring og visninger. Organiser CSS etter komponent. | Små, testbare flyttinger med uendret oppførsel. Behold vanlig JavaScript, SVG og dagens publiseringsløp. |
 | 1.59 · Høy risiko | **PERF-02.** [loadTables](../js/storage.js#L507) leser hele den synlige familiehistorikken. Del i aktive data, beregnede sammendrag og detaljhistorikk ved behov. | Sammenlign beløp, bonus, betalinger, rekorder, plagg og eksport mot full historikk. Test mer enn 1 000 rader, pauser og flere barn. |
 | 1.60 · Middels risiko | Automatiser cacheversjon, importkart og CSP-hash. Innfør versjonerte migreringer ved siden av samlet `supabase/schema.sql`. | Test både ny database og oppgradering. Bruk felles scenarioer for forretningsregler i JavaScript og SQL. |

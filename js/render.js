@@ -144,10 +144,54 @@ export function renderFramed(href) {
   </section>`;
 }
 
+// På Oppgaver består begge kolonnene av selvstendige kort. Behold like kort
+// i dokumentet også når en rad flyttes til eller fra Ferdig.
+function updateCards(column, fresh) {
+  let current = column.firstElementChild;
+  for (const card of [...fresh.children]) {
+    if (current?.nextElementSibling?.isEqualNode(card) && !current.isEqualNode(card)) {
+      const removed = current;
+      current = current.nextElementSibling;
+      removed.remove();
+    }
+    if (current?.isEqualNode(card)) {
+      current = current.nextElementSibling;
+    } else if (current && !card.nextElementSibling?.isEqualNode(current)) {
+      const old = current;
+      current = current.nextElementSibling;
+      old.replaceWith(card);
+    } else {
+      column.insertBefore(card, current);
+    }
+  }
+  while (current) {
+    const old = current;
+    current = current.nextElementSibling;
+    old.remove();
+  }
+}
+
+function updateTaskPage(root, html) {
+  const selector = "main > .split.two:only-child";
+  const split = root.firstElementChild?.querySelector(selector);
+  if (!split || root.childElementCount !== 2 || !root.lastElementChild.matches("nav.dock")) return false;
+  const template = root.ownerDocument.createElement("template");
+  template.innerHTML = html;
+  const next = template.content;
+  const fresh = next.firstElementChild?.querySelector(selector);
+  if (!fresh || next.childElementCount !== 2 || !root.lastElementChild.isEqualNode(next.lastElementChild)) return false;
+  const done = fresh.querySelector(".finished-tasks");
+  if (done && split.querySelector(".finished-tasks[open]")) done.open = true;
+  updateCards(split.querySelector(".split-side"), fresh.querySelector(".split-side"));
+  updateCards(split.querySelector(".split-main"), fresh.querySelector(".split-main"));
+  return true;
+}
+
 // Sammenlign det appen ville ha vist, ikke nettleserens HTML. Nettleseren
 // endrer blant annet åpne detaljer og felt mens brukeren er på siden.
 export function createAppView(root) {
   let previous = null;
+  let taskOwner = null;
   let offer = null;
   let install;
   return {
@@ -156,7 +200,10 @@ export function createAppView(root) {
       offer = vm.push?.offer;
       install = vm.install;
       if (background && previous === html) return false;
-      root.innerHTML = html;
+      const owner = vm.role === "child" && vm.tab === "oppgaver" && vm.authView === "app" && vm.child
+        ? JSON.stringify([vm.state.familyId, vm.child.id, vm.today]) : null;
+      if (!owner || owner !== taskOwner || !updateTaskPage(root, html)) root.innerHTML = html;
+      taskOwner = owner;
       previous = html;
       return true;
     },
