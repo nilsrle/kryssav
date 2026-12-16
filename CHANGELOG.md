@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.55.0 – 2026-12-16
+
+- Et vanlig kryss eller sjekklistepunkt henter nå den oppdaterte oppgaven i samme svar. Hvis flere rader endres, henter appen barnets data på nytt.
+- Når to enheter krysser av ulike punkter på samme oppgave samtidig, leser den andre enheten sjekklisten etter at den første har lagret.
+- Supabase er oppdatert til 1.55.0. Eldre klienter kan fortsatt bruke `child_action`.
+
 ## 1.54.0 – 2026-12-16
 
 - Appen viser ferske svar selv om telefonen bruker tid på å lagre en kopi til bruk uten nett.

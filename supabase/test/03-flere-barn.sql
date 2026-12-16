@@ -40,6 +40,9 @@ select test.ok(not exists (select 1 from public.chore_instances where child_id =
 select test.ok(not exists (select 1 from public.chore_instances where child_id = 'ola' and chore_id = 'bad'), 'Ola har ikke Fugls bad');
 select test.ok(not exists (select 1 from public.chore_instances where chore_id like 'rydd-%'), 'Valgene er ikke valgt ennå');
 
+update public.chore_instances set done_criteria = '["Tur","Vann"]'
+  where child_id = 'ola' and chore_id = 'hund';
+
 -- Ola logger inn og ser bare sitt eget.
 insert into auth.users (id, email, email_confirmed_at) values
   ('55555555-5555-5555-5555-555555555555', 'ola@test.no', now())
@@ -60,8 +63,37 @@ select test.ok(exists (select 1 from public.duties where id = 'tenner'), 'Ola se
 select test.ok((select array_agg(email) from public.allowed_emails) = array['ola@test.no'], 'Ola ser bare sin egen konto');
 select test.ok((select array_agg(email) from public.members) = array['ola@test.no'], 'Ola ser bare seg selv blant medlemmene');
 
-select public.child_action('set_checked', jsonb_build_object(
-  'instance_id', (select id from public.chore_instances where chore_id = 'soppel'), 'checked', true));
+-- PERF-01. Hvert kall kjører i egen transaksjon som hos PostgREST.
+select test.throws($$select public.child_check('maintain', '{}'::jsonb)$$, 'Bare avkryssing via child_check');
+select test.throws($$select public.child_check('set_checked', jsonb_build_object(
+  'child_id','ola','instance_id',(select 'i-fugl_' || d || '-soppel' from dag),'checked',true))$$,
+  'Ola får ikke krysse av for Fugl');
+select test.ok(public.child_check('set_criterion', jsonb_build_object(
+  'child_id','ola','instance_id',(select id from public.chore_instances where chore_id='hund'),
+  'criterion','Tur','done',true)) @> '{"child_id":"ola","checked":false,"criteria_done":["Tur"]}', 'Første punkt returnerer egen rad');
+select test.ok(public.child_check('set_criterion', jsonb_build_object(
+  'child_id','ola','instance_id',(select id from public.chore_instances where chore_id='hund'),
+  'criterion','Vann','done',true)) @> '{"checked":true,"criteria_done":["Tur","Vann"]}', 'Siste punkt fullfører oppgaven');
+select test.ok(public.child_check('set_checked', jsonb_build_object(
+  'child_id','ola','instance_id',(select id from public.chore_instances where chore_id='hund'),
+  'checked',false)) @> '{"checked":false,"criteria_done":[]}', 'Angre gir oppdatert rad');
+-- En gammel åpen uke lukkes i samme kall. Ikke la klienten overse den.
+begin;
+reset role;
+select test.logout();
+insert into public.periods (id, family_id, child_id, start_date, end_date, period_index, menu_created)
+  select 'ola_' || (d-7), 'f-1', 'ola', d-7, d-1, 0, true from dag;
+set local role authenticated;
+select test.login('55555555-5555-5555-5555-555555555555');
+select test.ok(public.child_check('set_checked', jsonb_build_object(
+  'child_id','ola','instance_id',(select id from public.chore_instances where chore_id='hund'),
+  'checked',true)) is null, 'Ukeslutt krever ny lesing');
+select test.ok((select closed from public.periods, dag where id = 'ola_' || (d-7)), 'Forrige uke ble lukket');
+rollback;
+
+select test.ok(public.child_check('set_checked', jsonb_build_object(
+  'child_id','ola','instance_id', (select id from public.chore_instances where chore_id = 'soppel'), 'checked', true))
+  is null, 'Endring hos søsken krever ny lesing');
 reset role;
 select test.logout();
 select test.ok((select status from public.chore_instances where child_id = 'fugl' and chore_id = 'soppel') = 'taken', 'Søppelet forsvinner hos Fugl når Ola tar det');

@@ -93,6 +93,7 @@ import {
   loadLocal,
   loadTables,
   refreshRows,
+  childCheck,
   applySaved,
   selectAll,
   CLOUD_TABLES,
@@ -861,7 +862,11 @@ function sentence(text) {
 // kopier flyttes (fra 1.23.4). Siste steg laster inn på nytt. En feil laster alltid inn på nytt.
 async function childDo(action, payload = {}, reload = true) {
   const tables = ["set_bird", "set_wardrobe", "set_bird_goal"].includes(action) ? [...CHILD_TABLES, "children"] : CHILD_TABLES;
-  const { error } = await client.rpc("child_action", { action, payload: { ...payload, child_id: member?.childId } });
+  const args = { action, payload: { ...payload, child_id: member?.childId } };
+  const before = cloudTables;
+  const { error, updated } = action === "set_checked" || action === "set_criterion"
+    ? await childCheck(client, args, before)
+    : await client.rpc("child_action", args);
   if (error) {
     state = await reloadCloud(tables);
     remember();
@@ -869,7 +874,12 @@ async function childDo(action, payload = {}, reload = true) {
   }
   if (PUSH_ACTIONS.has(action)) kickPush();
   if (!reload) return;
-  state = await reloadCloud(tables);
+  if (updated && before === cloudTables && updated.family.id === familyId() && args.payload.child_id === member?.childId) {
+    cloudTables = updated;
+    state = stateFromTables(updated);
+  } else {
+    state = await reloadCloud(tables);
+  }
   remember();
 }
 

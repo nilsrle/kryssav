@@ -395,7 +395,7 @@ export const OUTDATED_DATABASE = "Databasen er ikke oppdatert til denne versjone
 
 // Versjonen av supabase/schema.sql som denne versjonen av appen trenger. Den samme står nederst i
 // schema.sql. js/storage.test.js sjekker at de er like.
-export const DB_VERSION = "1.53.0";
+export const DB_VERSION = "1.55.0";
 
 // Versjonen i databasen og når påminnelsen kjørte sist (reminderRanAt, fra 1.14.0). version "" betyr at
 // tabellen mangler (eldre enn 1.7.0), og null at den ikke kunne leses. reminderRanAt er null når
@@ -626,6 +626,21 @@ export function applySaved(tables, plan) {
   }
   if (plan.settings && tables.family) next.family = { ...tables.family, ...plan.settings };
   return next;
+}
+
+// Bare en manglende RPC i PostgREST betyr at handlingen trygt kan sendes på nytt.
+export async function childCheck(client, args, tables) {
+  const { data: row, error } = await client.rpc("child_check", args);
+  if (error?.code === "PGRST202") {
+    const legacy = await client.rpc("child_action", args);
+    return { error: legacy.error };
+  }
+  const { child_id, instance_id } = args.payload;
+  if (error || !row || !tables?.family?.id || row.family_id !== tables.family.id ||
+      row.child_id !== child_id || row.id !== instance_id || typeof row.checked !== "boolean" ||
+      !Array.isArray(row.criteria_done) || !tables.instances.some(i =>
+        i.id === instance_id && i.child_id === child_id && i.period_id === row.period_id)) return { error };
+  return { updated: applySaved(tables, { instances: { upserts: [row] } }) };
 }
 
 // Lagrer forskjellen mellom beforeState og afterState. Gir planen, så appen kan oppdatere radene den har lest.

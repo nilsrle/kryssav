@@ -249,6 +249,14 @@ Første gang `schema.sql` fra 1.4.0 kjøres, finnes ingen rad i `families`. Da l
 
 Standardoppgavene legges bare inn når `settings` ikke har noen rad, altså første gang. Å kjøre filen på nytt setter ikke beløpene tilbake og legger ikke tilbake oppgaver som er slettet. Før 1.19.0 la filen også inn tre eksempeladresser (`bytt-ut-…`). Nå legges den første e-posten inn for hånd (README). Standarden for et nytt barn, og for `settings`, er dagens dato i Oslo og én uke om gangen (7 og 6), som i `create_family` og i prøvemodus (`DEFAULT_CHILD` og `blankState(today)` i `js/logic.js`). Testene bruker en egen, fast ukeplan (`TEST_PLAN`), så de ikke avhenger av datoen (DEMO-01). Utbetalinger, uker, godkjenninger, hverdagsplikter og påminnelsesloggen har ingen setninger i filen som endrer eksisterende rader.
 
+## Avkryssing i 1.55
+
+`child_check` kaller `child_action` for `set_checked` og `set_criterion`. Databasen låser raden før sjekklisten leses på nytt. Felles oppgaver beholder fast låserekkefølge. Med `security invoker` gjelder barnets vanlige lesetilgang for svaret.
+
+Funksjonen sammenligner skrivinger i `public` i `pg_stat_xact_user_tables` før og etter handlingen. Ved én skriving og aktiv `track_counts` returneres barnets egen rad. Ellers betyr null at klienten må lese de fem tabellene igjen. Det dekker også slettinger og endringer fra `maintain_periods`.
+
+`childCheck` validerer familie, barn, oppgave og uke før `applySaved` oppdaterer raden. Ved samtidig oppdatering av mellomlageret leser `childDo` tabellene på nytt. Bare PostgREST-feilen `PGRST202` utløser et nytt forsøk med den eldre funksjonen. Sanntid bruker fortsatt `refreshRows`.
+
 ## `child_action`
 
 Bare rollen `child`, og bare med et barn fra `my_child(payload.child_id)`, som er et barn kontoen er koblet til. Uten barn kaster den «kontoen er ikke koblet til et barn». Den kaller `maintain_periods` først. Handlinger: `maintain`, `set_checked`, `set_criterion`, `move`, `pick`, `unpick`, `submit_week`, `set_duty`, `propose_mission`, `withdraw_mission`, `answer_offer`, `set_goal`, `end_goal`. Hvert oppslag har `child_id = me`, så et barn kan ikke røre et søskens rader. `pick` godtar bare barnets egne oppgaver. `set_duty` godtar barnets egne og de felles pliktene. Innsending følger de samme reglene som `submitWeek` i `js/logic.js`: avhuket blir `pending`, resten av de åpne blir `missed`, uken stenges. `taken` blir stående.

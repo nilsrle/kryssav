@@ -29,6 +29,7 @@ select test.throws('select count(*) from public.adults', 'anon leser de voksne')
 select test.throws('select count(*) from public.schema_version', 'anon leser versjonen');
 select test.throws('select public.maintain_periods()', 'anon kaller maintain_periods');
 select test.throws($$select public.child_action('maintain', '{}'::jsonb)$$, 'anon kaller child_action');
+select test.ok(not has_function_privilege('anon','public.child_check(text,jsonb)','execute'), 'anon har ikke tilgang til child_check');
 select test.throws('select public.set_my_reminder(1, 18)', 'anon endrer påminnelsen');
 select test.throws('select public.claim_membership()', 'anon kaller claim_membership');
 select test.throws('select public.member_role()', 'anon kaller member_role');

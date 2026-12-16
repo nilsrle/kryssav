@@ -2,10 +2,10 @@
 
 **Start her på en ny enhet.** Hent siste `main` i `nilsrle/kryssav`. Les `AGENTS.md` og dette dokumentet. Kontroller [endringsloggen](../CHANGELOG.md) før du velger første åpne punkt.
 
-**Status 16. desember 2026.** [1.53.0](https://github.com/nilsrle/kryssav/commit/f07ad63827be2b3a9bc94f475173a5d8e7827a6f) er publisert på kryssav.no med samme skjemaversjon i Supabase. Begge GitHub-kjøringene besto, med 324 apptester og databasetestene. Filene på nettstedet ble verifisert mot bygget. 1.54 er en klientoppdatering med uendret databaseskjema.
+**Status 16. desember 2026.** [1.54.0](https://github.com/nilsrle/kryssav/commit/3b10793ef96c21e509fd1cb40fad588de862ab21) er publisert og verifisert på kryssav.no. Begge GitHub-kjøringene besto. Supabase er oppdatert til 1.55.0.
 
 **Foreslått neste oppgave**
-> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Utfør 1.55, mål før og etter, kjør testene og rapporter resultatet. Vent med publisering til jeg ber om det.
+> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Etter publisering av 1.55, utfør 1.56, mål før og etter, kjør testene og rapporter resultatet. Vent med publisering til jeg ber om det.
 
 Versjonsnumrene er forslag. Den tekniske planen foreslår å utsette videre arbeid med fuglen etter [personlighetene i 1.53](fuglegarderoben.md). De tidligere ideene om personlige bakgrunner, to reisemål som pilot, postkort og sesongkalender kan tas opp igjen med nye versjonsnumre. Oppdater status, målinger og lenke til commit etter hvert trinn.
 
@@ -30,11 +30,19 @@ Tid i ms for å lage HTML, før → etter. Fem serier per versjon kjørt annenhv
 
 «Meg» tok 57 % kortere tid med 260 uker. «Oppgaver» viste ingen entydig endring. Mål responstid på mobil separat i 1.55.
 
+## 1.55 · Avkryssing (PERF-01)
+
+- [x] Vanlige kryss og sjekklistepunkter bruker én forespørsel mot tidligere seks. Databasen sender hele den endrede raden. `applySaved` kan dermed bruke svaret direkte. Sanntid kommer i tillegg.
+- [x] Testet angre, delte oppgaver, tilgang for søsken, ukeskifte og eldre database. To samtidige PostgreSQL-økter krysset av ulike punkter på samme oppgave og begge ble lagret.
+- [x] 330 apptester og databasetestene besto lokalt. Bygg kontrollert.
+- [x] Supabase 1.55.0 er installert. Begge funksjonene og tilgangene er kontrollert.
+
+I Chromium med mobilvisning og simulert svartid på 80 ms per HTTP-kall gikk medianen for vanlige kryss fra 177 til 90 ms og for sjekklistepunkter fra 175 til 85 ms. Fem målinger etter én oppvarming per handling. Testen målte kallene i `childDo` med en lokal testserver, uten reell databasetid, sanntid eller tegning av skjermen. Mål i produksjon separat.
+
 ## Videre prioritering
 
 | Trinn | Funn og tiltak | Hva som skal verifiseres |
 |---|---|---|
-| 1.55 · Middels risiko | **PERF-01.** [childDo](../js/app.js#L862) kjører en RPC og [reloadCloud](../js/app.js#L333) leser fem tabeller ved hvert sjekklistepunkt. Returner berørte rader eller ID-er og gjenbruk [refreshRows](../js/storage.js#L561). | Mål om høyst to forespørsler for et vanlig kryss. Behold full innlasting som reserve. Test samtidige endringer, søsken, felles oppgaver, angre og ukeskifte. `maintain_periods` kan endre mer enn raden barnet trykket på. |
 | 1.56 · Middels risiko | **PERF-03.** [Oppstart](../js/app.js#L1160) venter blant annet på appinnstillinger, medlemskap, familiedata, skjemainfo og kontoer. Parallelliser uavhengige kall og utsett sekundære data. | Mål tid til brukbar oppgaveliste på mobilnett. Kontroller medlemskap før visning, flere familier, invitasjoner og innloggingsfeil. |
 | 1.57 · Middels risiko | **PERF-04 og PERF-05.** [commit](../js/app.js#L887), [afterLoad](../js/app.js#L1254) og [planCloudSave](../js/storage.js#L282) kopierer eller sammenligner hele datasett. [createAppView](../js/render.js#L149) genererer hele visningen før bakgrunnssjekken og erstatter normalt hele roten. | Fjern overflødige kopier først. Mål effekten før delvis oppdatering av rad, beløp og fremgang. Behold tilbakerulling, fokus, rulling og åpne skjemaer. |
 | 1.58 · Middels risiko | Del opp `onAction` og `onSubmit` og samle kode etter fagområde. Start med fuglen. Skill synkronisering, innlogging, lagring og visninger. Organiser CSS etter komponent. | Små, testbare flyttinger med uendret oppførsel. Behold vanlig JavaScript, SVG og dagens publiseringsløp. |

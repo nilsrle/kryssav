@@ -3,7 +3,7 @@ import test from "node:test";
 import { approveMission, approvePending, blankState as freshState, counterMission, deleteChore, endGoal, materialize, proposeMission, removeAdult, sendBack, setChildReminder, setGoal, setPause, submitWeek, toggleDuty, toggleInstance, updateFamily, updateSettings, upsertChild, upsertChore } from "./logic.js";
 import { EXPORT_FORMAT, exportFamily, payoutsCsv, stateFromTables, tablesFromState } from "./map.js";
 import { readFileSync } from "node:fs";
-import { DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING } from "./storage.js";
+import { childCheck, DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING } from "./storage.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -239,13 +239,13 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(olderVersion("1.10.0", "1.7.0"), false);
   assert.equal(olderVersion("2.0", "1.7.0"), false);
   assert.equal(databaseWarning(DB_VERSION), "");
-  assert.equal(databaseWarning("1.53.1"), "");
+  assert.equal(databaseWarning("1.55.1"), "");
   assert.equal(databaseWarning(null), "");
-  assert.match(databaseWarning("1.52.0"), /trenger 1\.53\.0/);
-  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.53\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.53\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.53\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.53\.0/);
+  assert.match(databaseWarning("1.52.0"), /trenger 1\.55\.0/);
+  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.55\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.55\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.55\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.55\.0/);
   assert.match(databaseWarning(""), /eldre enn 1\.7\.0/);
 
   const answer = (result) => ({ from: () => ({ select: () => ({ limit: async () => result }) }) });
@@ -1200,4 +1200,38 @@ test("Kombinasjonen følger eksport og innlogging uten å bli overskrevet av for
   assert.deepEqual(stateFromTables(tablesFromState(next)).children[0].wardrobe, wardrobe);
   assert.deepEqual(hydrate(next).children[0].wardrobe, wardrobe);
   assert.deepEqual(planCloudSave(state, next).children, { upserts: [], patches: [], remove: [] });
+});
+
+test("childCheck oppdaterer bare egen rad med ett kall og beholder resten av familien", async () => {
+  const row = { id: "i", family_id: "f", child_id: "c", period_id: "p", checked: false, criteria_done: [] };
+  const tables = { family: { id: "f" }, instances: [row, { id: "j" }], goals: [] };
+  for (const action of ["set_checked", "set_criterion"]) {
+    const args = { action, payload: { child_id: "c", instance_id: "i" } };
+    const calls = [];
+    const data = { ...row, checked: true, criteria_done: ["Tur"] };
+    const client = { rpc: async (...params) => { calls.push(params); return { data }; } };
+    const { updated } = await childCheck(client, args, tables);
+    assert.deepEqual(calls, [["child_check", args]]);
+    assert.deepEqual(updated.instances, [data, tables.instances[1]]);
+    assert.equal(updated.goals, tables.goals);
+    assert.equal(row.checked, false);
+    for (const bad of [null, {}, { child_id: "d" }, { id: "j" }, { family_id: "g" }, { period_id: "q" }]) {
+      client.rpc = async () => ({ data: bad && Object.keys(bad).length ? { ...data, ...bad } : bad });
+      assert.equal((await childCheck(client, args, tables)).updated, undefined);
+    }
+  }
+});
+
+test("childCheck bruker gammel RPC bare ved manglende funksjon, aldri ved ukjent utfall", async () => {
+  for (const code of ["PGRST202", "42501", "NETWORK"]) {
+    const calls = [];
+    const client = { rpc: async name => {
+      calls.push(name);
+      return { error: name === "child_check" ? { code } : null };
+    } };
+    const { error, updated } = await childCheck(client, { payload: {} }, null);
+    assert.equal(updated, undefined);
+    assert.deepEqual(calls, code === "PGRST202" ? ["child_check", "child_action"] : ["child_check"]);
+    assert.deepEqual(error, code === "PGRST202" ? null : { code });
+  }
 });

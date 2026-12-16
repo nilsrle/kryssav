@@ -2371,7 +2371,11 @@ begin
       perform 1 from public.chore_instances
         where chore_id = instance.chore_id and shared and family_id = instance.family_id
         order by id for update;
-      select * into instance from public.chore_instances where id = instance.id;
+    end if;
+    -- Les siste sjekkliste under lås også når to enheter bruker samme barnekonto.
+    if instance.id is not null then
+      select * into instance from public.chore_instances
+        where id = payload->>'instance_id' and child_id = me for update;
     end if;
     if instance.status = 'taken' then
       raise exception 'et søsken har allerede tatt denne oppgaven';
@@ -3758,6 +3762,40 @@ revoke execute on function public.set_my_reminder(int, int, text) from public, a
 revoke execute on function public.claim_membership() from public, anon;
 revoke execute on function public.maintain_periods() from public, anon;
 revoke execute on function public.child_action(text, jsonb) from public, anon;
+
+-- Ett PostgREST-kall er én transaksjon. Returner bare egen synlige rad når
+-- krysset er eneste skriving. Ved ukeskifte, sletting, endring hos søsken
+-- eller manglende statistikk må klienten lese tabellene på nytt.
+create or replace function public.child_check(action text, payload jsonb)
+returns jsonb
+language plpgsql
+security invoker
+set search_path = pg_catalog, public
+as $$
+declare
+  result jsonb;
+  writes_before bigint;
+  writes_after bigint;
+begin
+  if action is null or action not in ('set_checked', 'set_criterion') then
+    raise exception 'ukjent avkryssing';
+  end if;
+  -- Mål differansen. En gjenbrukt forbindelse kan ha tidligere skrivinger i tellerne.
+  select sum(n_tup_ins + n_tup_upd + n_tup_del) into writes_before
+    from pg_catalog.pg_stat_xact_user_tables where schemaname = 'public';
+  perform public.child_action(action, payload);
+  select sum(n_tup_ins + n_tup_upd + n_tup_del) into writes_after
+    from pg_catalog.pg_stat_xact_user_tables where schemaname = 'public';
+  if current_setting('track_counts') <> 'on' or writes_after - writes_before is distinct from 1 then
+    return null;
+  end if;
+  select to_jsonb(i) into result from public.chore_instances i
+    where i.id = payload->>'instance_id' and i.child_id = payload->>'child_id';
+  return result;
+end;
+$$;
+revoke execute on function public.child_check(text, jsonb) from public, anon;
+grant execute on function public.child_check(text, jsonb) to authenticated;
 revoke execute on function public.approve_week(jsonb, text[]) from public, anon;
 revoke execute on function public.send_back(text, text[], text) from public, anon;
 grant execute on function public.member_role() to authenticated, service_role;
@@ -3843,6 +3881,6 @@ drop function if exists public.format_range(date, date);
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.53.0')
+  values (true, '1.55.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 
