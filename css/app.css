@@ -208,7 +208,6 @@ h3 { font-size: var(--text-lg); }
   margin: var(--space-2) 0 var(--space-4);
 }
 .bird { width: 140px; height: auto; }
-.nest { width: 100%; height: auto; }
 .progress-count { margin: 0; white-space: nowrap; }
 .bird-card .streak { margin-top: var(--space-2); padding: var(--space-2) 10px; }
 .bird-card .streak .badge { width: 48px; height: 48px; }
@@ -535,8 +534,6 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
 .wallet-grid dt { color: var(--color-text-muted); font-size: 0.875rem; font-weight: var(--weight-medium); }
 .wallet-grid dd { margin: 0; font-weight: var(--weight-bold); font-size: 1.05rem; }
 /* Barnets lommebok: tallet til venstre, reiret til høyre, resten bak «Se mer» (fra 1.23.2). */
-.child-wallet .wallet-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.child-wallet .nest { width: 116px; flex: none; }
 .child-wallet .wallet-more { margin-top: var(--space-1); }
 .wallet-detail[hidden] { display: none; }
 .pay-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
@@ -1437,16 +1434,56 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
 .bird-closet { border-bottom: 1px solid var(--color-border); }
 .bird-closet summary { padding-block: 14px; cursor: pointer; font-weight: var(--weight-bold); }
 .bird-closet fieldset { border: 0; min-width: 0; padding: 0; margin: 0 0 14px; }
-.outfits { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
-.outfits label { display: grid; justify-items: center; align-content: start; text-align: center; border: 2px solid var(--color-border); padding: 8px 4px; border-radius: var(--radius-md); cursor: pointer; }
-.outfits label:has(:checked) { border-color: var(--color-primary); background: var(--color-primary-soft); }
-.outfits label:has(:disabled) { cursor: default; background: var(--color-bg); }
-.outfits .bird { width: min(82px,100%); }
-.bird-closet input[type=radio] { width: 20px; height: 20px; accent-color: var(--color-primary); }
-@media (max-width: 425px) { .outfits { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 .bird-reply { position: fixed; z-index: 6; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: 90vw; background: var(--color-primary); color: white; border-radius: 18px; padding: 12px 18px; text-align: center; pointer-events: none; font-weight: var(--weight-bold); }
 .week-dots { display: flex; gap: 4px; flex-wrap: wrap; }
 .week-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--color-primary); }
 .bird-card .streak .badge { flex: none; }
 .bird-card .streak { background: var(--color-bg); border-radius: var(--radius-md); }
 .bird-card .streak p { margin-block: 4px; }
+
+/* Garderoben */
+.dress-open { width: 100%; margin-top: var(--space-2); }
+.app.child-tabs:has(.dressing) { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.dressing { max-width: 520px; margin-inline: auto; }
+.dress-title, .dress-locks div, .dress-auto { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dress-title { margin-bottom: 12px; }
+.dress-title .text-btn { min-height: 44px; }
+.dress-stage {
+  display: grid; justify-items: center; text-align: center; overflow-wrap: anywhere;
+  border-radius: var(--radius-xl); padding: 8px 16px 16px;
+  background: radial-gradient(circle at 78% 24%, #fff2c9 0 7%, transparent 7.4%),
+    radial-gradient(ellipse 85% 58% at 8% 110%, #c2dfd3 0 98%, transparent 99%),
+    radial-gradient(ellipse 90% 60% at 95% 112%, #d3e8dd 0 98%, transparent 99%),
+    #e4f2f0;
+}
+.dress-stage .bird { width: clamp(136px, 23vh, 214px); max-width: 85%; }
+.dress-stage strong { font-size: var(--text-xl); }
+.dress-stage span, .garments span { font-size: var(--text-sm); }
+.dress-slots, .garments { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; margin-block: 14px; }
+.dress-slots button, .garments button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--radius-md); padding: 8px 2px; font-weight: var(--weight-bold);
+}
+.dress-slots button span { font-size: 1.2rem; }
+.dress-slots button[aria-pressed=true] { color: white; background: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; }
+.garments { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.garments button { justify-content: start; overflow-wrap: anywhere; }
+.garments button[aria-pressed=true] { background: var(--color-primary-soft); box-shadow: inset 0 0 0 2px var(--color-primary); }
+.garments .bird { width: min(74px,90%); margin-bottom: 4px; }
+.garments span { margin-top: auto; color: var(--color-text-muted); font-weight: var(--weight-medium); }
+.dress-locks { background: var(--color-accent-soft); border-radius: var(--radius-md); padding: 12px 14px 4px; }
+.dress-locks p { margin: 0; }
+.dress-locks button { flex: none; min-height: 44px; }
+.dress-auto { width: 100%; text-align: left; border: 0; background: transparent; min-height: 52px; padding: 4px 0; margin-bottom: 10px; }
+.dress-auto::after { content: ""; flex: none; width: 20px; height: 20px; background: white; border: 3px solid var(--color-text-muted); border-right-width: 23px; border-radius: 99px; box-sizing: content-box; }
+.dress-auto[aria-checked=true]::after { border: 3px solid var(--color-primary); border-left-width: 23px; }
+.garments.count-2 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.garments.count-4 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.garments.count-4 button { display: grid; grid-template-columns: 40% 1fr; align-content: center; padding: 6px; min-height: 76px; }
+.garments.count-4 .bird { grid-row: span 2; margin: 0; }
+.garments.count-4 span { margin-top: 0; }
+@media (max-width: 360px) {
+  .garments.count-4 button { grid-template-columns: 35% 1fr; padding: 4px 2px; }
+  .garments button { font-size: var(--text-sm); }
+}

@@ -1083,7 +1083,7 @@ test("Oppgaver: like kopier på én rad med én boks per gang, og en egen sjekkl
   assert.equal((sent.match(/class="check is-static"/g) || []).length, 2);
 });
 
-test("Meg: lommeboken viser «Du skal få» og reiret, og resten bak «Se mer» (1.23.2)", () => {
+test("Meg: lommeboken viser «Du skal få» og resten bak «Se mer» (1.23.2)", () => {
   const { state, week } = (() => {
     const s = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
     const p = Object.values(s.periods).find((item) => item.start <= DAY && item.end >= DAY);
@@ -1093,10 +1093,9 @@ test("Meg: lommeboken viser «Du skal få» og reiret, og resten bak «Se mer» 
   const closed = meg();
   const wallet = closed.slice(closed.indexOf('<section class="card wallet child-wallet"'), closed.indexOf("</section>", closed.indexOf("child-wallet")));
   assert.match(wallet, /<h3>Du skal få<\/h3>/);
-  assert.match(wallet, /<svg class="nest"/, "Reiret står i lommeboken");
-  assert.ok(!closed.includes("nest-card"), "Reiret har ikke et eget kort");
+  assert.doesNotMatch(wallet, /Reiret|class="nest"/);
   assert.match(wallet, /aria-expanded="false" aria-controls="help-lommebok">Se mer<\/button>/);
-  assert.match(wallet, /id="help-lommebok" hidden>[\s\S]*Godkjent[\s\S]*Reiret fylles/, "Godkjent beløp og reiret står bak «Se mer»");
+  assert.match(wallet, /id="help-lommebok" hidden>[\s\S]*Godkjent[\s\S]*totalt/, "Godkjent beløp og totalen står bak «Se mer»");
   assert.ok(!wallet.includes("venter på svar fra en voksen"), "Ingenting venter");
   const open = meg({ helpOpen: new Set(["lommebok"]) });
   assert.match(open, /aria-expanded="true" aria-controls="help-lommebok">Se mindre<\/button>/);
@@ -2098,7 +2097,7 @@ test("Fuglen viser ukemålet, neste antrekk og siste takk. Hele samlingen kan å
   const first = page();
   assertSafe(first, "Fuglens navn");
   assert.match(first, /Sløyfe · 0 av 1 hel uke/);
-  assert.match(first, /value="bow" disabled/);
+  assert.match(first, /Kle på fuglen/);
   assert.match(first, /0 av 7<\/strong> oppgaver gjort denne uken/);
   for (const i of state.instances) toggleInstance(state, i.id);
   const id = state.instances[0].periodId;
@@ -2113,8 +2112,22 @@ test("Fuglen viser ukemålet, neste antrekk og siste takk. Hele samlingen kan å
     state.instances.push({ ...state.instances[0], id: key, periodId: key, originPeriodId: key });
   }
   const full = page();
-  assert.match(full, /Du har fått alle antrekkene/);
+  assert.match(full, /Du har fått alle plaggene/);
   assert.match(full, /Personlig rekord · <strong>15 uker/);
-  assert.match(full, /value="stars"/);
-  assert.doesNotMatch(full, /value="stars" disabled/);
+  const dressing = { auto: false, slot: "effect", clothes: { head: "cap", neck: "", tail: "", effect: "stars" } };
+  const room = renderApp(viewModel(state, { role: "child", tab: "meg", dressing }));
+  assert.match(room, /Stjerner/);
+  assert.doesNotMatch(room, /data-action="dress-save" disabled/);
+});
+
+test("Garderoben viser flere låste plagg, blokkerer lagring og er skjult i forhåndsvisningen", () => {
+  const state = materialize(blankState(), DAY);
+  const dressing = { slot: "head", auto: false, clothes: { head: "crown", neck: "scarf", tail: "", effect: "" } };
+  const page = (preview = false) => renderApp(viewModel(state, { role: "child", tab: "meg", dressing, preview, error: "" }));
+  assert.match(page(), /Krone · 0 av 10 hele uker/);
+  assert.match(page(), /Skjerf · 0 av 6 hele uker/);
+  assert.match(page(), /data-action="dress-save" disabled/);
+  assert.doesNotMatch(page(true), /data-action="dress-/);
+  dressing.auto = true;
+  assert.doesNotMatch(page(), /data-action="dress-save" disabled/);
 });

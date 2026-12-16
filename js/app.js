@@ -5,7 +5,10 @@ import {
   birdReaction,
   streakInfo,
   taskProgress,
-  wornOutfit,
+  birdClothes,
+  GARMENTS,
+  SLOTS,
+  validWardrobe,
   diffDays,
   answerOffer,
   approveMission,
@@ -117,6 +120,7 @@ import {
 const root = document.querySelector("#app");
 const appView = createAppView(root);
 const ui = {
+  dressing: null,
   tab: null,
   screen: null,
   notice: "",
@@ -227,6 +231,7 @@ function forgetSignedIn() {
       // Nettleseren kan nekte. Da blir verdien stående, som før.
     }
   }
+  ui.dressing = null;
   ui.childId = null;
   ui.missionDraft = null;
   ui.tab = null;
@@ -372,6 +377,7 @@ function rememberMission(input) {
 
 function viewModel() {
   const device = installDevice(navigator.userAgent, navigator.maxTouchPoints || 0);
+  if (ui.dressing && (ui.tab !== "meg" || ui.dressing.owner !== childDraftOwner())) ui.dressing = null;
   if (ui.missionDraft && ui.missionDraft.owner !== childDraftOwner()) ui.missionDraft = null;
   return {
     mode,
@@ -379,6 +385,7 @@ function viewModel() {
     today: today(),
     state,
     child: activeChild(),
+    dressing: ui.dressing,
     children: state ? childrenOf(state) : [],
     tab: ui.tab || (role() === "parent" ? "oversikt" : "oppgaver"),
     screen: ui.screen,
@@ -851,7 +858,7 @@ function sentence(text) {
 // reload false hopper over omlastingen etter et steg som følges av flere, for eksempel når en rad med
 // kopier flyttes (fra 1.23.4). Siste steg laster inn på nytt. En feil laster alltid inn på nytt.
 async function childDo(action, payload = {}, reload = true) {
-  const tables = action === "set_bird" ? [...CHILD_TABLES, "children"] : CHILD_TABLES;
+  const tables = ["set_bird", "set_wardrobe"].includes(action) ? [...CHILD_TABLES, "children"] : CHILD_TABLES;
   const { error } = await client.rpc("child_action", { action, payload: { ...payload, child_id: member?.childId } });
   if (error) {
     state = await reloadCloud(tables);
@@ -1740,6 +1747,65 @@ function greetBird(message, target) {
   setTimeout(() => reply.remove(), 3200);
 }
 
+async function dressBird(action, id) {
+  const child = activeChild();
+  const owner = childDraftOwner();
+  if (!child || !owner || ui.busy || ui.tab !== "meg") return;
+  const progress = birdProgress(streakInfo(state, today(), child.id).completedWeeks);
+  const draft = ui.dressing;
+  if (action === "dress-open") {
+    const settings = root.querySelector('[data-form="set-bird"]');
+    if (settings && [...settings.elements].some(field => field.matches("input") && fieldChanged(field))) {
+      if (!confirm("Åpne garderoben uten å lagre endringene i innstillingene?")) return;
+    }
+    ui.notice = ui.error = "";
+    ui.dressing = { owner, slot: "head", clothes: birdClothes(child, progress),
+      auto: !child.wardrobe && child.birdOutfit === "auto", scroll: window.scrollY };
+    render();
+    window.scrollTo(0, 0);
+    root.querySelector("#dress-title")?.focus({ preventScroll: true });
+    return;
+  }
+  if (!draft || draft.owner !== owner) return;
+  ui.error = "";
+  if (action === "dress-cancel") {
+    ui.dressing = null;
+    render();
+  } else if (action === "dress-save") {
+    const clothes = draft.auto ? null : draft.clothes;
+    if (clothes && !validWardrobe(clothes, progress.done)) return;
+    // I prøvemodus må en mislykket lagring la det gamle antrekket stå.
+    const save = async before => {
+      if (cloudChild()) return childDo("set_wardrobe", { clothes });
+      Object.assign(childById(before, child.id), { wardrobe: clothes, birdOutfit: "auto" });
+      saveLocal(before);
+      state = before;
+    };
+    await commit(() => true, () => { ui.dressing = null; }, save);
+    if (childDraftOwner() !== owner) return;
+    if (ui.error) {
+      root.querySelector('[data-action="dress-save"]')?.focus();
+      return;
+    }
+  } else {
+    if (action === "dress-slot" && Object.hasOwn(SLOTS, id)) draft.slot = id;
+    if (action === "dress-auto") draft.auto = !draft.auto;
+    if (action === "dress-item" || action === "dress-remove") {
+      const slot = action === "dress-remove" ? id : draft.slot;
+      const item = action === "dress-remove" ? "" : id;
+      if (!Object.hasOwn(SLOTS, slot) || (item && !GARMENTS.some(g => g.id === item && g.slot === slot))) return;
+      if (draft.auto) draft.clothes = birdClothes(null, progress);
+      draft.auto = false;
+      draft.clothes[slot] = item;
+    }
+    render();
+    if (action === "dress-remove") root.querySelector('[data-action="dress-slot"][aria-pressed="true"]')?.focus();
+    return;
+  }
+  window.scrollTo(0, draft.scroll);
+  root.querySelector(".dress-open")?.focus();
+}
+
 async function onAction(button) {
   const action = button.dataset.action;
   if (action === "greet-bird") {
@@ -1747,6 +1813,7 @@ async function onAction(button) {
     return;
   }
   document.querySelector(".bird-reply")?.remove();
+  if (action.startsWith("dress-")) return dressBird(action, button.dataset.id);
   const task = root.querySelector(taskSelector);
   if (task) {
     if (ui.busy) return;
@@ -3216,13 +3283,11 @@ async function onSubmit(form) {
     if (!child || !owner) return;
     const data = new FormData(form);
     const name = String(data.get("birdName") || "").trim();
-    const outfit = data.get("outfit");
     const quiet = data.has("quiet");
-    const progress = birdProgress(streakInfo(state, today(), child.id).completedWeeks);
-    if (name.length > 24 || (outfit !== "auto" && wornOutfit({ birdOutfit: outfit }, progress).id !== outfit)) return;
+    if (name.length > 24) return;
     await commit(async () => {
-      if (cloudChild()) await childDo("set_bird", { name, outfit, quiet });
-      else Object.assign(child, { birdName: name, birdOutfit: outfit, birdQuiet: quiet });
+      if (cloudChild()) await childDo("set_bird", { name, quiet });
+      else Object.assign(child, { birdName: name, birdQuiet: quiet });
       ui.notice = "Fuglen din er lagret.";
     });
     const closet = root.querySelector(".bird-closet");
@@ -3231,7 +3296,6 @@ async function onSubmit(form) {
         closet.open = true;
         const fields = closet.querySelector("form").elements;
         fields.namedItem("birdName").value = name;
-        fields.namedItem("outfit").value = outfit;
         fields.namedItem("quiet").checked = quiet;
       } else {
         closet.querySelector("summary").focus({ preventScroll: true });

@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { birdMarkup } from "./bird.js";
 import {
   addDays,
   birdReaction,
+  birdClothes,
+  validWardrobe,
+  BIRD_UNLOCKS,
   birdAwards,
   taskProgress,
   wornOutfit,
@@ -2167,4 +2171,28 @@ test("Rekord og antrekk følger godkjente hele uker, også etter brudd", () => {
   assert.equal(wornOutfit({ birdOutfit: "stars" }, birdProgress(1)).id, "bow");
   assert.equal(wornOutfit({ birdOutfit: "base" }, birdProgress(15)).id, "base");
   assert.equal(wornOutfit({ birdOutfit: "auto" }, birdProgress(15)).id, "stars");
+});
+
+test("Garderoben bevarer det nøyaktige utseendet til alle tidligere antrekk", () => {
+  for (const { id, at } of BIRD_UNLOCKS) {
+    const legacy = birdClothes({ birdOutfit: id }, birdProgress(15));
+    assert.equal(birdMarkup(legacy), birdMarkup(id), id);
+    assert.equal(birdMarkup(birdClothes({ birdOutfit: "auto" }, birdProgress(at))), birdMarkup(id));
+    assert.ok(validWardrobe(legacy, at));
+    if (at) assert.equal(validWardrobe(legacy, at - 1), false);
+  }
+});
+
+test("Valgte plagg påvirkes ikke av ny opplåsing, og feil plagg avvises", () => {
+  const wardrobe = { head: "cap", neck: "bandana", tail: "", effect: "" };
+  assert.ok(validWardrobe(wardrobe, 0));
+  assert.deepEqual(birdClothes({ wardrobe }, birdProgress(15)), wardrobe);
+  assert.equal(validWardrobe({ ...wardrobe, head: "scarf" }), false);
+  assert.equal(validWardrobe({ ...wardrobe, extra: "cap" }), false);
+  assert.equal(validWardrobe({ ...wardrobe, effect: "stars" }, 14), false);
+  assert.equal(validWardrobe(null), false);
+  const draft = birdClothes({ wardrobe }, birdProgress(3));
+  draft.head = "beanie";
+  assert.equal(wardrobe.head, "cap");
+  assert.equal(draft.neck, "bandana");
 });

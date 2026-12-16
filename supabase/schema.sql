@@ -2214,6 +2214,8 @@ alter table public.children add column if not exists bird_outfit text not null d
   check (bird_outfit in ('auto','base','bow','beanie','scarf','crown','stars'));
 alter table public.children add column if not exists bird_quiet boolean not null default false;
 
+alter table public.children add column if not exists bird_wardrobe jsonb;
+
 create or replace function public.child_action(action text, payload jsonb)
 returns void
 language plpgsql
@@ -2243,6 +2245,8 @@ declare
   g_target int;
   n_name text;
   n_count int;
+  clothes jsonb;
+  required_weeks int;
 begin
   if me is null then
     if not exists (select 1 from public.members where user_id = auth.uid() and role = 'child') then
@@ -2259,15 +2263,36 @@ begin
 
   if action = 'maintain' then
     return;
-  elsif action = 'set_bird' then
-    if jsonb_typeof(payload->'name') is distinct from 'string'
-      or char_length(btrim(payload->>'name')) > 24 or payload->>'name' ~ '[[:cntrl:]]'
-      or jsonb_typeof(payload->'quiet') is distinct from 'boolean'
-      or coalesce(payload->>'outfit','') not in ('auto','base','bow','beanie','scarf','crown','stars') then
-      raise exception 'sjekk navnet og antrekket';
+  elsif action in ('set_bird', 'set_wardrobe') then
+    if action = 'set_wardrobe' then
+      clothes := nullif(payload->'clothes', 'null'::jsonb);
+      if not (payload ? 'clothes') or (clothes is not null and (
+        jsonb_typeof(clothes) <> 'object'
+        or coalesce(clothes->>'head','?') not in ('','cap','beanie','crown','royal')
+        or coalesce(clothes->>'neck','?') not in ('','bandana','scarf')
+        or coalesce(clothes->>'tail','?') not in ('','bow')
+        or coalesce(clothes->>'effect','?') not in ('','stars')
+        or clothes - array['head','neck','tail','effect'] <> '{}'::jsonb
+      )) then
+        raise exception 'ukjent plagg eller kategori';
+      end if;
+      required_weeks := greatest(
+        case clothes->>'head' when 'beanie' then 3 when 'crown' then 10 when 'royal' then 10 else 0 end,
+        case when clothes->>'neck' = 'scarf' then 6 else 0 end,
+        case when clothes->>'tail' = 'bow' then 1 else 0 end,
+        case when clothes->>'effect' = 'stars' then 15 else 0 end);
+    else
+      if jsonb_typeof(payload->'name') is distinct from 'string'
+        or char_length(btrim(payload->>'name')) > 24 or payload->>'name' ~ '[[:cntrl:]]'
+        or jsonb_typeof(payload->'quiet') is distinct from 'boolean'
+        or (payload ? 'outfit' and coalesce(payload->>'outfit','') not in ('auto','base','bow','beanie','scarf','crown','stars')) then
+        raise exception 'sjekk navnet og antrekket';
+      end if;
+      required_weeks := case payload->>'outfit' when 'bow' then 1 when 'beanie' then 3
+        when 'scarf' then 6 when 'crown' then 10 when 'stars' then 15 else 0 end;
     end if;
     -- Samme krav som periodQualifies. Bare opptjente antrekk kan velges.
-    if payload->>'outfit' not in ('auto','base') and (
+    if required_weeks > 0 and (
       with own as (
         select * from public.chore_instances
         where child_id = me and status <> 'taken' and mission_id is null
@@ -2286,13 +2311,17 @@ begin
           select 1 from jsonb_array_elements(p.requirements->'groups') g(item)
           where (select count(*) from own i where i.origin_period_id = p.id
             and i.choice_group = g.item->>'name') < (g.item->>'pick')::int)
-    ) < (case payload->>'outfit' when 'bow' then 1 when 'beanie' then 3
-      when 'scarf' then 6 when 'crown' then 10 when 'stars' then 15 end) then
+    ) < required_weeks then
       raise exception 'velg et antrekk du har fått';
     end if;
-    update public.children set bird_name = btrim(payload->>'name'),
-      bird_outfit = payload->>'outfit', bird_quiet = (payload->>'quiet')::boolean
-      where id = me;
+    if action = 'set_wardrobe' then
+      update public.children set bird_wardrobe = clothes, bird_outfit = 'auto' where id = me;
+    else
+      -- Eldre apper sender også outfit ved navneendring. Behold en egen kombinasjon.
+      update public.children set bird_name = btrim(payload->>'name'),
+        bird_outfit = coalesce(payload->>'outfit', bird_outfit), bird_quiet = (payload->>'quiet')::boolean
+        where id = me;
+    end if;
   elsif action in ('set_checked', 'set_criterion') then
     select * into instance from public.chore_instances where id = payload->>'instance_id' and child_id = me;
     if instance.id is not null and instance.shared then
@@ -3772,6 +3801,6 @@ drop function if exists public.format_range(date, date);
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.47.0')
+  values (true, '1.48.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 

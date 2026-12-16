@@ -24,3 +24,23 @@ select test.login('22222222-2222-2222-2222-222222222222');
 select public.child_action('set_bird', '{"child_id":"fugl-berg","name":"Lyn","quiet":false,"outfit":"bow"}');
 select test.ok(exists(select 1 from public.children where id='fugl-berg' and bird_outfit='bow'), 'En hel uke gir sløyfe');
 rollback;
+
+-- Garderoben ligger på barnets profil. Gamle klienter skal ikke slette klærne.
+set role authenticated;
+select test.login('22222222-2222-2222-2222-222222222222');
+select public.child_action('set_wardrobe', '{"child_id":"fugl","clothes":{"head":"cap","neck":"bandana","tail":"","effect":""}}');
+select public.child_action('set_bird', '{"child_id":"fugl","name":"Lyn","quiet":true,"outfit":"base"}');
+select test.throws_with($$select public.child_action('set_wardrobe','{"child_id":"per","clothes":null}')$$, 'velg hvilket barn','Ingen tilgang til søsken');
+select test.throws_with($$select public.child_action('set_wardrobe','{"child_id":"fugl","clothes":{"head":"cap","neck":"bandana","tail":"","effect":"stars"}}')$$,'velg et antrekk','Ett låst plagg avviser hele kombinasjonen');
+select test.throws_with($$select public.child_action('set_wardrobe','{"child_id":"fugl","clothes":{"head":"scarf","neck":"","tail":"","effect":""}}')$$,'ukjent plagg','Feil kategori');
+select test.throws_with($$select public.child_action('set_wardrobe','{"child_id":"fugl","clothes":{"head":"","neck":"","tail":"","effect":"","bonus":1}}')$$,'ukjent plagg','Ingen ekstra nøkler');
+reset role;
+select test.logout();
+set role authenticated;
+select test.login('22222222-2222-2222-2222-222222222222');
+select test.ok(exists(select 1 from public.children where id='fugl' and bird_name='Lyn' and bird_wardrobe='{"head":"cap","neck":"bandana","tail":"","effect":""}'::jsonb),'Samme klær etter innlogging og eldre klient');
+select test.ok(exists(select 1 from public.children where id='fugl-berg' and bird_wardrobe is null),'Familiene er adskilt');
+select public.child_action('set_wardrobe','{"child_id":"fugl","clothes":null}');
+select test.ok(exists(select 1 from public.children where id='fugl' and bird_wardrobe is null and bird_outfit='auto'),'Automatisk antrekk');
+reset role;
+select test.logout();

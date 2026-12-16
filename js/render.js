@@ -1,16 +1,16 @@
-import { birdMarkup, flameMarkup, nestMarkup } from "./bird.js";
+import { birdMarkup, flameMarkup } from "./bird.js";
 import {
   addDays,
   birdProgress,
-  BIRD_UNLOCKS,
-  wornOutfit,
+  birdClothes,
+  GARMENTS,
+  SLOTS,
   taskProgress,
   bonusProgress,
   CHORE_ICONS,
   childName,
   choreIcon,
   choresFor,
-  coinCount,
   diffDays,
   dutiesFor,
   dutyDone,
@@ -201,7 +201,7 @@ function celebrateOverlay(vm) {
     <div class="overlay">
       <div class="celebrate" role="dialog" aria-modal="true" aria-label="${e(vm.celebrate.title)}">
         <canvas id="confetti"></canvas>
-        ${birdMarkup(vm.celebrate.outfit || wornOutfit(vm.child, bird).id, "happy")}
+        ${birdMarkup(vm.celebrate.outfit || birdClothes(vm.child, bird), "happy")}
         <h2>${e(vm.celebrate.title)}</h2>
         <p>${e(vm.celebrate.text)}</p>
         ${vm.celebrate.quote ? `<blockquote class="thanks"><p>«${e(vm.celebrate.quote)}»</p><footer>Hilsen fra en forelder</footer></blockquote>` : ""}
@@ -761,6 +761,7 @@ function childView(vm) {
     return `<main class="login">${birdMarkup("base", "calm")}<h1>Ingen barn ennå</h1><p>En forelder må legge til et barn under Mer → Familien → Barn.</p></main>`;
   }
   const tab = vm.tab === "meg" || vm.tab === "oppdrag" ? vm.tab : "oppgaver";
+  if (vm.dressing && tab === "meg" && !vm.preview) return dressingRoom(vm);
   const page = tab === "meg" ? childMine(vm) : tab === "oppdrag" ? childMissions(vm) : childTasks(vm);
   const offers = missionsFor(vm.state, vm.child.id).filter((mission) => mission.status === "countered").length;
   return `
@@ -890,27 +891,60 @@ function missionHelp(vm) {
   ]);
 }
 
-function birdCloset(child, bird, preview) {
-  const selected = child.birdOutfit === "auto" || !child.birdOutfit ? "auto" : wornOutfit(child, bird).id;
+function dressingRoom(vm) {
+  const { child, state, today, dressing } = vm;
+  const { slot, auto } = dressing;
+  const progress = birdProgress(streakInfo(state, today, child.id).completedWeeks);
+  const clothes = auto ? birdClothes(null, progress) : dressing.clothes;
+  const wearing = GARMENTS.filter(g => clothes[g.slot] === g.id);
+  const locked = wearing.filter(g => g.at > progress.done);
+  const options = [{ id: "", name: "Ingen", at: 0 },
+    ...GARMENTS.filter(g => g.slot === slot && (g.id !== "royal" || progress.done >= g.at))];
+  const description = wearing.map(g => g.name).join(", ") || "Uten pynt";
+  return `<main class="dressing" data-notes="wardrobe">
+    <div class="dress-title">
+      <h1 id="dress-title" tabindex="-1">Garderoben</h1>
+      <button type="button" class="text-btn" data-action="dress-cancel">Avbryt</button>
+    </div>
+    <div class="dress-stage">
+      ${birdMarkup(clothes, "calm", true)}
+      <strong>${e(child.birdName || "Fuglen min")}</strong>
+      <span role="status">${locked.length ? "Prøver · " : ""}${e(description)}</span>
+    </div>
+    <div class="dress-slots" role="group" aria-label="Velg kategori">
+      ${Object.entries(SLOTS).map(([id, label]) => `<button type="button" data-action="dress-slot" data-id="${id}" aria-pressed="${id === slot}">
+        <span aria-hidden="true">${({ head:"🧢", neck:"🧣", tail:"🎀", effect:"✨" })[id]}</span>${label}</button>`).join("")}
+    </div>
+    <div class="garments count-${options.length}" role="group" aria-label="${SLOTS[slot]}">
+      ${options.map(g => {
+        const chosen = clothes[slot] === g.id;
+        const unavailable = g.at > progress.done;
+        return `<button type="button" data-action="dress-item" data-id="${g.id}" aria-pressed="${chosen}">
+          ${birdMarkup({ [slot]: g.id }, "calm", true)}
+          <strong>${g.name}</strong>
+          <span>${unavailable ? chosen ? "Prøver" : `Låst · ${g.at} ${g.at === 1 ? "uke" : "uker"}` : chosen ? "✓ Valgt" : "Prøv"}</span>
+        </button>`;
+      }).join("")}
+    </div>
+    ${locked.length ? `<div class="dress-locks" id="dress-locks">
+      <p>Ta av låste plagg for å lagre antrekket.</p>
+      ${locked.map(g => `<div><span>${g.name} · ${progress.done} av ${g.at} ${g.at === 1 ? "hel uke" : "hele uker"}</span>
+        <button type="button" class="text-btn" data-action="dress-remove" data-id="${g.slot}" aria-label="Ta av ${g.name}">Ta av</button></div>`).join("")}
+    </div>` : ""}
+    <button type="button" class="dress-auto" data-action="dress-auto" role="switch" aria-checked="${auto}">Bruk alltid nyeste antrekk</button>
+    ${placedNotes(vm, "wardrobe")}
+    <button class="primary" type="button" data-action="dress-save" ${locked.length ? 'disabled aria-describedby="dress-locks"' : ""}>${vm.error ? "Prøv igjen" : "Bruk antrekket"}</button>
+  </main>`;
+}
+
+function birdCloset(child, preview) {
   return `<details class="bird-closet">
-    <summary>Navn, antrekk og reaksjoner</summary>
+    <summary>Innstillinger for fuglen</summary>
     <form class="stack" data-form="set-bird">
       <fieldset class="stack" aria-label="Fuglen min" ${preview ? "disabled" : ""}>
         <label class="field"><span>Hva heter fuglen?</span>
           <input name="birdName" maxlength="24" autocomplete="off" placeholder="Velg et navn" value="${e(child.birdName || "")}">
         </label>
-        <label class="checkline"><input type="radio" name="outfit" value="auto" ${selected === "auto" ? "checked" : ""}>Bruk alltid nyeste antrekk</label>
-        <div class="outfits">
-          ${BIRD_UNLOCKS.map(o => {
-            const locked = o.at > bird.done;
-            return `<label>
-              <input type="radio" name="outfit" value="${o.id}" ${locked ? "disabled" : selected === o.id ? "checked" : ""}>
-              ${birdMarkup(o.id, "calm", true)}
-              <strong>${o.at ? o.name : "Uten pynt"}</strong>
-              <span class="tiny">${locked ? `Etter ${o.at} ${o.at === 1 ? "hel uke" : "hele uker"}` : "Tilgjengelig"}</span>
-            </label>`;
-          }).join("")}
-        </div>
         <label class="checkline"><input type="checkbox" name="quiet" ${child.birdQuiet ? "checked" : ""}>Demp reaksjoner på Oppgaver</label>
         <button type="submit" class="primary">Lagre fuglen</button>
       </fieldset>
@@ -928,7 +962,8 @@ function childMine(vm) {
   const missed = current ? state.instances.filter((item) => item.periodId === current.id && item.status === "missed") : [];
   const failed = current?.closed && missed.some(item => !item.missionId) && !current.paused;
   const paused = meta ? weekPaused(state, child, meta) : false;
-  const outfit = wornOutfit(child, bird);
+  const outfit = birdClothes(child, bird);
+  const next = GARMENTS.find(g => g.id === bird.next?.id);
   const progress = current && !paused && isHere(today, child)
     ? taskProgress(state.instances.filter(i => i.periodId === current.id && i.status !== "taken"), current) : null;
   const thanks = state.payouts.filter(p => p.childId === child.id && p.thanks)
@@ -957,7 +992,7 @@ function childMine(vm) {
       <h2>Fuglen min</h2>
       <div class="mascot">
         <button type="button" class="bird-tap" data-action="greet-bird" aria-label="Hils på ${e(child.birdName || "fuglen")}">
-          ${birdMarkup(outfit.id, "calm", true)}
+          ${birdMarkup(outfit, "calm", true)}
         </button>
         <div>
           ${child.birdName ? `<h3>${e(child.birdName)}</h3>` : ""}
@@ -966,12 +1001,13 @@ function childMine(vm) {
             : `<p class="tiny">${paused ? "Pause denne uken" : "Ingen oppgaver nå"}</p>`}
         </div>
       </div>
-      ${bird.next ? `<div class="next-outfit">
-        ${birdMarkup(bird.next.id, "calm", true)}
-        <div><p class="tiny">Neste antrekk</p><strong>${bird.next.name} · ${bird.done} av ${bird.next.at} ${bird.next.at === 1 ? "hel uke" : "hele uker"}</strong></div>
-      </div>` : "<p>Du har fått alle antrekkene!</p>"}
+      ${next ? `<div class="next-outfit">
+        ${birdMarkup({ ...outfit, [next.slot]: next.id }, "calm", true)}
+        <div><p class="tiny">Neste plagg</p><strong>${next.name} · ${bird.done} av ${next.at} ${next.at === 1 ? "hel uke" : "hele uker"}</strong></div>
+      </div>` : "<p>Du har fått alle plaggene!</p>"}
       <p class="tiny">For å få en hel uke må du sende inn alle de vanlige oppgavene i tide og få dem godkjent. Ekstra oppgaver er frivillige.</p>
-      ${birdCloset(child, bird, vm.preview)}
+      ${vm.preview ? "" : '<button class="ghost dress-open" type="button" data-action="dress-open">Kle på fuglen</button>'}
+      ${birdCloset(child, vm.preview)}
       <h3>Uker på rad</h3>
       ${run || '<p class="tiny">Den første hele uken starter rekken din.</p>'}
       ${streak.best ? `<p>Personlig rekord · <strong>${streak.best} ${streak.best === 1 ? "uke" : "uker"}</strong></p>` : ""}
@@ -1051,26 +1087,18 @@ function walletEarned(wallet) {
       </dl>`;
 }
 
-// Barnets lommebok viser «Du skal få» sammen med reiret. Det som venter på en voksen står synlig,
-// fordi det svarer på om innsendingen kom frem. Betalt, godkjent og hva reiret
-// betyr ligger bak «Se mer», som åpnes og lukkes som en forklaring bak «?» (ui.helpOpen, id «lommebok»).
+// Det som venter på en voksen står synlig. Betalt og totalt ligger under «Se mer».
 function childWalletCard(wallet, vm, bonus) {
   const open = vm.helpOpen?.has("lommebok");
   return `
     <section class="card wallet child-wallet" id="mine-penger" tabindex="-1">
-      <div class="wallet-top">
-        <div>
-          <h3>Du skal få</h3>
-          <p class="wallet-num">${e(formatKr(wallet.owed))}</p>
-        </div>
-        ${nestMarkup(coinCount(wallet.earned))}
-      </div>
+      <h3>Du skal få</h3>
+      <p class="wallet-num">${e(formatKr(wallet.owed))}</p>
       ${bonus}
       ${wallet.pendingKr ? `<p class="tiny">${e(formatKr(wallet.pendingKr))} venter på svar fra en voksen.</p>` : ""}
       <button class="text-btn wallet-more" type="button" data-action="help" data-id="lommebok" data-open-label="Se mindre" data-closed-label="Se mer" aria-expanded="${open ? "true" : "false"}" aria-controls="help-lommebok">${open ? "Se mindre" : "Se mer"}</button>
       <div class="wallet-detail" id="help-lommebok" ${open ? "" : "hidden"}>
         ${walletEarned(wallet)}
-        <p class="tiny">${wallet.earned ? `Reiret fylles med en mynt for hver 100 kr du har tjent. Du har tjent ${e(formatKr(wallet.earned))} til sammen.` : "Reiret fylles med mynter når du tjener penger. Den første kommer når en uke er godkjent."}</p>
       </div>
     </section>`;
 }
@@ -1171,7 +1199,7 @@ function childHeader(vm, mascot = true) {
   return `
     <header class="top compact">
       <div><h1>Hei, ${e(vm.child?.name || "du")}</h1></div>
-      ${mascot ? birdMarkup(wornOutfit(vm.child, bird).id, vm.celebrate ? "happy" : "calm", true) : ""}
+      ${mascot ? birdMarkup(birdClothes(vm.child, bird), vm.celebrate ? "happy" : "calm", true) : ""}
     </header>
   `;
 }
@@ -2801,7 +2829,7 @@ function aboutMe(vm) {
         <li>Oppgavene dine, hva du har huket av, og beskjedene du har fått.</li>
         <li>De ekstra oppgavene du har foreslått.</li>
         <li>Sparemålet ditt, og de du har hatt før.</li>
-        <li>Navnet på fuglen, antrekket og om du har dempet reaksjonene.</li>
+        <li>Navnet på fuglen, plaggene du har valgt og om du har dempet reaksjonene.</li>
         <li>Pengene du har tjent, og takken du har fått.</li>
         <li>Har du slått på varsler: adressen telefonen din får varsler på. Den slettes når du slår av varsler eller logger ut.</li>
       </ul>

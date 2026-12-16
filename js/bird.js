@@ -26,6 +26,17 @@ function star(x, y, r, fill) {
 
 // Antrekkene i fuglens eget rutenett (200 x 140). Halen er til venstre, hodet øverst til høyre.
 function accessory(id) {
+  if (id === "cap") {
+    return `<path d="M117 12Q127 -20 158 -11Q177 -7 180 14Q148 2 117 12Z" fill="#398E92" stroke="${PETROL}" stroke-width="2.5"/>
+      <path d="M145 -10Q155 -4 158 9" fill="none" stroke="${PETROL}" stroke-width="2"/>
+      <path d="M155 9Q195 8 202 15Q191 22 162 15Z" fill="${ORANGE}" stroke="${PETROL}" stroke-width="2"/>
+      <circle cx="144" cy="-12" r="4" fill="${ORANGE}"/>`;
+  }
+  if (id === "bandana") {
+    return `<path d="M105 33Q136 56 166 53L143 99L128 70L92 75L105 57L84 47Z" fill="#E86A4D" stroke="#973E2E" stroke-width="2"/>
+      <path d="M107 44Q133 62 158 61L143 85L131 64" stroke="${CREAM}" stroke-width="3" fill="none"/>
+      <circle cx="113" cy="55" r="6" fill="${ORANGE}"/>`;
+  }
   if (id === "bow") {
     return `<g transform="rotate(-20 20 56)"><path d="M20 56 2 44c-4 8-4 16 0 24zM20 56l18-12c4 8 4 16 0 24z" fill="${ORANGE}" stroke="${ORANGE_DEEP}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="20" cy="56" r="5" fill="${ORANGE_DEEP}"/></g>`;
   }
@@ -48,7 +59,12 @@ const RANK = ["base", "bow", "beanie", "scarf", "crown", "stars"];
 
 export function birdMarkup(unlockId = "base", mood = "calm", decorative = false) {
   const reached = Math.max(0, RANK.indexOf(unlockId));
-  const extras = RANK.slice(1, reached + 1).map(accessory).join("");
+  const clothes = typeof unlockId === "object" && unlockId;
+  const layers = clothes
+    ? [clothes.tail, clothes.head === "royal" ? "beanie" : clothes.head, clothes.neck,
+      clothes.head === "royal" ? "crown" : "", clothes.effect]
+    : RANK.slice(1, reached + 1);
+  const extras = layers.map(accessory).join("");
   return `
     <svg class="bird ${mood}" viewBox="0 0 220 200" ${decorative ? `aria-hidden="true"` : `role="img" aria-label="Fuglen"`}>
       <ellipse cx="128" cy="188" rx="52" ry="7" fill="#E9E4D6"/>
@@ -58,26 +74,6 @@ export function birdMarkup(unlockId = "base", mood = "calm", decorative = false)
         ${eye(mood === "happy")}
         ${extras}
       </g>
-    </svg>
-  `;
-}
-
-export function nestMarkup(coins) {
-  const spots = [
-    [70, 58], [92, 50], [114, 46], [136, 50], [156, 60],
-    [80, 40], [102, 34], [126, 34], [148, 42],
-    [96, 24], [120, 22], [140, 30],
-  ];
-  const coinSvg = spots.slice(0, coins).map(([x, y], index) => `
-    <ellipse cx="${x}" cy="${y}" rx="11" ry="11" fill="${index % 2 ? "#FBC96B" : ORANGE}" stroke="${ORANGE_DEEP}" stroke-width="2"/>
-    <text x="${x}" y="${y + 4}" text-anchor="middle" font-size="10" font-weight="700" font-family="'DM Sans', system-ui, sans-serif" fill="#172E2D">kr</text>
-  `).join("");
-  return `
-    <svg class="nest" viewBox="0 0 220 110" aria-hidden="true">
-      <ellipse cx="112" cy="78" rx="78" ry="22" fill="#D8C29A"/>
-      <ellipse cx="112" cy="74" rx="64" ry="16" fill="#A8834F"/>
-      <path d="M40 74c10 20 150 22 148-4-20 16-120 16-148 4z" fill="#8A6A3C"/>
-      ${coinSvg}
     </svg>
   `;
 }

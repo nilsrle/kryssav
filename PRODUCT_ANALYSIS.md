@@ -1283,6 +1283,8 @@ Fasene følger planen for «flere familier». P-04 er fase 3 i den planen, og P-
 
 **Avgrensning.** Ingen rangering mellom søsken, triste eller syke fugler, tap av opptjente belønninger, krav om daglig innlogging eller nye valutaer.
 
+**1.48 · Publisert** – [Fuglegarderoben](docs/fuglegarderoben.md) beskriver hvordan barnet kan prøve og kombinere plagg, og hvordan tidligere antrekk beholdes.
+
 #### Etter utprøving med barn
 
 La barnet vise hva som er neste oppgave, hva som gir et antrekk, og hvem som skal gjøre noe etter innsending. Undersøk om fuglen gjør det mer fristende å fortsette. Vurder deretter følgende forslag.

@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.48.0 – 2026-12-16
+
+- «Kle på fuglen» på Meg åpner garderoben. Barnet kan kombinere plagg, prøve låste plagg, avbryte eller lagre. Caps og halstørkle er tilgjengelige fra start.
+- Lommeboken viser pengene uten myntreiret. «Se mer» viser fortsatt hva barnet har tjent totalt.
+- Tidligere antrekk beholdes. Kjør `supabase/schema.sql` før publisering for å lagre kombinasjoner på barnets profil.
+
 ## 1.47.0 – 2026-12-16
 
 - Innloggingssiden informerer om pilotfasen og hvordan vi ivaretar opplysningene til familien.

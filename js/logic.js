@@ -450,6 +450,7 @@ export function normalizeChild(input = {}, position = 0) {
     reminderHour: optionalInt(child.reminderHour, 0, 23, 18),
     birdName: String(child.birdName || "").trim().slice(0, 24),
     birdOutfit: BIRD_UNLOCKS.some(o => o.id === child.birdOutfit) ? child.birdOutfit : "auto",
+    wardrobe: validWardrobe(child.wardrobe) ? { ...child.wardrobe } : null,
     birdQuiet: child.birdQuiet === true,
     pauseFrom: pause.from,
     pauseUntil: pause.until,
@@ -1221,9 +1222,30 @@ export function birdAwards(state, today, childId, fresh) {
   };
 }
 
-export function coinCount(earned) {
-  if (earned <= 0) return 0;
-  return Math.min(12, Math.max(1, Math.round(earned / 100)));
+export const SLOTS = { head: "Hode", neck: "Hals", tail: "Hale", effect: "Pynt" };
+const placement = { beanie: "head", crown: "head", bow: "tail", scarf: "neck", stars: "effect" };
+export const GARMENTS = [
+  { id: "cap", name: "Caps", slot: "head", at: 0 },
+  { id: "bandana", name: "Halstørkle", slot: "neck", at: 0 },
+  ...BIRD_UNLOCKS.slice(1).map(item => ({ ...item, slot: placement[item.id] })),
+  // 1.47 tegnet kronen over lua. Behold dette som ett hodeplagg ved redigering.
+  { id: "royal", name: "Lue med krone", slot: "head", at: 10 },
+];
+
+export function validWardrobe(value, weeks = Infinity) {
+  return !!value && Object.keys(value).length === 4 && Object.keys(SLOTS).every(slot =>
+    value[slot] === "" || GARMENTS.some(g => g.slot === slot && g.id === value[slot] && g.at <= weeks));
+}
+
+export function birdClothes(child, progress) {
+  if (validWardrobe(child?.wardrobe, progress.done)) return { ...child.wardrobe };
+  const level = wornOutfit(child, progress).at;
+  return {
+    head: level >= 10 ? "royal" : level >= 3 ? "beanie" : "",
+    neck: level >= 6 ? "scarf" : "",
+    tail: level >= 1 ? "bow" : "",
+    effect: level >= 15 ? "stars" : "",
+  };
 }
 
 function findInstance(state, id) {
