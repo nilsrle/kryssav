@@ -51,7 +51,7 @@ test("appen heter KryssAv i fanen, på hjemskjermen, på innloggingen og i perso
 });
 
 test("listen over filer i bygget har alle skriptene appen laster", () => {
-  for (const file of ["js/app.js", "js/logic.js", "js/render.js", "js/storage.js", "js/map.js", "js/bird.js", "js/config.js", "js/live.js"]) {
+  for (const file of ["js/app.js", "js/logic.js", "js/render.js", "js/storage.js", "js/map.js", "js/bird.js", "js/config.js", "js/live.js", "js/wardrobe.js", "js/login.js"]) {
     assert.ok(SITE_FILES.includes(file), file);
   }
   assert.ok(!SITE_FILES.some((file) => file.includes(".test.")), "Ingen tester");

@@ -1,7 +1,7 @@
 // Den ventende innlastingen fra sanntid (FUGL-04), med en falsk klokke.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MAX_CHANGES, RELOAD_DELAY, RELOAD_RETRY, authNeedsReload, changeFromPayload, createInstaller, createReloadQueue, mergeWork } from "./live.js";
+import { createRefreshQueue, createFamilySubscription, MAX_CHANGES, RELOAD_DELAY, RELOAD_RETRY, authNeedsReload, changeFromPayload, createInstaller, createReloadQueue, mergeWork } from "./live.js";
 
 function fakeClock() {
   let now = 0;
@@ -227,4 +227,64 @@ test("avbrutt installasjon, nytt tilbud og feil uten tilgang til lokal lagring",
   installer.installed();
   await pending;
   assert.equal(installer.snapshot().outcome, "", "appinstalled har siste ord");
+});
+
+test("medlemskap og sanntid står i samme kø som går videre etter feil", async () => {
+  const calls = [];
+  let release;
+  const first = new Promise(resolve => { release = resolve; });
+  const queue = createRefreshQueue(async () => {
+    calls.push("konto");
+    await first;
+  }, async work => {
+    calls.push(work.id);
+    if (work.id === "feil") throw new Error("nett");
+  });
+  const started = queue();
+  const failure = assert.rejects(queue({ id: "feil" }), /nett/);
+  const last = queue({ id: "rad" });
+  await Promise.resolve();
+  assert.deepEqual(calls, ["konto"]);
+  release();
+  await Promise.all([started, failure, last]);
+  assert.deepEqual(calls, ["konto", "feil", "rad"]);
+});
+
+test("bare nåværende kanal får utløse oppdatering, også etter A → B → A", () => {
+  const channels = [], removed = [], requests = [];
+  const client = {
+    channel(name) {
+      const channel = {
+        name, filters: {},
+        on(event, filter, callback) { this.filters[filter.table] = filter.filter; this.receive = callback; },
+        subscribe(callback) { this.status = callback; },
+      };
+      channels.push(channel);
+      return channel;
+    },
+    removeChannel(channel) { removed.push(channel); },
+  };
+  const subscribe = createFamilySubscription({ chores: { live: true }, members: { live: false } }, {
+    forget() {}, request: change => requests.push(change),
+  });
+  subscribe(client, "a");
+  subscribe(client, "a");
+  subscribe(client, "b");
+  subscribe(client, "a");
+  assert.equal(channels.length, 3);
+  const [old, other, current] = channels;
+  assert.deepEqual(removed, [old, other]);
+  assert.deepEqual(current.filters, { families: "id=eq.a", chores: "family_id=eq.a" });
+  const event = { table: "chores", eventType: "UPDATE", new: { id: "i" } };
+  old.receive(event);
+  other.receive(event);
+  current.status("SUBSCRIBED");
+  assert.deepEqual(requests, []);
+  current.receive(event);
+  current.status("SUBSCRIBED");
+  subscribe(client, null);
+  current.receive(event);
+  current.status("SUBSCRIBED");
+  assert.deepEqual(requests, [changeFromPayload(event), { data: true }]);
+  assert.equal(removed.at(-1), current);
 });

@@ -17,6 +17,8 @@ export const SITE_FILES = [
   "css/app.css",
   "js/app.js",
   "js/bird.js",
+  "js/wardrobe.js",
+  "js/login.js",
   "js/config.js",
   "js/live.js",
   "js/logic.js",

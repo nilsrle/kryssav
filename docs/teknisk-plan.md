@@ -2,10 +2,10 @@
 
 **Start her på en ny enhet.** Hent siste `main` i `nilsrle/kryssav`. Les `AGENTS.md` og dette dokumentet. Kontroller [endringsloggen](../CHANGELOG.md) før du velger første åpne punkt.
 
-**Status 16. desember 2026.** [1.57.0](https://github.com/nilsrle/kryssav/commit/8c20ddbf083a11ae0258e09c12567177e7c64dd9) er klientversjonen for kryssav.no. Supabase bruker fortsatt 1.55.0. Ingen databaseendring.
+**Status 16. desember 2026.** [1.57.0](https://github.com/nilsrle/kryssav/commit/8c20ddbf083a11ae0258e09c12567177e7c64dd9) er klientversjonen for kryssav.no. Supabase bruker fortsatt 1.55.0. 1.58 er testet med samme skjema. Ingen databaseendring.
 
 **Foreslått neste oppgave**
-> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Utfør 1.58, mål før og etter, kjør testene og rapporter resultatet. Vent med publisering til jeg ber om det.
+> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Start på 1.59. Mål dagens datamengde med syntetisk historikk før endringene. Vent med publisering til jeg ber om det.
 
 Versjonsnumrene er forslag. Den tekniske planen foreslår å utsette videre arbeid med fuglen etter [personlighetene i 1.53](fuglegarderoben.md). De tidligere ideene om personlige bakgrunner, to reisemål som pilot, postkort og sesongkalender kan tas opp igjen med nye versjonsnumre. Oppdater status, målinger og lenke til commit etter hvert trinn.
 
@@ -72,11 +72,18 @@ Tid for å lage lagringsplan ved uendrede data i `npm run benchmark`. Median av 
 
 I én lokal Chromium-serie med syv oppgaver tok oppdatering av HTML og layout omtrent 5,1 ms før og 4,1 ms etter (30 vekslinger etter seks oppvarminger). Dette er en indikasjon, og omfatter ikke nettverk eller maling av skjermen.
 
+## 1.58 · Forenkling av appkoden
+
+- [x] Samlet utkast, favoritter og lagringsdata i `js/wardrobe.js`. Mål og innstillinger har egne funksjoner.
+- [x] Flyttet lagring av innloggingssteg og rydding ved utlogging til `js/login.js`. Samlet CSS for innlogging og invitasjoner.
+- [x] Samlet kø og abonnement i `js/live.js`. Én liste i `js/storage.js` angir hvilke familietabeller appen følger. Delvis innlasting krever samme familie.
+- [x] 344 tester besto. Bygget inneholder 30 filer. Chromium med simulert Supabase dekket kodesteg, omstart, innloggingsfeil, invitasjoner, kontobytte, familievalg og et åpent utkast med innkommende endringer.
+- [x] Testet oppgradering fra v87 til v89 og oppstart uten nett med historikk, plaggmål, navn, demping, antrekk og favoritt. Ingen databaseendring.
+
 ## Videre prioritering
 
 | Trinn | Funn og tiltak | Hva som skal verifiseres |
 |---|---|---|
-| 1.58 · Middels risiko | Del opp `onAction` og `onSubmit` og samle kode etter fagområde. Start med fuglen. Skill synkronisering, innlogging, lagring og visninger. Organiser CSS etter komponent. | Små, testbare flyttinger med uendret oppførsel. Behold vanlig JavaScript, SVG og dagens publiseringsløp. |
 | 1.59 · Høy risiko | **PERF-02.** [loadTables](../js/storage.js#L507) leser hele den synlige familiehistorikken. Del i aktive data, beregnede sammendrag og detaljhistorikk ved behov. | Sammenlign beløp, bonus, betalinger, rekorder, plagg og eksport mot full historikk. Test mer enn 1 000 rader, pauser og flere barn. |
 | 1.60 · Middels risiko | Automatiser cacheversjon, importkart og CSP-hash. Innfør versjonerte migreringer ved siden av samlet `supabase/schema.sql`. | Test både ny database og oppgradering. Bruk felles scenarioer for forretningsregler i JavaScript og SQL. |
 

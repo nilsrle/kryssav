@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.58.0 – 2026-12-16
+
+- Appen ignorerer forsinkede sanntidshendelser fra en familie du har forlatt, også når du bytter tilbake til samme familie.
+- Lagring av innloggingssteget og rydding ved utlogging er samlet i en egen modul. Full og delvis innlasting deler kode for å holde familiedata adskilt.
+- Garderoben har en egen modul for å prøve plagg, velge favoritt og klargjøre lagring. Fuglemål og fugleinnstillinger har egne funksjoner. Ingen endring i opptjening eller database.
+
 ## 1.57.0 – 2026-12-16
 
 - Når barnet krysser av, beholder appen uendrede oppgavekort, tastaturfokus og en åpen «Ferdig»-liste. En bekreftelse fra sanntid med samme data utløser ingen ny tegning.

@@ -1,3 +1,4 @@
+import { openWardrobe, editWardrobe, wardrobePayload } from "./wardrobe.js";
 import { birdTricks } from "./bird.js";
 import {
   addDays,
@@ -8,9 +9,7 @@ import {
   streakInfo,
   taskProgress,
   birdClothes,
-  GARMENTS, BIRD_GOALS,
-  SLOTS,
-  validWardrobe, CHRISTMAS, isFavorite,
+  BIRD_GOALS,
   diffDays,
   answerOffer,
   approveMission,
@@ -82,7 +81,8 @@ import {
   pushOffer,
   vapidKeyBytes,
 } from "./logic.js";
-import { authNeedsReload, changeFromPayload, createInstaller, createReloadQueue } from "./live.js";
+import { createLoginMemory, FAMILY_KEY } from "./login.js";
+import { authNeedsReload, createFamilySubscription, createRefreshQueue, createInstaller, createReloadQueue } from "./live.js";
 import { ADD_WAYS, MORE_PAGES, inviteMessage, planText, createAppView, renderFramed, resendLabel } from "./render.js";
 import { emailFromRow, exportFamily, payoutsCsv, stateFromTables } from "./map.js";
 import {
@@ -93,6 +93,8 @@ import {
   loadLocal,
   loadTables,
   readMembership,
+  loadAppSettings,
+  readFamilies,
   sameData,
   refreshRows,
   childCheck,
@@ -116,7 +118,6 @@ import {
   reminderWarning,
   schemaInfo,
   redirectUrl,
-  readPendingLogin,
   resendWait,
   saveCloud,
   saveLocal,
@@ -206,88 +207,7 @@ let client = null;
 let mode = "local";
 // Medlemskapet i familien som er åpen. En konto kan være med i flere familier.
 let member = null;
-const FAMILY_KEY = "kryssav-familie";
-// Det telefonen husker om familien etter en innlogging. Det fjernes ved utlogging, så den neste som logger
-// inn på telefonen, ikke får den forrige familien, det forrige barnet eller hvilke utbetalinger som er sett
-// (CODE-04). Prøvedataene (LOCAL_KEY) og valget i prøvemodus («kryssav-rolle») er ikke familiens og blir stående.
-// E-posten det er sendt en kode til (PENDING_KEY), glemmes også, både ved innlogging og utlogging.
-const PENDING_KEY = "kryssav-innlogging";
-const SIGNED_IN_KEYS = [FAMILY_KEY, "kryssav-barn", "kryssav-sett-utbetaling", PENDING_KEY, PAIRING_KEY];
-
-// Kun veiledning. Etter Google-omdirigering og på velkomsten skal barnet fortsatt se barnets valg.
-// Rettigheter og rolle kommer alltid fra Supabase.
-const CHILD_LOGIN_KEY = "kryssav-innlogging-barn";
-function setChildLogin(child) {
-  ui.childLogin = child;
-  try {
-    if (child) sessionStorage.setItem(CHILD_LOGIN_KEY, "1");
-    else sessionStorage.removeItem(CHILD_LOGIN_KEY);
-  } catch {
-    // Nettleseren kan nekte lagring. Valget virker fortsatt på denne siden.
-  }
-}
-
-function forgetSignedIn() {
-  setChildLogin(false);
-  for (const key of SIGNED_IN_KEYS) {
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      // Nettleseren kan nekte. Da blir verdien stående, som før.
-    }
-  }
-  ui.dressing = null;
-  ui.childId = null;
-  ui.missionDraft = null;
-  ui.tab = null;
-  ui.preview = false;
-  ui.paymentTarget = null;
-  ui.showOlder.clear();
-}
-
-// Koden som er sendt på e-post, så steget med koden er der etter en omstart (se readPendingLogin).
-function rememberPending(email, sentAt) {
-  try {
-    localStorage.setItem(PENDING_KEY, JSON.stringify({ email, sentAt, childLogin: ui.childLogin }));
-  } catch {
-    // Nettleseren kan nekte. Da starter innloggingen forfra etter en omstart, som før.
-  }
-}
-
-function forgetPending() {
-  try {
-    localStorage.removeItem(PENDING_KEY);
-  } catch {
-    // Se rememberPending.
-  }
-}
-
-function restorePending() {
-  let raw = null;
-  try {
-    raw = localStorage.getItem(PENDING_KEY);
-  } catch {
-    return;
-  }
-  const pending = readPendingLogin(raw, Date.now());
-  if (pending) {
-    setChildLogin(!!pending.childLogin);
-    Object.assign(ui, { loginStep: "code", pendingEmail: pending.email, codeSentAt: pending.sentAt });
-  } else {
-    if (raw !== null) forgetPending();
-    try {
-      ui.childLogin = sessionStorage.getItem(CHILD_LOGIN_KEY) === "1";
-    } catch {
-      // Ingen lagret veiledning.
-    }
-  }
-}
-
-// Innloggingen er ferdig, eller avbrutt med «Logg ut». Neste gang starter den på forsiden.
-function resetLogin() {
-  forgetPending();
-  Object.assign(ui, { loginStep: "start", pendingEmail: "", codeSentAt: 0 });
-}
+const { setChildLogin, forgetSignedIn, rememberPending, forgetPending, restorePending, resetLogin } = createLoginMemory(ui);
 let session = null;
 let quietUntil = 0;
 // Familien lastes ikke på nytt mens appen lagrer, rett etter en lagring (quietUntil), mens et skjema
@@ -298,12 +218,13 @@ const reloads = createReloadQueue({
   currentFamily: () => familyId(),
   // Fra 1.20.0 (PERF-08): en hendelse fra sanntid laster bare radene den gjelder. Medlemskapet, versjonen
   // og kontoene med kode lastes bare ved innlogging, når appen kommer tilbake fra bakgrunnen og når dagen er ny.
-  reload: (work) => (work.session ? queueRefresh() : queueData(work)),
+  reload: work => queueRefresh(work),
 });
 let celebrateTimer = null;
 let baseline = null;
 let bootstrapping = false;
-let refreshLock = Promise.resolve();
+const queueRefresh = createRefreshQueue(refreshMember, refreshData);
+const subscribeFamily = createFamilySubscription(CLOUD_TABLES, reloads);
 const installer = createInstaller();
 // Dagen listen sist ble lastet fra databasen. En ny dag lastes på nytt, så en ny uke ikke bare finnes på denne skjermen.
 let loadedDay = null;
@@ -334,20 +255,7 @@ let cloudTables = null;
 // Leser familien som er åpen på nytt. Med names bare de tabellene, for eksempel etter en handling hos
 // barnet, som bare endrer ukene, oppgavene, pliktene, oppdragene og sparemålene.
 async function reloadCloud(names = null) {
-  const family = familyId();
-  if (!names || !cloudTables || cloudTables.family?.id !== family) {
-    cloudTables = await loadTables(client, family);
-    return stateFromTables(cloudTables);
-  }
-  const results = await Promise.all(names.map((table) => selectAll(client, table, CLOUD_TABLES[table].order, family)));
-  const next = { ...cloudTables };
-  results.forEach((result, index) => {
-    // Som i loadTables: mangler sparemålene (databasen er eldre enn 1.8.0), virker resten.
-    if (result.error && names[index] === "goals" && outdatedDatabase(result.error)) result = { data: [], error: null };
-    if (result.error) throw result.error;
-    next[CLOUD_TABLES[names[index]].key] = result.data;
-  });
-  cloudTables = next;
+  cloudTables = await loadTables(client, familyId(), names, cloudTables);
   return stateFromTables(cloudTables);
 }
 
@@ -1108,40 +1016,6 @@ async function boot() {
   await queueRefresh();
 }
 
-// Sanntid bare for familien som er åpen, og bare for tabellene appen viser.
-// E-postlisten og medlemskapene er ikke med: slettinger der filtreres ikke av RLS.
-const LIVE_TABLES = ["families", "adults", "children", "chores", "duties", "periods", "chore_instances", "payouts", "duty_checks", "missions", "goals"];
-let liveChannel = null;
-let liveFamily = null;
-
-function subscribeFamily(family) {
-  if (!client || family === liveFamily) return;
-  // En endring som venter, gjelder familien som var åpen. Ved bytte og utlogging glemmes den (FUGL-04).
-  reloads.forget();
-  if (liveChannel) client.removeChannel(liveChannel);
-  liveChannel = null;
-  liveFamily = family || null;
-  if (!family) return;
-  const channel = client.channel(`kryssav-${family}`);
-  for (const table of LIVE_TABLES) {
-    const filter = table === "families" ? `id=eq.${family}` : `family_id=eq.${family}`;
-    channel.on("postgres_changes", { event: "*", schema: "public", table, filter }, (payload) => scheduleReload(changeFromPayload(payload)));
-  }
-  // Har forbindelsen vært borte, kan hendelser ha gått tapt. Da lastes alle tabellene når den er tilbake.
-  let joined = false;
-  liveChannel = channel.subscribe((status) => {
-    if (status !== "SUBSCRIBED") return;
-    if (joined && liveFamily === family) scheduleReload({ data: true });
-    joined = true;
-  });
-}
-
-function queueRefresh() {
-  const job = refreshLock.then(() => refreshMember());
-  refreshLock = job.catch(() => {});
-  return job;
-}
-
 async function refreshMember() {
   try {
     await refreshMemberBody();
@@ -1154,7 +1028,7 @@ async function refreshMember() {
 
 async function refreshMemberBody() {
   if (!session) {
-    subscribeFamily(null);
+    subscribeFamily(client, null);
     member = null;
     state = null;
     baseline = null;
@@ -1174,7 +1048,7 @@ async function refreshMemberBody() {
   const userId = session.user.id;
   const [{ claim, rows, error }, openFamilies] = await Promise.all([
     readMembership(client, userId),
-    loadAppSettings(userId),
+    ui.settingsUser === userId ? ui.openFamilies : loadAppSettings(client),
   ]);
   if (session?.user.id !== userId) return;
   ui.openFamilies = openFamilies;
@@ -1231,14 +1105,14 @@ async function refreshMemberBody() {
   const data = pickMembership(rows);
   member = { ...data, childId: data.child_id || null };
   localStorage.setItem(FAMILY_KEY, data.family_id);
-  subscribeFamily(data.family_id);
+  subscribeFamily(client, data.family_id);
   ui.memberName = data.display_name || data.email;
   if (data.role === "child" && !member.childId) {
     member = null;
     state = null;
     baseline = null;
     ui.authView = "denied";
-    const families = await readFamilies(rows);
+    const families = await readFamilies(client, rows);
     if (session?.user.id !== userId) return;
     ui.families = families;
     ui.error = `${ui.email || "Kontoen"} er ikke koblet til et barn ennå. En forelder kobler den til under Mer → Familien → Barn.`;
@@ -1251,7 +1125,7 @@ async function refreshMemberBody() {
   const [tables, info, families] = await Promise.all([
     readFamilyTables(data),
     parent ? schemaInfo(client).catch(() => ({ version: null, reminderRanAt: null })) : null,
-    readFamilies(rows),
+    readFamilies(client, rows),
     parent ? loadFamilyAccounts() : null,
   ]);
   if (session?.user.id !== userId || familyId() !== data.family_id) return;
@@ -1305,14 +1179,7 @@ async function afterLoad() {
   render({ background: true });
 }
 
-// En hendelse fra sanntid (fra 1.20.0, PERF-08). Bare dataene lastes, ikke medlemskapet. Med changes
-// bare radene hendelsene gjelder. Feiler det, eller mangler det som skal oppdateres, lastes alt.
-function queueData(work) {
-  const job = refreshLock.then(() => refreshData(work));
-  refreshLock = job.catch(() => {});
-  return job;
-}
-
+// Sanntid oppdaterer bare data. Ved feil kontrolleres medlemskapet på nytt.
 async function refreshData(work) {
   if (!session || !member || !state || !cloudTables || cloudTables.family?.id !== familyId()) return refreshMember();
   try {
@@ -1330,25 +1197,6 @@ async function refreshData(work) {
     return refreshMember();
   }
   await afterLoad();
-}
-
-// Om appen tar imot nye familier. Leses én gang per innlogging. En eldre database har ikke tabellen, og da er svaret nei.
-async function loadAppSettings(userId) {
-  if (ui.settingsUser === userId) return ui.openFamilies;
-  try {
-    const { data, error } = await client.from("app_settings").select("open_families").limit(1);
-    return !error && data?.[0]?.open_families === true;
-  } catch {
-    return false;
-  }
-}
-
-// Navnene på familiene kontoen er med i, til «Bytt familie». Bare når den er med i flere.
-async function readFamilies(rows) {
-  if (rows.length < 2) return [];
-  const { data, error } = await client.from("families").select("id, name").in("id", rows.map((row) => row.family_id));
-  const names = new Map((error ? [] : data || []).map((family) => [family.id, family.name]));
-  return rows.map((row) => ({ id: row.family_id, role: row.role, name: names.get(row.family_id) || "" }));
 }
 
 // Foreldrenes medlemskap og telefonene som logget inn med kode. Bare foreldrene leser dette.
@@ -1833,16 +1681,7 @@ async function dressBird(action, id) {
   if (action === "dress-open" || action === "dress-try") {
     if (birdSettingsChanged() && !confirm("Åpne garderoben uten å lagre endringene i innstillingene?")) return;
     ui.notice = ui.error = "";
-    ui.dressing = { owner, slot: "head", clothes: birdClothes(child, progress),
-      auto: !child.wardrobe && child.birdOutfit === "auto", scroll: window.scrollY };
-    if (action === "dress-try") {
-      const item = BIRD_GOALS.find(g => g.id === id);
-      if (item) {
-        ui.dressing.slot = item.slot;
-        ui.dressing.clothes[item.slot] = item.id;
-        ui.dressing.auto = false;
-      }
-    }
+    ui.dressing = openWardrobe(child, progress, owner, window.scrollY, action === "dress-try" ? id : null);
     render();
     window.scrollTo(0, 0);
     root.querySelector("#dress-title")?.focus({ preventScroll: true });
@@ -1854,10 +1693,9 @@ async function dressBird(action, id) {
     ui.dressing = null;
     render();
   } else if (action === "dress-save") {
-    const clothes = draft.auto ? null : draft.clothes;
-    if (clothes && !validWardrobe(clothes, progress)) return;
-    const favorite = draft.favoriteChange;
-    const payload = favorite === undefined ? { clothes } : { clothes, favorite };
+    const payload = wardrobePayload(draft, progress);
+    if (!payload) return;
+    const { clothes, favorite } = payload;
     // I prøvemodus må en mislykket lagring la det gamle antrekket stå.
     const save = async before => {
       if (cloudChild()) return childDo("set_wardrobe", payload);
@@ -1873,30 +1711,7 @@ async function dressBird(action, id) {
       return;
     }
   } else {
-    if (action === "dress-slot" && Object.hasOwn(SLOTS, id)) draft.slot = id;
-    if (action === "dress-star" && !draft.auto && validWardrobe(draft.clothes, progress)) {
-      draft.favoriteChange = draft.favoriteChange === undefined ? !isFavorite(child, draft.clothes) : undefined;
-    }
-    if (action === "dress-auto") draft.auto = !draft.auto;
-    if (action === "dress-recall" && validWardrobe(child.favorite, progress)) {
-      draft.clothes = { ...child.favorite };
-      draft.auto = false;
-    }
-    if (action === "dress-christmas") {
-      draft.clothes = { ...(draft.auto ? birdClothes(null, progress) : draft.clothes), ...CHRISTMAS };
-      draft.auto = false;
-    }
-    if (["dress-auto", "dress-item", "dress-remove", "dress-recall", "dress-christmas"].includes(action)) {
-      delete draft.favoriteChange;
-    }
-    if (action === "dress-item" || action === "dress-remove") {
-      const slot = action === "dress-remove" ? id : draft.slot;
-      const item = action === "dress-remove" ? "" : id;
-      if (!Object.hasOwn(SLOTS, slot) || (item && !GARMENTS.some(g => g.id === item && g.slot === slot))) return;
-      if (draft.auto) draft.clothes = birdClothes(null, progress);
-      draft.auto = false;
-      draft.clothes[slot] = item;
-    }
+    editWardrobe(draft, child, progress, action, id);
     render();
     if (action === "dress-remove") root.querySelector('[data-action="dress-slot"][aria-pressed="true"]')?.focus();
     return;
@@ -1905,34 +1720,60 @@ async function dressBird(action, id) {
   root.querySelector(".dress-open")?.focus();
 }
 
+async function chooseBirdGoal(button) {
+  const child = activeChild();
+  const owner = childDraftOwner();
+  const goal = button.dataset.id || null;
+  if (!owner || !child || ui.busy || ui.tab !== "meg" ||
+    (goal && !BIRD_GOALS.some(g => g.id === goal))) return;
+  if (birdSettingsChanged() && !confirm("Bytte mål uten å lagre endringene i innstillingene?")) return;
+  ui.error = "";
+  await commit(() => true, null, async before => {
+    if (cloudChild()) return childDo("set_bird_goal", { goal });
+    childById(before, child.id).birdGoal = goal;
+    saveLocal(before);
+    state = before;
+  });
+  if (owner === childDraftOwner()) {
+    const target = ui.dressing ? root.querySelector(`[data-action="bird-goal"][data-item="${button.dataset.item}"]`)
+      : root.querySelector(".goal-choice summary") || root.querySelector(".dress-open");
+    target?.focus({ preventScroll: true });
+    if (!ui.dressing && !ui.error) root.querySelector(".bird-target")?.scrollIntoView({ block: "nearest" });
+  }
+}
+
+async function saveBirdSettings(form) {
+  const child = activeChild();
+  const owner = childDraftOwner();
+  if (!child || !owner) return;
+  const data = new FormData(form);
+  const name = String(data.get("birdName") || "").trim();
+  const quiet = data.has("quiet");
+  const personality = personalityId(data.get("personality"));
+  if (name.length > 24) return;
+  await commit(async () => {
+    if (cloudChild()) await childDo("set_bird", { name, quiet, personality });
+    else Object.assign(child, { birdName: name, birdQuiet: quiet, birdPersonality: personality });
+    ui.notice = "Fuglen din er lagret.";
+  });
+  const closet = root.querySelector(".bird-closet");
+  if (closet && owner === childDraftOwner()) {
+    if (ui.error) {
+      closet.open = true;
+      const fields = closet.querySelector("form").elements;
+      fields.namedItem("birdName").value = name;
+      fields.namedItem("quiet").checked = quiet;
+      fields.namedItem("personality").value = personality;
+    } else {
+      closet.querySelector("summary").focus({ preventScroll: true });
+    }
+  }
+}
+
 async function onAction(button) {
   const action = button.dataset.action;
-  if (action === "bird-goal") {
-    const child = activeChild();
-    const owner = childDraftOwner();
-    const goal = button.dataset.id || null;
-    if (!owner || !child || ui.busy || ui.tab !== "meg" ||
-      (goal && !BIRD_GOALS.some(g => g.id === goal))) return;
-    if (birdSettingsChanged() && !confirm("Bytte mål uten å lagre endringene i innstillingene?")) return;
-    ui.error = "";
-    await commit(() => true, null, async before => {
-      if (cloudChild()) return childDo("set_bird_goal", { goal });
-      childById(before, child.id).birdGoal = goal;
-      saveLocal(before);
-      state = before;
-    });
-    if (owner === childDraftOwner()) {
-      const target = ui.dressing ? root.querySelector(`[data-action="bird-goal"][data-item="${button.dataset.item}"]`)
-        : root.querySelector(".goal-choice summary") || root.querySelector(".dress-open");
-      target?.focus({ preventScroll: true });
-      if (!ui.dressing && !ui.error) root.querySelector(".bird-target")?.scrollIntoView({ block: "nearest" });
-    }
-    return;
-  }
-  if (action === "greet-bird") {
-    playBirdTrick(button);
-    return;
-  }
+  if (action === "bird-goal") return chooseBirdGoal(button);
+  if (action === "greet-bird") return playBirdTrick(button);
   document.querySelector(".bird-reply")?.remove();
   if (action.startsWith("dress-")) return dressBird(action, button.dataset.id);
   const task = root.querySelector(taskSelector);
@@ -1970,62 +1811,18 @@ async function onAction(button) {
     root.querySelector(".install [role]")?.focus({ preventScroll: true });
     return;
   }
-  if (action === "login") {
-    await googleLogin();
-    return;
-  }
-  if (action === "login-step") {
-    goLoginStep(button.dataset.step);
-    return;
-  }
-  if (action === "resend-code") {
-    await sendCode(ui.pendingEmail);
-    return;
-  }
-  if (action === "recheck") {
-    await recheckInvites();
-    return;
-  }
-  if (action === "start-pairing" || action === "new-pairing") {
-    await startPairing();
-    return;
-  }
-  if (action === "confirm-pairing" || action === "decline-pairing") {
-    await confirmPairing(action === "confirm-pairing");
-    return;
-  }
-  if (action === "share-invite") {
-    await shareInvite(button.dataset.email);
-    return;
-  }
-  if (action === "copy-invite") {
-    await copyInvite(button, button.dataset.email);
-    return;
-  }
-  if (action === "logout") {
-    // En telefon som logget inn med kode, har ingen e-post å logge inn med igjen.
-    if (ui.anonymous && !confirm("Du logget inn med kode. Logger du ut, trenger du en ny kode fra en voksen for å komme inn igjen. Vil du logge ut?")) return;
-    ui.preview = false;
-    // Varsler slås av på telefonen før utloggingen, mens databasen fortsatt vet hvem som er logget inn.
-    await stopPush(true);
-    forgetSignedIn();
-    resetLogin();
-    Object.assign(ui, { error: "", notice: "" });
-    if (client) await client.auth.signOut();
-    return;
-  }
-  if (action === "push-on") {
-    await enablePush();
-    return;
-  }
-  if (action === "push-off") {
-    await disablePush();
-    return;
-  }
-  if (action === "push-test") {
-    await testPush();
-    return;
-  }
+  if (action === "login") return googleLogin();
+  if (action === "login-step") return goLoginStep(button.dataset.step);
+  if (action === "resend-code") return sendCode(ui.pendingEmail);
+  if (action === "recheck") return recheckInvites();
+  if (action === "start-pairing" || action === "new-pairing") return startPairing();
+  if (action === "confirm-pairing" || action === "decline-pairing") return confirmPairing(action === "confirm-pairing");
+  if (action === "share-invite") return shareInvite(button.dataset.email);
+  if (action === "copy-invite") return copyInvite(button, button.dataset.email);
+  if (action === "logout") return logout();
+  if (action === "push-on") return enablePush();
+  if (action === "push-off") return disablePush();
+  if (action === "push-test") return testPush();
   if (action === "accept-invite" || action === "decline-invite") {
     await answerInvite(button.dataset.family, action === "accept-invite", button.dataset.name);
     return;
@@ -2057,7 +1854,7 @@ async function onAction(button) {
       ui.error = "";
       ui.notice = `Telefonen til ${name} er fjernet.`;
     }
-    await queueData({ data: true });
+    await queueRefresh({ data: true });
     return;
   }
   if (action === "role") {
@@ -2148,7 +1945,7 @@ async function onAction(button) {
   }
   if (action === "refresh-family-accounts") {
     if (mode !== "cloud" || member?.role !== "parent") return;
-    await queueData({ data: true });
+    await queueRefresh({ data: true });
     return;
   }
   if (action === "invite-parent") {
@@ -2746,6 +2543,31 @@ async function loginClient() {
     render();
     return false;
   }
+}
+
+async function logout() {
+  // En telefon som logget inn med kode, har ingen e-post å logge inn med igjen.
+  if (ui.anonymous && !confirm("Du logget inn med kode. Logger du ut, trenger du en ny kode fra en voksen for å komme inn igjen. Vil du logge ut?")) return;
+  ui.preview = false;
+  // Varsler slås av på telefonen før utloggingen, mens databasen fortsatt vet hvem som er logget inn.
+  await stopPush(true);
+  forgetSignedIn();
+  resetLogin();
+  Object.assign(ui, { error: "", notice: "" });
+  if (client) await client.auth.signOut();
+}
+
+async function submitEmail(form) {
+  const email = form.elements.namedItem("email");
+  if (!email.validity.valid) {
+    const note = form.querySelector("#login-email-error");
+    note.textContent = email.validity.valueMissing ? "Skriv e-postadressen din." : "Sjekk e-postadressen. Den skal se ut som navn@eksempel.no.";
+    note.hidden = false;
+    email.setAttribute("aria-invalid", "true");
+    email.focus();
+    return;
+  }
+  await sendCode(email.value);
 }
 
 async function googleLogin() {
@@ -3399,75 +3221,15 @@ function clockTime(iso) {
 
 async function onSubmit(form) {
   const kind = form.dataset.form;
-  if (kind === "set-bird") {
-    const child = activeChild();
-    const owner = childDraftOwner();
-    if (!child || !owner) return;
-    const data = new FormData(form);
-    const name = String(data.get("birdName") || "").trim();
-    const quiet = data.has("quiet");
-    const personality = personalityId(data.get("personality"));
-    if (name.length > 24) return;
-    await commit(async () => {
-      if (cloudChild()) await childDo("set_bird", { name, quiet, personality });
-      else Object.assign(child, { birdName: name, birdQuiet: quiet, birdPersonality: personality });
-      ui.notice = "Fuglen din er lagret.";
-    });
-    const closet = root.querySelector(".bird-closet");
-    if (closet && owner === childDraftOwner()) {
-      if (ui.error) {
-        closet.open = true;
-        const fields = closet.querySelector("form").elements;
-        fields.namedItem("birdName").value = name;
-        fields.namedItem("quiet").checked = quiet;
-        fields.namedItem("personality").value = personality;
-      } else {
-        closet.querySelector("summary").focus({ preventScroll: true });
-      }
-    }
-    return;
-  }
-  if (kind === "send-code") {
-    const email = form.elements.namedItem("email");
-    if (!email.validity.valid) {
-      const note = form.querySelector("#login-email-error");
-      note.textContent = email.validity.valueMissing ? "Skriv e-postadressen din." : "Sjekk e-postadressen. Den skal se ut som navn@eksempel.no.";
-      note.hidden = false;
-      email.setAttribute("aria-invalid", "true");
-      email.focus();
-      return;
-    }
-    await sendCode(email.value);
-    return;
-  }
-  if (kind === "verify-code") {
-    await verifyCode(form);
-    return;
-  }
-  if (kind === "join-code") {
-    await joinWithCode(form);
-    return;
-  }
-  if (kind === "pair-phone") {
-    await offerPairing(form);
-    return;
-  }
-  if (kind === "create-family") {
-    await createFamily(form);
-    return;
-  }
-  if (kind === "switch-family") {
-    await switchFamily(form.elements.namedItem("family")?.value);
-    return;
-  }
-  if (kind === "make-code") {
-    await makeCode(form.elements.namedItem("who")?.value);
-    return;
-  }
-  if (kind === "delete-family") {
-    await deleteFamily(form.elements.namedItem("confirm")?.value);
-    return;
-  }
+  if (kind === "set-bird") return saveBirdSettings(form);
+  if (kind === "send-code") return submitEmail(form);
+  if (kind === "verify-code") return verifyCode(form);
+  if (kind === "join-code") return joinWithCode(form);
+  if (kind === "pair-phone") return offerPairing(form);
+  if (kind === "create-family") return createFamily(form);
+  if (kind === "switch-family") return switchFamily(form.elements.namedItem("family")?.value);
+  if (kind === "make-code") return makeCode(form.elements.namedItem("who")?.value);
+  if (kind === "delete-family") return deleteFamily(form.elements.namedItem("confirm")?.value);
   if (kind === "propose-mission") {
     if (ui.preview) {
       ui.notice = "Dette er bare en forhåndsvisning. Ingenting lagres.";

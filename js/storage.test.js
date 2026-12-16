@@ -1300,3 +1300,17 @@ test("sanntid gjenbruker bare tabellene når serveren bekrefter en uendret rad",
   assert.deepEqual((await read([])).instances, []);
   assert.deepEqual(tables.instances[0].criteria_done, ["a"]);
 });
+
+test("delvis henting leser bare valgte tabeller og bytter aldri inn data fra en annen familie", async () => {
+  const previous = bergTables();
+  const client = readClient({ families: [{ id: "ny" }], chores: [{ family_id: "f-berg", id: "ny-oppgave" }] });
+  const next = await loadTables(client, "f-berg", ["chores"], previous);
+  assert.deepEqual(client.calls.map(call => call.table), ["chores"]);
+  assert.equal(next.chores[0].id, "ny-oppgave");
+  assert.equal(previous.chores.length, 2);
+  assert.equal(next.adults, previous.adults);
+  const other = await loadTables(client, "ny", ["chores"], next);
+  assert.equal(other.family.id, "ny");
+  assert.deepEqual(other.adults, []);
+  assert.deepEqual(other.chores, []);
+});

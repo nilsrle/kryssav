@@ -243,6 +243,8 @@ python3 -m http.server 4173
 
 Åpne http://127.0.0.1:4173/
 
+Fra 1.58 kan du teste innloggingssteg, synkronisering og garderoben samlet med `node --test js/login.test.js js/live.test.js js/wardrobe.test.js`. Testene bruker lokale data og sender ingen e-post.
+
 Fra 1.57 beholder barnets oppgaveliste uendrede kort ved avkryssing. Lagringen hopper over uendret historikk. Målingene ligger i [teknisk plan](docs/teknisk-plan.md).
 
 Fra 1.56 hentes uavhengige data parallelt under oppstart. Medlemskapet kontrolleres før familiedata leses. Appen bruker fortsatt databaseskjema 1.55.0.

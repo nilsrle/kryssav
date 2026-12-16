@@ -528,6 +528,24 @@ export const CLOUD_TABLES = {
   goals: { key: "goals", order: ["id"], live: true },
 };
 
+// Om appen tar imot nye familier. Leses én gang per innlogging. En eldre database har ikke tabellen, og da er svaret nei.
+export async function loadAppSettings(client) {
+  try {
+    const { data, error } = await client.from("app_settings").select("open_families").limit(1);
+    return !error && data?.[0]?.open_families === true;
+  } catch {
+    return false;
+  }
+}
+
+// Navnene på familiene kontoen er med i, til «Bytt familie». Bare når den er med i flere.
+export async function readFamilies(client, rows) {
+  if (rows.length < 2) return [];
+  const { data, error } = await client.from("families").select("id, name").in("id", rows.map((row) => row.family_id));
+  const names = new Map((error ? [] : data || []).map((family) => [family.id, family.name]));
+  return rows.map((row) => ({ id: row.family_id, role: row.role, name: names.get(row.family_id) || "" }));
+}
+
 // claim_membership kan opprette medlemskap. Les derfor radene først etter svaret.
 export async function readMembership(client, userId) {
   const claim = await client.rpc("claim_membership");
@@ -536,29 +554,27 @@ export async function readMembership(client, userId) {
   return { claim, rows, error };
 }
 
-// Leser alle tabellene i familien som er åpen, som rader fra databasen. stateFromTables i js/map.js
-// gjør dem om til appens state. Familiens rad i public.families har påminnelsen og emnene.
-export async function loadTables(client, familyId) {
+// Last utvalgte tabeller bare når resten av radene tilhører samme familie.
+export async function loadTables(client, familyId, names = null, previous = null) {
   if (!familyId) throw new Error(OUTDATED_DATABASE);
-  const names = Object.keys(CLOUD_TABLES);
+  const partial = names && previous?.family?.id === familyId;
+  const selected = partial ? names : Object.keys(CLOUD_TABLES);
   const [family, ...results] = await Promise.all([
-    client.from("families").select("*").eq("id", familyId).maybeSingle(),
-    ...names.map((table) => selectAll(client, table, CLOUD_TABLES[table].order, familyId)),
+    partial ? { data: previous.family } : client.from("families").select("*").eq("id", familyId).maybeSingle(),
+    ...selected.map(table => selectAll(client, table, CLOUD_TABLES[table].order, familyId)),
   ]);
-  const byName = Object.fromEntries(names.map((table, index) => [table, results[index]]));
-  // Sparemålene kom i 1.8.0. Mangler tabellen, virker resten av appen, og foreldrene får beskjed om
-  // å kjøre schema.sql (databaseWarning).
-  const goals = byName.goals;
-  if (goals.error && outdatedDatabase(goals.error)) Object.assign(goals, { data: [], error: null });
-  for (const result of [family, ...results]) {
-    if (result.error && outdatedDatabase(result.error)) throw new Error(OUTDATED_DATABASE);
-    if (result.error) throw result.error;
-  }
-  if (!family.data) {
-    throw new Error("Fant ikke familien. Logg ut og inn igjen, eller kjør supabase/schema.sql på nytt i Supabase.");
-  }
-  const tables = { family: family.data };
-  for (const table of names) tables[CLOUD_TABLES[table].key] = byName[table].data;
+  if (family.error && outdatedDatabase(family.error)) throw new Error(OUTDATED_DATABASE);
+  if (family.error) throw family.error;
+  if (!family.data) throw new Error("Fant ikke familien. Logg ut og inn igjen, eller kjør supabase/schema.sql på nytt i Supabase.");
+  const tables = partial ? { ...previous } : { family: family.data };
+  selected.forEach((table, index) => {
+    const { data, error } = results[index];
+    // Eldre databaser mangler sparemål.
+    if (error && table === "goals" && outdatedDatabase(error)) tables.goals = [];
+    else if (error && !partial && outdatedDatabase(error)) throw new Error(OUTDATED_DATABASE);
+    else if (error) throw error;
+    else tables[CLOUD_TABLES[table].key] = data;
+  });
   return tables;
 }
 

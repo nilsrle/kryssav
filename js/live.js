@@ -151,3 +151,46 @@ export function createInstaller(storage = () => localStorage) {
     },
   };
 }
+
+// Medlemskap og familiedata oppdateres i samme kø. En feil må ikke stoppe neste jobb.
+export function createRefreshQueue(refreshMember, refreshData) {
+  let tail = Promise.resolve();
+  return function queueRefresh(work) {
+    const job = tail.then(() => !work || work.session ? refreshMember() : refreshData(work));
+    tail = job.catch(() => {});
+    return job;
+  };
+}
+
+// Én kanal per åpen familie. Sene hendelser fra en avsluttet kanal skal ikke
+// havne i den nye køen, heller ikke etter et bytte fra A til B og tilbake til A.
+export function createFamilySubscription(tables, reloads) {
+  const names = ["families", ...Object.keys(tables).filter(name => tables[name].live)];
+  let active = null;
+  return function subscribeFamily(client, family) {
+    if (!client || (active && active.family === family && active.client === client)) return;
+    if (!active && !family) return;
+    reloads.forget();
+    const previous = active;
+    active = null;
+    if (previous) previous.client.removeChannel(previous.channel);
+    if (!family) return;
+
+    const channel = client.channel(`kryssav-${family}`);
+    const subscription = { client, family, channel };
+    active = subscription;
+    for (const table of names) {
+      const key = table === "families" ? "id" : "family_id";
+      const filter = `${key}=eq.${family}`;
+      channel.on("postgres_changes", { event: "*", schema: "public", table, filter }, payload => {
+        if (active === subscription) reloads.request(changeFromPayload(payload));
+      });
+    }
+    let joined = false;
+    channel.subscribe(status => {
+      if (active !== subscription || status !== "SUBSCRIBED") return;
+      if (joined) reloads.request({ data: true });
+      joined = true;
+    });
+  };
+}
