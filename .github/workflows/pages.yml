@@ -18,7 +18,7 @@ jobs:
     # Databasetestene må også gå gjennom før siden publiseres.
     services:
       postgres:
-        image: postgres:16
+        image: mirror.gcr.io/library/postgres:16
         env:
           POSTGRES_PASSWORD: postgres
         ports:
