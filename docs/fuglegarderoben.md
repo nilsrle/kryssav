@@ -1,6 +1,6 @@
 # P-25 · Fuglegarderoben
 
-1.48 er publisert. Utprøving med barn gjenstår. 1.49 er publisert. 1.50 er et mulig neste steg.
+1.48, 1.49 og 1.50 er publisert. Utprøving med barn gjenstår.
 
 ## Mål
 Barnet skal kunne prøve et plagg, se hvordan det passer sammen med resten, og lagre en egen stil uten hjelp. Garderoben skal være frivillig. Oppgaver, utbetalinger og sparemål skal fortsatt være lette å finne.
@@ -49,9 +49,11 @@ Fremgang beregnes fra godkjente oppgaver i historikken. De fire kategoriene beho
 - [x] Godskriv tidligere innsats uten en serie feiringer ved oppgradering. Vis ett samlet varsel i appen ved nye opplåsinger. Ingen kjøp, poeng, tidsfrister, sammenligning mellom søsken eller krav om daglig bruk.
 - [ ] Test om barna ønsker flere kategorier før «Briller» og «Kropp» legges til. Vis alltid hvilke plagg som erstatter hverandre.
 
-## 1.50 · Valgfri utvidelse
+## 1.50 · Favoritt og juleantrekk
 
-Vurder lagrede favorittantrekk og sesongplagg hvis barna faktisk bytter stil over tid. Sesongplagg skal kunne beholdes og skaffes senere. Utsett nye belønningssystemer til det er klart at barna forstår garderoben.
+- [x] Lagre én favoritt per barn. La barnet prøve, bytte og fjerne favoritten. Avbryt uten å endre profilen.
+- [x] Vis juleantrekk som snarvei i desember. Behold nisselue, juleskjerf og snøfnugg som frie valg hele året.
+- [ ] Prøv med barn før flere favoritter eller nye belønningssystemer vurderes.
 
 ## Før publisering
 

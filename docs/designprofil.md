@@ -172,6 +172,8 @@ Ikonene er sjekket i faktisk størrelse med sirkel (Android), avrundet firkant (
 
 Garderoben bruker fire kategorier. Hodetelefoner og detektivhatt ligger under «Hode», kappe under «Hals» og solbriller under «Pynt». Vis hvilket plagg et bytte erstatter. På smale skjermer får hodeplagg to kolonner slik at lange navn får plass.
 
+I desember ligger «Prøv juleantrekk» over kategoriene. «Prøv favoritten» vises når barnet har en annen lagret favoritt. Stjernen, teksten på lagreknappen og `aria-pressed` viser hva som lagres.
+
 ## Tilgjengelighet
 
 - Tekst har minst 4,5:1 mot bakgrunnen. Store overskrifter har minst 3:1. Kanter på felt og avkrysning har minst 3:1.

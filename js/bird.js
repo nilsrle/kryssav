@@ -26,6 +26,30 @@ function star(x, y, r, fill) {
 
 // Antrekkene i fuglens eget rutenett (200 x 140). Halen er til venstre, hodet øverst til høyre.
 function accessory(id) {
+  if (id === "santa") {
+    return `<path d="M117 11Q119-4 104-1Q116-36 148-27Q164-23 178 12Z" fill="#D32E42" stroke="#94273C" stroke-width="2.5"/>
+      <path d="M119 5Q129-14 141-17Q128-4 133 8Z" fill="#AB2039"/>
+      <g fill="#FFFAED" stroke="#BDAA94" stroke-width="2">
+        <circle cx="102" cy="1" r="10"/>
+        <path d="M115 6Q145-7 179 7Q186 12 177 21Q146 10 118 21Q110 16 115 6Z"/>
+      </g>`;
+  }
+  if (id === "holly") {
+    return `<g stroke="#8D2337" stroke-width="2.5" fill="#CE243C" stroke-linejoin="round">
+      <path d="M112 54Q105 75 77 72L82 89Q115 91 128 57Z"/>
+      <path d="M92 31Q119 53 162 56L157 74Q109 71 82 46Z"/>
+      </g>
+      <path d="M98 37L90 49M120 49L115 63M145 55L142 71M92 73L96 87" stroke="#FFF4D9" stroke-width="7"/>
+      <circle cx="121" cy="58" r="8" fill="#FFC348" stroke="#A05A1C" stroke-width="2"/>
+      <path d="M117 60H125" stroke="#964720" stroke-width="2"/>`;
+  }
+  if (id === "snow") {
+    return [[28, 11, 1], [63, -18, 0.8], [188, 70, 0.85]].map(([x, y, scale]) =>
+      `<g transform="translate(${x} ${y}) scale(${scale})" stroke="#22829F" stroke-linecap="round" stroke-width="2.8" fill="none">
+        ${[0, 60, 120].map(angle => `<path transform="rotate(${angle})" d="M0-13V13M-4-10L0-6L4-10M-4 10L0 6L4 10"/>`).join("")}
+        <circle r="3.5" fill="#E5FCFF"/>
+      </g>`).join("");
+  }
   if (id === "shades") {
     return `<path d="M120 23l27 5M169 25l9 2" fill="none" stroke="${ORANGE}" stroke-width="5" stroke-linecap="round"/>
       <path d="M136 23q17-5 34-1l-2 11c-3 14-23 14-28 2Z" fill="#18253D" stroke="${ORANGE}" stroke-width="3"/>

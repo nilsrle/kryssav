@@ -121,6 +121,8 @@ Om e-posten viser koden, lenken eller begge, bestemmes av malene i Supabase (Aut
 
 `wardrobeProgress` og `child_action` beregner fremgangen fra barnets godkjente rader i `chore_instances`. En rad med `mission_id` teller også som egenoppgave. Ingen ny teller lagres på profilen. `newGarments` lagrer markører per familie og barn i `kryssav-sett-utbetaling`. Første visning registrerer tidligere plagg i stillhet. Nye plagg vises samlet i samme dialog som eventuell utbetaling.
 
+Fra 1.50 følger `bird_favorite` samme barneprofil som `bird_wardrobe`. `set_wardrobe` lagrer det validerte antrekket som favoritt når `favorite` er sann, fjerner favoritten når den er usann og beholder den når feltet mangler. Begge valg lagres i én oppdatering.
+
 `birdClothes` utleder fire plagg fra opptjente uker og tidligere valg i `bird_outfit` når `children.bird_wardrobe` er null. Den gamle kombinasjonen av lue og krone har verdien `royal`. `GARMENTS` angir kategori og krav. `birdMarkup` kan tegne både kombinasjoner og eldre antrekk.
 
 `ui.dressing` holder en kopi til barnet velger «Bruk antrekket». `childDraftOwner` avgrenser utkastet til riktig konto, familie og barn. `child_action('set_wardrobe')` validerer hele kombinasjonen med de samme ukekravene som `set_bird`. Null gjenoppretter automatisk antrekk. Eldre klienter kan lagre navn og demping uten å fjerne kombinasjonen. `planCloudSave` utelater feltet, mens eksporten inkluderer det. Kjør databaseskjemaet før klienten publiseres.

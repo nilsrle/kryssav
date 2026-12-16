@@ -9,7 +9,7 @@ import {
   birdClothes,
   GARMENTS,
   SLOTS,
-  validWardrobe,
+  validWardrobe, CHRISTMAS, isFavorite,
   diffDays,
   answerOffer,
   approveMission,
@@ -1784,10 +1784,13 @@ async function dressBird(action, id) {
   } else if (action === "dress-save") {
     const clothes = draft.auto ? null : draft.clothes;
     if (clothes && !validWardrobe(clothes, progress)) return;
+    const favorite = draft.favoriteChange;
+    const payload = favorite === undefined ? { clothes } : { clothes, favorite };
     // I prøvemodus må en mislykket lagring la det gamle antrekket stå.
     const save = async before => {
-      if (cloudChild()) return childDo("set_wardrobe", { clothes });
+      if (cloudChild()) return childDo("set_wardrobe", payload);
       Object.assign(childById(before, child.id), { wardrobe: clothes, birdOutfit: "auto" });
+      if (favorite !== undefined) childById(before, child.id).favorite = favorite ? { ...clothes } : null;
       saveLocal(before);
       state = before;
     };
@@ -1799,7 +1802,21 @@ async function dressBird(action, id) {
     }
   } else {
     if (action === "dress-slot" && Object.hasOwn(SLOTS, id)) draft.slot = id;
+    if (action === "dress-star" && !draft.auto && validWardrobe(draft.clothes, progress)) {
+      draft.favoriteChange = draft.favoriteChange === undefined ? !isFavorite(child, draft.clothes) : undefined;
+    }
     if (action === "dress-auto") draft.auto = !draft.auto;
+    if (action === "dress-recall" && validWardrobe(child.favorite, progress)) {
+      draft.clothes = { ...child.favorite };
+      draft.auto = false;
+    }
+    if (action === "dress-christmas") {
+      draft.clothes = { ...(draft.auto ? birdClothes(null, progress) : draft.clothes), ...CHRISTMAS };
+      draft.auto = false;
+    }
+    if (["dress-auto", "dress-item", "dress-remove", "dress-recall", "dress-christmas"].includes(action)) {
+      delete draft.favoriteChange;
+    }
     if (action === "dress-item" || action === "dress-remove") {
       const slot = action === "dress-remove" ? id : draft.slot;
       const item = action === "dress-remove" ? "" : id;

@@ -239,13 +239,13 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(olderVersion("1.10.0", "1.7.0"), false);
   assert.equal(olderVersion("2.0", "1.7.0"), false);
   assert.equal(databaseWarning(DB_VERSION), "");
-  assert.equal(databaseWarning("1.49.1"), "");
+  assert.equal(databaseWarning("1.50.1"), "");
   assert.equal(databaseWarning(null), "");
-  assert.match(databaseWarning("1.48.0"), /trenger 1\.49\.0/);
-  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.49\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.49\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.49\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.49\.0/);
+  assert.match(databaseWarning("1.49.0"), /trenger 1\.50\.0/);
+  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.50\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.50\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.50\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.50\.0/);
   assert.match(databaseWarning(""), /eldre enn 1\.7\.0/);
 
   const answer = (result) => ({ from: () => ({ select: () => ({ limit: async () => result }) }) });
@@ -1188,6 +1188,9 @@ test("Kombinasjonen følger eksport og innlogging uten å bli overskrevet av for
   const next = structuredClone(state);
   const wardrobe = { head: "cap", neck: "bandana", tail: "", effect: "" };
   next.children[0].wardrobe = wardrobe;
+  next.children[0].favorite = { ...wardrobe, head: "santa" };
+  assert.deepEqual(stateFromTables(tablesFromState(next)).children[0].favorite, next.children[0].favorite);
+  assert.deepEqual(hydrate(next).children[0].favorite, next.children[0].favorite);
   assert.deepEqual(stateFromTables(tablesFromState(next)).children[0].wardrobe, wardrobe);
   assert.deepEqual(hydrate(next).children[0].wardrobe, wardrobe);
   assert.deepEqual(planCloudSave(state, next).children, { upserts: [], patches: [], remove: [] });

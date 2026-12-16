@@ -2215,6 +2215,7 @@ alter table public.children add column if not exists bird_outfit text not null d
 alter table public.children add column if not exists bird_quiet boolean not null default false;
 
 alter table public.children add column if not exists bird_wardrobe jsonb;
+alter table public.children add column if not exists bird_favorite jsonb;
 
 create or replace function public.child_action(action text, payload jsonb)
 returns void
@@ -2268,10 +2269,10 @@ begin
       clothes := nullif(payload->'clothes', 'null'::jsonb);
       if not (payload ? 'clothes') or (clothes is not null and (
         jsonb_typeof(clothes) <> 'object'
-        or coalesce(clothes->>'head','?') not in ('','cap','beanie','crown','royal','detective','phones')
-        or coalesce(clothes->>'neck','?') not in ('','bandana','scarf','cape')
+        or coalesce(clothes->>'head','?') not in ('','cap','beanie','crown','royal','detective','phones','santa')
+        or coalesce(clothes->>'neck','?') not in ('','bandana','scarf','cape','holly')
         or coalesce(clothes->>'tail','?') not in ('','bow')
-        or coalesce(clothes->>'effect','?') not in ('','stars','shades')
+        or coalesce(clothes->>'effect','?') not in ('','stars','shades','snow')
         or clothes - array['head','neck','tail','effect'] <> '{}'::jsonb
       )) then
         raise exception 'ukjent plagg eller kategori';
@@ -2331,7 +2332,19 @@ begin
       raise exception 'velg et antrekk du har fått';
     end if;
     if action = 'set_wardrobe' then
-      update public.children set bird_wardrobe = clothes, bird_outfit = 'auto' where id = me;
+      -- Favoritten kan bare settes til det samme validerte antrekket.
+      if payload ? 'favorite' and (
+        jsonb_typeof(payload->'favorite') <> 'boolean'
+        or (payload->'favorite' = 'true'::jsonb and clothes is null)
+      ) then
+        raise exception 'velg et antrekk som favoritt';
+      end if;
+      update public.children set bird_wardrobe = clothes, bird_outfit = 'auto',
+        bird_favorite = case payload->'favorite'
+          when 'true'::jsonb then clothes
+          when 'false'::jsonb then null
+          else bird_favorite end
+        where id = me;
     else
       -- Eldre apper sender også outfit ved navneendring. Behold en egen kombinasjon.
       update public.children set bird_name = btrim(payload->>'name'),
@@ -3817,6 +3830,6 @@ drop function if exists public.format_range(date, date);
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.49.0')
+  values (true, '1.50.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 

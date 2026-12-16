@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.50.0 – 2026-12-16
+
+- «Prøv juleantrekk» viser nisselue, juleskjerf og snøfnugg i desember. Plaggene kan velges enkeltvis hele året.
+- Barnet kan lagre ett favorittantrekk, prøve det igjen og endre eller fjerne det.
+- Kjør `supabase/schema.sql` før publisering. Det legger til `children.bird_favorite` og oppdaterer `child_action`.
+
 ## 1.49.0 – 2026-12-16
 
 - Barnet får solbriller, hodetelefoner og kappe etter 25, 50 og 100 godkjente oppgaver. Første godkjente oppgave barnet selv har foreslått og utført, gir detektivhatt.

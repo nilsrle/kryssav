@@ -451,6 +451,7 @@ export function normalizeChild(input = {}, position = 0) {
     birdName: String(child.birdName || "").trim().slice(0, 24),
     birdOutfit: BIRD_UNLOCKS.some(o => o.id === child.birdOutfit) ? child.birdOutfit : "auto",
     wardrobe: validWardrobe(child.wardrobe) ? { ...child.wardrobe } : null,
+    favorite: validWardrobe(child.favorite) ? { ...child.favorite } : null,
     birdQuiet: child.birdQuiet === true,
     pauseFrom: pause.from,
     pauseUntil: pause.until,
@@ -1231,7 +1232,16 @@ export const TASK_GARMENTS = [
   { id: "detective", name: "Detektivhatt", slot: "head", metric: "missions", at: 1 },
 ];
 
+export const CHRISTMAS = { head: "santa", neck: "holly", effect: "snow" };
+
+export function isFavorite(child, clothes) {
+  return !!child.favorite && Object.keys(SLOTS).every(slot => child.favorite[slot] === clothes[slot]);
+}
+
 export const GARMENTS = [
+  { id: CHRISTMAS.head, name: "Nisselue", slot: "head", at: 0 },
+  { id: CHRISTMAS.neck, name: "Juleskjerf", slot: "neck", at: 0 },
+  { id: CHRISTMAS.effect, name: "Snøfnugg", slot: "effect", at: 0 },
   ...TASK_GARMENTS,
   { id: "cap", name: "Caps", slot: "head", at: 0 },
   { id: "bandana", name: "Halstørkle", slot: "neck", at: 0 },

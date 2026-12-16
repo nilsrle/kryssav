@@ -1,7 +1,7 @@
 import { birdMarkup, flameMarkup } from "./bird.js";
 import {
   addDays,
-  wardrobeProgress,
+  wardrobeProgress, validWardrobe, isFavorite,
   hasGarment,
   TASK_GARMENTS,
   birdClothes,
@@ -904,6 +904,10 @@ function dressingRoom(vm) {
   const { slot, auto } = dressing;
   const progress = wardrobeProgress(state, child.id, streakInfo(state, today, child.id).completedWeeks);
   const clothes = auto ? birdClothes(null, progress) : dressing.clothes;
+  const saved = !auto && isFavorite(child, clothes);
+  const starred = dressing.favoriteChange ?? saved;
+  const recall = !saved && validWardrobe(child.favorite, progress);
+  const christmas = today.slice(5, 7) === "12";
   const wearing = GARMENTS.filter(g => clothes[g.slot] === g.id);
   const locked = wearing.filter(g => !hasGarment(g, progress));
   const options = [{ id: "", name: "Ingen", at: 0 },
@@ -920,6 +924,10 @@ function dressingRoom(vm) {
       <strong>${e(child.birdName || "Fuglen min")}</strong>
       <span role="status">${locked.length ? "Prøver · " : ""}${e(description)}</span>
     </div>
+    ${christmas || recall ? `<div class="dress-presets">
+      ${christmas ? '<button type="button" data-action="dress-christmas">🎄 Prøv juleantrekk</button>' : ""}
+      ${recall ? '<button type="button" data-action="dress-recall">★ Prøv favoritten</button>' : ""}
+    </div>` : ""}
     <div class="dress-slots" role="group" aria-label="Velg kategori">
       ${Object.entries(SLOTS).map(([id, label]) => `<button type="button" data-action="dress-slot" data-id="${id}" aria-pressed="${id === slot}">
         <span aria-hidden="true">${({ head:"🧢", neck:"🧣", tail:"🎀", effect:"✨" })[id]}</span>${label}</button>`).join("")}
@@ -942,8 +950,11 @@ function dressingRoom(vm) {
         <button type="button" class="text-btn" data-action="dress-remove" data-id="${g.slot}" aria-label="Ta av ${g.name}">Ta av</button></div>`).join("")}
     </div>` : ""}
     <button type="button" class="dress-auto" data-action="dress-auto" role="switch" aria-checked="${auto}">Bruk ukeantrekk automatisk</button>
+    ${!auto && !locked.length ? `<button type="button" class="dress-star" data-action="dress-star" aria-pressed="${starred}">
+      ${starred ? "★" : "☆"} ${saved ? "Favoritten min" : child.favorite ? "Bytt favoritt" : "Husk som favoritt"}
+    </button>` : ""}
     ${placedNotes(vm, "wardrobe")}
-    <button class="primary" type="button" data-action="dress-save" ${locked.length ? 'disabled aria-describedby="dress-locks"' : ""}>${vm.error ? "Prøv igjen" : "Bruk antrekket"}</button>
+    <button class="primary" type="button" data-action="dress-save" ${locked.length ? 'disabled aria-describedby="dress-locks"' : ""}>${vm.error ? "Prøv igjen" : dressing.favoriteChange === true ? "Bruk og lagre favoritt" : dressing.favoriteChange === false ? "Bruk og fjern favoritt" : "Bruk antrekket"}</button>
   </main>`;
 }
 

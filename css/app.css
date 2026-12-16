@@ -1479,7 +1479,7 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
 .dress-auto::after { content: ""; flex: none; width: 20px; height: 20px; background: white; border: 3px solid var(--color-text-muted); border-right-width: 23px; border-radius: 99px; box-sizing: content-box; }
 .dress-auto[aria-checked=true]::after { border: 3px solid var(--color-primary); border-left-width: 23px; }
 @media (max-width: 460px) {
-  .garments.count-6, .garments.count-7 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .garments.count-5, .garments.count-7, .garments.count-8 { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 .garments.count-2 { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .garments.count-4 { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -1490,3 +1490,12 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
   .garments.count-4 button { grid-template-columns: 35% 1fr; padding: 4px 2px; }
   .garments button { font-size: var(--text-sm); }
 }
+
+.dress-presets { display: flex; gap: 8px; margin-top: 10px; }
+.dress-presets button, .dress-star {
+  flex: 1; background: var(--color-surface); color: var(--color-primary);
+  border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  font-weight: var(--weight-bold); min-height: 46px; padding: 6px; font-size: var(--text-sm);
+}
+.dress-star { width: 100%; margin-bottom: 12px; }
+.dress-star[aria-pressed=true] { background: var(--color-accent-soft); border-color: var(--color-primary); }

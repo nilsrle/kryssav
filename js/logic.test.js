@@ -5,7 +5,7 @@ import {
   addDays,
   birdReaction,
   birdClothes,
-  wardrobeProgress, newGarments,
+  wardrobeProgress, newGarments, CHRISTMAS,
   validWardrobe,
   BIRD_UNLOCKS,
   birdAwards,
@@ -2223,4 +2223,15 @@ test("Tidligere plagg åpnes stille og nye plagg feires samlet én gang per barn
   assert.deepEqual(newGarments(next, seen, "b"), []);
   assert.deepEqual(newGarments(next, seen, "a").map(g => g.id), ["phones", "detective"]);
   assert.deepEqual(newGarments(next, seen, "a"), []);
+});
+
+test("Juleantrekket er gratis, beholder halepynt og følger vanlige låsekrav", () => {
+  const clothes = { ...birdClothes(null, birdProgress(1)), ...CHRISTMAS };
+  assert.equal(clothes.tail, "bow");
+  assert.ok(validWardrobe(clothes, birdProgress(1)));
+  assert.ok(!validWardrobe(clothes, birdProgress(0)));
+  assert.ok(validWardrobe({ ...clothes, tail: "" }, birdProgress(0)));
+  for (const slot of Object.keys(CHRISTMAS)) {
+    assert.notEqual(birdMarkup(clothes), birdMarkup({ ...clothes, [slot]: "" }));
+  }
 });

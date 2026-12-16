@@ -30,10 +30,18 @@ insert into public.chore_instances (id, mission_id, family_id, child_id, period_
 values ('i-fugl-berg_2020-01-01-egen149','egen149','f-2','fugl-berg','fugl-berg_2020-01-01','fugl-berg_2020-01-01','Vaske',10,'approved','2020-01-07');
 set local role authenticated;
 select test.login('22222222-2222-2222-2222-222222222222');
+select public.child_action('set_wardrobe','{"child_id":"fugl-berg","favorite":true,"clothes":{"head":"santa","neck":"holly","tail":"","effect":"snow"}}');
+select test.ok(exists(select 1 from public.children where id='fugl-berg' and bird_favorite=bird_wardrobe and bird_favorite->>'head'='santa'),'Juleantrekk kan lagres som favoritt');
 select public.child_action('set_bird', '{"child_id":"fugl-berg","name":"Lyn","quiet":false,"outfit":"bow"}');
 select test.ok(exists(select 1 from public.children where id='fugl-berg' and bird_outfit='bow'), 'En hel uke gir sløyfe');
 select public.child_action('set_wardrobe','{"child_id":"fugl-berg","clothes":{"head":"phones","neck":"cape","tail":"bow","effect":"shades"}}');
 select public.child_action('set_wardrobe','{"child_id":"fugl-berg","clothes":{"head":"detective","neck":"","tail":"","effect":""}}');
+select public.child_action('set_wardrobe','{"child_id":"fugl-berg","favorite":true,"clothes":{"head":"detective","neck":"","tail":"","effect":""}}');
+select public.child_action('set_wardrobe','{"child_id":"fugl-berg","clothes":null}');
+select test.ok(exists(select 1 from public.children where id='fugl-berg' and bird_favorite->>'head'='detective' and bird_wardrobe is null),'Automatisk antrekk beholder favoritten');
+select test.throws_with($$select public.child_action('set_wardrobe','{"child_id":"fugl-berg","favorite":true,"clothes":null}')$$,'velg et antrekk','Favoritten må være et konkret antrekk');
+select public.child_action('set_wardrobe','{"child_id":"fugl-berg","favorite":false,"clothes":{"head":"detective","neck":"","tail":"","effect":""}}');
+select test.ok(exists(select 1 from public.children where id='fugl-berg' and bird_favorite is null),'Favoritt kan fjernes');
 select test.ok(exists(select 1 from public.children where id='fugl-berg' and bird_wardrobe->>'head'='detective'),'Godkjent ekstraoppgave gir detektivhatt');
 rollback;
 

@@ -111,6 +111,8 @@ Fra 1.48 kan barnet kombinere opptjente plagg og velge caps eller halstørkle fr
 
 Fra 1.49 gir 25 godkjente oppgaver solbriller, 50 gir hodetelefoner og 100 gir kappe. Første godkjente oppgave som barnet har foreslått og utført selv, gir detektivhatt. Hver godkjent forekomst i historikken teller én gang for barnet som utførte den, også uten betaling. Sjekklistepunkter og prisforslag teller ikke.
 
+Fra 1.50 kan hvert barn huske ett favorittantrekk. Juleplagg er gratis hele året. Desembersnarveien bytter hodeplagg, skjerf og pynt og beholder halen.
+
 ## Pause
 
 Brukeren valgte pause eller ferieuke (F-01) 14. desember 2026. Det kom i 1.33.0.

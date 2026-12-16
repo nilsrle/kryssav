@@ -178,6 +178,10 @@ Under **Kle på fuglen** kan barnet velge hodeplagg, pynt på halsen og halen og
 
 Etter 25, 50 og 100 godkjente oppgaver kan barnet velge solbriller, hodetelefoner og kappe. Første gang barnet selv foreslår en ekstraoppgave, gjør den og får den godkjent, får fuglen en detektivhatt. Tidligere oppgaver teller også. Barnet velger selv når det vil ta på de nye plaggene.
 
+I desember kan barnet velge **Prøv juleantrekk**. Nisselue, juleskjerf og snøfnugg kan velges hver for seg hele året. Pynt på halen blir med.
+
+Velg **Husk som favoritt** og **Bruk og lagre favoritt** for å huske ett antrekk. **Prøv favoritten** henter det frem igjen. Trykk på den fylte stjernen og bekreft for å fjerne favoritten. **Avbryt** beholder alt slik det var.
+
 ### Uker på rad
 
 Barnet ser også sin personlige rekord. Etter godkjenning feires nye rekorder og antrekk sammen med den vanlige takken. Rekorden, alle hele uker og opptjente antrekk beholdes når en rekke brytes.
@@ -331,7 +335,7 @@ Publishable-nøkkelen og den eldre anon-nøkkelen er laget for å ligge i nettle
    Fra versjon 1.31.0 får barna varsler. `push_outbox` har kolonnen `child_id`, og den interne `queue_child_push` legger et varsel i kø til barnet når en voksen godkjenner uken (`approve_week`), sender en oppgave tilbake (`send_back`) eller svarer på et anbud (triggeren `push_mission_answer`). Kjør `schema.sql` etter at appen er publisert. 1.31.0 av appen virker med databasen 1.30.0, men viser en gul stripe hos de voksne, og barna får ingen varsler før `schema.sql` er kjørt. 1.30.0 av appen virker med den nye databasen.
    Fra versjon 1.32.0 kommer påminnelsen som varsel. Påminnelsesjobben regner ut hvem som skal ha en påminnelse, og gir listen til `queue_reminders`. Bare `service_role` kan kalle den. Den merker påminnelsen (`reminder_log` eller `pay_reminders`) og legger varselet i køen i samme transaksjon. Så ber jobben `send-push` sende køen, med service-nøkkelen. Gjør dette i denne rekkefølgen: legg ut `send-push` på nytt fra `supabase/functions/send-push/` (den godtar nå service-nøkkelen), kjør `schema.sql`, og publiser appen. Publiseres appen først, sier påminnelsesjobben i loggen at påminnelsene ikke er sendt, og foreldrene får en gul stripe til `schema.sql` er kjørt. Er `send-push` ikke lagt ut på nytt, blir kjøringen rød med beskjed om det. 1.31.0 av appen virker med den nye databasen.
    Fra versjon 1.33.1 kan en forelder legge til et barn igjen. Fra 1.20.0 til 1.33.0 avviste databasen et nytt barn fra appen med «new row violates row-level security policy for table children» (RLS-01). Regelen for å lese `children` slipper nå en forelder i familien gjennom før den slår opp barnet. Kjør `schema.sql` **før** appen publiseres. Med en eldre database får foreldrene beskjed om at databasen ikke er oppdatert. 1.33.0 av appen virker med den nye databasen.
-   Fra 1.47.0 ligger fuglens navn, antrekk og demping på barnets profil. Fra 1.48.0 lagres egne kombinasjoner i `children.bird_wardrobe`. Kjør hele `supabase/schema.sql` før publisering og kontroller at `schema_version.version` er `1.49.0`. Tidligere antrekk beholdes.
+   Fra 1.47.0 ligger fuglens navn, antrekk og demping på barnets profil. Fra 1.48.0 lagres egne kombinasjoner i `children.bird_wardrobe`. Kjør hele `supabase/schema.sql` før publisering og kontroller at `schema_version.version` er `1.50.0`. Tidligere antrekk beholdes.
 
    Fra 1.36.0 krever nye foreldre en egen konto. Kjør hele `supabase/schema.sql` før den nye klienten publiseres. Gamle rotasjoner får en fast deltakerliste. Se [oppgraderingen](docs/arkitektur.md#familien-i-1360).
 

@@ -2144,3 +2144,19 @@ test("Garderoben viser begge kravene til solbriller og detektivhatt før lagring
   state.instances.push({ ...approved, id: "siste", missionId: "egen" });
   assert.doesNotMatch(page(), /data-action="dress-save" disabled/);
 });
+
+test("Desember viser snarvei til jul, plagg og favoritt er tilgjengelige hele året", () => {
+  const state = materialize(blankState(), DAY);
+  state.children[0].favorite = { head: "santa", neck: "holly", tail: "", effect: "snow" };
+  const dressing = { auto: false, slot: "head", clothes: { head: "cap", neck: "", tail: "", effect: "" } };
+  const page = today => renderApp(viewModel(state, { today, role: "child", tab: "meg", dressing, error: "" }));
+  assert.match(page("2026-12-01"), /Prøv juleantrekk/);
+  const january = page("2027-01-01");
+  assert.doesNotMatch(january, /Prøv juleantrekk/);
+  assert.match(january, /Nisselue/);
+  assert.match(january, /Prøv favoritten/);
+  dressing.clothes = { ...state.children[0].favorite };
+  assert.match(page("2027-01-01"), /data-action="dress-star" aria-pressed="true"/);
+  dressing.clothes.tail = "bow";
+  assert.doesNotMatch(page("2027-01-01"), /data-action="dress-star"/);
+});
