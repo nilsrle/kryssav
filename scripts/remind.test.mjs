@@ -299,3 +299,22 @@ test("uten hemmeligheter blir en kjøring i Actions rød, også når workeren st
   assert.equal(local.code, 0, local.log);
   assert.match(local.stdout, /::warning::SUPABASE_URL/);
 });
+
+test("flere enn 1000 påminnelser deles opp i bolker på høyst 1000 mot queue_reminders", async () => {
+  const ids = Array.from({ length: 505 }, (_, i) => `f-${i + 1}`);
+  const { routes } = dueFamilies(...ids);
+  const result = await runRemind({
+    ...routes,
+    "rpc/queue_reminders": (body) => {
+      const children = body.p_items.filter((x) => x.kind === "child").length;
+      const payers = body.p_items.filter((x) => x.kind === "payer").length;
+      return [200, { children, payers }];
+    },
+  });
+  assert.equal(result.code, 0, result.log);
+  const calls = result.requests.filter((item) => item.name === "rpc/queue_reminders");
+  assert.equal(calls.length, 2, "1010 påminnelser deles i to kall");
+  assert.equal(calls[0].body.p_items.length, 1000);
+  assert.equal(calls[1].body.p_items.length, 10);
+  assert.match(result.stdout, /Påminnelser i kø: 505 til barn og 505 om betaling\./);
+});

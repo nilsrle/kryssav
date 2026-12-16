@@ -128,6 +128,8 @@ select test.ok(not has_table_privilege('authenticated', 'public.push_subscriptio
 select test.ok(not has_column_privilege('authenticated', 'public.push_subscriptions', 'p256dh', 'select'), 'Nøklene kan fortsatt ikke leses');
 select test.ok(has_column_privilege('authenticated', 'public.push_subscriptions', 'endpoint', 'select'), 'Adressen til egne telefoner kan leses');
 select test.ok(not has_function_privilege('authenticated', 'public.push_take(int)', 'execute'), 'Køen kan fortsatt bare tømmes av sendefunksjonen');
+select test.ok(not has_function_privilege('authenticated', 'public.push_ack(bigint[])', 'execute'), 'Køen kan fortsatt bare bekreftes av sendefunksjonen');
+select test.ok(has_function_privilege('service_role', 'public.push_ack(bigint[])', 'execute'), 'Sendefunksjonen kan fortsatt bekrefte køen');
 -- Varsler til barna (1.31.0) fra 18-varsler-til-barna.sql: et varsel har fortsatt nøyaktig én mottaker, og
 -- triggeren for svar på anbud er der én gang.
 select test.ok((select count(*) from pg_constraint where conname = 'push_outbox_target') = 1, 'Kravet om én mottaker finnes én gang');
@@ -154,4 +156,4 @@ select test.ok(
     like '%parent_families%',
   'Regelen for å lese et barn slipper en forelder gjennom på familien (RLS-01)'
 );
-select test.ok((select version from public.schema_version) = '1.59.0', 'Databasen er 1.59.0');
+select test.ok((select version from public.schema_version) = '1.62.0', 'Databasen er 1.62.0');

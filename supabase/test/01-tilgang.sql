@@ -52,6 +52,7 @@ select test.throws($$select public.save_push_subscription('https://fcm.googleapi
 select test.throws($$select public.forget_push_subscription('https://fcm.googleapis.com/fcm/send/a')$$, 'anon glemmer en telefon for varsler');
 select test.throws('select public.push_test()', 'anon sender testvarsel');
 select test.throws('select count(*) from public.push_take()', 'anon tømmer køen for varsler');
+select test.throws($$select public.push_ack(array[1::bigint])$$, 'anon bekrefter varsler i køen');
 select test.throws($$select public.push_forget(array['a'])$$, 'anon sletter telefoner for varsler');
 select test.throws('select count(*) from public.push_subscriptions', 'anon leser telefonene for varsler');
 select test.throws('select count(*) from public.push_outbox', 'anon leser køen for varsler');

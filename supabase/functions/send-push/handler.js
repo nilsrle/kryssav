@@ -84,18 +84,28 @@ function keyHeaders(key) {
   return headers;
 }
 
+const FETCH_TIMEOUT_MS = 10000;
+
 async function rpc(fetcher, base, key, name, body) {
   try {
     const response = await fetcher(`${base}/rest/v1/rpc/${name}`, {
       method: "POST",
       headers: keyHeaders(key),
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
-    if (!response.ok) return { ok: false };
+    if (!response.ok) {
+      response.body?.cancel?.().catch(() => {});
+      return { ok: false };
+    }
     return { ok: true, data: await response.json() };
   } catch {
     return { ok: false };
   }
+}
+
+function transientStatus(status) {
+  return status === 0 || status === 408 || status === 429 || status >= 500;
 }
 
 export function createHandler({ env, fetch: fetcher = fetch, log = console.log, now = () => Date.now() }) {
@@ -107,14 +117,35 @@ export function createHandler({ env, fetch: fetcher = fetch, log = console.log, 
     const secret = namedKey(env, "SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
     if (!base || !secret) return reply(500, { error: "mangler SUPABASE_URL eller nøkkelen" });
 
-    // Bare en innlogget bruker eller påminnelsesjobben (en hemmelig nøkkel, fra 1.32.0) kan sette i gang en
-    // sending. Supabase Auth sjekker innloggingen.
+    // Bare en innlogget bruker som er med i en familie, eller påminnelsesjobben (en hemmelig nøkkel, fra
+    // 1.32.0), kan sette i gang en sending. Supabase Auth sjekker innloggingen, og members sjekker medlemskap
+    // slik at anonyme gjester uten familie ikke kan utløse sendinger (fra 1.62.0).
     if (!(await calledWithSecret(request, env))) {
       const authorization = request.headers.get("authorization") || "";
       if (!/^Bearer eyJ[\w-]*\.[\w-]+\.[\w-]+$/.test(authorization)) return reply(401, { error: "logg inn først" });
       const apikey = namedKey(env, "SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY") || request.headers.get("apikey") || "";
-      const user = await fetcher(`${base}/auth/v1/user`, { headers: { apikey, Authorization: authorization } }).catch(() => null);
-      if (!user || !user.ok) return reply(401, { error: "logg inn først" });
+      const user = await fetcher(`${base}/auth/v1/user`, {
+        headers: { apikey, Authorization: authorization },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      }).catch(() => null);
+      if (!user || !user.ok) {
+        user?.body?.cancel?.().catch(() => {});
+        return reply(401, { error: "logg inn først" });
+      }
+      const userData = await user.json().catch(() => null);
+      const userId = typeof userData?.id === "string" && userData.id ? userData.id : "";
+      if (!userId) return reply(401, { error: "logg inn først" });
+      const membership = await fetcher(
+        `${base}/rest/v1/members?select=family_id&user_id=eq.${encodeURIComponent(userId)}&limit=1`,
+        { headers: { apikey, Authorization: authorization }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) },
+      ).catch(() => null);
+      if (!membership || !membership.ok) {
+        const status = membership?.status === 401 ? 401 : 502;
+        membership?.body?.cancel?.().catch(() => {});
+        return reply(status, { error: status === 401 ? "logg inn først" : "kunne ikke sjekke medlemskap" });
+      }
+      const rows = await membership.json().catch(() => null);
+      if (!Array.isArray(rows) || rows.length === 0) return reply(403, { error: "ikke med i noen familie" });
     }
 
     let keys;
@@ -135,20 +166,30 @@ export function createHandler({ env, fetch: fetcher = fetch, log = console.log, 
     let sent = 0;
     let failed = 0;
     const gone = new Set();
+    const seenIds = new Set();
+    const retryIds = new Set();
     const statuses = {};
     for (let start = 0; start < taken.data.length; start += BATCH) {
       const batch = taken.data.slice(start, start + BATCH);
       const results = await Promise.all(batch.map((row) => sendPush(row, row, { keys, subject, fetch: fetcher, now: now() })));
       results.forEach((status, index) => {
+        const row = batch[index];
+        if (row.id != null) seenIds.add(row.id);
         statuses[status] = (statuses[status] || 0) + 1;
         if (status >= 200 && status < 300) {
           sent += 1;
           return;
         }
         failed += 1;
+        if (row.id != null && transientStatus(status)) retryIds.add(row.id);
         // 404 og 410: telefonen har sluttet å abonnere. 422: adressen eller nøklene kan ikke brukes.
-        if (status === 404 || status === 410 || status === INVALID_SUBSCRIPTION) gone.add(batch[index].endpoint);
+        if (status === 404 || status === 410 || status === INVALID_SUBSCRIPTION) gone.add(row.endpoint);
       });
+    }
+
+    const ackIds = [...seenIds].filter((id) => !retryIds.has(id));
+    if (ackIds.length) {
+      await rpc(fetcher, base, secret, "push_ack", { p_ids: ackIds });
     }
 
     let removed = 0;

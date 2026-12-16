@@ -363,6 +363,8 @@ create table if not exists public.push_outbox (
   created_at timestamptz not null default now()
 );
 alter table public.push_outbox add column if not exists child_id text references public.children (id) on delete cascade;
+alter table public.push_outbox add column if not exists locked_until timestamptz;
+alter table public.push_outbox add column if not exists attempts int not null default 0;
 -- 1.30.0 hadde kravet uten navn (push_outbox_check), for bare family_id og user_id.
 alter table public.push_outbox drop constraint if exists push_outbox_check;
 alter table public.push_outbox drop constraint if exists push_outbox_target;
@@ -1272,7 +1274,27 @@ create index if not exists missions_family on public.missions (family_id);
 -- Fra 1.20.0 (DB-02 og DB-03). claim_membership og invitasjonene søker i familielisten med lower(email),
 -- på tvers av familiene. Oppslag per barn (maintain_periods, child_action, påminnelsen og sletting av et
 -- barn) bruker child_id. Uten indeks blir det et søk gjennom hele tabellen når det er mange familier.
+delete from public.allowed_emails a
+  using public.allowed_emails b
+  where a.family_id = b.family_id
+    and lower(a.email) = lower(b.email)
+    and (
+      (a.email <> lower(a.email) and b.email = lower(b.email))
+      or ((a.email = lower(a.email)) = (b.email = lower(b.email)) and a.ctid > b.ctid)
+    );
+create unique index if not exists allowed_emails_family_lower_email on public.allowed_emails (family_id, lower(email));
 create index if not exists allowed_emails_lower_email on public.allowed_emails (lower(email));
+create index if not exists allowed_emails_child on public.allowed_emails (child_id);
+create index if not exists chores_child on public.chores (child_id);
+create index if not exists deleted_members_family on public.deleted_members (family_id);
+create index if not exists duties_child on public.duties (child_id);
+create index if not exists families_created_by on public.families (created_by);
+create index if not exists join_codes_child on public.join_codes (child_id);
+create index if not exists members_child on public.members (child_id);
+create index if not exists pairings_child on public.pairings (child_id);
+create index if not exists push_outbox_family on public.push_outbox (family_id);
+create index if not exists push_outbox_user on public.push_outbox (user_id);
+create index if not exists push_outbox_child on public.push_outbox (child_id);
 create index if not exists chore_instances_child on public.chore_instances (child_id);
 create index if not exists periods_child on public.periods (child_id, start_date);
 create index if not exists payouts_child on public.payouts (child_id);
@@ -2078,33 +2100,64 @@ begin
 end;
 $$;
 
--- For sendefunksjonen (service_role): tar inntil p_limit varsler ut av køen og gir én rad per telefon
--- som skal ha dem. Et varsel til barnet går til kontoene som er koblet til det barnet, og family_id er da
--- barnets familie. To kall samtidig får ikke det samme varselet (skip locked). Varsler som er eldre enn
--- ett døgn, slettes uten å sendes, og det samme gjelder telefoner til kontoer som ikke lenger er med i
--- noen familie.
+-- For sendefunksjonen (service_role): låner inntil p_limit varsler fra køen i fem minutter og gir én rad
+-- per telefon som skal ha dem. Varslene blir liggende til send-push bekrefter dem med push_ack, så en
+-- nettverksfeil eller krasj ikke sletter varsler før de er levert. To kall samtidig får ikke det samme
+-- varselet (skip locked). Varsler som er eldre enn ett døgn eller har feilet fem ganger, slettes uten å
+-- sendes, og det samme gjelder telefoner til kontoer som ikke lenger er med i noen familie.
+drop function if exists public.push_take(int);
 create or replace function public.push_take(p_limit int default 200)
-returns table (endpoint text, p256dh text, auth text, title text, body text, tab text, family_id text)
-language sql
+returns table (id bigint, endpoint text, p256dh text, auth text, title text, body text, tab text, family_id text)
+language plpgsql
 security definer
 set search_path = public
 as $$
-  delete from public.push_outbox where created_at < now() - interval '1 day';
+declare
+  leased bigint[];
+begin
+  delete from public.push_outbox o
+    where o.created_at < now() - interval '1 day'
+       or (o.attempts >= 5 and (o.locked_until is null or o.locked_until <= now()));
   delete from public.push_subscriptions s
     where s.created_at < now() - interval '1 day'
       and not exists (select 1 from public.members m where m.user_id = s.user_id);
-  with taken as (
-    delete from public.push_outbox
-    where id in (
-      select id from public.push_outbox
-      order by id
+
+  with picked as (
+    update public.push_outbox o
+    set locked_until = now() + interval '5 minutes',
+        attempts = o.attempts + 1
+    where o.id in (
+      select q.id from public.push_outbox q
+      where q.locked_until is null or q.locked_until <= now()
+      order by q.id
       limit greatest(1, least(coalesce(p_limit, 200), 500))
       for update skip locked
     )
-    returning *
+    returning o.id
   )
-  select s.endpoint, s.p256dh, s.auth, t.title, t.body, t.tab, coalesce(t.family_id, c.family_id)
-  from taken t
+  select coalesce(array_agg(p.id), '{}') into leased from picked p;
+
+  if cardinality(leased) = 0 then
+    return;
+  end if;
+
+  -- Slett varsler som ikke lenger har noen mottakere med abonnement.
+  delete from public.push_outbox t
+  where t.id = any (leased)
+    and not exists (
+      select 1 from public.push_subscriptions s
+      where (t.user_id is not null and s.user_id = t.user_id)
+         or (t.family_id is not null and s.user_id in (
+           select m.user_id from public.members m where m.family_id = t.family_id and m.role = 'parent'
+         ))
+         or (t.child_id is not null and s.user_id in (
+           select m.user_id from public.members m where m.child_id = t.child_id and m.role = 'child'
+         ))
+    );
+
+  return query
+  select t.id, s.endpoint, s.p256dh, s.auth, t.title, t.body, t.tab, coalesce(t.family_id, c.family_id)
+  from public.push_outbox t
   left join public.children c on c.id = t.child_id
   join public.push_subscriptions s
     on (t.user_id is not null and s.user_id = t.user_id)
@@ -2114,7 +2167,23 @@ as $$
     or (t.child_id is not null and s.user_id in (
       select m.user_id from public.members m where m.child_id = t.child_id and m.role = 'child'
     ))
-  order by t.id, s.endpoint
+  where t.id = any (leased)
+  order by t.id, s.endpoint;
+end;
+$$;
+
+-- For sendefunksjonen (service_role): bekrefter leverte varsler og sletter dem fra køen (fra 1.62.0).
+create or replace function public.push_ack(p_ids bigint[])
+returns int
+language sql
+security definer
+set search_path = public
+as $$
+  with done as (
+    delete from public.push_outbox where id = any (coalesce(p_ids, '{}'))
+    returning 1
+  )
+  select count(*)::int from done
 $$;
 
 -- For sendefunksjonen (service_role): sletter telefoner som push-tjenesten sier er borte (404 og 410).
@@ -2200,7 +2269,7 @@ begin
         on conflict do nothing;
       get diagnostics marked = row_count;
       continue when marked = 0;
-      perform public.queue_parent_push(fam, item ->> 'title', item ->> 'body', 'godkjenning');
+      perform public.queue_parent_push(fam, item ->> 'title', item ->> 'body', 'penger');
       payers_queued := payers_queued + 1;
     end if;
   end loop;
@@ -2422,21 +2491,47 @@ begin
     if instance.id is null then
       raise exception 'oppgaven kan ikke flyttes';
     end if;
-    select * into neighbor from public.chore_instances
+    -- Lås alle åpne oppgaver i uken i fast rekkefølge, og normaliser like sort_order ved flytting.
+    perform 1 from public.chore_instances
       where period_id = instance.period_id and status = 'open'
-        and (
-          ((payload->>'direction')::int < 0 and (sort_order < instance.sort_order or (sort_order = instance.sort_order and id < instance.id)))
-          or ((payload->>'direction')::int > 0 and (sort_order > instance.sort_order or (sort_order = instance.sort_order and id > instance.id)))
-        )
-      order by case when (payload->>'direction')::int < 0 then sort_order end desc,
-               case when (payload->>'direction')::int > 0 then sort_order end asc
-      limit 1;
-    if neighbor.id is not null then
-      update public.chore_instances set sort_order = neighbor.sort_order where id = instance.id;
-      update public.chore_instances set sort_order = instance.sort_order where id = neighbor.id;
+      order by id for update;
+    select * into instance from public.chore_instances
+      where id = payload->>'instance_id' and child_id = me and status = 'open';
+    if instance.id is null then
+      raise exception 'oppgaven kan ikke flyttes';
     end if;
+    with ordered as (
+      select id, (row_number() over (order by sort_order asc, id asc) - 1)::int as pos
+      from public.chore_instances
+      where period_id = instance.period_id and status = 'open'
+    ),
+    target as (
+      select a.id as cur_id, a.pos as cur_pos, b.id as nbr_id, b.pos as nbr_pos
+      from ordered a
+      join ordered b on b.pos = a.pos + case
+        when (payload->>'direction')::int < 0 then -1
+        when (payload->>'direction')::int > 0 then 1
+        else 0
+      end
+      where a.id = instance.id
+        and a.id <> b.id
+    ),
+    next_order as (
+      select o.id,
+        case
+          when o.id = t.cur_id then t.nbr_pos
+          when o.id = t.nbr_id then t.cur_pos
+          else o.pos
+        end as new_pos
+      from ordered o
+      join target t on true
+    )
+    update public.chore_instances i
+      set sort_order = n.new_pos
+      from next_order n
+      where i.id = n.id and i.sort_order is distinct from n.new_pos;
   elsif action = 'pick' then
-    select * into period from public.periods where id = payload->>'period_id' and child_id = me;
+    select * into period from public.periods where id = payload->>'period_id' and child_id = me for update;
     select * into chore from public.chores
       where id = payload->>'chore_id' and active and child_id = me;
     if period.id is null or chore.id is null or period.closed or today < period.start_date or today > period.end_date then
@@ -2477,13 +2572,20 @@ begin
       )
       where id = period.id;
   elsif action = 'unpick' then
+    select * into period from public.periods where id = payload->>'period_id' and child_id = me for update;
+    if period.id is null or period.closed or today < period.start_date or today > period.end_date then
+      raise exception 'uken er ikke åpen';
+    end if;
     delete from public.chore_instances
-      where period_id = payload->>'period_id'
+      where period_id = period.id
         and child_id = me
         and chore_id = payload->>'chore_id'
         and status = 'open'
         and checked = false
         and choice_group is not null;
+    if not found then
+      raise exception 'oppgaven kan ikke velges bort';
+    end if;
     update public.periods p
       set picks = (
         select coalesce(jsonb_object_agg(key, value), '{}'::jsonb)
@@ -2495,9 +2597,9 @@ begin
           group by key
         ) cleaned
       )
-      where p.id = payload->>'period_id' and p.child_id = me;
+      where p.id = period.id and p.child_id = me;
   elsif action = 'submit_week' then
-    select * into period from public.periods where id = payload->>'period_id' and child_id = me;
+    select * into period from public.periods where id = payload->>'period_id' and child_id = me for update;
     if period.id is null or period.closed or today < period.start_date or today > period.end_date then
       raise exception 'uken kan ikke sendes inn';
     end if;
@@ -2763,6 +2865,8 @@ declare
   who text := p_payout->>'payer';
   note text := nullif(btrim(coalesce(p_payout->>'thanks', '')), '');
   lines jsonb := p_payout->'detail';
+  pay_id text;
+  prefix text;
   changed int;
 begin
   select * into per from public.periods where id = p_payout->>'period_id' for update;
@@ -2819,14 +2923,25 @@ begin
   update public.periods
     set bonus_awarded = bonus_awarded or bonus > 0, feedback = null
     where id = per.id;
-  -- Id-en er laget av oppgavene som godkjennes, slik som før. Finnes raden, lages ingen ny.
+
+  -- Unngå at kollisjon på id sletter utbetalingen i stillhet (fra 1.62.0). Mangler id, lages den her.
+  -- Finnes en gyldig id fra før i samme uke, legges det på et unikt suffiks. Ugyldig id avvises fortsatt
+  -- av guard_family, og uten on conflict do nothing rulles hele godkjenningen tilbake hvis innsetting feiler.
+  prefix := 'pay-' || per.id || '-';
+  pay_id := nullif(btrim(coalesce(p_payout->>'id', '')), '');
+  if pay_id is null then
+    pay_id := prefix || substr(md5(gen_random_uuid()::text), 1, 8);
+  elsif left(pay_id, char_length(prefix)) = prefix
+    and exists (select 1 from public.payouts where id = pay_id) then
+    pay_id := prefix || substr(md5(gen_random_uuid()::text), 1, 8);
+  end if;
+
   insert into public.payouts (
     id, family_id, period_id, child_id, amount_kr, bonus_kr, chore_kr, payer, detail, paid, paid_at, created_at, thanks
   ) values (
-    p_payout->>'id', per.family_id, per.id, per.child_id, chore_sum + bonus, bonus, chore_sum, who, lines,
+    pay_id, per.family_id, per.id, per.child_id, chore_sum + bonus, bonus, chore_sum, who, lines,
     false, null, now(), left(note, 200)
-  )
-  on conflict (id) do nothing;
+  );
   -- Varsel til barnet (fra 1.31.0). Takken står aldri i varselet, bare at den finnes. Barnet ser den i appen.
   perform public.queue_child_push(per.child_id, 'Uken er godkjent',
     'Så fint! Du fikk ' || public.push_kr(chore_sum + bonus) || '.'
@@ -3836,11 +3951,13 @@ revoke execute on function public.save_push_subscription(text, text, text) from 
 revoke execute on function public.forget_push_subscription(text) from public, anon;
 revoke execute on function public.push_test() from public, anon;
 revoke execute on function public.push_take(int) from public, anon, authenticated;
+revoke execute on function public.push_ack(bigint[]) from public, anon, authenticated;
 revoke execute on function public.push_forget(text[]) from public, anon, authenticated;
 grant execute on function public.save_push_subscription(text, text, text) to authenticated;
 grant execute on function public.forget_push_subscription(text) to authenticated;
 grant execute on function public.push_test() to authenticated;
 grant execute on function public.push_take(int) to service_role;
+grant execute on function public.push_ack(bigint[]) to service_role;
 grant execute on function public.push_forget(text[]) to service_role;
 -- Påminnelsene (fra 1.32.0). Bare påminnelsesjobben (service_role) legger dem i køen.
 revoke execute on function public.queue_reminders(jsonb) from public, anon, authenticated;
@@ -3904,6 +4021,6 @@ grant select on public.week_tasks to authenticated;
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.59.0')
+  values (true, '1.62.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 

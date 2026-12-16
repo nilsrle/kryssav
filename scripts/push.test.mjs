@@ -201,7 +201,7 @@ function fakeEnv(values) {
   return (name) => values[name];
 }
 
-async function setup({ secret = "sb_secret_test", queue = [], pushStatus = {}, userOk = true, forgetOk = true, env = {} } = {}) {
+async function setup({ secret = "sb_secret_test", queue = [], pushStatus = {}, userOk = true, memberOk = true, forgetOk = true, ackOk = true, env = {} } = {}) {
   const pair = makeVapidKeys();
   const calls = [];
   const logs = [];
@@ -209,7 +209,14 @@ async function setup({ secret = "sb_secret_test", queue = [], pushStatus = {}, u
     calls.push({ url: String(url), init });
     const target = String(url);
     if (target.endsWith("/auth/v1/user")) return new Response(JSON.stringify({ id: "u" }), { status: userOk ? 200 : 401 });
+    if (target.includes("/rest/v1/members?")) {
+      return Response.json(memberOk ? [{ family_id: "f-1" }] : []);
+    }
     if (target.endsWith("/rest/v1/rpc/push_take")) return Response.json(queue);
+    if (target.endsWith("/rest/v1/rpc/push_ack")) {
+      const acked = JSON.parse(init.body).p_ids.length;
+      return ackOk ? Response.json(acked) : new Response("nei", { status: 500 });
+    }
     if (target.endsWith("/rest/v1/rpc/push_forget")) {
       const removed = JSON.parse(init.body).p_endpoints.length;
       return forgetOk ? Response.json(removed) : new Response("nei", { status: 500 });
@@ -239,7 +246,7 @@ function post(headers = { authorization: USER_TOKEN, apikey: "sb_publishable_tes
   return new Request("https://prosjekt.supabase.co/functions/v1/send-push", { method: "POST", headers, body: "{}" });
 }
 
-test("sendefunksjonen svarer på CORS og nekter uten innlogging", async () => {
+test("sendefunksjonen svarer på CORS og nekter uten innlogging eller familiemedlemskap", async () => {
   const { handler, calls } = await setup();
   const options = await handler(new Request("https://x/functions/v1/send-push", { method: "OPTIONS" }));
   assert.equal(options.status, 204);
@@ -253,6 +260,11 @@ test("sendefunksjonen svarer på CORS og nekter uten innlogging", async () => {
   assert.deepEqual(refused.calls.map((call) => call.url), ["https://prosjekt.supabase.co/auth/v1/user"]);
   assert.equal(refused.calls[0].init.headers.Authorization, USER_TOKEN);
   assert.equal(refused.calls[0].init.headers.apikey, "sb_publishable_test");
+
+  // Innlogget bruker som ikke er medlem i noen familie (f.eks. anonym gjest), avvises med 403 før køen røres.
+  const outsider = await setup({ memberOk: false });
+  assert.equal((await outsider.handler(post())).status, 403);
+  assert.equal(outsider.calls.some((call) => call.url.includes("push_take")), false);
 });
 
 test("påminnelsesjobben setter i gang en sending med en hemmelig nøkkel, uten innlogging (1.32.0)", async () => {
@@ -292,16 +304,16 @@ test("sendefunksjonen sier fra når nøklene mangler, uten å hente køen", asyn
   assert.match(logs.join("\n"), /VAPID/);
 });
 
-test("sendefunksjonen sender køen, sletter abonnementer som er borte og logger bare antall", async () => {
+test("sendefunksjonen sender køen, bekrefter leverte/permanente med push_ack, sletter døde abonnementer og logger bare antall", async () => {
   const fcm = phone("https://fcm.googleapis.com/fcm/send/en");
   const gone = phone("https://updates.push.services.mozilla.com/wpush/v2/to");
   const offline = phone("https://web.push.apple.com/tre");
   const message = { title: "Hemmelig Tittel", body: "Hemmelig tekst", tab: "godkjenning", family_id: "f-1" };
   const queue = [
-    { ...fcm.subscription, ...message },
-    { ...gone.subscription, ...message },
-    { ...offline.subscription, ...message },
-    { endpoint: "https://evil.example/fire", p256dh: fcm.subscription.p256dh, auth: fcm.subscription.auth, ...message },
+    { id: 101, ...fcm.subscription, ...message },
+    { id: 102, ...gone.subscription, ...message },
+    { id: 103, ...offline.subscription, ...message },
+    { id: 104, endpoint: "https://evil.example/fire", p256dh: fcm.subscription.p256dh, auth: fcm.subscription.auth, ...message },
   ];
   const { handler, calls, logs } = await setup({
     queue,
@@ -315,6 +327,9 @@ test("sendefunksjonen sender køen, sletter abonnementer som er borte og logger 
   const take = calls.find((call) => call.url.endsWith("/rpc/push_take"));
   assert.equal(take.init.headers.apikey, "sb_secret_test");
   assert.equal(take.init.headers.Authorization, undefined, "sb_secret_ sendes bare i apikey");
+  // 101 (201), 102 (410 permanent), 104 (422 permanent) bekreftes; 103 (nettverksfeil 0) blir stående for nytt forsøk.
+  const ack = calls.find((call) => call.url.endsWith("/rpc/push_ack"));
+  assert.deepEqual(JSON.parse(ack.init.body).p_ids.sort((a, b) => a - b), [101, 102, 104]);
   const forget = calls.find((call) => call.url.endsWith("/rpc/push_forget"));
   assert.deepEqual(JSON.parse(forget.init.body).p_endpoints.sort(), [gone.subscription.endpoint, "https://evil.example/fire"].sort());
   assert.equal(calls.some((call) => call.url.startsWith("https://evil.example")), false, "ukjent adresse får ingen forespørsel");
@@ -345,7 +360,12 @@ test("sendefunksjonen svarer 502 når køen ikke finnes, og 500 uten adresse ell
   const pair = makeVapidKeys();
   const broken = createHandler({
     env: fakeEnv({ SUPABASE_URL: "https://p.supabase.co", SUPABASE_SECRET_KEYS: "{\"default\":\"sb_secret_x\"}", VAPID_PUBLIC_KEY: pair.publicKey, VAPID_PRIVATE_KEY: pair.privateKey }),
-    fetch: async (url) => (String(url).endsWith("/auth/v1/user") ? new Response("{}") : new Response("ukjent funksjon", { status: 404 })),
+    fetch: async (url) => {
+      const target = String(url);
+      if (target.endsWith("/auth/v1/user")) return Response.json({ id: "u" });
+      if (target.includes("/rest/v1/members?")) return Response.json([{ family_id: "f-1" }]);
+      return new Response("ukjent funksjon", { status: 404 });
+    },
     log: () => {},
   });
   assert.equal((await broken(post())).status, 502);

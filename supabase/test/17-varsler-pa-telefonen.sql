@@ -154,7 +154,7 @@ select test.ok((select array_agg(title || ' | ' || body || ' | ' || tab order by
 -- Et varsel som er eldre enn ett døgn, sendes ikke.
 insert into public.push_outbox (family_id, title, body, created_at) values ('f-17', 'Gammelt', '', now() - interval '25 hours');
 
--- Bare sendefunksjonen (service_role) tømmer køen. Varslene til familien går til Anna og Bo, ikke til Ida.
+-- Bare sendefunksjonen (service_role) låner og bekrefter køen. Varslene til familien går til Anna og Bo, ikke til Ida.
 set role service_role;
 select test.login(null, 'service_role');
 create temporary table sendt as select * from public.push_take(100);
@@ -165,11 +165,21 @@ select test.ok((select count(*) from sendt where title = 'Testvarsel fra KryssAv
   'Testvarselet går til Annas telefon');
 select test.ok((select bool_and(p256dh = (select p256dh from nokler) and auth = (select auth from nokler)) from sendt), 'Sendefunksjonen får nøklene');
 select test.ok((select bool_and(family_id = 'f-17') from sendt where title <> 'Testvarsel fra KryssAv'), 'Varselet sier hvilken familie det gjelder');
-select test.ok((select count(*) from public.push_take(100)) = 0, 'Køen er tom etterpå');
+select test.ok((select count(*) from public.push_take(100)) = 0, 'Lånte varsler deles ikke ut to ganger samtidig');
+reset role;
+select test.logout();
+-- Ubekreftede varsler blir liggende til lånet utløper, og kan hentes på nytt etterpå.
+select test.ok((select count(*) from public.push_outbox) = 5, 'Fem lånte varsler venter på push_ack');
+update public.push_outbox set locked_until = now() - interval '1 second'
+  where id = (select min(id) from sendt);
+set role service_role;
+select test.login(null, 'service_role');
+select test.ok((select count(distinct id) from public.push_take(100)) = 1, 'Et varsel med utløpt lån leveres ut til nytt forsøk');
+select test.ok(public.push_ack((select array_agg(distinct id) from sendt)) = 5, 'push_ack sletter alle fem bekreftede varslene');
 select test.ok(public.push_forget(array['https://web.push.apple.com/bo-iphone', 'https://ukjent.example/x']) = 1, 'push_forget sletter én telefon');
 reset role;
 select test.logout();
-select test.ok((select count(*) from public.push_outbox) = 0, 'Ingenting igjen i køen');
+select test.ok((select count(*) from public.push_outbox) = 0, 'Ingenting igjen i køen etter push_ack');
 select test.ok(not exists (select 1 from public.push_subscriptions where endpoint = 'https://web.push.apple.com/bo-iphone'), 'Telefonen som er borte, er slettet');
 
 -- En telefon som logges inn som en annen konto, flyttes dit. Høyst 10 telefoner per konto.
@@ -205,9 +215,11 @@ select test.ok(exists (select 1 from public.push_subscriptions where user_id = '
 -- Tilgangen i tall: ingen RPC for anon, køen bare for service_role, og ingenting i sanntid.
 select test.ok(not has_function_privilege('anon', 'public.save_push_subscription(text, text, text)', 'execute'), 'anon kan ikke lagre');
 select test.ok(not has_function_privilege('authenticated', 'public.push_take(int)', 'execute'), 'Innloggede kan ikke tømme køen');
+select test.ok(not has_function_privilege('authenticated', 'public.push_ack(bigint[])', 'execute'), 'Innloggede kan ikke bekrefte køen');
 select test.ok(not has_function_privilege('authenticated', 'public.push_forget(text[])', 'execute'), 'Innloggede kan ikke slette andres telefoner');
 select test.ok(not has_function_privilege('authenticated', 'public.queue_parent_push(text, text, text, text)', 'execute'), 'Innloggede kan ikke legge varsler i køen');
 select test.ok(has_function_privilege('service_role', 'public.push_take(int)', 'execute'), 'Sendefunksjonen kan tømme køen');
+select test.ok(has_function_privilege('service_role', 'public.push_ack(bigint[])', 'execute'), 'Sendefunksjonen kan bekrefte køen');
 select test.ok(not has_column_privilege('authenticated', 'public.push_subscriptions', 'p256dh', 'select'), 'Ingen innlogget leser nøklene');
 select test.ok(not exists (
   select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename in ('push_subscriptions', 'push_outbox')

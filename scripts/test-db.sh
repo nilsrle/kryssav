@@ -46,6 +46,7 @@ together supabase/test/samtidig/1-eldre-app-sender-tilbake.sql supabase/test/sam
 together supabase/test/samtidig/2-godkjenner.sql supabase/test/samtidig/2-sender-tilbake.sql
 run supabase/test/samtidig/sjekk.sql
 run supabase/test/migrering/03-ukehistorikk.sql
+run supabase/test/migrering/04-omgang2.sql
 
 echo "  (schema.sql på nytt etter at det finnes data)"
 run supabase/schema.sql

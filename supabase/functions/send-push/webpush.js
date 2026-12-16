@@ -157,6 +157,7 @@ export async function sendPush(subscription, message, { keys, subject, fetch: fe
       body,
       signal: AbortSignal.timeout(10000),
     });
+    response.body?.cancel?.().catch(() => {});
     return response.status;
   } catch {
     return 0;

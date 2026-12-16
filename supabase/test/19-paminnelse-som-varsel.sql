@@ -149,7 +149,7 @@ select test.ok(not exists (select 1 from public.reminder_log where family_id = '
 select test.ok((select array_agg(coalesce(child_id, family_id) || ' | ' || title || ' | ' || tab order by id) from public.push_outbox) = array[
   'liv | En liten påminnelse | oppgaver',
   'odd | Siste dag i uken | oppgaver',
-  'f-19 | Ukelønn som ikke er betalt | godkjenning'
+  'f-19 | Ukelønn som ikke er betalt | penger'
 ], 'Køen har én påminnelse til hvert barn og én til de voksne');
 
 -- En ny utbetaling som ikke er betalt, gir en ny påminnelse. De gamle står fortsatt som merket.
@@ -189,9 +189,10 @@ select test.ok((select array_agg(endpoint || ' | ' || title order by endpoint, t
   'https://fcm.googleapis.com/fcm/send/liv | En liten påminnelse',
   'https://fcm.googleapis.com/fcm/send/odd | Siste dag i uken'
 ], 'Hvert barn får bare sin egen påminnelse');
-select test.ok((select array_agg(distinct endpoint) from sendt19 where tab = 'godkjenning') = array['https://web.push.apple.com/siri'],
+select test.ok((select array_agg(distinct endpoint) from sendt19 where tab = 'penger') = array['https://web.push.apple.com/siri'],
   'Påminnelsen om betaling går bare til Siri');
 select test.ok((select bool_and(family_id = 'f-19') from sendt19), 'Alle varslene sier at de gjelder familien Bakke');
+select test.ok(public.push_ack((select array_agg(distinct id) from sendt19)) = 4, 'Alle fire påminnelsene bekreftes');
 reset role;
 select test.logout();
 

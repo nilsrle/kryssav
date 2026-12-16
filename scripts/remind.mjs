@@ -36,11 +36,15 @@ function fail(error) {
 process.on("uncaughtException", fail);
 process.on("unhandledRejection", fail);
 
+const FETCH_TIMEOUT_MS = 30000;
+const QUEUE_BATCH = 1000;
+
 async function rpc(name, body = {}) {
   const response = await fetch(`${api}/rpc/${name}`, {
     method: "POST",
     body: JSON.stringify(body),
     headers: { ...keyHeaders(key), Prefer: "return=representation" },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!response.ok) throw await restFailure(`rpc/${name}`, response);
   if (response.status === 204) return null;
@@ -52,7 +56,10 @@ async function rpc(name, body = {}) {
 function restAll(table, order, filter = "", columns = "*") {
   return readAllPages(async (from) => {
     const path = `${table}?select=${columns}${filter}&order=${order}&offset=${from}&limit=${PAGE_SIZE}`;
-    const response = await fetch(`${api}/${path}`, { headers: { ...keyHeaders(key), Prefer: "count=exact" } });
+    const response = await fetch(`${api}/${path}`, {
+      headers: { ...keyHeaders(key), Prefer: "count=exact" },
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
     if (!response.ok) throw await restFailure(table, response);
     const total = Number((response.headers.get("content-range") || "").split("/")[1]);
     return { rows: await restJson(table, response), total };
@@ -140,15 +147,20 @@ for (const family of families) {
 }
 
 // Databasen legger i køen bare til den som har slått på varsler, og merker bare det den la i køen. Med en
-// database eldre enn 1.32.0 blir det en advarsel, og ingenting merkes.
-let queued = { children: 0, payers: 0 };
-if (items.length) {
-  const answer = await rpc("queue_reminders", { p_items: items }).catch((error) => {
+// database eldre enn 1.32.0 blir det en advarsel, og ingenting merkes. queue_reminders tar høyst 1000 per kall.
+const queued = { children: 0, payers: 0 };
+for (let start = 0; start < items.length; start += QUEUE_BATCH) {
+  const chunk = items.slice(start, start + QUEUE_BATCH);
+  let missing = false;
+  const answer = await rpc("queue_reminders", { p_items: chunk }).catch((error) => {
     console.log(`::warning::Påminnelsene er ikke sendt. ${restErrorHint(error) || publicError(error)}`);
+    if (error?.status === 404 || error?.code === "PGRST202") missing = true;
     return null;
   });
+  if (missing) break;
   if (answer && typeof answer === "object") {
-    queued = { children: Number(answer.children) || 0, payers: Number(answer.payers) || 0 };
+    queued.children += Number(answer.children) || 0;
+    queued.payers += Number(answer.payers) || 0;
   }
 }
 
@@ -158,15 +170,23 @@ if (items.length) {
 let rejected = false;
 let delivered = null;
 try {
-  const response = await fetch(functionUrl(url, "send-push"), { method: "POST", body: "{}", headers: keyHeaders(key) });
+  const response = await fetch(functionUrl(url, "send-push"), {
+    method: "POST",
+    body: "{}",
+    headers: keyHeaders(key),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
   if (response.ok) {
     delivered = await restJson("send-push", response);
-  } else if (response.status === 401 || response.status === 403) {
-    rejected = true;
-    console.log(`::error::Sendefunksjonen avviste nøkkelen (send-push → ${response.status}). Legg ut send-push fra 1.32.0 på nytt, og sjekk at SUPABASE_SERVICE_ROLE_KEY er en secret-nøkkel (sb_secret_...) eller service_role fra samme prosjekt.`);
   } else {
-    const hint = response.status === 503 ? " Varsler er ikke satt opp: VAPID-nøklene mangler i Supabase." : "";
-    console.log(`::warning::Varslene er ikke sendt nå (send-push → ${response.status}). Neste kjøring prøver igjen.${hint}`);
+    response.body?.cancel?.().catch(() => {});
+    if (response.status === 401 || response.status === 403) {
+      rejected = true;
+      console.log(`::error::Sendefunksjonen avviste nøkkelen (send-push → ${response.status}). Legg ut send-push fra 1.32.0 på nytt, og sjekk at SUPABASE_SERVICE_ROLE_KEY er en secret-nøkkel (sb_secret_...) eller service_role fra samme prosjekt.`);
+    } else {
+      const hint = response.status === 503 ? " Varsler er ikke satt opp: VAPID-nøklene mangler i Supabase." : "";
+      console.log(`::warning::Varslene er ikke sendt nå (send-push → ${response.status}). Neste kjøring prøver igjen.${hint}`);
+    }
   }
 } catch (error) {
   console.log(`::warning::Varslene er ikke sendt nå. ${publicError(error)} Neste kjøring prøver igjen.`);
