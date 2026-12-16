@@ -135,6 +135,12 @@ Fra 1.50 følger `bird_favorite` samme barneprofil som `bird_wardrobe`. `set_war
 
 `children.bird_goal` følger barneprofilen og endres via `child_action('set_bird_goal')`. Null gir automatisk valg. `birdGoal` beregner visningen fra `wardrobeProgress` og `streakInfo`. Innsendte oppgaver påvirker bare venteteksten og prioriteringen. Valg av mål er uavhengig av `ui.dressing` og `set_wardrobe`.
 
+### Barnets sider og hurtigbuffer i 1.54
+
+`renderApp` deler oppgaveindeksen, ukerekken og fuglens fremgang mellom komponentene i samme visning. `achievementHistory` grupperer utbetalinger og sorterer ukene før den lager detaljer for de åtte siste. `weeksAchieved` gir fortsatt hele listen.
+
+`networkFirst` leverer nettverkssvaret straks det kommer. `event.waitUntil` holder service workeren i gang mens den lagrer en kopi. Et sent svar kan dermed oppdatere hurtigbufferen selv om appen allerede har vist den lagrede kopien.
+
 ### Fuglepersonligheter i 1.53
 
 `children.bird_personality` har standardverdien `calm`. `child_action('set_bird')` validerer valget og beholder forrige verdi når eldre klienter utelater feltet. `planCloudSave` utelater feltet ved foreldres lagring. `birdReaction` velger replikk ut fra milepæl og periodeindeks. `cheerBird` viser bevegelsen på riktig fugl, også ved lokal forhåndsvisning før lagring.

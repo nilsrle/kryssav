@@ -2,22 +2,33 @@
 
 **Start her på en ny enhet.** Hent siste `main` i `nilsrle/kryssav`. Les `AGENTS.md` og dette dokumentet. Kontroller [endringsloggen](../CHANGELOG.md) før du velger første åpne punkt.
 
-**Status 16. desember 2026.** [1.53.0](https://github.com/nilsrle/kryssav/commit/f07ad63827be2b3a9bc94f475173a5d8e7827a6f) er publisert på kryssav.no med samme skjemaversjon i Supabase. Begge GitHub-kjøringene besto, med 324 apptester og databasetestene. Filene på nettstedet ble verifisert mot bygget. Gjennomgangen er ferdig. Ingen av optimaliseringene nedenfor er utført.
+**Status 16. desember 2026.** [1.53.0](https://github.com/nilsrle/kryssav/commit/f07ad63827be2b3a9bc94f475173a5d8e7827a6f) er publisert på kryssav.no med samme skjemaversjon i Supabase. Begge GitHub-kjøringene besto, med 324 apptester og databasetestene. Filene på nettstedet ble verifisert mot bygget. 1.54 er en klientoppdatering med uendret databaseskjema.
 
 **Foreslått neste oppgave**
-> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Utfør 1.54, mål før og etter, kjør testene og rapporter resultatet. Vent med publisering til jeg ber om det.
+> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Utfør 1.55, mål før og etter, kjør testene og rapporter resultatet. Vent med publisering til jeg ber om det.
 
 Versjonsnumrene er forslag. Den tekniske planen foreslår å utsette videre arbeid med fuglen etter [personlighetene i 1.53](fuglegarderoben.md). De tidligere ideene om personlige bakgrunner, to reisemål som pilot, postkort og sesongkalender kan tas opp igjen med nye versjonsnumre. Oppdater status, målinger og lenke til commit etter hvert trinn.
 
 ## 1.54 · Første arbeidsøkt
 
-Ingen planlagte endringer i databasen eller opptjeningsreglene.
+- [x] Laget `npm run benchmark` med syntetiske data, separat fra regresjonstestene.
+- [x] **PERF-06.** [Service workeren](../sw.js) leverer det ferske svaret mens en kopi lagres i bakgrunnen. I testen med 3,4 sekunders skrivetid kom fersk konfigurasjon etter 7 ms. Før kom gammel kopi etter 3 011 ms. [Testene](../scripts/sw.test.mjs) dekker også skrivefeil og sen oppdatering etter tidsavbrudd.
+- [x] **PERF-07.** [Barnets sider](../js/render.js) deler indeks, ukerekke og fuglens fremgang innenfor hver visning, også ved feiring.
+- [x] **PERF-08.** [Historikken](../js/logic.js) teller alle relevante uker og beregner detaljer for de siste åtte. Listen kan fortsatt åpnes direkte uten en ekstra oppdatering. Lommebok, rekorder og plagg bruker hele historikken.
+- [x] 328 tester besto og nettstedet bygget. Kontrollert i Chromium med versjonsbytte fra v83 til v84, oppstart uten nett, historikk og garderobe. Ingen endring i databasen eller opptjeningsreglene.
 
-- [ ] **Mål først.** Lag en repeterbar lokal ytelsestest med syntetiske data for 4, 52, 156 og 260 uker. Se målingene under. Hold tidsmålinger adskilt fra stabile regresjonstester.
-- [ ] **PERF-06 · Hurtigbuffer.** I [sw.js](../sw.js#L96) venter `networkFirst` på `cache.put` før nettverkssvaret returneres. La det ferske svaret gå videre straks. Hold lagringen av en klonet respons i live med `event.waitUntil`. Behold reserve ved tregt eller manglende nett. I [scripts/sw.test.mjs](../scripts/sw.test.mjs) skal ny respons vinne selv om skrivingen står stille eller feiler. Test også at tregt nett fortsatt kan gi reserve og oppdatere kopien senere.
-- [ ] **PERF-07 · Fuglens fremgang.** [childMine](../js/render.js#L1023) beregner fremgang, deretter beregner [childHeader](../js/render.js#L1267) den igjen selv når `mascot` er falsk. Hopp over skjulte beregninger. Gjenbruk én beregning per barn per visning når også feiring vises. Unngå å gjenbruke gammel fremgang etter godkjenning, endret uke eller familiebytte.
-- [ ] **PERF-08 · Tidligere uker.** [weeksAchieved](../js/logic.js#L2070) lager detaljer for alle uker før [achievedList](../js/render.js#L1240) viser åtte. Velg de siste åtte relevante ukene før detaljberegning. Behold riktig sortering, telling av eldre uker og flere utbetalinger samme uke. Vurder å vente med detaljene til listen åpnes. Ikke begrens grunnlaget for lommebok, plagg eller rekorder.
-- [ ] Kjør `npm test` og `node scripts/build-site.mjs`. Kontroller mobilvisning, nettutfall og versjonsbytte. Følg `AGENTS.md` for cacheversjon, importkart, CSP og dokumentasjon. Før inn før- og ettermålinger.
+### Lokal sammenligning av 1.53 og 1.54
+
+Tid i ms for å lage HTML, før → etter. Fem serier per versjon kjørt annenhver gang på samme maskin med Node.js 24.22.3. Tabellen viser medianen av fem medianer, hver med 15 målinger etter fire oppvarminger. Samme datagrunnlag som nedenfor. Nettverk, database og tegning i nettleseren er utelatt.
+
+| Avsluttede uker | Oppgaver | Meg | Meg med feiring |
+|---:|---:|---:|---:|
+| 4 | 0,138 → 0,111 | 0,224 → 0,150 | 0,265 → 0,210 |
+| 52 | 0,396 → 0,460 | 1,016 → 0,542 | 1,350 → 0,482 |
+| 156 | 0,491 → 0,425 | 1,884 → 0,937 | 2,498 → 1,204 |
+| 260 | 0,810 → 0,713 | 3,503 → 1,504 | 3,963 → 2,014 |
+
+«Meg» tok 57 % kortere tid med 260 uker. «Oppgaver» viste ingen entydig endring. Mål responstid på mobil separat i 1.55.
 
 ## Videre prioritering
 

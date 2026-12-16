@@ -2203,3 +2203,21 @@ test("Innstillingene viser fem personligheter, egen demping og låst forhåndsvi
   child.birdPersonality = EVIL;
   assert.match(form(false), /value="calm" checked/);
 });
+
+test("Meg og feiringen deler fuglens fremgang kun i samme tegning", () => {
+  const state = materialize(blankState(), DAY);
+  const vm = viewModel(state, { role: "child", tab: "meg", celebrate: { title: "Hurra!", text: "Bra!" } });
+  let scans = 0;
+  state.instances[Symbol.iterator] = function () {
+    scans++;
+    return Array.prototype[Symbol.iterator].call(this);
+  };
+  const first = renderApp(vm);
+  // Ett oppslag for ukene og én telling av oppgaver, også når feiringen er synlig.
+  assert.equal(scans, 2);
+  assert.match(first, /1 hel uke igjen/);
+  for (let n = 0; n < 24; n++) state.instances.push({ ...state.instances[0], id: "test" + n, status: "approved" });
+  const next = renderApp(vm);
+  assert.match(next, /1 godkjenning igjen/);
+  assert.equal(scans, 4);
+});

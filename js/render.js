@@ -42,7 +42,7 @@ import {
   unpaidDays,
   unpaidLabel,
   WEEKS_SHOWN,
-  weeksAchieved,
+  achievementHistory, indexInstances,
   goalProgress,
   GOAL_TITLE_MAX,
   LIMITS,
@@ -192,18 +192,24 @@ export function renderApp(vm) {
   if (vm.authView === "login") return loginView(vm);
   if (vm.authView === "denied") return deniedView(vm);
   const role = vm.preview ? "child" : vm.role;
+  // Kun dette kallet deler beregningene. Neste tegning får alltid ferske data.
+  if ((role === "child" && vm.child) || (vm.celebrate && !vm.celebrate.outfit)) {
+    const index = indexInstances(vm.state);
+    const streak = streakInfo(vm.state, vm.today, vm.child?.id, null, index);
+    const bird = wardrobeProgress(vm.state, vm.child?.id, streak.completedWeeks, streak.pendingWeeks);
+    vm = { ...vm, index, streak, bird };
+  }
   const body = role === "parent" ? parentView(vm) : childView(vm);
   return `${notice(vm)}${invitesCard(vm)}${deletedFamiliesCard(vm)}${body}${celebrateOverlay(vm)}`;
 }
 
 function celebrateOverlay(vm) {
   if (!vm.celebrate) return "";
-  const bird = wardrobeProgress(vm.state, vm.child?.id, streakInfo(vm.state, vm.today, vm.child?.id).completedWeeks);
   return `
     <div class="overlay">
       <div class="celebrate" role="dialog" aria-modal="true" aria-label="${e(vm.celebrate.title)}">
         <canvas id="confetti"></canvas>
-        ${birdMarkup(vm.celebrate.outfit || birdClothes(vm.child, bird), "happy")}
+        ${birdMarkup(vm.celebrate.outfit || birdClothes(vm.child, vm.bird), "happy")}
         <h2>${e(vm.celebrate.title)}</h2>
         <p>${e(vm.celebrate.text)}</p>
         ${vm.celebrate.quote ? `<blockquote class="thanks"><p>«${e(vm.celebrate.quote)}»</p><footer>Hilsen fra en forelder</footer></blockquote>` : ""}
@@ -780,7 +786,7 @@ function childView(vm) {
 function childTasks(vm) {
   const { state, today, child } = vm;
   const current = periodForDate(today, child);
-  const week = current ? state.instances.filter((item) => item.periodId === current.id) : [];
+  const week = current ? vm.index.byPeriod.get(current.id) || [] : [];
   const open = week.filter((item) => item.status === "open").sort(instanceSort);
   const pending = week.filter((item) => item.status === "pending");
   const missed = week.filter((item) => item.status === "missed");
@@ -900,9 +906,9 @@ function garmentGoal(g, progress, short = false) {
 }
 
 function dressingRoom(vm) {
-  const { child, state, today, dressing } = vm;
+  const { child, today, dressing } = vm;
   const { slot, auto } = dressing;
-  const progress = wardrobeProgress(state, child.id, streakInfo(state, today, child.id).completedWeeks);
+  const progress = vm.bird;
   const clothes = auto ? birdClothes(null, progress) : dressing.clothes;
   const saved = !auto && isFavorite(child, clothes);
   const starred = dressing.favoriteChange ?? saved;
@@ -1025,16 +1031,16 @@ function childMine(vm) {
   const meta = periodForDate(today, child);
   const current = meta ? state.periods[meta.id] || null : null;
   const wallet = walletFor(state, child.id, today);
-  const streak = streakInfo(state, today, child.id);
-  const bird = wardrobeProgress(state, child.id, streak.completedWeeks, streak.pendingWeeks);
-  const missed = current ? state.instances.filter((item) => item.periodId === current.id && item.status === "missed") : [];
+  const { streak, bird } = vm;
+  const week = current ? vm.index.byPeriod.get(current.id) || [] : [];
+  const missed = week.filter(item => item.status === "missed");
   const failed = current?.closed && missed.some(item => !item.missionId) && !current.paused;
   const paused = meta ? weekPaused(state, child, meta) : false;
   const outfit = birdClothes(child, bird);
   const tricks = birdTricks(outfit);
   const hint = tricks.length ? "Vis triks" : "Si hei";
   const progress = current && !paused && isHere(today, child)
-    ? taskProgress(state.instances.filter(i => i.periodId === current.id && i.status !== "taken"), current) : null;
+    ? taskProgress(week.filter(i => i.status !== "taken"), current) : null;
   const thanks = state.payouts.filter(p => p.childId === child.id && p.thanks)
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]?.thanks;
   const dots = "<i></i>".repeat(Math.min(streak.streak, 12)) + (streak.streak > 12 ? "…" : "");
@@ -1083,7 +1089,7 @@ function childMine(vm) {
       </details>
       ${birdCloset(child, vm.preview)}
     </section>
-    ${achievedList(vm.state, child?.id)}
+    ${achievedList(vm.state, child.id, vm.index)}
     ${childSettings(vm)}
   `;
 }
@@ -1237,14 +1243,14 @@ function goalSummary(state, child) {
 }
 
 // «Det jeg har fått til»: én linje per uke der noe er godkjent, med oppgavene, beløpet og takken.
-function achievedList(state, childId) {
-  const weeks = weeksAchieved(state, childId);
+function achievedList(state, childId, index) {
+  const { weeks, total } = achievementHistory(state, childId, WEEKS_SHOWN, index);
   if (!weeks.length) return "";
   return `
     <details class="card child-history">
       <summary>Tidligere uker og betalinger</summary>
       <ul class="pay-list done-list">
-        ${weeks.slice(0, WEEKS_SHOWN).map((week) => `
+        ${weeks.map((week) => `
           <li>
             <span>
               <strong>${week.period ? e(formatRange(week.period.start, week.period.end)) : "Uke"}</strong>
@@ -1259,17 +1265,16 @@ function achievedList(state, childId) {
             </span>
           </li>`).join("")}
       </ul>
-      ${weeks.length > WEEKS_SHOWN ? `<p class="tiny">Viser de ${WEEKS_SHOWN} siste ukene.</p>` : ""}
+      ${total > WEEKS_SHOWN ? `<p class="tiny">Viser de ${WEEKS_SHOWN} siste ukene.</p>` : ""}
     </details>`;
 }
 
 // Én fugl i toppen. På Meg står den store fuglen lenger ned, så der vises bare hilsenen.
 function childHeader(vm, mascot = true) {
-  const bird = wardrobeProgress(vm.state, vm.child?.id, streakInfo(vm.state, vm.today, vm.child?.id).completedWeeks);
   return `
     <header class="top compact">
       <div><h1>Hei, ${e(vm.child?.name || "du")}</h1></div>
-      ${mascot ? birdMarkup(birdClothes(vm.child, bird), vm.celebrate ? "happy" : "calm", true) : ""}
+      ${mascot ? birdMarkup(birdClothes(vm.child, vm.bird), vm.celebrate ? "happy" : "calm", true) : ""}
     </header>
   `;
 }

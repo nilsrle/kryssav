@@ -11,7 +11,7 @@ const CACHE = source.match(/const CACHE = "([^"]+)";/)[1];
 
 // network er svaret fra nettet. putFails gjør cache.put til en feil, som når cachen er full. copies er
 // det som ligger i cachen, med full adresse. timeout gjør at tidsgrensen for nettet går ut med en gang.
-function worker(names, { network = { ok: false }, putFails = false, copies = null, timeout = false, windows = [] } = {}) {
+function worker(names, { network = { ok: false }, putFails = false, putGate = null, copies = null, timeout = false, windows = [] } = {}) {
   const stored = new Set(names);
   const notifications = [];
   const opened = [];
@@ -19,6 +19,7 @@ function worker(names, { network = { ok: false }, putFails = false, copies = nul
   const handlers = {};
   const fetched = [];
   const puts = [];
+  const background = [];
   const lookups = [];
   const lookup = async (request, options = {}) => {
     const url = typeof request === "string" ? request : request.url;
@@ -42,6 +43,7 @@ function worker(names, { network = { ok: false }, putFails = false, copies = nul
       stored.add(name);
       return {
         put: async (request) => {
+          if (putGate) await putGate;
           if (putFails) throw new Error("QuotaExceededError");
           puts.push(typeof request === "string" ? request : request.url);
         },
@@ -106,6 +108,7 @@ function worker(names, { network = { ok: false }, putFails = false, copies = nul
       return closed;
     },
     puts,
+    background,
     lookups,
     async activate() {
       let work = null;
@@ -117,7 +120,7 @@ function worker(names, { network = { ok: false }, putFails = false, copies = nul
       handlers.fetch({
         request: { url: `https://eksempel.test${path}`, method: "GET", mode },
         respondWith: (promise) => { answer = promise; },
-        waitUntil: () => {},
+        waitUntil: promise => background.push(promise),
       });
       return answer;
     },
@@ -263,4 +266,34 @@ test("betalingspåminnelsen åpner Penger i riktig familie selv med den gamle fa
   const sw = worker([CACHE]);
   await sw.click({ tab: "godkjenning", family: "f-1" }, notice.title);
   assert.deepEqual(sw.opened, ["https://eksempel.test/kryssav/?fane=penger&familie=f-1"]);
+});
+
+test("et ferskt svar sendes mens cache.put fremdeles venter", async () => {
+  let release;
+  const putGate = new Promise(resolve => { release = resolve; });
+  const fresh = { ok: true, clone() { return { ok: true }; } };
+  const sw = worker([CACHE], { network: fresh, putGate });
+  const response = sw.fetch("/kryssav/js/config.js");
+  // La alle mikrokøene tømmes uten å gjøre testen avhengig av en målt tid.
+  const nextTurn = new Promise(resolve => setImmediate(resolve));
+  try {
+    assert.equal(await Promise.race([response, nextTurn]), fresh);
+    assert.deepEqual(sw.puts, []);
+    assert.equal(sw.background.length, 1);
+    assert.equal(await Promise.race([Promise.all(sw.background).then(() => "ferdig"), nextTurn]), undefined);
+  } finally {
+    release();
+  }
+  await Promise.all(sw.background);
+  assert.deepEqual(sw.puts, ["https://eksempel.test/kryssav/js/config.js"]);
+});
+
+test("etter tidsavbrudd leveres kopien og det sene svaret lagres", async () => {
+  let deliver;
+  const network = new Promise(resolve => { deliver = resolve; });
+  const sw = worker([CACHE], { network, timeout: true });
+  assert.equal(await sw.fetch("/kryssav/", "navigate"), "gammel kopi");
+  deliver({ ok: true, clone() { return { ok: true }; } });
+  await Promise.all(sw.background);
+  assert.deepEqual(sw.puts, ["https://eksempel.test/kryssav/"]);
 });

@@ -257,6 +257,8 @@ Arbeidet med fuglen og «Uker på rad» er beskrevet i [P-25 i prosjektplanen](P
 - Fra 1.48 brukes `birdClothes` for å tegne dagens kombinasjon. Garderoben under Meg bruker `ui.dressing`, `GARMENTS` og `child_action('set_wardrobe')`. Hold låsekravene i klienten og SQL like. Test eldre antrekk, låste plagg, ny innlogging og søsken med `supabase/test/23-fuglen.sql` og klienttestene. Se [planen](docs/fuglegarderoben.md).
 - Fra 1.49 sammenhold `TASK_GARMENTS` og `wardrobeProgress` med `set_wardrobe`. Test tersklene med godkjente forekomster, også uten betaling. Hold lokale feiringer adskilt per familie og barn.
 - Fra 1.51 skal nye plagg ha et triks i `birdTricks`. Test også redusert bevegelse. Triks på Meg starter bare ved direkte trykk og skal aldri utløse lagring.
+- Fra 1.54 skal oppgaveindeks og fuglens fremgang bare deles innenfor ett kall til `renderApp`. Kjør `npm run benchmark` separat fra regresjonstestene.
+
 - Fra 1.53 skal `BIRD_PERSONALITIES` samsvare med `bird_personality` og `set_bird`. Hold `bird_quiet` uavhengig av personlighet. Test også eldre klienter og redusert bevegelse.
 - Hold `BIRD_GOALS` og `set_bird_goal` i samsvar. Foreldres lagring skal utelate `bird_goal`. Test ventende oppgaver, søsken og gjenåpning av garderoben.
 - Fra 1.50 hold `bird_favorite` utenfor foreldrenes lagring. Test at `set_wardrobe` uten `favorite` bevarer favoritten. Bare snarveien til jul er datostyrt.

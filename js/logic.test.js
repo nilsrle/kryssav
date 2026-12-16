@@ -46,7 +46,7 @@ import {
   unpaidDays,
   unpaidLabel,
   WEEKS_SHOWN,
-  weeksAchieved,
+  weeksAchieved, achievementHistory,
   approvalPreview,
   birdProgress,
   blankState as freshState,
@@ -2294,4 +2294,25 @@ test("Personligheter varierer mellom uker og holder seg til de samme milepælene
     for (const week of [0, 1]) assert.match(birdReaction({ done: 1, total: 1 }, style, week), /sende inn/);
   }
   for (const id of [null, undefined, "constructor", "ukjent"]) assert.equal(personalityId(id), "calm");
+});
+
+test("historikken begrenser detaljer etter sortering og samler utbetalingene først", () => {
+  const state = blankState();
+  for (let n = 1; n <= 10; n++) {
+    const id = "uke" + n;
+    state.periods[id] = { start: addDays("2025-01-01", n * 7), id };
+    state.payouts.push({ childId: "fugl", periodId: id, amountKr: n, paid: true });
+  }
+  state.payouts.push({ childId: "fugl", periodId: "uke10", amountKr: 2, paid: false, thanks: "Flott!" });
+  state.payouts.push({ childId: "annen", periodId: "uke10", amountKr: 200 });
+  const all = weeksAchieved(state, "fugl");
+  Object.defineProperty(state.payouts[0], "amountKr", { get() { throw Error("Leste skjult beløp"); } });
+  const { weeks, total } = achievementHistory(state, "fugl");
+  assert.equal(total, 10);
+  assert.deepEqual(weeks, all.slice(0, 8));
+  assert.equal(weeks[0].periodId, "uke10");
+  assert.equal(weeks[0].paidKr, 10);
+  assert.equal(weeks[0].amountKr, 12);
+  assert.deepEqual(weeks[0].thanks, ["Flott!"]);
+  assert.equal(weeks.at(-1).periodId, "uke3");
 });

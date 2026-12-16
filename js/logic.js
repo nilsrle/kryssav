@@ -1142,14 +1142,13 @@ function waitingOnApproval(state, period, index = null) {
   return own.some((item) => item.status === "pending");
 }
 
-export function streakInfo(state, today, childId = null, awaiting = null) {
+export function streakInfo(state, today, childId = null, awaiting = null, index = indexInstances(state)) {
   const periods = Object.values(state.periods)
     .filter((period) => !childId || period.childId === childId)
     .sort((a, b) => a.start.localeCompare(b.start));
   let streak = 0, best = 0;
   let completedWeeks = 0;
   let pendingWeeks = 0;
-  const index = indexInstances(state);
   for (const period of periods) {
     if (period.start > today) continue;
     // En uke på pause verken teller eller bryter rekken (F-01).
@@ -2068,6 +2067,11 @@ export function stats(state, childId = null) {
 export const WEEKS_SHOWN = 8;
 
 export function weeksAchieved(state, childId = null) {
+  return achievementHistory(state, childId, Infinity).weeks;
+}
+
+// Grupper alle utbetalinger før avgrensning, slik at én uke alltid er én rad.
+export function achievementHistory(state, childId, limit = WEEKS_SHOWN, index = null) {
   const byPeriod = new Map();
   for (const payout of state.payouts || []) {
     if (childId && payout.childId !== childId) continue;
@@ -2075,26 +2079,30 @@ export function weeksAchieved(state, childId = null) {
     byPeriod.get(payout.periodId).push(payout);
   }
   const sum = (items, key) => items.reduce((total, item) => total + (Number(item[key]) || 0), 0);
-  const index = indexInstances(state);
-  return [...byPeriod.entries()]
-    .map(([periodId, payouts]) => {
-      const period = state.periods?.[periodId] || null;
-      const weekItems = inPeriod(state, periodId, index);
-      const approved = weekItems.filter((item) => item.status === "approved");
-      return {
-        periodId,
-        period,
-        titles: approved.map((item) => occurrenceLabel(item, weekItems, state.chores)),
-        count: approved.length,
-        amountKr: sum(payouts, "amountKr"),
-        bonusKr: sum(payouts, "bonusKr"),
-        paid: payouts.every((item) => item.paid),
-        paidKr: sum(payouts.filter(item => item.paid), "amountKr"),
-        thanks: payouts.map((item) => item.thanks).filter(Boolean),
-        whole: period ? periodQualifies(state, period, index) : false,
-      };
-    })
-    .sort((a, b) => String(b.period?.start || "").localeCompare(String(a.period?.start || "")) || b.periodId.localeCompare(a.periodId));
+  const recent = [...byPeriod.keys()].sort((a, b) =>
+    String(state.periods?.[b]?.start || "").localeCompare(String(state.periods?.[a]?.start || "")) || b.localeCompare(a)
+  ).slice(0, limit);
+  if (!recent.length) return { weeks: [], total: byPeriod.size };
+  index ??= indexInstances(state);
+  const weeks = recent.map(periodId => {
+    const payouts = byPeriod.get(periodId);
+    const period = state.periods?.[periodId] || null;
+    const weekItems = inPeriod(state, periodId, index);
+    const approved = weekItems.filter((item) => item.status === "approved");
+    return {
+      periodId,
+      period,
+      titles: approved.map((item) => occurrenceLabel(item, weekItems, state.chores)),
+      count: approved.length,
+      amountKr: sum(payouts, "amountKr"),
+      bonusKr: sum(payouts, "bonusKr"),
+      paid: payouts.every((item) => item.paid),
+      paidKr: sum(payouts.filter(item => item.paid), "amountKr"),
+      thanks: payouts.map((item) => item.thanks).filter(Boolean),
+      whole: period ? periodQualifies(state, period, index) : false,
+    };
+  });
+  return { weeks, total: byPeriod.size };
 }
 
 // Etter så mange dager uten betaling viser «Å betale» hvor lenge utbetalingen har ventet,

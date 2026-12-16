@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 1.54.0 – 2026-12-16
+
+- Appen viser ferske svar selv om telefonen bruker tid på å lagre en kopi til bruk uten nett.
+- Barnets sider beregner fuglens fremgang én gang per visning. «Meg» lager detaljer bare for de åtte ukene som vises. Hele historikken ligger fortsatt til grunn for penger, rekorder og plagg.
+
 ## 1.53.0 – 2026-12-16
 
 - Barnet kan prøve fem personligheter under «Meg → Innstillinger for fuglen». Valget påvirker hilsenen, bevegelsene og hvordan fuglen heier på Oppgaver.
