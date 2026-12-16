@@ -2,10 +2,10 @@
 
 **Start her på en ny enhet.** Hent siste `main` i `nilsrle/kryssav`. Les `AGENTS.md` og dette dokumentet. Kontroller [endringsloggen](../CHANGELOG.md) før du velger første åpne punkt.
 
-**Status 16. desember 2026.** [1.57.0](https://github.com/nilsrle/kryssav/commit/8c20ddbf083a11ae0258e09c12567177e7c64dd9) er klientversjonen for kryssav.no. Supabase bruker fortsatt 1.55.0. 1.58 er testet med samme skjema. Ingen databaseendring.
+**Status 16. desember 2026.** Utgivelsen 1.59.0 bruker Supabase 1.59.0. Forrige klient var [1.58.0](https://github.com/nilsrle/kryssav/commit/0f295b9c442aee3fd9473b90558caa3fb7bf35ca).
 
 **Foreslått neste oppgave**
-> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Start på 1.59. Mål dagens datamengde med syntetisk historikk før endringene. Vent med publisering til jeg ber om det.
+> Fortsett KryssAv fra `docs/teknisk-plan.md` i `nilsrle/kryssav`. Start på 1.60. Vent med publisering til jeg ber om det.
 
 Versjonsnumrene er forslag. Den tekniske planen foreslår å utsette videre arbeid med fuglen etter [personlighetene i 1.53](fuglegarderoben.md). De tidligere ideene om personlige bakgrunner, to reisemål som pilot, postkort og sesongkalender kan tas opp igjen med nye versjonsnumre. Oppdater status, målinger og lenke til commit etter hvert trinn.
 
@@ -80,11 +80,20 @@ I én lokal Chromium-serie med syv oppgaver tok oppdatering av HTML og layout om
 - [x] 344 tester besto. Bygget inneholder 30 filer. Chromium med simulert Supabase dekket kodesteg, omstart, innloggingsfeil, invitasjoner, kontobytte, familievalg og et åpent utkast med innkommende endringer.
 - [x] Testet oppgradering fra v87 til v89 og oppstart uten nett med historikk, plaggmål, navn, demping, antrekk og favoritt. Ingen databaseendring.
 
+## 1.59 · Mindre historikk ved oppstart
+
+- [x] Målte ukomprimert JSON med `npm run benchmark`. For ett barn med tre daglige plikter og ukentlig påminnelse over 260 uker faller anslaget fra 1 882 til 1 264 KiB. Dagens tre kryss og én påminnelse erstatter 5 463 kryss og 261 påminnelser ved oppstart. Dette måler datamengde, ikke responstid.
+- [x] Avgrenset oppstart og sanntid til dagens pliktkryss og påminnelser. Beholdt full JSON-eksport med kontroll før sletting. Dagsfilteret alene krever ingen databaseendring.
+- [x] Testet med to barn, pause, over 2 000 rader per logg, datoskifte og delvis lesing. Chromium med simulert Supabase hentet alle 1 203 kryss i eksporten og stoppet sletting ved manglende data. Testet også oppgradering v89 → v90 og oppstart uten nett i prøvemodus.
+- [x] PERF-02. Grupperte oppgaver per uke i `week_tasks`. Klienten bruker fortsatt én oppføring per oppgave for å bevare beregningene. Detaljer for avsluttede, godkjente og ikke utførte oppgaver hentes ved full eksport. Skjema 1.59.0 krever PostgreSQL 15 eller nyere.
+- [x] Sammenlignet over 1 000 uker med originalene, inkludert ventende oppgave, oppdrag, pause, tapte uker, bonus, penger, rekorder, plagg og enkeltoppdatering. Alle 349 JavaScript-tester og databasetestene på lokal PostgreSQL 17 besto. Testet tilgang for barn og migrering fra gammelt skjema.
+- [x] I femårseksempelet falt oppgavedelen fra 1 108 til 499 KiB. Samlet anslag etter begge tiltakene er 654 KiB, ca. 65 % mindre enn ved start. Målingen i `scripts/benchmark.mjs` bruker en syntetisk kopi av radformatet. Faktisk lastetid og kostnad i produksjon er ikke målt.
+- [x] Supabase 1.59.0 er installert på PostgreSQL 17.12. Verifisert lesetilgang, sperre for anonyme, tilgangsregler og samsvar i antall oppgaver.
+
 ## Videre prioritering
 
 | Trinn | Funn og tiltak | Hva som skal verifiseres |
 |---|---|---|
-| 1.59 · Høy risiko | **PERF-02.** [loadTables](../js/storage.js#L507) leser hele den synlige familiehistorikken. Del i aktive data, beregnede sammendrag og detaljhistorikk ved behov. | Sammenlign beløp, bonus, betalinger, rekorder, plagg og eksport mot full historikk. Test mer enn 1 000 rader, pauser og flere barn. |
 | 1.60 · Middels risiko | Automatiser cacheversjon, importkart og CSP-hash. Innfør versjonerte migreringer ved siden av samlet `supabase/schema.sql`. | Test både ny database og oppgradering. Bruk felles scenarioer for forretningsregler i JavaScript og SQL. |
 
 ## Målinger fra 1.53

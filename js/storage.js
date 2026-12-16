@@ -421,7 +421,7 @@ export const OUTDATED_DATABASE = "Databasen er ikke oppdatert til denne versjone
 
 // Versjonen av supabase/schema.sql som denne versjonen av appen trenger. Den samme står nederst i
 // schema.sql. js/storage.test.js sjekker at de er like.
-export const DB_VERSION = "1.55.0";
+export const DB_VERSION = "1.59.0";
 
 // Versjonen i databasen og når påminnelsen kjørte sist (reminderRanAt, fra 1.14.0). version "" betyr at
 // tabellen mangler (eldre enn 1.7.0), og null at den ikke kunne leses. reminderRanAt er null når
@@ -495,15 +495,32 @@ export async function readAllPages(fetchPage, pageSize = PAGE_SIZE) {
 
 // Sorterer på primærnøkkelen, så sidene ikke overlapper eller hopper over rader.
 // Med familyId leses bare familiens rader. En konto kan være med i flere familier.
-export async function selectAll(client, table, order, familyId = null) {
+// Bare pliktkryss og påminnelseslogg er avgrenset til dagens visning.
+function forDay(query, table, day) {
+  return day && (table === "duty_checks" || table === "reminder_log") ? query.eq("day", day) : query;
+}
+
+export async function selectAll(client, table, order, familyId = null, { day, requireComplete } = {}) {
   try {
+    let expected;
     const data = await readAllPages(async (from, to) => {
       let query = scoped(client.from(table).select("*", { count: "exact" }), familyId);
+      query = forDay(query, table, day);
       for (const column of order) query = query.order(column);
       const { data: rows, error, count } = await query.range(from, to);
       if (error) throw error;
+      if (requireComplete) {
+        expected ??= count;
+        if (!Number.isInteger(count) || count !== expected || !Array.isArray(rows)) throw new Error("Ufullstendig datagrunnlag.");
+      }
       return { rows: rows || [], total: count };
     });
+    if (requireComplete) {
+      if (data.length !== expected) throw new Error("Mangler rader i eksporten.");
+      // Samtidige endringer kan flytte en rad til neste side uten å endre antallet.
+      const keys = new Set(data.map(row => JSON.stringify(order.map(column => row[column]))));
+      if (keys.size !== expected) throw new Error("Overlappende rader i eksporten.");
+    }
     return { data, error: null };
   } catch (error) {
     return { data: null, error };
@@ -554,23 +571,40 @@ export async function readMembership(client, userId) {
   return { claim, rows, error };
 }
 
+// Hent én rad per uke når databasen støtter det. Eksport leser alltid originalene.
+// Sanntid kan fortsatt erstatte én oppgave om gangen via primærnøkkelen.
+async function readTable(client, familyId, table, options) {
+  if (table === "chore_instances" && options.day && !options.requireComplete) {
+    const { data, error } = await selectAll(client, "week_tasks", ["period_id"], familyId);
+    if (!error) {
+      const instances = data.flatMap(week => week.tasks.map(task => ({
+        ...task, period_id: week.period_id, family_id: week.family_id,
+      })));
+      return { data: instances.sort(compareRows(CLOUD_TABLES.chore_instances.order)) };
+    }
+    if (!["PGRST205", "42P01"].includes(error.code)) return { error };
+  }
+  return selectAll(client, table, CLOUD_TABLES[table].order, familyId, options);
+}
+
 // Last utvalgte tabeller bare når resten av radene tilhører samme familie.
-export async function loadTables(client, familyId, names = null, previous = null) {
+export async function loadTables(client, familyId, names = null, previous = null, { day = null, requireComplete = false } = {}) {
   if (!familyId) throw new Error(OUTDATED_DATABASE);
-  const partial = names && previous?.family?.id === familyId;
+  const partial = names && previous?.family?.id === familyId && (previous.activeDay ?? null) === day;
   const selected = partial ? names : Object.keys(CLOUD_TABLES);
   const [family, ...results] = await Promise.all([
     partial ? { data: previous.family } : client.from("families").select("*").eq("id", familyId).maybeSingle(),
-    ...selected.map(table => selectAll(client, table, CLOUD_TABLES[table].order, familyId)),
+    ...selected.map(table => readTable(client, familyId, table, { day, requireComplete })),
   ]);
   if (family.error && outdatedDatabase(family.error)) throw new Error(OUTDATED_DATABASE);
   if (family.error) throw family.error;
   if (!family.data) throw new Error("Fant ikke familien. Logg ut og inn igjen, eller kjør supabase/schema.sql på nytt i Supabase.");
   const tables = partial ? { ...previous } : { family: family.data };
+  if (day) tables.activeDay = day;
   selected.forEach((table, index) => {
     const { data, error } = results[index];
     // Eldre databaser mangler sparemål.
-    if (error && table === "goals" && outdatedDatabase(error)) tables.goals = [];
+    if (!requireComplete && error && table === "goals" && outdatedDatabase(error)) tables.goals = [];
     else if (error && !partial && outdatedDatabase(error)) throw new Error(OUTDATED_DATABASE);
     else if (error) throw error;
     else tables[CLOUD_TABLES[table].key] = data;
@@ -578,9 +612,13 @@ export async function loadTables(client, familyId, names = null, previous = null
   return tables;
 }
 
-// Leser familien som er åpen.
-export async function loadCloud(client, familyId) {
-  const tables = await loadTables(client, familyId);
+// Arbeidsvisningen og full eksport bruker separate datasett.
+export function loadActiveTables(client, familyId, day, names = null, previous = null) {
+  return loadTables(client, familyId, names, previous, { day });
+}
+
+export async function loadCloud(client, familyId, { requireComplete = false } = {}) {
+  const tables = await loadTables(client, familyId, null, null, { requireComplete });
   const { stateFromTables } = await import("./map.js");
   return stateFromTables(tables);
 }
@@ -639,7 +677,7 @@ export async function refreshRows(client, familyId, tables, changes) {
   for (const [table, item] of work) {
     const spec = CLOUD_TABLES[table];
     if (item.whole) {
-      const { data, error } = await selectAll(client, table, spec.order, familyId);
+      const { data, error } = await readTable(client, familyId, table, { day: tables.activeDay });
       if (error) throw error;
       next[spec.key] = data;
       continue;
@@ -647,7 +685,8 @@ export async function refreshRows(client, familyId, tables, changes) {
     const ids = [...item.fetch];
     const fetched = [];
     for (let from = 0; from < ids.length; from += ROW_BATCH) {
-      const { data, error } = await scoped(client.from(table).select("*").in("id", ids.slice(from, from + ROW_BATCH)), familyId);
+      const query = scoped(client.from(table).select("*").in("id", ids.slice(from, from + ROW_BATCH)), familyId);
+      const { data, error } = await forDay(query, table, tables.activeDay);
       if (error) throw error;
       fetched.push(...(data || []));
     }

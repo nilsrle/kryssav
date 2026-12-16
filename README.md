@@ -243,11 +243,13 @@ python3 -m http.server 4173
 
 Åpne http://127.0.0.1:4173/
 
+Fra 1.59 viser `npm run benchmark` også hvor mye plass pliktkryss og påminnelser tar i en syntetisk familie med opptil fem års historikk. Tallene gjelder ukomprimert JSON. Appen henter bare dagens rader fra disse to tabellene ved oppstart.
+
 Fra 1.58 kan du teste innloggingssteg, synkronisering og garderoben samlet med `node --test js/login.test.js js/live.test.js js/wardrobe.test.js`. Testene bruker lokale data og sender ingen e-post.
 
 Fra 1.57 beholder barnets oppgaveliste uendrede kort ved avkryssing. Lagringen hopper over uendret historikk. Målingene ligger i [teknisk plan](docs/teknisk-plan.md).
 
-Fra 1.56 hentes uavhengige data parallelt under oppstart. Medlemskapet kontrolleres før familiedata leses. Appen bruker fortsatt databaseskjema 1.55.0.
+Fra 1.56 hentes uavhengige data parallelt under oppstart. Medlemskapet kontrolleres før familiedata leses. I 1.59 brukes databaseskjema 1.59.0. Kjør hele `supabase/schema.sql` før publisering. Visningen `week_tasks` krever PostgreSQL 15 eller nyere og bruker den innloggedes tilgang. Den samler oppgavene per uke og utelater instruksjoner, bilder, sjekkpunkter og tilbakemeldinger for godkjente og ikke utførte oppgaver i avsluttede, tidligere uker. Mangler visningen, henter appen originalene.
 
 Kjør `npm run benchmark` for å måle lokal ytelse med 4–260 uker syntetisk historikk. Sammenlign på samme maskin med samme Node-versjon. Se [teknisk plan](docs/teknisk-plan.md) for metode og målinger.
 
@@ -437,6 +439,7 @@ Vil du slå det av igjen, gjør det i motsatt rekkefølge: først Supabase, så 
 
 - Et barn: Mer → Familien → Barn, trykk på barnet og «Slett …» nederst. Ukene, utbetalingene, anbudene, sparemålene, kontoene og oppgavene bare barnet har, slettes. Felles oppgaver blir. Har barnet tatt en felles oppgave i en uke som ikke er stengt, blir den ledig for søsknene igjen. Det siste barnet kan ikke slettes alene.
 - Hele familien: Mer → Konto og personvern → «Slett hele familien». Skriv familiens navn. Fra 1.12.0 kommer ingen inn i familien lenger, og kodene slettes. I sju dager ser foreldrene «Slettet familie» med «Angre sletting» når de logger inn. Den som trykker, henter tilbake familien med alle som var med. Etter sju dager slettes alt for godt, også kontoene i familien. Det skjer neste gang noen logger inn eller påminnelsen kjører. Kontoene i Supabase blir, men er ikke lenger med i noen familie.
+- Fra 1.59 trenger foreldre nett for å hente hele historikken som JSON i skymodus. CSV bruker utbetalingene som allerede er lest. Ta en kopi og sjekk at filen er lagret før du sletter noe.
 - Før et barn eller familien slettes, laster telefonen ned alt familien har som en JSON-fil (`kryssav-…-for-sletting.json`), slik som «Last ned» under Mer → Konto og personvern. Et barn kan ikke hentes tilbake i appen, men alt barnet hadde, står i filen.
 - En forelder som vil skade, kan fortsatt slette rader én og én. Ta derfor sikkerhetskopi som beskrevet i [docs/sikkerhetskopi.md](docs/sikkerhetskopi.md).
 

@@ -1,9 +1,10 @@
+import { weekTasks } from "../scripts/history-fixture.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { approveMission, approvePending, blankState as freshState, counterMission, deleteChore, endGoal, materialize, proposeMission, removeAdult, sendBack, setChildReminder, setGoal, setPause, submitWeek, toggleDuty, toggleInstance, updateFamily, updateSettings, upsertChild, upsertChore } from "./logic.js";
+import { achievementHistory, bonusProgress, periodSummaries, addDays, streakInfo, walletFor, wardrobeProgress, approveMission, approvePending, blankState as freshState, counterMission, deleteChore, endGoal, materialize, proposeMission, removeAdult, sendBack, setChildReminder, setGoal, setPause, submitWeek, toggleDuty, toggleInstance, updateFamily, updateSettings, upsertChild, upsertChore } from "./logic.js";
 import { EXPORT_FORMAT, exportFamily, payoutsCsv, stateFromTables, tablesFromState } from "./map.js";
 import { readFileSync } from "node:fs";
-import { sameData, readMembership, childCheck, DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING } from "./storage.js";
+import { sameData, readMembership, childCheck, DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadActiveTables, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING } from "./storage.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -239,13 +240,13 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(olderVersion("1.10.0", "1.7.0"), false);
   assert.equal(olderVersion("2.0", "1.7.0"), false);
   assert.equal(databaseWarning(DB_VERSION), "");
-  assert.equal(databaseWarning("1.55.1"), "");
+  assert.equal(databaseWarning("1.59.1"), "");
   assert.equal(databaseWarning(null), "");
-  assert.match(databaseWarning("1.52.0"), /trenger 1\.55\.0/);
-  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.55\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.55\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.55\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.55\.0/);
+  assert.match(databaseWarning("1.52.0"), /trenger 1\.59\.0/);
+  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.59\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.59\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.59\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.59\.0/);
   assert.match(databaseWarning(""), /eldre enn 1\.7\.0/);
 
   const answer = (result) => ({ from: () => ({ select: () => ({ limit: async () => result }) }) });
@@ -1313,4 +1314,167 @@ test("delvis henting leser bare valgte tabeller og bytter aldri inn data fra en 
   assert.equal(other.family.id, "ny");
   assert.deepEqual(other.adults, []);
   assert.deepEqual(other.chores, []);
+});
+
+function historyClient(day) {
+  const state = familyState(day);
+  upsertChild(state, { id: "ola", name: "Ola", ...TEST_PLAN });
+  materialize(state, day);
+  state.periods["ola_2026-11-27"].paused = true;
+  state.payouts = [{ id: "u", periodId: "fugl_2026-11-27", childId: "fugl", amountKr: 150, bonusKr: 20, choreKr: 130, payer: "nils", paid: false }];
+  for (const child of state.children) {
+    for (let i = 0; i <= 1100; i++) {
+      const date = addDays(day, -i);
+      toggleDuty(state, "seng", date, child.id);
+      state.reminderLog.push(child.id + "|" + date);
+    }
+  }
+  const tables = tablesFromState(state);
+  const rows = Object.fromEntries(Object.entries(CLOUD_TABLES).map(([name, { key }]) => [name, tables[key]]));
+  rows.families = [tables.settings];
+  rows.chore_instances.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  rows.week_tasks = weekTasks(tables, day);
+  rows.duty_checks.push({ ...tables.dutyChecks[0], family_id: "annen" });
+  return readClient(rows);
+}
+
+test("dagens pliktkryss og påminnelser gir samme beregninger og separat, full eksport", async () => {
+  const day = "2026-12-02";
+  const client = historyClient(day);
+  const active = await loadActiveTables(client, "f-1", day);
+  assert.equal(active.dutyChecks.length, 2);
+  assert.equal(active.reminders.length, 2);
+  assert.equal(client.calls.filter(c => c.table === "duty_checks").length, 1);
+  const full = await loadTables(client, "f-1", ["children"], active);
+  assert.equal(full.dutyChecks.length, 2202);
+  assert.equal(full.reminders.length, 2202);
+  const current = stateFromTables(active);
+  const all = stateFromTables(full);
+  assert.deepEqual(current, { ...all, dutyChecks: current.dutyChecks, reminderLog: current.reminderLog });
+  for (const { id } of all.children) {
+    const progress = state => {
+      const streak = streakInfo(state, day, id);
+      return [walletFor(state, id, day), streak, wardrobeProgress(state, id, streak.completedWeeks, streak.pendingWeeks)];
+    };
+    assert.deepEqual(progress(current), progress(all));
+  }
+  assert.equal(payoutsCsv(current), payoutsCsv(all));
+  const backup = await loadCloud(client, "f-1", { requireComplete: true });
+  assert.deepEqual(exportFamily(backup, day), exportFamily(all, day));
+  assert.deepEqual(planCloudSave(current, { ...current, familyName: "Endret" }).dutyChecks.remove, []);
+});
+
+test("sanntid beholder dagsfilteret, og ny dato forkaster forrige dags rader", async () => {
+  const day = "2026-12-02";
+  const client = historyClient(day);
+  let active = await loadActiveTables(client, "f-1", day);
+  for (const change of [{ type: "UPDATE", row: { id: "seng|ola|2026-12-01" } }, { type: "DELETE", old: null }]) {
+    active = await refreshRows(client, "f-1", active, [{ table: "duty_checks", ...change }]);
+    assert.equal(active.dutyChecks.length, 2);
+    assert.ok(active.dutyChecks.every(row => row.day === day));
+  }
+  const next = await loadActiveTables(client, "f-1", addDays(day, 1), ["children"], active);
+  assert.deepEqual(next.dutyChecks, []);
+  assert.deepEqual(next.reminders, []);
+});
+
+test("full sikkerhetskopi avvises ved manglende rader, overlapp og usikkert antall", async () => {
+  for (const [fault, message] of [
+    ["missing", /Mangler rader/],
+    ["unknown", /Ufullstendig/],
+    ["changed", /Ufullstendig/],
+    ["overlap", /Overlappende/],
+  ]) {
+    const client = historyClient("2026-12-02");
+    const from = client.from;
+    client.from = table => {
+      const query = from(table);
+      const range = query.range;
+      if (table === "duty_checks") query.range = async (lo, hi) => {
+        const page = await range(lo, hi);
+        if (fault === "missing" && lo > 0) page.data = [];
+        if (fault === "unknown") page.count = null;
+        if (fault === "changed" && lo > 0) page.count--;
+        if (fault === "overlap" && lo > 0) page.data[0] = (await range(lo - 1, lo - 1)).data[0];
+        return page;
+      };
+      return query;
+    };
+    await assert.rejects(loadCloud(client, "f-1", { requireComplete: true }), message);
+  }
+});
+
+test("ukesammendrag gir samme penger, bonus, historikk, rekorder og plagg som alle oppgavene", async () => {
+  const day = "2026-12-02";
+  const state = familyState(day);
+  const [base] = Object.values(state.periods);
+  const child = state.children[0];
+  const task = state.instances[0];
+  for (let n = 1; n <= 1001; n++) {
+    const start = addDays(base.start, -14 * n);
+    const id = child.id + "_" + start;
+    const end = addDays(start, 6);
+    state.periods[id] = { ...base, id, start, end, index: -n, closed: true, paused: n === 6,
+      requirementsFrozen: true, requirements: { fixedIds: [task.choreId], groups: [] } };
+    if (n === 6) continue;
+    state.instances.push({ ...task, id: "i-" + id, periodId: id, originPeriodId: id, submittedOn: end,
+      status: n === 4 ? "missed" : n === 5 ? "pending" : "approved", instructions: "Bruk såpe" });
+    if (n === 2) state.instances.push({ ...task, id: "mission-" + id, periodId: id, originPeriodId: id,
+      submittedOn: end, status: "approved", choreId: null, missionId: "m-2", title: "Handletur" });
+    if (n <= 3) state.payouts.push({ id: "p" + n, periodId: id, childId: child.id, payer: "nils",
+      amountKr: 45, choreKr: 35, bonusKr: 10, paid: n > 1, createdAt: end + "T12:00:00Z" });
+  }
+  const tables = tablesFromState(state);
+  const rows = Object.fromEntries(Object.entries(CLOUD_TABLES).map(([name, { key }]) => [name, tables[key]]));
+  rows.families = [tables.settings];
+  rows.chore_instances.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  rows.week_tasks = weekTasks(tables, day);
+  const client = readClient(rows);
+  const active = await loadActiveTables(client, "f-1", day);
+  assert.equal(client.calls.filter(c => c.table === "week_tasks").length, 2);
+  assert.ok(!client.calls.some(c => c.table === "chore_instances"));
+  const current = stateFromTables(active);
+  const full = await loadCloud(client, "f-1", { requireComplete: true });
+  assert.equal(current.instances.length, full.instances.length);
+  assert.equal(current.instances.find(i => i.status === "pending").instructions, "Bruk såpe");
+  assert.equal(current.instances.find(i => i.status === "approved").instructions, "");
+  assert.equal(full.instances.find(i => i.status === "approved").instructions, "Bruk såpe");
+  const compare = s => {
+    const streak = streakInfo(s, day, child.id);
+    return {
+      streak, wallet: walletFor(s, child.id, day), payouts: payoutsCsv(s),
+      wardrobe: wardrobeProgress(s, child.id, streak.completedWeeks, streak.pendingWeeks),
+      history: achievementHistory(s, child.id),
+      weeks: periodSummaries(s, day, child.id).map(({ period, status, qualifies }) => [period.id, status, qualifies]),
+      bonus: bonusProgress(s, s.periods[state.payouts[0].periodId], child),
+    };
+  };
+  const result = compare(current);
+  assert.equal(result.wardrobe.missions, 1);
+  assert.ok(result.wardrobe.tasks > 990);
+  assert.equal(result.history.weeks[0].bonusKr, 10);
+  assert.deepEqual(result, compare(full));
+  assert.deepEqual(planCloudSave(current, materialize(structuredClone(current), day)).instances,
+    { upserts: [], patches: [], remove: [] });
+  const old = tables.instances.find(row => row.status === "approved");
+  const next = await refreshRows(client, "f-1", active, [{ table: "chore_instances", type: "UPDATE", row: old }]);
+  assert.equal(next.instances.find(row => row.id === old.id).instructions, "Bruk såpe");
+  assert.deepEqual(compare(stateFromTables(next)), compare(full));
+});
+
+test("bare en manglende ukevisning utløser lesing av originalene", async () => {
+  const day = "2026-12-02";
+  for (const code of ["PGRST205", "42501"]) {
+    const client = historyClient(day);
+    const from = client.from;
+    client.from = table => {
+      const query = from(table);
+      if (table === "week_tasks") query.range = async () => ({ error: { code } });
+      return query;
+    };
+    const read = loadActiveTables(client, "f-1", day);
+    if (code === "PGRST205") assert.ok((await read).instances.length);
+    else await assert.rejects(read, { code });
+    assert.equal(client.calls.some(c => c.table === "chore_instances"), code === "PGRST205");
+  }
 });

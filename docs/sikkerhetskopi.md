@@ -17,7 +17,8 @@ Er prosjektet på gratisplanen, er den egne kopien under den eneste.
 ## Det appen selv tar vare på (fra 1.12.0)
 
 - En familie som slettes med «Slett hele familien», står i sju dager. En forelder i familien kan trykke «Angre sletting». Etter sju dager slettes den for godt (`purge_deleted_families`).
-- Før et barn eller en familie slettes, laster telefonen ned alt familien har som JSON. Filen kan leses, men appen kan ikke legge den tilbake.
+- I skymodus krever «Mer → Konto og personvern → Alt (JSON)» nett fra 1.59. Appen henter også eldre pliktkryss og påminnelser. Filen kan leses, men appen kan ikke legge den tilbake.
+- Før sletting av barn eller familie starter appen en ny nedlasting. Ved lesefeil eller avvik i radtall avbrytes slettingen. Nettleseren bekrefter ikke om filen ble lagret. Last derfor ned og kontroller en egen kopi først.
 - Dette hjelper mot feiltrykk, ikke mot en forelder som sletter rader én og én, eller mot feil i databasen. Den egne kopien under trengs fortsatt.
 
 ## Egen kopi en gang i uken

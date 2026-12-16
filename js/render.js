@@ -2888,7 +2888,7 @@ function accountPage(vm) {
       ${privacyDetails(vm)}
       <p class="tiny"><a class="tap-link" href="./personvern.html">Les hele personvernerklæringen</a></p>
       <h4>Last ned</h4>
-      <p class="tiny">Alt familien har i appen, som du kan ta vare på eller ta med deg. Filen har navn, e-poster og beløp, så legg den et trygt sted.</p>
+      <p class="tiny">${vm.mode === "cloud" ? "Du trenger nett for å laste ned hele historikken (JSON)." : "Du kan laste ned alt du har lagt inn her."} Filen har navn, e-poster og beløp, så legg den et trygt sted.</p>
       <div class="pay-actions">
         <button class="ghost" type="button" data-action="export-data">Alt (JSON)</button>
         <button class="ghost" type="button" data-action="export-payouts">Utbetalinger (CSV)</button>

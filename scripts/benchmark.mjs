@@ -1,3 +1,4 @@
+import { weekTasks } from "./history-fixture.mjs";
 // Lokale, syntetiske data. Bruk samme maskin og Node-versjon før og etter en endring.
 import { performance } from "node:perf_hooks";
 import { addDays, blankState, materialize } from "../js/logic.js";
@@ -63,3 +64,32 @@ function measure(weeks) {
 console.log(`Node ${process.version} · median i ms uten nettverk eller DOM`);
 measure(52); // Varm opp de samme kodeveiene før første rad.
 console.table([4, 52, 156, 260].map(measure));
+
+// Anslag for ukomprimert JSON i tabellformat. Ingen nettverkstid eller HTTP-hoder.
+function volume(weeks) {
+  const state = history(weeks);
+  state.familyId = "f-1";
+  const id = state.children[0].id;
+  state.duties = ["teeth", "bed", "bag"].map((id, position) => ({ id, title: id, position, active: true }));
+  state.dutyChecks[id] = {};
+  for (let i = 0; i <= 7 * weeks; i++) {
+    const day = addDays(today, -i);
+    state.dutyChecks[id][day] = { teeth: true, bed: true, bag: true };
+    if (i % 7 === 0) state.reminderLog.push(id + "|" + day);
+  }
+  const data = tablesFromState(state);
+  const size = rows => Math.round(Buffer.byteLength(JSON.stringify(rows)) / 1024);
+  const active = {
+    ...data,
+    instances: weekTasks(data, today),
+    dutyChecks: data.dutyChecks.filter(row => row.day === today),
+    reminders: data.reminders.filter(row => row.day === today),
+  };
+  return {
+    weeks, daily: data.dutyChecks.length, reminders: data.reminders.length,
+    tasksKiB: size(data.instances), weeksKiB: size(active.instances), fullKiB: size(data), activeKiB: size(active),
+  };
+}
+
+console.log("Syntetisk familie, ukomprimert JSON før og etter dagsfilter og ukesammendrag");
+console.table([4, 52, 156, 260].map(volume));

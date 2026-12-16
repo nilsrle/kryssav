@@ -255,7 +255,15 @@ Standardoppgavene legges bare inn når `settings` ikke har noen rad, altså før
 
 `createRefreshQueue` i `js/live.js` kjører medlemskontroll og dataoppdateringer i rekkefølge. Feil føres tilbake til den som ba om oppdateringen. Neste jobb kan fortsatt starte. `createFamilySubscription` bruker `live` fra `CLOUD_TABLES` i tillegg til familiens egen rad. Den sjekker selve abonnementet før den slipper hendelser inn i køen. Dermed kan ikke et gammelt abonnement sende nye hendelser ved bytte fra A til B og tilbake til A.
 
-`loadTables` i `js/storage.js` tar imot et valgfritt utvalg tabeller og forrige datasett. Delvis henting brukes bare når familie-ID stemmer. Ellers leses hele familien på nytt.
+`loadTables` i `js/storage.js` tar imot et valgfritt utvalg tabeller og forrige datasett. Delvis henting brukes bare når både familie-ID og eventuell aktiv dato stemmer. Ellers leses hele familien på nytt.
+
+## Dagens data og eksport i 1.59
+
+`loadActiveTables` sender Oslo-datoen til `loadTables`. Bare `duty_checks` og `reminder_log` får dagsfilter. `refreshRows` bruker samme dato ved lesing av enkeltrader og hele tabeller. Perioder og utbetalinger beholdes. For oppgaver henter `readTable` visningen `week_tasks`, sortert på periode-ID og filtrert på familie. PostgreSQL bruker leserens RLS-regler gjennom `security_invoker`. Godkjente og ikke utførte oppgaver fra stengte uker med sluttdato før dagens Oslo-dato får et sammendrag. Andre oppgaver beholder alle felt. Visningen er beregnet ved lesing og trenger ingen synkroniseringsjobb.
+
+Klienten gjenoppretter familie- og periode-ID og sorterer på oppgave-ID. Dermed kan eksisterende kode bruke de samme reglene for delte oppgaver, oppdrag, pause, bonus og rekorder. Sanntid erstatter enkeltoppgaver med hele rader fra `chore_instances`. Endringer lagres kolonnevis. Hvis visningen mangler (`PGRST205` eller `42P01`), leses originalene. Andre feil sendes videre.
+
+`downloadFamily` leser skydatalageret separat via `loadCloud` med `requireComplete: true`. Appen kontrollerer antall, overlapp, konto og familie før nedlastingen starter. Lesing av flere tabeller er ingen felles databasetransaksjon. Samtidige endringer kan derfor gi ulike tidspunkter i samme eksport. Prøvemodus og CSV bruker lokal tilstand.
 
 ## Fuglegarderoben i 1.58
 

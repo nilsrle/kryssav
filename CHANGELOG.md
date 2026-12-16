@@ -1,5 +1,13 @@
 # Endringslogg
 
+## 1.59.0 – 2026-12-16
+
+- Appen henter et sammendrag per uke. Tidligere uker beholder navn, beløp og status for hver oppgave. Oppgaver som venter på godkjenning, har fortsatt alle detaljer.
+- Ny databasevisning `week_tasks` i skjema 1.59.0. Originalene er uendret og brukes ved eksport.
+
+- Ved åpning av en familie henter appen bare dagens pliktkryss og påminnelser. Tidligere dager er fortsatt med i JSON-eksporten.
+- Appen henter historikken på nytt før eksport og sletting i skyen. Den avbryter slettingen hvis den oppdager manglende sider eller overlapp i dataene.
+
 ## 1.58.0 – 2026-12-16
 
 - Appen ignorerer forsinkede sanntidshendelser fra en familie du har forlatt, også når du bytter tilbake til samme familie.

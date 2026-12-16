@@ -91,7 +91,8 @@ import {
   familyRole,
   isConfigured,
   loadLocal,
-  loadTables,
+  loadActiveTables,
+  loadCloud,
   readMembership,
   loadAppSettings,
   readFamilies,
@@ -255,7 +256,7 @@ let cloudTables = null;
 // Leser familien som er åpen på nytt. Med names bare de tabellene, for eksempel etter en handling hos
 // barnet, som bare endrer ukene, oppgavene, pliktene, oppdragene og sparemålene.
 async function reloadCloud(names = null) {
-  cloudTables = await loadTables(client, familyId(), names, cloudTables);
+  cloudTables = await loadActiveTables(client, familyId(), today(), names, cloudTables);
   return stateFromTables(cloudTables);
 }
 
@@ -1132,7 +1133,7 @@ async function refreshMemberBody() {
   ui.families = families;
   cloudTables = tables;
   state = stateFromTables(tables);
-  loadedDay = today();
+  loadedDay = tables.activeDay;
   if (parent) {
     ui.dbWarning = databaseWarning(info.version) || reminderWarning(info);
     ui.reminderRanAt = info.reminderRanAt;
@@ -1155,7 +1156,7 @@ async function readFamilyTables(data) {
     const { error } = await client.rpc("child_action", { action: "maintain", payload: { child_id: data.child_id } });
     if (error) throw new Error(outdatedDatabase(error) ? OUTDATED_DATABASE : sentence(error.message));
   }
-  return loadTables(client, data.family_id);
+  return loadActiveTables(client, data.family_id, today());
 }
 
 // Etter en innlasting: hos en forelder lagres det materialize har laget, for eksempel en ny uke.
@@ -1183,7 +1184,7 @@ async function afterLoad() {
 async function refreshData(work) {
   if (!session || !member || !state || !cloudTables || cloudTables.family?.id !== familyId()) return refreshMember();
   try {
-    if (work.data) cloudTables = await loadTables(client, familyId());
+    if (work.data) cloudTables = await loadActiveTables(client, familyId(), today());
     else {
       const before = cloudTables;
       const next = await refreshRows(client, familyId(), before, work.changes);
@@ -2398,17 +2399,17 @@ Registrere at ${old} har betalt? Dette overfører ikke penger.`)) return;
     });
     return;
   }
-  // Nedlastingen lages av det som er lastet på denne telefonen. Ingenting sendes noe sted.
+  // JSON krever full historikk. CSV bruker utbetalingene som allerede er lastet.
   if (action === "export-data" || action === "export-payouts") {
     if (!state) return;
     const day = today();
     if (action === "export-data") {
-      download(`kryssav-${day}.json`, JSON.stringify(exportFamily(state, new Date().toISOString()), null, 2), "application/json");
+      if (!await downloadFamily()) return;
     } else {
       download(`kryssav-utbetalinger-${day}.csv`, payoutsCsv(state), "text/csv;charset=utf-8");
     }
     ui.error = "";
-    ui.notice = "Filen er lastet ned. Den har navn, e-poster og beløp, så legg den et trygt sted.";
+    ui.notice = "Nedlastingen er startet. Sjekk at filen er lagret, og legg den et trygt sted.";
     render();
     return;
   }
@@ -3130,7 +3131,7 @@ async function deleteChild(id) {
   const child = childById(state, id);
   if (!child || ui.busy) return;
   if (!confirm(`Slette ${child.name} for godt? Ukene, pengene, forslagene, sparemålene, kontoene og oppgavene bare ${child.name} har, slettes. Det kan ikke angres. Telefonen laster ned alt familien har først.`)) return;
-  downloadBeforeDelete();
+  if (!await downloadFamily(true)) return;
   if (mode !== "cloud") {
     await commit(() => {
       const result = removeChild(state, id);
@@ -3169,7 +3170,7 @@ async function deleteFamily(typed) {
     return;
   }
   if (!confirm(`Slette ${name}? Ingen kommer inn i familien lenger. En forelder kan angre i sju dager, og så slettes alt for godt. Telefonen laster ned alt familien har først.`)) return;
-  downloadBeforeDelete();
+  if (!await downloadFamily(true)) return;
   ui.busy = true;
   try {
     const { error } = await client.rpc("delete_family", { p_family: familyId(), p_name: typed });
@@ -3207,12 +3208,33 @@ async function restoreFamily(family, name) {
   await queueRefresh();
 }
 
-// Før et barn eller familien slettes, lastes alt familien har ned, slik som under Mer → Konto og personvern.
-// Filen lages av det som er lastet på denne telefonen, og sendes ingen steder.
-function downloadBeforeDelete() {
-  if (!state) return;
-  const data = JSON.stringify(exportFamily(state, new Date().toISOString()), null, 2);
-  download(`kryssav-${today()}-for-sletting.json`, data, "application/json");
+// Ikke slett hvis sikkerhetskopien mangler historikk eller kontoen ble byttet.
+async function downloadFamily(beforeDelete = false) {
+  if (!state || ui.busy) return false;
+  const owner = member;
+  const userId = session?.user.id;
+  const family = familyId();
+  ui.busy = true;
+  try {
+    let full = state;
+    if (mode === "cloud") {
+      if (!userId || !family || role() !== "parent") return false;
+      full = await loadCloud(client, family, { requireComplete: true });
+      if (member !== owner || session?.user.id !== userId || familyId() !== family || full.familyId !== family) return false;
+    }
+    const data = JSON.stringify(exportFamily(full, new Date().toISOString()), null, 2);
+    download(`kryssav-${today()}${beforeDelete ? "-for-sletting" : ""}.json`, data, "application/json");
+    return true;
+  } catch {
+    ui.error = beforeDelete
+      ? "Kunne ikke lage en full sikkerhetskopi. Ingenting ble slettet. Prøv igjen."
+      : "Kunne ikke hente hele historikken. Sjekk nettet og prøv igjen.";
+    ui.notice = "";
+    return false;
+  } finally {
+    ui.busy = false;
+    if (ui.error) render();
+  }
 }
 
 function clockTime(iso) {
