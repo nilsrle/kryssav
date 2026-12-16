@@ -7,6 +7,7 @@ import {
   birdClothes,
   wardrobeProgress, newGarments, CHRISTMAS, GARMENTS, birdGoal,
   validWardrobe,
+  safeImage,
   BIRD_UNLOCKS,
   birdAwards,
   taskProgress,
@@ -2315,4 +2316,15 @@ test("historikken begrenser detaljer etter sortering og samler utbetalingene fø
   assert.equal(weeks[0].amountKr, 12);
   assert.deepEqual(weeks[0].thanks, ["Flott!"]);
   assert.equal(weeks.at(-1).periodId, "uke3");
+});
+
+test("safeImage godtar bare lokale rasterbilder som data-URL, ikke eksterne lenker eller SVG", () => {
+  assert.equal(safeImage("data:image/jpeg;base64,/9j/4AAQ"), "data:image/jpeg;base64,/9j/4AAQ");
+  assert.equal(safeImage("data:image/png;base64,iVBORw0KGgo="), "data:image/png;base64,iVBORw0KGgo=");
+  assert.equal(safeImage("data:image/webp;base64,UklGRg=="), "data:image/webp;base64,UklGRg==");
+  assert.equal(safeImage("https://eksempel.no/sporing.png"), null);
+  assert.equal(safeImage("http://eksempel.no/sporing.png"), null);
+  assert.equal(safeImage("data:image/svg+xml;base64,PHN2Zz4="), null);
+  assert.equal(safeImage("javascript:alert(1)"), null);
+  assert.equal(safeImage(""), null);
 });

@@ -2221,3 +2221,15 @@ test("Meg og feiringen deler fuglens fremgang kun i samme tegning", () => {
   assert.match(next, /1 godkjenning igjen/);
   assert.equal(scans, 4);
 });
+
+test("oppgaveskjemaet slipper bare gjennom trygge data-URL-er i data-image", () => {
+  const state = materialize(blankState(), DAY);
+  const chore = state.chores[0];
+  chore.instructionImage = "https://sporingsserver.example/pixel.png";
+  const external = renderApp(viewModel(state, { role: "parent", screen: { type: "chore", chore } }));
+  assert.match(external, /data-image=""/);
+  assert.doesNotMatch(external, /sporingsserver\.example/);
+  chore.instructionImage = "data:image/jpeg;base64,/9j/4AAQ";
+  const inline = renderApp(viewModel(state, { role: "parent", screen: { type: "chore", chore } }));
+  assert.match(inline, /data-image="data:image\/jpeg;base64,\/9j\/4AAQ"/);
+});

@@ -1535,7 +1535,8 @@ export const THANKS_MAX = 200;
 export function approvePending(state, periodId, today, nowIso = new Date().toISOString(), thanks = "") {
   const period = state.periods[periodId];
   if (!period) return { ok: false, message: "Uken finnes ikke." };
-  const pending = state.instances.filter((item) => item.periodId === periodId && item.status === "pending");
+  const weekItems = state.instances.filter((item) => item.periodId === periodId);
+  const pending = weekItems.filter((item) => item.status === "pending");
   if (!pending.length) return { ok: false, message: "Ingenting venter." };
   let choreKr = 0;
   const detail = [];
@@ -1543,10 +1544,9 @@ export function approvePending(state, periodId, today, nowIso = new Date().toISO
     instance.status = "approved";
     instance.reviewNote = null;
     choreKr += instance.amountKr;
-    const weekItems = state.instances.filter((item) => item.periodId === periodId);
     detail.push({ title: occurrenceLabel(instance, weekItems, state.chores), amountKr: instance.amountKr });
   }
-  const approvedCount = state.instances.filter((item) => item.periodId === periodId && item.status === "approved").length;
+  const approvedCount = weekItems.filter((item) => item.status === "approved").length;
   const child = planFor(state, period);
   const bonusKr = bonusFor(period, child, approvedCount);
   if (bonusKr) period.bonusAwarded = true;
@@ -2286,10 +2286,11 @@ export function instanceSort(a, b) {
   return a.sortOrder - b.sortOrder || a.title.localeCompare(b.title, "nb");
 }
 
+// Bare lokale bilder som data-URL (samme som img-src i CSP). Eksterne adresser tillates ikke, så et bilde
+// aldri kan sende forespørsler ut av appen.
 export function safeImage(src) {
   if (!src) return null;
   if (/^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=\s]+$/i.test(src)) return src;
-  if (/^https:\/\/[^\s]+$/i.test(src)) return src;
   return null;
 }
 

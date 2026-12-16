@@ -4,7 +4,7 @@ Oppdateres av `npm run release` fra endringsloggen, appen og prosjektplanen.
 
 - Utgave i denne koden **1.61.0** · 2026-12-16
 - Forventet databaseskjema **1.59.0**
-- Hurtigbuffer `kryssav-v57113901408258`
+- Hurtigbuffer `kryssav-v201669599706073`
 - Neste forslag i planen: Mål oppstartstid på mobil med syntetiske familier og sammenlign med datamengdene fra 1.59.
 
 [Produksjon](https://kryssav.no/) · [Endringer](../CHANGELOG.md) · [Plan](prosjektplan.md) · [Kodekart](kodekart.md) · [Publisering](publisering.md)

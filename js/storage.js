@@ -160,9 +160,38 @@ export function hydrate(raw) {
   return state;
 }
 
+export function storageGet(key, fallback = null, storage = null) {
+  try {
+    const store = storage || globalThis.localStorage;
+    return store?.getItem(key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function storageSet(key, value, storage = null) {
+  try {
+    const store = storage || globalThis.localStorage;
+    store?.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function storageRemove(key, storage = null) {
+  try {
+    const store = storage || globalThis.localStorage;
+    store?.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function loadLocal() {
   try {
-    const raw = localStorage.getItem(LOCAL_KEY);
+    const raw = storageGet(LOCAL_KEY);
     if (!raw) return blankState();
     return hydrate(JSON.parse(raw));
   } catch {
@@ -171,20 +200,28 @@ export function loadLocal() {
 }
 
 export function saveLocal(state) {
-  localStorage.setItem(LOCAL_KEY, JSON.stringify(state));
+  if (!storageSet(LOCAL_KEY, JSON.stringify(state))) {
+    throw new Error("Kunne ikke lagre på denne enheten. Lagringsplassen kan være full eller slått av i nettleseren.");
+  }
 }
 
 // Supabase-biblioteket ligger i vendor/ (fra 1.20.0, PERF-11 og SEC-09). Før ble det hentet fra esm.sh ved
 // oppstart, uten integritetssjekk. Versjonen står i filnavnet. Se docs/arkitektur.md for hvordan det bygges.
 export async function createClient(url, key) {
   const { createClient: create } = await import("../vendor/supabase-js-2.120.0.js");
+  let storage;
+  try {
+    storage = globalThis.localStorage;
+  } catch {
+    storage = undefined;
+  }
   return create(url, key, {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
       flowType: "pkce",
-      storage: localStorage,
+      ...(storage ? { storage } : {}),
     },
   });
 }

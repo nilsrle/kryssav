@@ -4,7 +4,7 @@ import test from "node:test";
 import { achievementHistory, bonusProgress, periodSummaries, addDays, streakInfo, walletFor, wardrobeProgress, approveMission, approvePending, blankState as freshState, counterMission, deleteChore, endGoal, materialize, proposeMission, removeAdult, sendBack, setChildReminder, setGoal, setPause, submitWeek, toggleDuty, toggleInstance, updateFamily, updateSettings, upsertChild, upsertChore } from "./logic.js";
 import { EXPORT_FORMAT, exportFamily, payoutsCsv, stateFromTables, tablesFromState } from "./map.js";
 import { readFileSync } from "node:fs";
-import { sameData, readMembership, childCheck, DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadActiveTables, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING } from "./storage.js";
+import { sameData, readMembership, childCheck, DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, saveLocal, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadActiveTables, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING, storageGet, storageSet, storageRemove } from "./storage.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -1476,5 +1476,36 @@ test("bare en manglende ukevisning utløser lesing av originalene", async () => 
     if (code === "PGRST205") assert.ok((await read).instances.length);
     else await assert.rejects(read, { code });
     assert.equal(client.calls.some(c => c.table === "chore_instances"), code === "PGRST205");
+  }
+});
+
+test("storage-hjelperne tåler blokkert lagring og saveLocal gir tydelig feilmelding", () => {
+  const blocked = {
+    getItem() { throw new Error("SecurityError"); },
+    setItem() { throw new Error("QuotaExceededError"); },
+    removeItem() { throw new Error("SecurityError"); },
+  };
+  assert.equal(storageGet("k", "standard", blocked), "standard");
+  assert.equal(storageSet("k", "v", blocked), false);
+  assert.equal(storageRemove("k", blocked), false);
+
+  const memory = new Map();
+  const ok = {
+    getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+    setItem: (k, v) => memory.set(k, String(v)),
+    removeItem: (k) => memory.delete(k),
+  };
+  assert.equal(storageSet("a", "1", ok), true);
+  assert.equal(storageGet("a", null, ok), "1");
+  assert.equal(storageRemove("a", ok), true);
+  assert.equal(storageGet("a", "tom", ok), "tom");
+
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { value: blocked, configurable: true });
+  try {
+    assert.throws(() => saveLocal(blankState()), /Lagringsplassen kan være full eller slått av/);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+    else delete globalThis.localStorage;
   }
 });

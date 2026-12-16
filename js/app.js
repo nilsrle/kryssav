@@ -122,6 +122,9 @@ import {
   resendWait,
   saveCloud,
   saveLocal,
+  storageGet,
+  storageSet,
+  storageRemove,
 } from "./storage.js";
 
 const root = document.querySelector("#app");
@@ -163,9 +166,9 @@ const ui = {
   showOlder: new Set(),
   // Varsler er på for denne telefonen: nettleseren har et abonnement som er lagret for kontoen (1.30.0).
   pushOn: false,
-  roleLocal: localStorage.getItem("kryssav-rolle") || "child",
+  roleLocal: storageGet("kryssav-rolle", "child"),
   // Barnet forelderen ser på, eller barnet som prøves i prøvemodus.
-  childId: localStorage.getItem("kryssav-barn") || null,
+  childId: storageGet("kryssav-barn", null),
   busy: false,
   authView: "loading",
   email: "",
@@ -266,7 +269,7 @@ const REVIEW_TABLES = ["chore_instances", "periods", "payouts", "missions", "goa
 
 // Familien som var åpen sist på denne enheten, ellers den første.
 function pickMembership(rows) {
-  const saved = localStorage.getItem(FAMILY_KEY);
+  const saved = storageGet(FAMILY_KEY);
   return rows.find((row) => row.family_id === saved) || rows[0] || null;
 }
 
@@ -447,14 +450,15 @@ async function syncPush() {
   const subscription = await localPushSubscription();
   if (!session || session.user.id !== user) return;
   if (!subscription) {
-    localStorage.removeItem(PUSH_KEY);
+    storageRemove(PUSH_KEY);
     return setPushOn(false);
   }
-  if (localStorage.getItem(PUSH_KEY) !== user || !sameKey(subscription, key)) {
+  const savedUser = storageGet(PUSH_KEY);
+  if (savedUser !== user || !sameKey(subscription, key)) {
     // Ny nøkkel for samme konto: databasen glemmer telefonen også. En annen kontos telefon kan bare tjenesten fjerne.
-    if (localStorage.getItem(PUSH_KEY) === user) await withTimeout(client.rpc("forget_push_subscription", { p_endpoint: subscription.endpoint }));
+    if (savedUser === user) await withTimeout(client.rpc("forget_push_subscription", { p_endpoint: subscription.endpoint }));
     await withTimeout(subscription.unsubscribe());
-    localStorage.removeItem(PUSH_KEY);
+    storageRemove(PUSH_KEY);
     return setPushOn(false);
   }
   if (pushPermission() !== "granted") return setPushOn(false);
@@ -499,7 +503,7 @@ async function enablePush() {
     }
     const { error } = await savePushSubscription(subscription);
     if (error) throw error;
-    localStorage.setItem(PUSH_KEY, session.user.id);
+    storageSet(PUSH_KEY, session.user.id);
     ui.pushOn = true;
     ui.notice = "Varsler er på for denne telefonen. Trykk «Send testvarsel» for å prøve.";
   } catch (error) {
@@ -524,7 +528,7 @@ async function stopPush(forget) {
     }
   }
   if (subscription) await withTimeout(subscription.unsubscribe());
-  localStorage.removeItem(PUSH_KEY);
+  storageRemove(PUSH_KEY);
   ui.pushOn = false;
 }
 
@@ -611,7 +615,7 @@ function readPushTarget() {
   const family = params.get("familie");
   if (!params.has("fane") && !params.has("familie")) return;
   // Samme form som families.id i schema.sql. pickMembership bruker den bare hvis kontoen er med i familien.
-  if (family && /^[a-z0-9][a-z0-9-]{0,39}$/.test(family)) localStorage.setItem(FAMILY_KEY, family);
+  if (family && /^[a-z0-9][a-z0-9-]{0,39}$/.test(family)) storageSet(FAMILY_KEY, family);
   if (PUSH_TABS.includes(tab)) pushTarget = tab;
   params.delete("fane");
   params.delete("familie");
@@ -935,7 +939,7 @@ function celebrate(title, text, quote = "", { outfit = "", record = 0 } = {}) {
 // Utbetalingene barnet allerede har sett feiringen for. En ødelagt verdi skal ikke stoppe appen.
 function seenPayouts() {
   try {
-    const list = JSON.parse(localStorage.getItem("kryssav-sett-utbetaling") || "[]");
+    const list = JSON.parse(storageGet("kryssav-sett-utbetaling", "[]"));
     return new Set(Array.isArray(list) ? list : []);
   } catch {
     return new Set();
@@ -958,9 +962,7 @@ function maybeCelebrateApproval() {
   const amount = fresh.reduce((sum, item) => sum + item.amountKr, 0);
   const thanks = fresh.filter((item) => item.thanks).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]?.thanks || "";
   fresh.forEach((item) => seen.add(item.id));
-  try {
-    localStorage.setItem("kryssav-sett-utbetaling", JSON.stringify([...seen]));
-  } catch { /* Fortsett selv om nettleseren ikke kan huske feiringen. */ }
+  storageSet("kryssav-sett-utbetaling", JSON.stringify([...seen]));
   if (!fresh.length && !garments.length) return;
   const { outfits, record } = birdAwards(state, today(), child.id, fresh);
   const lines = fresh.length ? [`Du fikk ${formatKr(amount)}.`] : [];
@@ -970,6 +972,30 @@ function maybeCelebrateApproval() {
   const newest = garments.at(-1);
   const outfit = newest ? { [newest.slot]: newest.id } : outfits.at(-1)?.id;
   celebrate(fresh.length ? "Godkjent!" : "Nye plagg!", lines.join(" "), thanks, { outfit, record });
+}
+
+// Oppretter Supabase-klienten og knytter på onAuthStateChange én gang, uavhengig av om
+// klienten lages i boot() eller etter en midlertidig feil ved første innlogging.
+async function ensureClient() {
+  if (client) return client;
+  const created = await createClient(
+    window.KRYSSAV_CONFIG.supabaseUrl.trim(),
+    window.KRYSSAV_CONFIG.supabaseAnonKey.trim(),
+  );
+  created.auth.onAuthStateChange((event, next) => {
+    const before = session?.user?.id || null;
+    session = next;
+    // Også når innloggingen går ut eller avsluttes et annet sted, ikke bare med «Logg ut».
+    if (event === "SIGNED_OUT") {
+      forgetSignedIn();
+      stopPush(false);
+    }
+    // Et nytt token for samme konto bytter bare økten. Familien lastes ikke, så et åpent skjema
+    // blir stående (AUTH-01, se js/live.js).
+    if (!bootstrapping && authNeedsReload(event, before, next?.user?.id || null)) queueRefresh();
+  });
+  client = created;
+  return client;
 }
 
 async function boot() {
@@ -985,32 +1011,24 @@ async function boot() {
   mode = "cloud";
   readPushTarget();
   restorePending();
+  bootstrapping = true;
   try {
-    client = await createClient(window.KRYSSAV_CONFIG.supabaseUrl.trim(), window.KRYSSAV_CONFIG.supabaseAnonKey.trim());
+    await ensureClient();
   } catch (error) {
+    bootstrapping = false;
     ui.authView = "login";
     ui.error = "Fikk ikke kontakt med innloggingen. Prøv igjen.";
     appView.show(viewModel());
     console.error(error);
     return;
   }
-  bootstrapping = true;
-  client.auth.onAuthStateChange((event, next) => {
-    const before = session?.user?.id || null;
-    session = next;
-    // Også når innloggingen går ut eller avsluttes et annet sted, ikke bare med «Logg ut».
-    if (event === "SIGNED_OUT") {
-      forgetSignedIn();
-      stopPush(false);
-    }
-    // Et nytt token for samme konto bytter bare økten. Familien lastes ikke, så et åpent skjema
-    // blir stående (AUTH-01, se js/live.js).
-    if (!bootstrapping && authNeedsReload(event, before, next?.user?.id || null)) queueRefresh();
-  });
   const { data } = await client.auth.getSession();
   session = data.session;
   if (location.search.includes("code=")) {
-    history.replaceState({}, "", location.pathname);
+    const clean = new URLSearchParams(location.search);
+    clean.delete("code");
+    const rest = clean.toString();
+    history.replaceState({}, "", location.pathname + (rest ? `?${rest}` : "") + location.hash);
   }
   // Etter getSession skal også et kontobytte under første lasting havne i køen.
   bootstrapping = false;
@@ -1105,7 +1123,7 @@ async function refreshMemberBody() {
   if (rows.some((row) => !row.family_id)) throw new Error(OUTDATED_DATABASE);
   const data = pickMembership(rows);
   member = { ...data, childId: data.child_id || null };
-  localStorage.setItem(FAMILY_KEY, data.family_id);
+  storageSet(FAMILY_KEY, data.family_id);
   subscribeFamily(client, data.family_id);
   ui.memberName = data.display_name || data.email;
   if (data.role === "child" && !member.childId) {
@@ -1293,8 +1311,13 @@ function shrinkImage(file) {
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(image.width * scale));
       canvas.height = Math.max(1, Math.round(image.height * scale));
-      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      const ctx = canvas.getContext("2d");
       URL.revokeObjectURL(url);
+      if (!ctx) {
+        reject(new Error("Klarte ikke å behandle bildet."));
+        return;
+      }
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
       let quality = 0.72;
       let data = canvas.toDataURL("image/jpeg", quality);
       while (data.length > 180000 && quality > 0.4) {
@@ -1303,7 +1326,10 @@ function shrinkImage(file) {
       }
       resolve(data);
     };
-    image.onerror = () => reject(new Error("Klarte ikke å lese bildet."));
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Klarte ikke å lese bildet."));
+    };
     image.src = url;
   });
 }
@@ -1595,16 +1621,17 @@ document.addEventListener("change", async (event) => {
     updateTask(form);
     try {
       const image = await shrinkImage(file);
-      target.form.dataset.image = image;
-      const preview = target.form.querySelector(".preview");
+      if (!form.isConnected || ui.screen?.type !== "chore") return;
+      form.dataset.image = image;
+      const preview = form.querySelector(".preview");
       preview.src = image;
       preview.hidden = false;
-      showImageButtons(target.form, true);
+      showImageButtons(form, true);
     } catch (error) {
-      alert(error.message);
+      if (form.isConnected) alert(error.message);
     } finally {
       delete form.dataset.loading;
-      updateTask(form);
+      if (form.isConnected && ui.screen?.type === "chore") updateTask(form);
     }
   }
   if (target.dataset.action === "payer") {
@@ -1846,14 +1873,22 @@ async function onAction(button) {
     return;
   }
   if (action === "remove-code-member") {
+    if (ui.busy || !client || !familyId()) return;
     const name = button.dataset.name || "barnet";
     if (!confirm(`Fjerne telefonen til ${name}? Den trenger en ny kode for å komme inn igjen.`)) return;
-    const { error } = await client.rpc("remove_code_member", { p_family: familyId(), p_user: button.dataset.user });
-    if (error) {
-      ui.error = missingFunction(error) ? OUTDATED_CODES : sentence(error.message);
-    } else {
-      ui.error = "";
-      ui.notice = `Telefonen til ${name} er fjernet.`;
+    ui.busy = true;
+    try {
+      const { error } = await client.rpc("remove_code_member", { p_family: familyId(), p_user: button.dataset.user });
+      if (error) {
+        ui.error = missingFunction(error) ? OUTDATED_CODES : sentence(error.message);
+      } else {
+        ui.error = "";
+        ui.notice = `Telefonen til ${name} er fjernet.`;
+      }
+    } catch {
+      ui.error = "Fikk ikke kontakt. Prøv igjen.";
+    } finally {
+      ui.busy = false;
     }
     await queueRefresh({ data: true });
     return;
@@ -1862,7 +1897,7 @@ async function onAction(button) {
     ui.roleLocal = button.dataset.role;
     ui.tab = null;
     ui.preview = false;
-    localStorage.setItem("kryssav-rolle", ui.roleLocal);
+    storageSet("kryssav-rolle", ui.roleLocal);
     if (button.dataset.child) chooseChild(button.dataset.child);
     maybeCelebrateApproval();
     render();
@@ -2162,6 +2197,7 @@ async function onAction(button) {
   }
   if (action === "unpick") {
     const instance = state.instances.find((item) => item.id === button.dataset.id);
+    if (!instance) return;
     if (cloudChild()) {
       await commit(() => childDo("unpick", { period_id: instance.periodId, chore_id: instance.choreId }));
       return;
@@ -2537,7 +2573,7 @@ function readMissionForm(form) {
 // Supabase-klienten lages først når den trengs, hvis den ikke kunne lages ved oppstart.
 async function loginClient() {
   try {
-    if (!client) client = await createClient(window.KRYSSAV_CONFIG.supabaseUrl.trim(), window.KRYSSAV_CONFIG.supabaseAnonKey.trim());
+    await ensureClient();
     return true;
   } catch {
     ui.error = "Fikk ikke kontakt med innloggingen. Prøv igjen om litt.";
@@ -2751,15 +2787,22 @@ async function solveCaptcha(sitekey) {
   }
   return new Promise((resolve, reject) => {
     let widget = null;
+    let settled = false;
     const finish = (fn) => (value) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
+      const id = widget;
+      widget = null;
       setTimeout(() => {
-        if (widget !== null) turnstile.remove(widget);
+        if (id !== null) {
+          try { turnstile.remove(id); } catch { /* allerede fjernet */ }
+        }
       });
       fn(value);
     };
     const fail = finish(() => reject(new Error("captcha")));
-    const timer = setTimeout(fail, 120000);
+    const timer = setTimeout(fail, 30000);
     try {
       widget = turnstile.render(box, {
         sitekey,
@@ -2811,7 +2854,7 @@ async function joinWithCode(form) {
   bootstrapping = true;
   let message = "";
   try {
-    if (!client) client = await createClient(window.KRYSSAV_CONFIG.supabaseUrl.trim(), window.KRYSSAV_CONFIG.supabaseAnonKey.trim());
+    await ensureClient();
     if (!session) {
       const captcha = await captchaToken();
       const { data, error } = await client.auth.signInAnonymously({ options: { captchaToken: captcha } });
@@ -2823,7 +2866,7 @@ async function joinWithCode(form) {
       if (error) message = missingFunction(error) ? OUTDATED_CODES : sentence(error.message);
       else if (!data?.ok) message = data?.message || "Koden virket ikke. Be en voksen om en ny kode.";
       else {
-        localStorage.setItem(FAMILY_KEY, data.family_id);
+        storageSet(FAMILY_KEY, data.family_id);
         Object.assign(ui, { childId: null, tab: null, screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, error: "" });
         ui.notice = data.role === "parent" ? "Du er med i familien som forelder." : "Du er med i familien.";
       }
@@ -2854,8 +2897,8 @@ async function joinWithCode(form) {
 // viser familien og barnet når tallet er skrevet inn, og blir med når noen trykker «Ja» på den.
 function setPairing(pairing) {
   ui.pairing = pairing;
-  if (pairing?.number) localStorage.setItem(PAIRING_KEY, JSON.stringify({ number: pairing.number, expiresAt: pairing.expiresAt }));
-  else if (!pairing) localStorage.removeItem(PAIRING_KEY);
+  if (pairing?.number) storageSet(PAIRING_KEY, JSON.stringify({ number: pairing.number, expiresAt: pairing.expiresAt }));
+  else if (!pairing) storageRemove(PAIRING_KEY);
   pollPairing();
 }
 
@@ -2864,7 +2907,7 @@ function resumePairing() {
     pollPairing();
     return;
   }
-  const saved = readPairing(localStorage.getItem(PAIRING_KEY), Date.now());
+  const saved = readPairing(storageGet(PAIRING_KEY), Date.now());
   if (saved) setPairing({ ...saved, until: clockTime(new Date(saved.expiresAt).toISOString()), status: "waiting" });
 }
 
@@ -2875,7 +2918,7 @@ async function startPairing() {
   let message = "";
   render();
   try {
-    if (!client) client = await createClient(window.KRYSSAV_CONFIG.supabaseUrl.trim(), window.KRYSSAV_CONFIG.supabaseAnonKey.trim());
+    await ensureClient();
     if (!session) {
       const captcha = await captchaToken();
       const { data, error } = await client.auth.signInAnonymously({ options: { captchaToken: captcha } });
@@ -2941,7 +2984,7 @@ async function checkPairing() {
       Object.assign(pairing, { status: "waiting", familyName: "", childName: "", parentName: "" });
     } else {
       pairing.status = "expired";
-      localStorage.removeItem(PAIRING_KEY);
+      storageRemove(PAIRING_KEY);
     }
     // Bare når noe er endret. Da får skjermleseren den nye overskriften, og en gammel beskjed er borte.
     if (pairing.status !== before || `${pairing.familyName}|${pairing.childName}|${pairing.parentName}` !== shown) {
@@ -2965,7 +3008,7 @@ async function confirmPairing(accept) {
     else if (!data?.ok) {
       message = data?.message || "Tallet virker ikke lenger. Trykk «Nytt tall».";
       ui.pairing.status = "expired";
-      localStorage.removeItem(PAIRING_KEY);
+      storageRemove(PAIRING_KEY);
     } else if (data.accepted) joined = data.family_id;
   } catch {
     message = "Fikk ikke kontakt. Prøv igjen.";
@@ -2980,7 +3023,7 @@ async function confirmPairing(accept) {
   }
   if (joined) {
     setPairing(null);
-    localStorage.setItem(FAMILY_KEY, joined);
+    storageSet(FAMILY_KEY, joined);
     Object.assign(ui, { childId: null, tab: null, screen: null, error: "", notice: "Du er med i familien." });
     await queueRefresh();
     return;
@@ -3050,7 +3093,7 @@ async function createFamily(form) {
       formProblem(form, missingFunction(error) ? OUTDATED_CODES : sentence(error.message));
       return;
     }
-    localStorage.setItem(FAMILY_KEY, data);
+    storageSet(FAMILY_KEY, data);
     Object.assign(ui, { childId: null, tab: null, screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false, error: "" });
     ui.notice = `${name} er opprettet. Legg inn oppgavene til ${child} under Oppgaver.`;
   } finally {
@@ -3064,7 +3107,7 @@ async function switchFamily(id) {
   const family = ui.families.find((item) => item.id === id);
   if (!family || id === familyId()) return;
   reloads.forget();
-  localStorage.setItem(FAMILY_KEY, id);
+  storageSet(FAMILY_KEY, id);
   Object.assign(ui, { childId: null, tab: null, screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, inviteAdultId: null, childAccounts: null, parentEmails: null, codeMembers: [], preview: false, reorder: false, expandedId: null, error: "" });
   ui.notice = family.name ? `Du ser nå ${family.name}.` : "";
   await queueRefresh();
@@ -3113,7 +3156,7 @@ async function answerInvite(family, accept, name) {
       return;
     }
     if (accept) {
-      localStorage.setItem(FAMILY_KEY, data?.family_id || family);
+      storageSet(FAMILY_KEY, data?.family_id || family);
       Object.assign(ui, { childId: null, tab: null, screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false });
       ui.notice = name ? `Du er med i ${name}.` : "Du er med i familien.";
     } else {
@@ -3179,7 +3222,7 @@ async function deleteFamily(typed) {
       render();
       return;
     }
-    localStorage.removeItem(FAMILY_KEY);
+    storageRemove(FAMILY_KEY);
     Object.assign(ui, { childId: null, tab: null, screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false, error: "" });
     ui.notice = `${name} er slettet. Du kan angre i sju dager.`;
   } finally {
@@ -3199,7 +3242,7 @@ async function restoreFamily(family, name) {
       render();
       return;
     }
-    localStorage.setItem(FAMILY_KEY, data?.family_id || family);
+    storageSet(FAMILY_KEY, data?.family_id || family);
     Object.assign(ui, { childId: null, tab: null, screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false, error: "" });
     ui.notice = name ? `${name} er hentet tilbake.` : "Familien er hentet tilbake.";
   } finally {
@@ -3553,13 +3596,21 @@ function focusFamilyRow(previous) {
 function chooseChild(id) {
   if (!id) return;
   ui.childId = id;
-  localStorage.setItem("kryssav-barn", id);
+  storageSet("kryssav-barn", id);
 }
 
 function startConfetti() {
   const canvas = document.querySelector("#confetti");
   if (!canvas || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const context = canvas.getContext("2d");
+  if (!context) return;
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (!width || !height) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  context.scale(dpr, dpr);
   const pieces = Array.from({ length: 36 }, () => ({
     x: Math.random(),
     y: Math.random() * -0.2,
@@ -3570,13 +3621,11 @@ function startConfetti() {
   let frame = 0;
   const tick = () => {
     if (!document.body.contains(canvas) || frame > 80) return;
-    canvas.width = canvas.clientWidth;
-    canvas.height = canvas.clientHeight;
-    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.clearRect(0, 0, width, height);
     for (const piece of pieces) {
       piece.y += piece.v;
       context.fillStyle = piece.color;
-      context.fillRect(piece.x * canvas.width, piece.y * canvas.height, piece.s, piece.s * 0.6);
+      context.fillRect(piece.x * width, piece.y * height, piece.s, piece.s * 0.6);
     }
     frame += 1;
     requestAnimationFrame(tick);
