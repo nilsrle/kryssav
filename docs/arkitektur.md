@@ -117,7 +117,9 @@ Om e-posten viser koden, lenken eller begge, bestemmes av malene i Supabase (Aut
 
 `adults` har `family_id`, `id`, `name` og `position`, med primærnøkkel `(family_id, id)`. `ntfy_topic` er slettet fra 1.29.0. Fra 1.9.0 leser og skriver bare en forelder i familien de voksne (`is_parent`, SEC-02). Et barn i skyen får en tom liste i `state.adults`. Barnets skjermer viser ikke navnene til de voksne. `guard_family` gjelder også her: en voksen kan ikke flyttes til en annen familie, og en eldre app som ikke sender familien, får kontoens familie. `children.payer_mode` må være en id eller `alternate_` og en id (`children_payer_mode_check`). Databasen sjekker ikke at den voksne finnes, men appen bruker da den første voksne.
 
-### Fuglegarderoben i 1.48.0
+### Fuglegarderoben i 1.48 og 1.49
+
+`wardrobeProgress` og `child_action` beregner fremgangen fra barnets godkjente rader i `chore_instances`. En rad med `mission_id` teller også som egenoppgave. Ingen ny teller lagres på profilen. `newGarments` lagrer markører per familie og barn i `kryssav-sett-utbetaling`. Første visning registrerer tidligere plagg i stillhet. Nye plagg vises samlet i samme dialog som eventuell utbetaling.
 
 `birdClothes` utleder fire plagg fra opptjente uker og tidligere valg i `bird_outfit` når `children.bird_wardrobe` er null. Den gamle kombinasjonen av lue og krone har verdien `royal`. `GARMENTS` angir kategori og krav. `birdMarkup` kan tegne både kombinasjoner og eldre antrekk.
 

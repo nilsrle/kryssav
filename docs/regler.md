@@ -107,7 +107,9 @@ Valggrupper må være valgt i det antallet foreldrene satte, og de valgte oppgav
 
 Personlig rekord er den lengste rekken i barnets historikk. En brutt rekke endrer verken rekorden, hele uker totalt eller antrekk. Sløyfe, lue, skjerf, krone og stjerner låses opp ved henholdsvis 1, 3, 6, 10 og 15 hele uker totalt. Barnet velger selv blant opptjente antrekk. Navn og valg gjelder per barn og familie.
 
-Fra 1.48 kan barnet kombinere opptjente plagg og velge caps eller halstørkle fra start. Barnet kan prøve alle kommende plagg. En kombinasjon kan først lagres når alle plaggene er tilgjengelige. «Bruk alltid nyeste antrekk» gjenoppretter automatisk valg. Pengebeløp påvirker aldri garderoben.
+Fra 1.48 kan barnet kombinere opptjente plagg og velge caps eller halstørkle fra start. Barnet kan prøve alle kommende plagg. En kombinasjon kan først lagres når alle plaggene er tilgjengelige. «Bruk ukeantrekk automatisk» gjenoppretter automatisk valg. Pengebeløp påvirker aldri garderoben.
+
+Fra 1.49 gir 25 godkjente oppgaver solbriller, 50 gir hodetelefoner og 100 gir kappe. Første godkjente oppgave som barnet har foreslått og utført selv, gir detektivhatt. Hver godkjent forekomst i historikken teller én gang for barnet som utførte den, også uten betaling. Sjekklistepunkter og prisforslag teller ikke.
 
 ## Pause
 

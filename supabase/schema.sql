@@ -2268,13 +2268,29 @@ begin
       clothes := nullif(payload->'clothes', 'null'::jsonb);
       if not (payload ? 'clothes') or (clothes is not null and (
         jsonb_typeof(clothes) <> 'object'
-        or coalesce(clothes->>'head','?') not in ('','cap','beanie','crown','royal')
-        or coalesce(clothes->>'neck','?') not in ('','bandana','scarf')
+        or coalesce(clothes->>'head','?') not in ('','cap','beanie','crown','royal','detective','phones')
+        or coalesce(clothes->>'neck','?') not in ('','bandana','scarf','cape')
         or coalesce(clothes->>'tail','?') not in ('','bow')
-        or coalesce(clothes->>'effect','?') not in ('','stars')
+        or coalesce(clothes->>'effect','?') not in ('','stars','shades')
         or clothes - array['head','neck','tail','effect'] <> '{}'::jsonb
       )) then
         raise exception 'ukjent plagg eller kategori';
+      end if;
+      -- Teller forekomster, også når flere utbetalinger gjelder samme uke.
+      if clothes->>'head' = 'detective' and not exists (
+        select 1 from public.chore_instances i
+        where i.child_id = me and i.status = 'approved' and i.mission_id is not null
+      ) then
+        raise exception 'få en egen ekstraoppgave godkjent først';
+      end if;
+      if clothes is not null and (
+        select count(*) from public.chore_instances i where i.child_id = me and i.status = 'approved'
+      ) < greatest(
+        case when clothes->>'effect' = 'shades' then 25 else 0 end,
+        case when clothes->>'head' = 'phones' then 50 else 0 end,
+        case when clothes->>'neck' = 'cape' then 100 else 0 end
+      ) then
+        raise exception 'du trenger flere godkjente oppgaver for å bruke dette plagget';
       end if;
       required_weeks := greatest(
         case clothes->>'head' when 'beanie' then 3 when 'crown' then 10 when 'royal' then 10 else 0 end,
@@ -3801,6 +3817,6 @@ drop function if exists public.format_range(date, date);
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.48.0')
+  values (true, '1.49.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 

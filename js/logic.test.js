@@ -5,6 +5,7 @@ import {
   addDays,
   birdReaction,
   birdClothes,
+  wardrobeProgress, newGarments,
   validWardrobe,
   BIRD_UNLOCKS,
   birdAwards,
@@ -2178,21 +2179,48 @@ test("Garderoben bevarer det nøyaktige utseendet til alle tidligere antrekk", (
     const legacy = birdClothes({ birdOutfit: id }, birdProgress(15));
     assert.equal(birdMarkup(legacy), birdMarkup(id), id);
     assert.equal(birdMarkup(birdClothes({ birdOutfit: "auto" }, birdProgress(at))), birdMarkup(id));
-    assert.ok(validWardrobe(legacy, at));
-    if (at) assert.equal(validWardrobe(legacy, at - 1), false);
+    assert.ok(validWardrobe(legacy, birdProgress(at)));
+    if (at) assert.equal(validWardrobe(legacy, birdProgress(at - 1)), false);
   }
 });
 
 test("Valgte plagg påvirkes ikke av ny opplåsing, og feil plagg avvises", () => {
   const wardrobe = { head: "cap", neck: "bandana", tail: "", effect: "" };
-  assert.ok(validWardrobe(wardrobe, 0));
+  assert.ok(validWardrobe(wardrobe, birdProgress(0)));
   assert.deepEqual(birdClothes({ wardrobe }, birdProgress(15)), wardrobe);
   assert.equal(validWardrobe({ ...wardrobe, head: "scarf" }), false);
   assert.equal(validWardrobe({ ...wardrobe, extra: "cap" }), false);
-  assert.equal(validWardrobe({ ...wardrobe, effect: "stars" }, 14), false);
+  assert.equal(validWardrobe({ ...wardrobe, effect: "stars" }, birdProgress(14)), false);
   assert.equal(validWardrobe(null), false);
   const draft = birdClothes({ wardrobe }, birdProgress(3));
   draft.head = "beanie";
   assert.equal(wardrobe.head, "cap");
   assert.equal(draft.neck, "bandana");
+});
+
+test("Bare barnets godkjente forekomster teller i garderoben", () => {
+  const state = { instances: [
+    { childId: "søster", status: "approved", missionId: "annen" },
+    { childId: "fugl", status: "submitted", missionId: "venter" },
+  ], payouts: [{ childId: "fugl" }, { childId: "fugl" }] };
+  const clothes = { head: "", neck: "", tail: "", effect: "" };
+  for (let n = 0; n <= 100; n++) {
+    const progress = wardrobeProgress(state, "fugl", 0);
+    assert.equal(progress.tasks, n);
+    assert.equal(validWardrobe({ ...clothes, effect: "shades" }, progress), n >= 25);
+    assert.equal(validWardrobe({ ...clothes, head: "phones" }, progress), n >= 50);
+    assert.equal(validWardrobe({ ...clothes, neck: "cape" }, progress), n >= 100);
+    assert.equal(validWardrobe({ ...clothes, head: "detective" }, progress), n >= 1);
+    state.instances.push({ id: String(n), childId: "fugl", status: "approved", amountKr: 0, missionId: n ? null : "egen" });
+  }
+});
+
+test("Tidligere plagg åpnes stille og nye plagg feires samlet én gang per barn", () => {
+  const seen = new Set();
+  const first = { tasks: 25, missions: 0 };
+  const next = { tasks: 50, missions: 1 };
+  assert.deepEqual(newGarments(first, seen, "a"), []);
+  assert.deepEqual(newGarments(next, seen, "b"), []);
+  assert.deepEqual(newGarments(next, seen, "a").map(g => g.id), ["phones", "detective"]);
+  assert.deepEqual(newGarments(next, seen, "a"), []);
 });

@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.49.0 – 2026-12-16
+
+- Barnet får solbriller, hodetelefoner og kappe etter 25, 50 og 100 godkjente oppgaver. Første godkjente oppgave barnet selv har foreslått og utført, gir detektivhatt.
+- Tidligere innsats teller fra start. Nye plagg feires samlet. Barnet ser hvilket plagg som byttes ut.
+- Oppdater `child_action` og skjemaversjonen med `supabase/schema.sql` før publisering.
+
 ## 1.48.0 – 2026-12-16
 
 - «Kle på fuglen» på Meg åpner garderoben. Barnet kan kombinere plagg, prøve låste plagg, avbryte eller lagre. Caps og halstørkle er tilgjengelige fra start.

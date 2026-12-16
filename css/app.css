@@ -1478,6 +1478,9 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
 .dress-auto { width: 100%; text-align: left; border: 0; background: transparent; min-height: 52px; padding: 4px 0; margin-bottom: 10px; }
 .dress-auto::after { content: ""; flex: none; width: 20px; height: 20px; background: white; border: 3px solid var(--color-text-muted); border-right-width: 23px; border-radius: 99px; box-sizing: content-box; }
 .dress-auto[aria-checked=true]::after { border: 3px solid var(--color-primary); border-left-width: 23px; }
+@media (max-width: 460px) {
+  .garments.count-6, .garments.count-7 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
 .garments.count-2 { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .garments.count-4 { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .garments.count-4 button { display: grid; grid-template-columns: 40% 1fr; align-content: center; padding: 6px; min-height: 76px; }

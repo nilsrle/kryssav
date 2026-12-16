@@ -2112,7 +2112,7 @@ test("Fuglen viser ukemålet, neste antrekk og siste takk. Hele samlingen kan å
     state.instances.push({ ...state.instances[0], id: key, periodId: key, originPeriodId: key });
   }
   const full = page();
-  assert.match(full, /Du har fått alle plaggene/);
+  assert.match(full, /Solbriller · 21 av 25 godkjente oppgaver/);
   assert.match(full, /Personlig rekord · <strong>15 uker/);
   const dressing = { auto: false, slot: "effect", clothes: { head: "cap", neck: "", tail: "", effect: "stars" } };
   const room = renderApp(viewModel(state, { role: "child", tab: "meg", dressing }));
@@ -2129,5 +2129,18 @@ test("Garderoben viser flere låste plagg, blokkerer lagring og er skjult i forh
   assert.match(page(), /data-action="dress-save" disabled/);
   assert.doesNotMatch(page(true), /data-action="dress-/);
   dressing.auto = true;
+  assert.doesNotMatch(page(), /data-action="dress-save" disabled/);
+});
+
+test("Garderoben viser begge kravene til solbriller og detektivhatt før lagring", () => {
+  const state = materialize(blankState(), DAY);
+  const dressing = { slot: "effect", auto: false, clothes: { head: "detective", neck: "", tail: "", effect: "shades" } };
+  const page = () => renderApp(viewModel(state, { role: "child", tab: "meg", dressing, error: "" }));
+  const approved = { ...state.instances[0], status: "approved" };
+  for (let i = 0; i < 24; i++) state.instances.push({ ...approved, id: "oppgave" + i });
+  assert.match(page(), /24 av 25 godkjente oppgaver/);
+  assert.match(page(), /Foreslå en ekstraoppgave/);
+  assert.match(page(), /data-action="dress-save" disabled/);
+  state.instances.push({ ...approved, id: "siste", missionId: "egen" });
   assert.doesNotMatch(page(), /data-action="dress-save" disabled/);
 });

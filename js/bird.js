@@ -26,6 +26,34 @@ function star(x, y, r, fill) {
 
 // Antrekkene i fuglens eget rutenett (200 x 140). Halen er til venstre, hodet øverst til høyre.
 function accessory(id) {
+  if (id === "shades") {
+    return `<path d="M120 23l27 5M169 25l9 2" fill="none" stroke="${ORANGE}" stroke-width="5" stroke-linecap="round"/>
+      <path d="M136 23q17-5 34-1l-2 11c-3 14-23 14-28 2Z" fill="#18253D" stroke="${ORANGE}" stroke-width="3"/>
+      <path d="M151 25l-7 8m14-8-10 12" stroke="#A1E6E4" stroke-width="3" stroke-linecap="round"/>`;
+  }
+  if (id === "phones") {
+    return `<path d="M119 32Q116-12 151-9Q175-8 179 21" fill="none" stroke="#332C68" stroke-width="11" stroke-linecap="round"/>
+      <path d="M119 28Q116-12 151-9Q175-8 179 21" fill="none" stroke="#B39BE7" stroke-width="5"/>
+      <g transform="rotate(18 119 35)">
+        <rect x="106" y="17" width="25" height="37" rx="11" fill="#7256B5" stroke="#34296A" stroke-width="3"/>
+        <ellipse cx="116" cy="36" rx="8" ry="13" fill="#C5AEFC"/>
+        <path d="M114 32v8m4-11v13" stroke="#483383" stroke-width="2.8" stroke-linecap="round"/>
+      </g>`;
+  }
+  if (id === "detective") {
+    return `<g stroke="#603A26" stroke-width="2.5" stroke-linejoin="round">
+      <path d="M119 9Q129-19 148-15Q173-16 179 10Z" fill="#D89857"/>
+      <path d="M139 8Q140-10 148-15M163 7Q161-11 151-15" fill="none"/>
+      <path d="M123 4Q152 1 176 6L199 16Q184 21 162 13L120 14L101 23L107 7Z" fill="#A4653C"/>
+      <path d="M148-14Q121-20 133-27L148-18Q169-32 162-20Z" fill="#814831"/>
+      <path d="M119 9L169 10" stroke="#FFE1AC" stroke-dasharray="4 5"/>
+    </g>`;
+  }
+  if (id === "cape") {
+    return `<path d="M105 40Q127 56 163 55L158 65Q119 65 99 47Z" fill="#E74A49" stroke="#9A2435" stroke-width="2"/>
+      <circle cx="143" cy="59" r="9" fill="${ORANGE}" stroke="#9A2435" stroke-width="2"/>
+      ${star(143,59,7,CREAM)}`;
+  }
   if (id === "cap") {
     return `<path d="M117 12Q127 -20 158 -11Q177 -7 180 14Q148 2 117 12Z" fill="#398E92" stroke="${PETROL}" stroke-width="2.5"/>
       <path d="M145 -10Q155 -4 158 9" fill="none" stroke="${PETROL}" stroke-width="2"/>
@@ -64,12 +92,14 @@ export function birdMarkup(unlockId = "base", mood = "calm", decorative = false)
     ? [clothes.tail, clothes.head === "royal" ? "beanie" : clothes.head, clothes.neck,
       clothes.head === "royal" ? "crown" : "", clothes.effect]
     : RANK.slice(1, reached + 1);
+  const cape = clothes?.neck === "cape" ? `<path d="M120 42C72 10 50 62 4 10Q14 39 8 53Q57 99 118 57Z" fill="#E74A49" stroke="#9A2435" stroke-width="2.5"/>
+    <path d="M105 44C72 27 45 71 14 33Q39 78 105 44" fill="#AC2539"/>` : "";
   const extras = layers.map(accessory).join("");
   return `
     <svg class="bird ${mood}" viewBox="0 0 220 200" ${decorative ? `aria-hidden="true"` : `role="img" aria-label="Fuglen"`}>
       <ellipse cx="128" cy="188" rx="52" ry="7" fill="#E9E4D6"/>
       <g transform="translate(10 44)">
-        <polygon points="${BEAK}" fill="${ORANGE}" stroke="${ORANGE}" stroke-width="3" stroke-linejoin="round"/>
+        ${cape}<polygon points="${BEAK}" fill="${ORANGE}" stroke="${ORANGE}" stroke-width="3" stroke-linejoin="round"/>
         <path d="${BODY}" fill="${PETROL}"/>
         ${eye(mood === "happy")}
         ${extras}

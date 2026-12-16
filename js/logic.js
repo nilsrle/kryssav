@@ -1224,7 +1224,15 @@ export function birdAwards(state, today, childId, fresh) {
 
 export const SLOTS = { head: "Hode", neck: "Hals", tail: "Hale", effect: "Pynt" };
 const placement = { beanie: "head", crown: "head", bow: "tail", scarf: "neck", stars: "effect" };
+export const TASK_GARMENTS = [
+  { id: "shades", name: "Solbriller", slot: "effect", metric: "tasks", at: 25 },
+  { id: "phones", name: "Hodetelefoner", slot: "head", metric: "tasks", at: 50 },
+  { id: "cape", name: "Kappe", slot: "neck", metric: "tasks", at: 100 },
+  { id: "detective", name: "Detektivhatt", slot: "head", metric: "missions", at: 1 },
+];
+
 export const GARMENTS = [
+  ...TASK_GARMENTS,
   { id: "cap", name: "Caps", slot: "head", at: 0 },
   { id: "bandana", name: "Halstørkle", slot: "neck", at: 0 },
   ...BIRD_UNLOCKS.slice(1).map(item => ({ ...item, slot: placement[item.id] })),
@@ -1232,13 +1240,39 @@ export const GARMENTS = [
   { id: "royal", name: "Lue med krone", slot: "head", at: 10 },
 ];
 
-export function validWardrobe(value, weeks = Infinity) {
+// Hver forekomst har én unik id. Betalinger og sjekklistepunkter teller ikke her.
+export function wardrobeProgress(state, childId, weeks) {
+  let tasks = 0, missions = 0;
+  for (const item of state.instances) {
+    if (item.childId !== childId || item.status !== "approved") continue;
+    tasks++;
+    if (item.missionId) missions++;
+  }
+  return { ...birdProgress(weeks), tasks, missions };
+}
+
+export function hasGarment(item, progress) {
+  return (progress[item.metric || "done"] ?? 0) >= item.at;
+}
+
+// Første gang på en enhet er gamle plagg tilgjengelige uten ekstra feiring.
+export function newGarments(progress, seen, owner) {
+  const key = `garderobe:${owner}:`;
+  const started = seen.has(key);
+  const earned = TASK_GARMENTS.filter(g => hasGarment(g, progress) && !seen.has(key + g.id));
+  seen.add(key);
+  for (const g of earned) seen.add(key + g.id);
+  return started ? earned : [];
+}
+
+export function validWardrobe(value, progress = null) {
   return !!value && Object.keys(value).length === 4 && Object.keys(SLOTS).every(slot =>
-    value[slot] === "" || GARMENTS.some(g => g.slot === slot && g.id === value[slot] && g.at <= weeks));
+    value[slot] === "" || GARMENTS.some(g => g.slot === slot && g.id === value[slot] &&
+      (!progress || hasGarment(g, progress))));
 }
 
 export function birdClothes(child, progress) {
-  if (validWardrobe(child?.wardrobe, progress.done)) return { ...child.wardrobe };
+  if (validWardrobe(child?.wardrobe, progress)) return { ...child.wardrobe };
   const level = wornOutfit(child, progress).at;
   return {
     head: level >= 10 ? "royal" : level >= 3 ? "beanie" : "",

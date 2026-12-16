@@ -1,7 +1,9 @@
 import { birdMarkup, flameMarkup } from "./bird.js";
 import {
   addDays,
-  birdProgress,
+  wardrobeProgress,
+  hasGarment,
+  TASK_GARMENTS,
   birdClothes,
   GARMENTS,
   SLOTS,
@@ -196,7 +198,7 @@ export function renderApp(vm) {
 
 function celebrateOverlay(vm) {
   if (!vm.celebrate) return "";
-  const bird = birdProgress(streakInfo(vm.state, vm.today, vm.child?.id).completedWeeks);
+  const bird = wardrobeProgress(vm.state, vm.child?.id, streakInfo(vm.state, vm.today, vm.child?.id).completedWeeks);
   return `
     <div class="overlay">
       <div class="celebrate" role="dialog" aria-modal="true" aria-label="${e(vm.celebrate.title)}">
@@ -891,15 +893,22 @@ function missionHelp(vm) {
   ]);
 }
 
+function garmentGoal(g, progress, short = false) {
+  if (g.metric === "missions") return short ? "Eget forslag" : "Foreslå en ekstraoppgave selv, gjør den og få den godkjent.";
+  if (g.metric === "tasks") return short ? `${g.at} oppgaver` : `${progress.tasks} av ${g.at} godkjente oppgaver`;
+  return short ? `${g.at} ${g.at === 1 ? "uke" : "uker"}` : `${progress.done} av ${g.at} ${g.at === 1 ? "hel uke" : "hele uker"}`;
+}
+
 function dressingRoom(vm) {
   const { child, state, today, dressing } = vm;
   const { slot, auto } = dressing;
-  const progress = birdProgress(streakInfo(state, today, child.id).completedWeeks);
+  const progress = wardrobeProgress(state, child.id, streakInfo(state, today, child.id).completedWeeks);
   const clothes = auto ? birdClothes(null, progress) : dressing.clothes;
   const wearing = GARMENTS.filter(g => clothes[g.slot] === g.id);
-  const locked = wearing.filter(g => g.at > progress.done);
+  const locked = wearing.filter(g => !hasGarment(g, progress));
   const options = [{ id: "", name: "Ingen", at: 0 },
-    ...GARMENTS.filter(g => g.slot === slot && (g.id !== "royal" || progress.done >= g.at))];
+    ...GARMENTS.filter(g => g.slot === slot && (g.id !== "royal" || hasGarment(g, progress)))
+      .sort((a, b) => Number(hasGarment(b, progress)) - Number(hasGarment(a, progress)))];
   const description = wearing.map(g => g.name).join(", ") || "Uten pynt";
   return `<main class="dressing" data-notes="wardrobe">
     <div class="dress-title">
@@ -915,23 +924,24 @@ function dressingRoom(vm) {
       ${Object.entries(SLOTS).map(([id, label]) => `<button type="button" data-action="dress-slot" data-id="${id}" aria-pressed="${id === slot}">
         <span aria-hidden="true">${({ head:"🧢", neck:"🧣", tail:"🎀", effect:"✨" })[id]}</span>${label}</button>`).join("")}
     </div>
+    ${clothes[slot] ? `<p class="tiny dress-replace">Bytter du her, tar du av «${GARMENTS.find(g => g.id === clothes[slot]).name}».</p>` : ""}
     <div class="garments count-${options.length}" role="group" aria-label="${SLOTS[slot]}">
       ${options.map(g => {
         const chosen = clothes[slot] === g.id;
-        const unavailable = g.at > progress.done;
+        const unavailable = !hasGarment(g, progress);
         return `<button type="button" data-action="dress-item" data-id="${g.id}" aria-pressed="${chosen}">
           ${birdMarkup({ [slot]: g.id }, "calm", true)}
           <strong>${g.name}</strong>
-          <span>${unavailable ? chosen ? "Prøver" : `Låst · ${g.at} ${g.at === 1 ? "uke" : "uker"}` : chosen ? "✓ Valgt" : "Prøv"}</span>
+          <span>${unavailable ? chosen ? "Prøver" : `Låst · ${garmentGoal(g, progress, true)}` : chosen ? "✓ Valgt" : "Prøv"}</span>
         </button>`;
       }).join("")}
     </div>
     ${locked.length ? `<div class="dress-locks" id="dress-locks">
       <p>Ta av låste plagg for å lagre antrekket.</p>
-      ${locked.map(g => `<div><span>${g.name} · ${progress.done} av ${g.at} ${g.at === 1 ? "hel uke" : "hele uker"}</span>
+      ${locked.map(g => `<div><span>${g.name} · ${garmentGoal(g, progress)}</span>
         <button type="button" class="text-btn" data-action="dress-remove" data-id="${g.slot}" aria-label="Ta av ${g.name}">Ta av</button></div>`).join("")}
     </div>` : ""}
-    <button type="button" class="dress-auto" data-action="dress-auto" role="switch" aria-checked="${auto}">Bruk alltid nyeste antrekk</button>
+    <button type="button" class="dress-auto" data-action="dress-auto" role="switch" aria-checked="${auto}">Bruk ukeantrekk automatisk</button>
     ${placedNotes(vm, "wardrobe")}
     <button class="primary" type="button" data-action="dress-save" ${locked.length ? 'disabled aria-describedby="dress-locks"' : ""}>${vm.error ? "Prøv igjen" : "Bruk antrekket"}</button>
   </main>`;
@@ -958,12 +968,13 @@ function childMine(vm) {
   const current = meta ? state.periods[meta.id] || null : null;
   const wallet = walletFor(state, child.id, today);
   const streak = streakInfo(state, today, child.id);
-  const bird = birdProgress(streak.completedWeeks);
+  const bird = wardrobeProgress(state, child.id, streak.completedWeeks);
   const missed = current ? state.instances.filter((item) => item.periodId === current.id && item.status === "missed") : [];
   const failed = current?.closed && missed.some(item => !item.missionId) && !current.paused;
   const paused = meta ? weekPaused(state, child, meta) : false;
   const outfit = birdClothes(child, bird);
-  const next = GARMENTS.find(g => g.id === bird.next?.id);
+  const nextTask = TASK_GARMENTS.find(g => !hasGarment(g, bird));
+  const next = GARMENTS.find(g => g.id === bird.next?.id) || nextTask;
   const progress = current && !paused && isHere(today, child)
     ? taskProgress(state.instances.filter(i => i.periodId === current.id && i.status !== "taken"), current) : null;
   const thanks = state.payouts.filter(p => p.childId === child.id && p.thanks)
@@ -1003,8 +1014,9 @@ function childMine(vm) {
       </div>
       ${next ? `<div class="next-outfit">
         ${birdMarkup({ ...outfit, [next.slot]: next.id }, "calm", true)}
-        <div><p class="tiny">Neste plagg</p><strong>${next.name} · ${bird.done} av ${next.at} ${next.at === 1 ? "hel uke" : "hele uker"}</strong></div>
+        <div><p class="tiny">Neste plagg</p><strong>${next.name} · ${garmentGoal(next, bird)}</strong></div>
       </div>` : "<p>Du har fått alle plaggene!</p>"}
+      ${nextTask && nextTask !== next ? `<p class="tiny"><strong>${nextTask.name}</strong> · ${garmentGoal(nextTask, bird)}</p>` : ""}
       <p class="tiny">For å få en hel uke må du sende inn alle de vanlige oppgavene i tide og få dem godkjent. Ekstra oppgaver er frivillige.</p>
       ${vm.preview ? "" : '<button class="ghost dress-open" type="button" data-action="dress-open">Kle på fuglen</button>'}
       ${birdCloset(child, vm.preview)}
@@ -1195,7 +1207,7 @@ function achievedList(state, childId) {
 
 // Én fugl i toppen. På Meg står den store fuglen lenger ned, så der vises bare hilsenen.
 function childHeader(vm, mascot = true) {
-  const bird = birdProgress(streakInfo(vm.state, vm.today, vm.child?.id).completedWeeks);
+  const bird = wardrobeProgress(vm.state, vm.child?.id, streakInfo(vm.state, vm.today, vm.child?.id).completedWeeks);
   return `
     <header class="top compact">
       <div><h1>Hei, ${e(vm.child?.name || "du")}</h1></div>

@@ -1,7 +1,8 @@
 import {
   addDays,
   birdAwards,
-  birdProgress,
+  wardrobeProgress,
+  newGarments,
   birdReaction,
   streakInfo,
   taskProgress,
@@ -1027,16 +1028,25 @@ function maybeCelebrateApproval() {
   // Feiringen vises én gang per godkjenning, neste gang barnet åpner appen innen en uke.
   const fresh = state.payouts.filter((item) =>
     item.childId === child.id && !seen.has(item.id) && Date.now() - Date.parse(item.createdAt) < CELEBRATE_WITHIN_MS);
-  if (!fresh.length) return;
+  const progress = wardrobeProgress(state, child.id, 0);
+  const count = seen.size;
+  const garments = newGarments(progress, seen, JSON.stringify([familyId(), child.id]));
+  if (!fresh.length && seen.size === count) return;
   const amount = fresh.reduce((sum, item) => sum + item.amountKr, 0);
   const thanks = fresh.filter((item) => item.thanks).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]?.thanks || "";
   fresh.forEach((item) => seen.add(item.id));
-  localStorage.setItem("kryssav-sett-utbetaling", JSON.stringify([...seen]));
+  try {
+    localStorage.setItem("kryssav-sett-utbetaling", JSON.stringify([...seen]));
+  } catch { /* Fortsett selv om nettleseren ikke kan huske feiringen. */ }
+  if (!fresh.length && !garments.length) return;
   const { outfits, record } = birdAwards(state, today(), child.id, fresh);
-  const lines = [`Du fikk ${formatKr(amount)}.`];
+  const lines = fresh.length ? [`Du fikk ${formatKr(amount)}.`] : [];
   for (const outfit of outfits) lines.push(`Nytt antrekk til fuglen din – ${outfit.name}!`);
   if (record) lines.push(`Ny personlig rekord! ${record} ${record === 1 ? "uke" : "uker"} på rad.`);
-  celebrate("Godkjent!", lines.join(" "), thanks, { outfit: outfits.at(-1)?.id, record });
+  if (garments.length) lines.push(`Nytt i garderoben – ${garments.map(g => g.name).join(", ")}!`);
+  const newest = garments.at(-1);
+  const outfit = newest ? { [newest.slot]: newest.id } : outfits.at(-1)?.id;
+  celebrate(fresh.length ? "Godkjent!" : "Nye plagg!", lines.join(" "), thanks, { outfit, record });
 }
 
 async function boot() {
@@ -1751,7 +1761,7 @@ async function dressBird(action, id) {
   const child = activeChild();
   const owner = childDraftOwner();
   if (!child || !owner || ui.busy || ui.tab !== "meg") return;
-  const progress = birdProgress(streakInfo(state, today(), child.id).completedWeeks);
+  const progress = wardrobeProgress(state, child.id, streakInfo(state, today(), child.id).completedWeeks);
   const draft = ui.dressing;
   if (action === "dress-open") {
     const settings = root.querySelector('[data-form="set-bird"]');
@@ -1773,7 +1783,7 @@ async function dressBird(action, id) {
     render();
   } else if (action === "dress-save") {
     const clothes = draft.auto ? null : draft.clothes;
-    if (clothes && !validWardrobe(clothes, progress.done)) return;
+    if (clothes && !validWardrobe(clothes, progress)) return;
     // I prøvemodus må en mislykket lagring la det gamle antrekket stå.
     const save = async before => {
       if (cloudChild()) return childDo("set_wardrobe", { clothes });

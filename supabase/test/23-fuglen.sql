@@ -10,6 +10,8 @@ set role authenticated;
 select test.login('22222222-2222-2222-2222-222222222222');
 select test.ok(exists(select 1 from public.children where id='fugl' and bird_name='Pip' and bird_quiet and bird_outfit='base'), 'Samme fugl ved ny innlogging');
 select test.ok(exists(select 1 from public.children where id='fugl-berg' and bird_name='' and not bird_quiet and bird_outfit='auto'), 'Egen fugl i annen familie');
+select test.throws_with($$select public.child_action('set_wardrobe','{"child_id":"fugl-berg","clothes":{"head":"detective","neck":"","tail":"","effect":""}}')$$, 'ekstraoppgave', 'Hatten krever en godkjent egenoppgave');
+select test.throws_with($$select public.child_action('set_wardrobe','{"child_id":"fugl-berg","clothes":{"head":"","neck":"","tail":"","effect":"shades"}}')$$, 'flere godkjente', 'Solbriller krever 25 oppgaver');
 reset role;
 select test.logout();
 
@@ -19,15 +21,26 @@ insert into public.periods (id, family_id, child_id, start_date, end_date, perio
 values ('fugl-berg_2020-01-01','f-2','fugl-berg','2020-01-01','2020-01-07',-300,true,true,true);
 insert into public.chore_instances (id, chore_id, family_id, child_id, period_id, origin_period_id, title, amount_kr, status, submitted_on)
 values ('i-fugl-berg_2020-01-01-berg-felles','berg-felles','f-2','fugl-berg','fugl-berg_2020-01-01','fugl-berg_2020-01-01','Rydde',0,'approved','2020-01-07');
+insert into public.chore_instances (id, chore_id, family_id, child_id, period_id, origin_period_id, title, amount_kr, status, submitted_on)
+select 'i-fugl-berg_2020-01-01-test'||n, 'test'||n, 'f-2','fugl-berg','fugl-berg_2020-01-01','fugl-berg_2020-01-01','Rydde',0,'approved','2020-01-07'
+from generate_series(1,99) n;
+insert into public.missions (id, family_id, child_id, title, solution, price_kr, status, amount_kr)
+values ('egen149','f-2','fugl-berg','Vaske','Såpe',10,'accepted',10);
+insert into public.chore_instances (id, mission_id, family_id, child_id, period_id, origin_period_id, title, amount_kr, status, submitted_on)
+values ('i-fugl-berg_2020-01-01-egen149','egen149','f-2','fugl-berg','fugl-berg_2020-01-01','fugl-berg_2020-01-01','Vaske',10,'approved','2020-01-07');
 set local role authenticated;
 select test.login('22222222-2222-2222-2222-222222222222');
 select public.child_action('set_bird', '{"child_id":"fugl-berg","name":"Lyn","quiet":false,"outfit":"bow"}');
 select test.ok(exists(select 1 from public.children where id='fugl-berg' and bird_outfit='bow'), 'En hel uke gir sløyfe');
+select public.child_action('set_wardrobe','{"child_id":"fugl-berg","clothes":{"head":"phones","neck":"cape","tail":"bow","effect":"shades"}}');
+select public.child_action('set_wardrobe','{"child_id":"fugl-berg","clothes":{"head":"detective","neck":"","tail":"","effect":""}}');
+select test.ok(exists(select 1 from public.children where id='fugl-berg' and bird_wardrobe->>'head'='detective'),'Godkjent ekstraoppgave gir detektivhatt');
 rollback;
 
 -- Garderoben ligger på barnets profil. Gamle klienter skal ikke slette klærne.
 set role authenticated;
 select test.login('22222222-2222-2222-2222-222222222222');
+select test.throws_with($$select public.child_action('set_wardrobe','{"child_id":"fugl","clothes":{"head":"","neck":"cape","tail":"","effect":""}}')$$,'flere godkjente oppgaver','Kappen er låst');
 select public.child_action('set_wardrobe', '{"child_id":"fugl","clothes":{"head":"cap","neck":"bandana","tail":"","effect":""}}');
 select public.child_action('set_bird', '{"child_id":"fugl","name":"Lyn","quiet":true,"outfit":"base"}');
 select test.throws_with($$select public.child_action('set_wardrobe','{"child_id":"per","clothes":null}')$$, 'velg hvilket barn','Ingen tilgang til søsken');
