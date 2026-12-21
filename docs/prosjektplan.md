@@ -1,5 +1,16 @@
 # KryssAv – prioriteringer
 
+## 1.63 · Barnets uke og garderobe
+
+Fra [brukergjennomgangen 21. desember](brukergjennomgang-2026-12-21.md) er punkt 1–4 gjennomført i denne koden.
+
+- [x] Skill prisavtale, godkjenning og betaling.
+- [x] Bruk én teller og forklar delvis innsending.
+- [x] Vis ukerekke, rekord og neste plagg direkte på Meg.
+- [x] La barnet prøve låste plagg uten å miste antrekket. Se [tester og avgrensning](fuglegarderoben.md).
+
+Punkt 5–8 om barnevelger, familieinnstillinger, snarveier for godkjenning og utprøving med familier står igjen.
+
 ## 1.61 · Arbeidsflyt
 
 - [x] Kort startfil, kodekart og emnebaserte oppslag.

@@ -768,6 +768,15 @@ function placedNotes(vm, place) {
   return vm.notePlace === place ? notes(vm, " placed") : "";
 }
 
+// En lukket uke kan fortsatt vente på en forelder, være godkjent eller mangle oppgaver.
+function closedWeekLabel(items, period) {
+  const own = items.filter(item => item.status !== "taken");
+  if (own.some(item => item.status === "pending")) return "Til godkjenning";
+  const { done, total } = taskProgress(own, period);
+  if (total && done === total && own.every(item => item.status === "approved")) return "Uken er godkjent";
+  return "Uken er avsluttet";
+}
+
 function weekBanner(child, today, role, home, state = null) {
   if (!child) return "";
   const here = isHere(today, child);
@@ -776,7 +785,7 @@ function weekBanner(child, today, role, home, state = null) {
   const who = role === "parent" ? `${child.name} er` : "Du er";
   if (here && current) {
     const closed = state?.periods?.[current.id]?.closed;
-    const when = closed ? "Uken er sendt inn" : deadlineText(today, current.end);
+    const when = closed ? closedWeekLabel(state.instances.filter(i => i.periodId === current.id), state.periods[current.id]) : deadlineText(today, current.end);
     return `<section class="banner"><strong>${e(who)} hos ${e(home)} denne uken</strong><p>${e(formatRange(current.start, current.end))} · ${e(when)}</p></section>`;
   }
   if (today < child.anchorDate) {
@@ -794,8 +803,11 @@ function childWeekLine(vm) {
   if (!current || !isHere(today, child)) {
     return weekBanner(child, today, "child", homeName(state), state).replace('class="banner', 'class="banner compact');
   }
+  const items = periodItems(vm, current.id);
   const when = weekPaused(state, child, current) ? pauseLine(child, today) || "Pause denne uken"
-    : state.periods?.[current.id]?.closed ? "Uken er sendt inn" : deadlineText(today, current.end);
+    : state.periods?.[current.id]?.closed ? closedWeekLabel(items, state.periods[current.id])
+    : items.some(i => i.status === "open" && i.reviewNote) ? `Må gjøres på nytt · ${deadlineText(today, current.end)}`
+    : deadlineText(today, current.end);
   const many = (vm.families || []).length > 1;
   return `<p class="week-line">${e(many ? `Hos ${homeName(state)} · ${when.charAt(0).toLowerCase()}${when.slice(1)}` : when)}</p>`;
 }
@@ -863,9 +875,10 @@ const MISSION_PILL = {
   countered: `<span class="pill">Ny pris</span>`,
   rejected: `<span class="pill grey">Ikke godkjent</span>`,
   withdrawn: `<span class="pill grey">Trukket</span>`,
-  waiting: `<span class="pill green">Godkjent</span>`,
-  open: `<span class="pill green">I listen din</span>`,
-  pending: `<span class="pill wait">Sendt inn</span>`,
+  waiting: `<span class="pill green">Avtalt</span>`,
+  open: `<span class="pill green">Klar til å gjøres</span>`,
+  pending: `<span class="pill wait">Til godkjenning</span>`,
+  paid: `<span class="pill green">Betalt</span>`,
   approved: `<span class="pill green">Godkjent</span>`,
   missed: `<span class="pill grey">Ikke gjort</span>`,
 };
@@ -926,7 +939,13 @@ function childMissions(vm) {
     </form>`
       : `<button class="primary new-mission" type="button" data-action="open-mission-form">Foreslå noe nytt</button>`}
     ${rest.length ? `<h2 class="section-title">Dine ekstra oppgaver</h2>${rest.map((mission) => {
-      const stage = missionStage(state, mission);
+      let stage = missionStage(state, mission);
+      // Én uke kan ha flere utbetalinger. Vis bare Betalt når hele beløpet for uken er betalt.
+      if (stage === "approved") {
+        const item = state.instances.find(i => i.id === mission.instanceId);
+        const payouts = state.payouts.filter(p => p.childId === child.id && p.periodId === item?.periodId);
+        if (payouts.length && payouts.every(p => p.paid)) stage = "paid";
+      }
       const price = mission.status === "accepted" ? mission.amountKr : mission.priceKr;
       const line = mission.status === "rejected" ? (mission.parentNote || "") : (MISSION_LINE[stage] || "").replace("{home}", homeName(state));
       return `
@@ -934,7 +953,7 @@ function childMissions(vm) {
         <div class="row"><h3>${e(mission.title)}</h3>${MISSION_PILL[stage] || ""}</div>
         <p class="tiny">${e(formatKr(price))}${mission.status === "rejected" ? " · Svar fra en voksen:" : ""}</p>
         ${line ? `<p class="tiny">${e(line)}</p>` : ""}
-        ${stage === "approved" ? '<button class="text-btn" type="button" data-action="tab" data-tab="meg" data-to="mine-penger">Se pengene mine ›</button>' : ""}
+        ${stage === "approved" || stage === "paid" ? '<button class="text-btn" type="button" data-action="tab" data-tab="meg" data-to="mine-penger">Se pengene mine ›</button>' : ""}
         ${mission.status === "proposed" ? `<button class="text-btn" type="button" data-action="withdraw-mission" data-id="${e(mission.id)}" ${locked}>Trekk tilbake</button>` : ""}
       </article>`;
     }).join("")}` : ""}
@@ -959,7 +978,10 @@ function dressingRoom(vm) {
   const { child, today, dressing } = vm;
   const { slot, auto } = dressing;
   const progress = vm.bird;
+  if (dressing.settings) return birdCloset(child, vm);
   const clothes = auto ? birdClothes(null, progress) : dressing.clothes;
+  const trial = GARMENTS.find(g => g.id === dressing.trying && g.slot === slot && !hasGarment(g, progress));
+  const shown = trial ? { ...clothes, [slot]: trial.id } : clothes;
   const saved = !auto && isFavorite(child, clothes);
   const starred = dressing.favoriteChange ?? saved;
   const recall = !saved && validWardrobe(child.favorite, progress);
@@ -970,58 +992,84 @@ function dressingRoom(vm) {
     ...GARMENTS.filter(g => g.slot === slot && (g.id !== "royal" || hasGarment(g, progress)))
       .sort((a, b) => Number(hasGarment(b, progress)) - Number(hasGarment(a, progress)))];
   const description = wearing.map(g => g.name).join(", ") || "Uten pynt";
+  const goal = BIRD_GOALS.find(g => g.id === child.birdGoal);
+  const saveLabel = vm.error ? "Prøv igjen" : dressing.favoriteChange === true ? "Bruk og lagre favoritt" :
+    dressing.favoriteChange === false ? "Bruk og fjern favoritt" : "Bruk antrekket";
   return `<main class="dressing" data-notes="wardrobe">
-    <div class="dress-title">
-      <h1 id="dress-title" tabindex="-1">Garderoben</h1>
-      <button type="button" class="text-btn" data-action="dress-cancel">Avbryt</button>
+    <div class="dress-header">
+      <div class="dress-title">
+        <h1 id="dress-title" tabindex="-1">Garderoben</h1>
+        <button type="button" class="text-btn" data-action="dress-cancel">Avbryt</button>
+      </div>
+      <div class="dress-stage">
+        ${birdMarkup(shown, "calm", true)}
+        <div role="status">
+          <strong>${trial ? `Prøver ${trial.name.toLowerCase()}` : e(child.birdName || "Fuglen min")}</strong>
+          <span>${trial ? garmentGoal(trial, progress) : e(description)}</span>
+        </div>
+      </div>
+      ${trial ? `<div class="trial-actions">
+        <button type="button" class="text-btn" data-action="dress-back">Tilbake til antrekket</button>
+        <button type="button" class="ghost" data-action="bird-goal" data-id="${goal === trial ? "" : trial.id}"
+          aria-pressed="${goal === trial}">${goal === trial ? "Fjern plaggmål" : "Velg som plaggmål"}</button>
+      </div>` : ""}
+      ${placedNotes(vm, "wardrobe")}
     </div>
-    <div class="dress-stage">
-      ${birdMarkup(clothes, "calm", true)}
-      <strong>${e(child.birdName || "Fuglen min")}</strong>
-      <span role="status">${locked.length ? "Prøver · " : ""}${e(description)}</span>
-    </div>
-    ${christmas || recall ? `<div class="dress-presets">
-      ${christmas ? '<button type="button" data-action="dress-christmas">🎄 Prøv juleantrekk</button>' : ""}
-      ${recall ? '<button type="button" data-action="dress-recall">★ Prøv favoritten</button>' : ""}
-    </div>` : ""}
     <div class="dress-slots" role="group" aria-label="Velg kategori">
       ${Object.entries(SLOTS).map(([id, label]) => `<button type="button" data-action="dress-slot" data-id="${id}" aria-pressed="${id === slot}">
         <span aria-hidden="true">${({ head:"🧢", neck:"🧣", tail:"🎀", effect:"✨" })[id]}</span>${label}</button>`).join("")}
     </div>
-    ${clothes[slot] ? `<p class="tiny dress-replace">Bytter du her, tar du av «${GARMENTS.find(g => g.id === clothes[slot]).name}».</p>` : ""}
+    ${!trial && clothes[slot] ? `<p class="tiny dress-replace">Velger du et nytt plagg her, erstatter det «${GARMENTS.find(g => g.id === clothes[slot]).name}».</p>` : ""}
     <div class="garments count-${options.length}" role="group" aria-label="${SLOTS[slot]}">
       ${options.map(g => {
-        const chosen = clothes[slot] === g.id;
+        const chosen = (trial ? trial.id : clothes[slot]) === g.id;
         const unavailable = !hasGarment(g, progress);
         return `<button type="button" data-action="dress-item" data-id="${g.id}" aria-pressed="${chosen}">
           ${birdMarkup({ [slot]: g.id }, "calm", true)}
           <strong>${g.name}</strong>
-          <span>${unavailable ? chosen ? "Prøver" : `Låst · ${garmentGoal(g, progress, true)}` : chosen ? "✓ Valgt" : "Prøv"}</span>
+          <span>${unavailable ? chosen ? "Prøver" : `Låst · ${garmentGoal(g, progress, true)}` : chosen ? "✓ Valgt" : "Velg"}</span>
         </button>`;
       }).join("")}
     </div>
     ${locked.length ? `<div class="dress-locks" id="dress-locks">
-      <p>Ta av låste plagg for å lagre antrekket.</p>
+      <p>Et plagg er ikke lenger tilgjengelig. Ta det av for å lagre.</p>
       ${locked.map(g => `<div><span>${g.name} · ${garmentGoal(g, progress)}</span>
-        <button type="button" class="text-btn" data-action="dress-remove" data-id="${g.slot}" aria-label="Ta av ${g.name}">Ta av</button></div>
-        <button class="text-btn" type="button" data-action="bird-goal" data-item="${g.id}" data-id="${child.birdGoal === g.id ? "" : g.id}"
-          aria-pressed="${child.birdGoal === g.id}">${child.birdGoal === g.id ? "✓ Vises på Meg · Fjern" : `Vis ${g.name.toLowerCase()} på Meg`}</button>`).join("")}
+        <button type="button" class="text-btn" data-action="dress-remove" data-id="${g.slot}" aria-label="Ta av ${g.name}">Ta av</button></div>`).join("")}
     </div>` : ""}
-    <button type="button" class="dress-auto" data-action="dress-auto" role="switch" aria-checked="${auto}">Bruk ukeantrekk automatisk</button>
-    ${!auto && !locked.length ? `<button type="button" class="dress-star" data-action="dress-star" aria-pressed="${starred}">
-      ${starred ? "★" : "☆"} ${saved ? "Favoritten min" : child.favorite ? "Bytt favoritt" : "Husk som favoritt"}
-    </button>` : ""}
-    ${placedNotes(vm, "wardrobe")}
-    <button class="primary" type="button" data-action="dress-save" ${locked.length ? 'disabled aria-describedby="dress-locks"' : ""}>${vm.error ? "Prøv igjen" : dressing.favoriteChange === true ? "Bruk og lagre favoritt" : dressing.favoriteChange === false ? "Bruk og fjern favoritt" : "Bruk antrekket"}</button>
+    <details class="dress-more"${dressing.more ? " open" : ""}>
+      <summary>Flere valg</summary>
+      <div class="stack">
+        <button type="button" class="dress-auto" data-action="dress-auto" role="switch" aria-checked="${auto}">Bruk ukeantrekk automatisk</button>
+        ${christmas ? '<button class="ghost" type="button" data-action="dress-christmas">Prøv juleantrekk</button>' : ""}
+        ${recall ? '<button class="ghost" type="button" data-action="dress-recall">Prøv favoritten</button>' : ""}
+        ${!auto && !locked.length && !trial ? `<button type="button" class="dress-star" data-action="dress-star" aria-pressed="${starred}">
+          ${starred ? "★" : "☆"} ${saved ? "Favoritten min" : child.favorite ? "Bytt favoritt" : "Husk som favoritt"}
+        </button>` : ""}
+        <button class="ghost" type="button" data-action="dress-settings">Navn og personlighet</button>
+      </div>
+    </details>
+    <div class="dress-goal">
+      ${trial ? "" : goal ? `<strong>Plaggmål · ${goal.name}</strong>
+        <button class="text-btn" type="button" data-action="bird-goal" data-id="">Velg automatisk</button>`
+        : BIRD_GOALS.some(g => !hasGarment(g, progress)) ? '<p class="tiny">Prøv et låst plagg for å velge det som mål.</p>' : ""}
+    </div>
+    <div class="dress-footer">
+      ${trial ? `<p class="tiny">Du lagrer antrekket uten ${trial.name.toLowerCase()}.</p>` : ""}
+      <button class="primary" type="button" data-action="dress-save" ${locked.length ? 'disabled aria-describedby="dress-locks"' : ""}>${saveLabel}</button>
+    </div>
   </main>`;
 }
 
-function birdCloset(child, preview) {
+function birdCloset(child, vm) {
   const current = personalityId(child.birdPersonality);
-  return `<details class="bird-closet">
-    <summary>Innstillinger for fuglen</summary>
+  return `<main class="dressing bird-closet" data-notes="wardrobe">
+    <div class="dress-title">
+      <h1 id="dress-title" tabindex="-1">Navn og personlighet</h1>
+      <button type="button" class="text-btn" data-action="dress-return">Tilbake</button>
+    </div>
+    ${placedNotes(vm, "wardrobe")}
     <form class="stack" data-form="set-bird">
-      <fieldset class="stack" aria-label="Fuglen min" ${preview ? "disabled" : ""}>
+      <fieldset class="stack" aria-label="Fuglen min">
         <label class="field"><span>Hva heter fuglen?</span>
           <input name="birdName" maxlength="24" autocomplete="off" placeholder="Velg et navn" value="${e(child.birdName || "")}">
         </label>
@@ -1030,50 +1078,27 @@ function birdCloset(child, preview) {
           ${Object.entries(BIRD_PERSONALITIES).map(([id, style]) => `
             <label class="personality">
               <input type="radio" name="personality" value="${id}" ${current === id ? "checked" : ""}>
-              <span><strong>${style.label}</strong><small>${style.first ? `«${style.first[0]}»` : "Ingen snakkebobler"}</small></span>
+              <span><strong>${style.label}</strong><small>${style.first ? `«${style.first[0]}»` : "Bare bevegelse, uten snakkebobler"}</small></span>
               ${birdMarkup("base", "calm", true)}
             </label>`).join("")}
         </fieldset>
-        <label class="checkline"><input type="checkbox" name="quiet" ${child.birdQuiet ? "checked" : ""}>Demp reaksjoner på Oppgaver</label>
+        <label class="checkline"><input type="checkbox" name="quiet" ${child.birdQuiet ? "checked" : ""}>Slå av både bevegelse og heiarop på Oppgaver</label>
         <button type="submit" class="primary">Lagre fuglen</button>
       </fieldset>
     </form>
-  </details>`;
+  </main>`;
 }
 
-function birdGoalCard(child, progress, outfit, preview) {
+function birdGoalCard(child, progress) {
   const target = birdGoal(progress, child.birdGoal);
-  if (!target) return "<p>Du har fått alle plaggene!</p>";
-  const { garment: g, remaining, waiting, earned } = target;
-  const selected = child.birdGoal === g.id;
-  const options = BIRD_GOALS.filter(item => (!selected || item.id !== g.id) && !hasGarment(item, progress));
-  const label = !remaining ? "Du fikk plagget!" : selected ? "Mitt mål" : "Neste plagg";
+  if (!target) return '<p class="bird-target">Du har fått alle plaggene!</p>';
+  const { garment: g, remaining, waiting } = target;
+  const label = !remaining ? "Du fikk plagget!" : child.birdGoal === g.id ? "Mitt plaggmål" : "Neste plagg";
   const status = waiting ? "Venter på godkjenning" : !remaining ? "Klart til bruk" :
     g.metric === "missions" ? garmentGoal(g, progress) : g.metric === "tasks" ?
       `${remaining} ${remaining === 1 ? "godkjenning" : "godkjenninger"} igjen` :
       `${remaining} ${remaining === 1 ? "hel uke" : "hele uker"} igjen`;
-  return `<div class="bird-target">
-    <div class="next-outfit" role="status">
-      ${birdMarkup({ ...outfit, [g.slot]: g.id }, "calm", true)}
-      <div><p class="tiny">${label}</p><strong>${g.name}</strong>
-        ${remaining && g.metric !== "missions" ? `<progress value="${earned}" max="${g.at}" aria-label="${garmentGoal(g, progress)}"></progress>` : ""}
-        <p class="tiny">${status}</p>
-      </div>
-    </div>
-    ${preview ? "" : `<div class="target-actions">
-      <button type="button" class="text-btn" data-action="dress-try" data-id="${g.id}">Prøv</button>
-      ${options.length || selected ? `<details class="goal-choice">
-        <summary>${selected ? "Endre mål" : "Velg mål"}</summary>
-        <div class="goal-options">
-          ${selected ? '<button type="button" data-action="bird-goal" data-id="">Velg automatisk</button>' : ""}
-          ${options.map(item => `<button type="button" data-action="bird-goal" data-id="${item.id}">
-            ${birdMarkup({ [item.slot]: item.id }, "calm", true)}
-            <span>${item.name}<small>${garmentGoal(item, progress)}</small></span>
-          </button>`).join("")}
-        </div>
-      </details>` : ""}
-    </div>`}
-  </div>`;
+  return `<p class="bird-target">${label} · <strong>${g.name}</strong><br>${status}</p>`;
 }
 
 function childMine(vm) {
@@ -1093,15 +1118,9 @@ function childMine(vm) {
     ? taskProgress(week.filter(i => i.status !== "taken"), current) : null;
   const thanks = state.payouts.filter(p => p.childId === child.id && p.thanks)
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]?.thanks;
-  const dots = "<i></i>".repeat(Math.min(streak.streak, 12)) + (streak.streak > 12 ? "…" : "");
-  const run = streak.completedWeeks === 0 ? ""
-    : streak.streak > 0 ? `
-      <article class="streak">
-        <div class="badge">${flameMarkup()}<b>${streak.streak}</b></div>
-        <div><p class="muted">${streak.streak === 1 ? "uke" : "uker"} på rad</p><div class="week-dots" aria-hidden="true">${dots}</div><p class="tiny">${streak.completedWeeks === 1 ? "1 hel uke" : `${streak.completedWeeks} hele uker`} totalt</p></div>
-      </article>`
-    : `<p class="tiny">${streak.completedWeeks === 1 ? "1 hel uke" : `${streak.completedWeeks} hele uker`} totalt. Neste hele uke starter en ny rekke.</p>`;
-  // Det som gjelder streaken denne uken, står ved fuglen (før 1.23.0 i «Slik virker uken» på Meg).
+  const record = streak.best ? `<span class="tiny">Personlig rekord · <strong>${streak.best} ${streak.best === 1 ? "uke" : "uker"}</strong></span>` : "";
+  const run = streak.streak ? `${streak.streak} ${streak.streak === 1 ? "uke" : "uker"} på rad`
+    : streak.completedWeeks ? "Neste hele uke starter en ny rekke" : "Din første hele uke starter rekken";
   const streakNotes = [
     paused ? "Pause denne uken. Du beholder ukene på rad." : "",
     streak.pendingWouldQualify ? "Du har gjort din del. Uken teller når en forelder har godkjent den." : "",
@@ -1112,7 +1131,6 @@ function childMine(vm) {
     ${vm.preview ? `<button class="text-btn" type="button" data-action="preview">Tilbake til forelder</button>` : ""}
     ${childWalletCard(wallet, vm, paused || !current ? "" : weekBonus(vm, current))}
     ${goalCard(vm)}
-    ${thanks ? `<blockquote class="card thanks"><p>«${e(thanks)}»</p><footer>Siste takk fra en forelder</footer></blockquote>` : ""}
     <section class="card bird-card">
       <h2>Fuglen min</h2>
       <div class="mascot">
@@ -1127,18 +1145,16 @@ function childMine(vm) {
             : `<p class="tiny">${paused ? "Pause denne uken" : "Ingen oppgaver nå"}</p>`}
         </div>
       </div>
-      ${vm.preview ? "" : '<button class="ghost dress-open" type="button" data-action="dress-open">Kle på fuglen</button>'}
-      ${birdGoalCard(child, bird, outfit, vm.preview)}
       <details class="bird-rules">
-      <summary>Slik får du plagg</summary>
-      <p class="tiny">Du får plagg for godkjente oppgaver og hele uker. For å få en hel uke må du sende inn alle de vanlige oppgavene i tide og få dem godkjent. Ekstra oppgaver er frivillige.</p>
-      <h3>Uker på rad</h3>
-      ${run || '<p class="tiny">Den første hele uken starter rekken din.</p>'}
-      ${streak.best ? `<p>Personlig rekord · <strong>${streak.best} ${streak.best === 1 ? "uke" : "uker"}</strong></p>` : ""}
-      ${streakNotes}
+        <summary>${streak.streak ? flameMarkup() : ""}<strong>${run}</strong>${record}</summary>
+        ${streak.completedWeeks ? `<p class="tiny">${streak.completedWeeks} ${streak.completedWeeks === 1 ? "hel uke" : "hele uker"} totalt.</p>` : ""}
+        <p class="tiny">Send inn alle vanlige oppgaver i tide og få dem godkjent for å få en hel uke. Ekstraoppgaver er frivillige. Du beholder plaggene dine selv om rekken brytes.</p>
       </details>
-      ${birdCloset(child, vm.preview)}
+      ${streakNotes}
+      ${birdGoalCard(child, bird)}
+      ${vm.preview ? "" : '<button class="ghost dress-open" type="button" data-action="dress-open">Kle på fuglen</button>'}
     </section>
+    ${thanks ? `<blockquote class="card thanks"><p>«${e(thanks)}»</p><footer>Siste takk fra en forelder</footer></blockquote>` : ""}
     ${achievedList(vm.state, child.id, vm.index)}
     ${childSettings(vm)}
   `;
@@ -1213,15 +1229,21 @@ function walletEarned(wallet) {
       </dl>`;
 }
 
-// Det som venter på en voksen står synlig. Betalt og totalt ligger under «Se mer».
+// Ventende arbeid skal ikke se ut som null kroner opptjent eller en del av forrige utbetaling.
 function childWalletCard(wallet, vm, bonus) {
   const open = vm.helpOpen?.has("lommebok");
+  const waiting = wallet.pendingKr > 0 && !wallet.owed;
+  const ids = new Set(wallet.payouts.filter(p => !p.paid).map(p => p.periodId));
+  const [first] = ids;
+  const period = ids.size === 1 ? vm.state.periods[first] : null;
+  const range = period ? formatRange(period.start, period.end) : ids.size > 1 ? `${ids.size} uker` : "";
   return `
     <section class="card wallet child-wallet" id="mine-penger" tabindex="-1">
-      <h3>Du skal få</h3>
-      <p class="wallet-num">${e(formatKr(wallet.owed))}</p>
-      ${bonus}
-      ${wallet.pendingKr ? `<p class="tiny">${e(formatKr(wallet.pendingKr))} venter på svar fra en voksen.</p>` : ""}
+      <h3>${waiting ? "Til godkjenning" : "Til utbetaling"}</h3>
+      <p class="wallet-num">${e(formatKr(waiting ? wallet.pendingKr : wallet.owed))}</p>
+      ${wallet.owed && range ? `<p class="tiny">${e(range)}</p>` : ""}
+      ${waiting ? '<p class="tiny">Venter på en voksen.</p>' : wallet.pendingKr ? `<p>Til godkjenning · <strong>${e(formatKr(wallet.pendingKr))}</strong></p>` : ""}
+      ${bonus ? `<div class="wallet-week"><strong>Denne uken</strong>${bonus}</div>` : ""}
       <button class="text-btn wallet-more" type="button" data-action="help" data-id="lommebok" data-open-label="Se mindre" data-closed-label="Se mer" aria-expanded="${open ? "true" : "false"}" aria-controls="help-lommebok">${open ? "Se mindre" : "Se mer"}</button>
       <div class="wallet-detail" id="help-lommebok" ${open ? "" : "hidden"}>
         ${walletEarned(wallet)}
@@ -1310,8 +1332,8 @@ function achievedList(state, childId, index) {
             </span>
             <span class="pills">
               ${week.whole ? `<span class="pill green">Hel uke</span>` : ""}
-              ${!week.paid && week.paidKr > 0 ? `<span class="pill green">Betalt ${e(formatKr(week.paidKr))}</span><span class="pill wait">Du skal få ${e(formatKr(week.amountKr - week.paidKr))}</span>`
-                : `<span class="pill ${week.paid ? "green" : "wait"}">${week.paid ? "Betalt" : "Du skal få"}</span>`}
+              ${!week.paid && week.paidKr > 0 ? `<span class="pill green">Betalt ${e(formatKr(week.paidKr))}</span><span class="pill wait">Til utbetaling ${e(formatKr(week.amountKr - week.paidKr))}</span>`
+                : `<span class="pill ${week.paid ? "green" : "wait"}">${week.paid ? "Betalt" : "Til utbetaling"}</span>`}
             </span>
           </li>`).join("")}
       </ul>
@@ -1339,11 +1361,10 @@ function weekBonus(vm, period, progress = taskProgress(
   if (earned) return `<p class="tiny task-bonus">Bonus godkjent · ${e(formatKr(earned.bonusKr))}</p>`;
   if (awarded || !need || !amount || need > possible) return "";
   const left = need - progress.done;
-  const remaining = progress.total - progress.done;
   const message = left > 0
     ? `Gjør ${left} ${left === 1 ? "oppgave" : "oppgaver"} til og få ${left === 1 ? "den" : "dem"} godkjent.`
     : period.closed ? "Venter på godkjenning."
-    : `Du har huket av nok for bonus. ${remaining ? `${remaining} ${remaining === 1 ? "oppgave" : "oppgaver"} igjen på ukelisten. ` : ""}En voksen må godkjenne først.`;
+    : progress.done < progress.total ? "Nok huket av. Bonus krever godkjenning." : "Send inn for å få bonusen godkjent.";
   return `<p class="tiny task-bonus"><strong>${e(formatKr(amount))} i bonus</strong> · ${message}</p>`;
 }
 
@@ -1361,7 +1382,6 @@ function childLists(vm, current, open, pending, missed, approved) {
     else todo.push(row);
   }
   const rowHtml = (row, index) => choreRow(row, vm, !vm.preview, !closed && !vm.reorder && index === 0);
-  const doneCount = done.reduce((count, row) => count + row.length, 0);
   const editingDone = done.some(row => row.some(copy => copy.id === vm.expandedId));
   // En uke på pause har ingen valg og ingen nye oppgaver (F-01). Det barnet alt har huket av, kan sendes inn.
   const paused = weekPaused(vm.state, vm.child, current);
@@ -1381,16 +1401,16 @@ function childLists(vm, current, open, pending, missed, approved) {
     ${empty && !paused ? `<section class="card empty-card"><p><strong>Ingen oppgaver denne uken</strong></p><p class="tiny">Spør en voksen hvis du savner noe.</p></section>` : ""}
     ${todo.map(rowHtml).join("")}
     ${choices}
-    ${doneCount ? `<details class="finished-tasks"${editingDone ? " open" : ""}>
-      <summary id="finished-summary">Ferdig (${doneCount})</summary>
+    ${done.length ? `<details class="finished-tasks"${editingDone ? " open" : ""}>
+      <summary id="finished-summary">Vis ferdige oppgaver</summary>
       ${done.map(row => choreRow(row, vm, !vm.preview)).join("")}
     </details>` : ""}
     ${todo.length || vm.reorder ? reorderButton(vm, open, closed) : ""}
-    ${pending.length ? `<h2 class="section-title">Venter på en voksen</h2>${copyRows(pending, vm.state).map((row) => choreRow(row, vm, false)).join("")}` : ""}
+    ${pending.length ? `<h2 class="section-title">Til godkjenning</h2>${copyRows(pending, vm.state).map((row) => choreRow(row, vm, false)).join("")}` : ""}
     ${approved.length ? `<h2 class="section-title">Godkjent</h2>${copyRows(approved, vm.state).map((row) => choreRow(row, vm, false)).join("")}` : ""}
     ${missed.length ? `<h2 class="section-title">Ikke gjort</h2>${copyRows(missed, vm.state).map((row) => choreRow(row, vm, false)).join("")}` : ""}
     ${dutiesBlock(vm)}
-    ${closed || vm.preview || !open.length ? "" : submitButton(current, checked, remaining, missing, sum, vm.today)}
+    ${closed || vm.preview || !open.length ? "" : submitButton(current, checked, remaining, missing, sum, vm.today, vm.state)}
     ${weekHelp(vm)}
   `,
   };
@@ -1403,7 +1423,7 @@ function reorderButton(vm, open, closed) {
 }
 
 // Barnet kan fortsatt sende inn en del av uken, men ser først hva som blir stengt.
-function submitButton(current, checked, remaining, missing, sum, today) {
+function submitButton(current, checked, remaining, missing, sum, today, state) {
   if (!checked.length) return "";
   const left = remaining.length + missing;
   const label = left
@@ -1413,14 +1433,23 @@ function submitButton(current, checked, remaining, missing, sum, today) {
   const style = !left || (!missing && today >= current.end) ? "primary sticky above-dock" : "ghost submit-early";
   const button = `<button class="${style}" type="button" data-action="submit-week" data-period="${e(current.id)}"${left ? ' aria-haspopup="dialog"' : ""}>${e(label)}${note}</button>`;
   if (!left) return button;
+  const incomplete = !current.paused && (missing > 0 || remaining.some(item => !item.missionId));
+  const rows = copyRows([...checked, ...remaining], state);
+  const list = rows.map(row => {
+    const count = row.filter(i => !i.checked).length;
+    if (!count) return "";
+    const times = count > 1 ? ` × ${count}` : row.length > 1 ? " · 1 gang igjen" : "";
+    return `<li>${e(row[0].title)}${times}</li>`;
+  }).join("");
   return `${button}
     <dialog class="week-confirm" aria-labelledby="submit-title">
       <h2 id="submit-title">${left === 1 ? "Du har 1 oppgave igjen" : `Du har ${left} oppgaver igjen`}</h2>
       <p>${left === 1 ? "Sender du inn nå, blir denne oppgaven stengt. Du får 0 kr for den." : "Sender du inn nå, blir disse oppgavene stengt. Du får 0 kr for dem."}</p>
       <ul>
-        ${remaining.map(item => `<li>${e(item.title)}</li>`).join("")}
+        ${list}
         ${missing ? `<li>Du må fortsatt velge ${missing === 1 ? "1 oppgave" : `${missing} oppgaver`}.</li>` : ""}
       </ul>
+      ${incomplete ? "<p>Uken teller da ikke som en hel uke. Du beholder plaggene dine.</p>" : ""}
       <div class="stack">
         <button type="button" class="primary" data-action="continue-week" autofocus>Fortsett med oppgavene</button>
         <button type="button" class="ghost" data-action="confirm-week" data-period="${e(current.id)}">Send inn likevel · ${e(formatKr(sum))}</button>
@@ -1433,7 +1462,7 @@ function submitButton(current, checked, remaining, missing, sum, today) {
 function weekHelp(vm) {
   return `<section class="card week-help">${helpTitle("Slik virker uken", "uke", vm)}
     ${helpBox("uke", vm, [
-      "En hel uke teller når alt er sendt inn innen siste dag i uken og godkjent.",
+      "En hel uke teller når alle vanlige oppgaver er sendt inn i tide og godkjent. Ekstraoppgaver er frivillige.",
       "Når du sender inn uken, ser en voksen på det du har gjort. Oppgaver du ikke har gjort, blir stengt og gir ingen penger.",
       vm.state.settings?.autoSubmit
         ? "Glemmer du å trykke, sendes det du har huket av, inn av seg selv når uken er over. Det som ikke er huket av, gir ingen penger."
@@ -1479,7 +1508,7 @@ function weekProgress(items, progress, missing) {
       ${missing ? `<button type="button" class="text-btn" data-action="find-choice">Velg ${missing === 1 ? "1 oppgave" : `${missing} oppgaver`} til ↓</button>` : ""}
       ${all.extra ? `<p class="tiny">Ukelisten: ${e(taskAmountSplit(all))}.</p>` : ""}
       ${checked.extra ? `<p class="tiny">Huket av: ${e(taskAmountSplit(checked))}.</p>` : ""}
-      ${reviewed ? moneyRows([["Huket av", checked.total], ["Venter på svar", amounts.pending.total], ["Godkjent for oppgaver", amounts.approved.total]]) : ""}
+      ${reviewed ? moneyRows([["Huket av", checked], ["Til godkjenning", amounts.pending], ["Godkjent for oppgaver", amounts.approved]].filter(([, part]) => part.count).map(([name, part]) => [name, part.total])) : ""}
     </section>`;
 }
 
@@ -1530,7 +1559,7 @@ function choreRow(row, vm, interactive, isNext = false) {
     ? `<span class="moves"><button class="tiny-btn" type="button" data-action="up" data-id="${e(item.id)}" aria-label="Flytt opp: ${e(item.title)}">↑</button><button class="tiny-btn" type="button" data-action="down" data-id="${e(item.id)}" aria-label="Flytt ned: ${e(item.title)}">↓</button></span>`
     : "";
   // Merkelappen står først på linjen under navnet (fra 1.23.4), ikke til høyre, så navnet får hele bredden.
-  const pill = item.status === "pending" ? `<span class="pill wait">Venter på svar</span>`
+  const pill = item.status === "pending" ? `<span class="pill wait">Til godkjenning</span>`
     : item.status === "approved" ? `<span class="pill green">Godkjent</span>`
     : item.status === "missed" ? `<span class="pill grey">Ikke gjort</span>`
     : "";
@@ -1670,7 +1699,7 @@ function overviewChild(vm, child, pending, unpaid) {
   const when = !current
     ? `${today < child.anchorDate ? "Første uke" : "Neste uke"} starter ${dayLabel(nextPeriodStart(today, child))}`
     : paused ? pauseLine(child, today) || "Pause denne uken"
-    : period?.closed ? `${formatRange(current.start, current.end)} · Sendt inn` : deadlineText(today, current.end);
+    : period?.closed ? `${formatRange(current.start, current.end)} · ${closedWeekLabel(items, period)}` : deadlineText(today, current.end);
   const status = period?.closed
     ? (missed + missing ? `${missed + missing} ikke gjort` : "Alt er gjort")
     : left ? `${left} gjenstår` : "Alt er huket av";
@@ -1761,7 +1790,7 @@ function childCards(vm, many) {
     const where = current && weekPaused(vm.state, child, current)
       ? `Hos ${homeName(vm.state)} · ${pauseLine(child, vm.today).replace("Pause", "pause") || "pause denne uken"}`
       : current
-      ? `Hos ${homeName(vm.state)} · ${period?.closed ? "sendt inn" : deadlineText(vm.today, current.end).replace("Siste dag", "siste dag")}`
+      ? `Hos ${homeName(vm.state)} · ${period?.closed ? closedWeekLabel(week, period).toLowerCase() : deadlineText(vm.today, current.end).replace("Siste dag", "siste dag")}`
       : vm.today < child.anchorDate ? `Første uke starter ${dayLabel(child.anchorDate)}`
       : `Ikke hos ${homeName(vm.state)} nå · neste uke starter ${dayLabel(nextPeriodStart(vm.today, child))}`;
     const counts = [current && total && !weekPaused(vm.state, child, current) ? `${done} av ${total} gjort` : "", waiting ? `${waiting} venter` : ""].filter(Boolean).join(" · ");
@@ -1797,7 +1826,7 @@ function weekOverview(vm) {
   const left = items.filter((item) => weekItemStatus(item) === "left").length;
   const { done, total, missing, missed } = taskProgress(items, period);
   const paused = weekPaused(vm.state, child, current);
-  const when = paused ? "Pause denne uken" : period?.closed ? "Uken er sendt inn" : deadlineText(vm.today, current.end);
+  const when = paused ? "Pause denne uken" : period?.closed ? closedWeekLabel(items, period) : deadlineText(vm.today, current.end);
   const remaining = left + missing;
   const summary = period?.closed
     ? (missed + missing ? `${missed + missing} ikke gjort.` : "Alle oppgavene er gjort.")
@@ -2376,7 +2405,7 @@ function weekApprovals(vm, groups) {
         </ul>
         <label class="field"><span>Takk til ${e(child.name)} (valgfritt)</span><textarea name="thanks" rows="2" maxlength="${THANKS_MAX}" placeholder="Takk for at du tok badet så grundig!"></textarea></label>
         <div class="approval-total">
-          ${moneyRows([["Oppgaver", preview.choreKr], ...(preview.bonusKr ? [["Bonus", preview.bonusKr]] : []), ["Til utbetaling", preview.amountKr]])}
+          ${moneyRows([["Oppgaver", preview.choreKr], ...(preview.bonusKr ? [["Bonus", preview.bonusKr]] : []), ["Ved godkjenning", preview.amountKr]])}
           <p class="tiny">${e(payer)} betaler ${e(child.name)} etter godkjenning.</p>
         </div>
         <button class="primary" type="submit">Godkjenn ${preview.count} ${preview.count === 1 ? "oppgave" : "oppgaver"}</button>

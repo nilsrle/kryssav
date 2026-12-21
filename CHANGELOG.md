@@ -1,5 +1,13 @@
 # Endringslogg
 
+## 1.63.0 – 2026-12-21
+
+- Meg viser ukerekken, personlig rekord og neste plagg direkte. Barnet velger plaggmål i garderoben. Navn, personlighet, favoritt og automatisk antrekk ligger under Flere valg.
+- Prøving av et låst plagg lar det valgte antrekket stå. Forhåndsvisning og lagring følger rullingen på mobil.
+- Oppgaver har én fremdriftsteller. Delvis innsending samler gjentakelser og forklarer når uken ikke blir hel.
+- Avtalt ekstraarbeid, til godkjenning, godkjent, til utbetaling og betalt vises hver for seg. Meg skiller tidligere utbetalinger fra ukens bonus.
+- Ingen endring i opptjening, betalingsregler eller databaseskjema. Skjemaet er fortsatt 1.62.0.
+
 ## 1.62.0 – 2026-12-16
 
 - Klient: trygg `localStorage`-håndtering i privat modus, innstrammet `safeImage` til kun inline bilder, sikker `ensureClient` med auth-lytter, opprydding av objekt-URL-er og raskere tegning av foreldrevisninger og konfetti.

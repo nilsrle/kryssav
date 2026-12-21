@@ -8,12 +8,16 @@ const clothes = { head: "cap", tail: "", neck: "", effect: "" };
 
 test("låst plagg kan prøves uten å endre barnets antrekk eller lagres", () => {
   const child = { wardrobe: { ...clothes } };
-  const draft = openWardrobe(child, progress, "eier", 73, "beanie");
-  assert.equal(draft.clothes.head, "beanie");
-  assert.equal(wardrobePayload(draft, progress), null);
+  const draft = openWardrobe(child, progress, "eier", 73);
+  editWardrobe(draft, child, progress, "dress-item", "beanie");
+  assert.equal(draft.trying, "beanie");
+  assert.deepEqual(wardrobePayload(draft, progress).clothes, clothes);
   assert.deepEqual(child.wardrobe, clothes);
-  editWardrobe(draft, child, progress, "dress-remove", "head");
-  assert.equal(wardrobePayload(draft, progress).clothes.head, "");
+  editWardrobe(draft, child, progress, "dress-back");
+  assert.equal(draft.trying, null);
+  assert.equal(wardrobePayload(draft, progress).clothes.head, "cap");
+  draft.clothes.head = "beanie";
+  assert.equal(wardrobePayload(draft, progress), null);
   assert.equal(draft.owner, "eier");
   assert.equal(draft.scroll, 73);
 });
@@ -50,4 +54,32 @@ test("automatisk antrekk og ugyldige plagg kan ikke endre favoritten", () => {
   assert.deepEqual(wardrobePayload(draft, progress), { clothes });
   editWardrobe(draft, child, progress, "dress-auto");
   assert.deepEqual(wardrobePayload(draft, progress), { clothes: null });
+});
+
+test("hodetelefoner i prøving erstatter ikke lua når barnet velger halstørkle", () => {
+  const weeks = { ...birdProgress(4), tasks: 28, missions: 0 };
+  for (const child of [{ birdOutfit: "auto" }, { wardrobe: { ...clothes, head: "beanie" } }]) {
+    const draft = openWardrobe(child, weeks);
+    const before = wardrobePayload(draft, weeks);
+    const edit = (action, id) => editWardrobe(draft, child, weeks, action, id);
+    assert.equal(draft.clothes.head, "beanie");
+    edit("dress-item", "phones");
+    assert.equal(draft.trying, "phones");
+    assert.deepEqual(wardrobePayload(draft, weeks), before);
+    edit("dress-slot", "neck");
+    edit("dress-item", "bandana");
+    const { clothes: saved } = wardrobePayload(draft, weeks);
+    assert.equal(saved.head, "beanie");
+    assert.equal(saved.neck, "bandana");
+    assert.equal(draft.trying, null);
+  }
+});
+
+test("prøving og retur bevarer et nytt favorittvalg", () => {
+  const child = { wardrobe: { ...clothes } };
+  const draft = openWardrobe(child, progress);
+  editWardrobe(draft, child, progress, "dress-star");
+  editWardrobe(draft, child, progress, "dress-item", "crown");
+  editWardrobe(draft, child, progress, "dress-back");
+  assert.deepEqual(wardrobePayload(draft, progress), { clothes, favorite: true });
 });

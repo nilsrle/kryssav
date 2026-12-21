@@ -125,6 +125,8 @@ Fra 1.50 følger `bird_favorite` samme barneprofil som `bird_wardrobe`. `set_war
 
 `birdClothes` utleder fire plagg fra opptjente uker og tidligere valg i `bird_outfit` når `children.bird_wardrobe` er null. Den gamle kombinasjonen av lue og krone har verdien `royal`. `GARMENTS` angir kategori og krav. `birdMarkup` kan tegne både kombinasjoner og eldre antrekk.
 
+Fra 1.63 tegner `dressingRoom` et midlertidig plagg fra `ui.dressing.trying` oppå antrekket. `editWardrobe` tømmer prøvingen ved retur eller kategoribytte. `wardrobePayload` leser bare automatisk stil eller det validerte utkastet. `set_bird_goal` og `set_bird` lagrer egne valg uavhengig av antrekket. Ved retur fra navnevalget beholdes garderobeutkastet.
+
 `ui.dressing` holder en kopi til barnet velger «Bruk antrekket». `childDraftOwner` avgrenser utkastet til riktig konto, familie og barn. `child_action('set_wardrobe')` validerer hele kombinasjonen med de samme ukekravene som `set_bird`. Null gjenoppretter automatisk antrekk. Eldre klienter kan lagre navn og demping uten å fjerne kombinasjonen. `planCloudSave` utelater feltet, mens eksporten inkluderer det. Kjør databaseskjemaet før klienten publiseres.
 
 ### Plaggtriks i 1.51

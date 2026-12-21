@@ -1022,7 +1022,7 @@ function maybeCelebrateApproval() {
   storageSet("kryssav-sett-utbetaling", JSON.stringify([...seen]));
   if (!fresh.length && !garments.length) return;
   const { outfits, record } = birdAwards(state, today(), child.id, fresh);
-  const lines = fresh.length ? [`Du fikk ${formatKr(amount)}.`] : [];
+  const lines = fresh.length ? [`${formatKr(amount)} godkjent.`] : [];
   for (const outfit of outfits) lines.push(`Nytt antrekk til fuglen din – ${outfit.name}!`);
   if (record) lines.push(`Ny personlig rekord! ${record} ${record === 1 ? "uke" : "uker"} på rad.`);
   if (garments.length) lines.push(`Nytt i garderoben – ${garments.map(g => g.name).join(", ")}!`);
@@ -1763,17 +1763,31 @@ async function dressBird(action, id) {
   if (!child || !owner || ui.busy || ui.tab !== "meg") return;
   const progress = wardrobeProgress(state, child.id, streakInfo(state, today(), child.id).completedWeeks);
   const draft = ui.dressing;
-  if (action === "dress-open" || action === "dress-try") {
-    if (birdSettingsChanged() && !confirm("Åpne garderoben uten å lagre endringene i innstillingene?")) return;
+  if (action === "dress-open") {
     ui.notice = ui.error = "";
-    ui.dressing = openWardrobe(child, progress, owner, window.scrollY, action === "dress-try" ? id : null);
+    ui.dressing = openWardrobe(child, progress, owner, window.scrollY);
     render();
     window.scrollTo(0, 0);
     root.querySelector("#dress-title")?.focus({ preventScroll: true });
     return;
   }
   if (!draft || draft.owner !== owner) return;
-  ui.error = "";
+  ui.notice = ui.error = "";
+  if (action === "dress-return") {
+    if (birdSettingsChanged() && !confirm("Gå tilbake uten å lagre navn og personlighet?")) return;
+    draft.settings = false;
+    render();
+    root.querySelector('[data-action="dress-settings"]')?.focus();
+    return;
+  }
+  draft.more = !!root.querySelector(".dress-more")?.open;
+  if (action === "dress-settings") {
+    draft.settings = true;
+    render();
+    window.scrollTo(0, 0);
+    root.querySelector("#dress-title")?.focus({ preventScroll: true });
+    return;
+  }
   if (action === "dress-cancel") {
     ui.dressing = null;
     render();
@@ -1798,7 +1812,9 @@ async function dressBird(action, id) {
   } else {
     editWardrobe(draft, child, progress, action, id);
     render();
-    if (action === "dress-remove") root.querySelector('[data-action="dress-slot"][aria-pressed="true"]')?.focus();
+    if (action === "dress-back" || action === "dress-remove" || action === "dress-slot") {
+      root.querySelector('[data-action="dress-slot"][aria-pressed="true"]')?.focus();
+    }
     return;
   }
   window.scrollTo(0, draft.scroll);
@@ -1811,19 +1827,21 @@ async function chooseBirdGoal(button) {
   const goal = button.dataset.id || null;
   if (!owner || !child || ui.busy || ui.tab !== "meg" ||
     (goal && !BIRD_GOALS.some(g => g.id === goal))) return;
-  if (birdSettingsChanged() && !confirm("Bytte mål uten å lagre endringene i innstillingene?")) return;
+  const draft = ui.dressing;
+  if (!draft || draft.owner !== owner || draft.settings) return;
+  draft.more = !!root.querySelector(".dress-more")?.open;
   ui.error = "";
-  await commit(() => true, null, async before => {
+  await commit(() => true, () => {
+    ui.notice = goal ? "Plaggmålet er lagret på Meg." : "Plagg velges automatisk igjen.";
+  }, async before => {
     if (cloudChild()) return childDo("set_bird_goal", { goal });
     childById(before, child.id).birdGoal = goal;
     saveLocal(before);
     state = before;
   });
-  if (owner === childDraftOwner()) {
-    const target = ui.dressing ? root.querySelector(`[data-action="bird-goal"][data-item="${button.dataset.item}"]`)
-      : root.querySelector(".goal-choice summary") || root.querySelector(".dress-open");
+  if (draft === ui.dressing && owner === childDraftOwner()) {
+    const target = root.querySelector('.trial-actions [data-action="bird-goal"]') || root.querySelector("#dress-title");
     target?.focus({ preventScroll: true });
-    if (!ui.dressing && !ui.error) root.querySelector(".bird-target")?.scrollIntoView({ block: "nearest" });
   }
 }
 
@@ -1839,19 +1857,19 @@ async function saveBirdSettings(form) {
   await commit(async () => {
     if (cloudChild()) await childDo("set_bird", { name, quiet, personality });
     else Object.assign(child, { birdName: name, birdQuiet: quiet, birdPersonality: personality });
-    ui.notice = "Fuglen din er lagret.";
+    ui.notice = "Navn og personlighet er lagret.";
+  }, () => {
+    if (ui.dressing?.owner === owner) ui.dressing.settings = false;
   });
   const closet = root.querySelector(".bird-closet");
-  if (closet && owner === childDraftOwner()) {
-    if (ui.error) {
-      closet.open = true;
-      const fields = closet.querySelector("form").elements;
-      fields.namedItem("birdName").value = name;
-      fields.namedItem("quiet").checked = quiet;
-      fields.namedItem("personality").value = personality;
-    } else {
-      closet.querySelector("summary").focus({ preventScroll: true });
-    }
+  if (owner !== childDraftOwner()) return;
+  if (ui.error && closet) {
+    const fields = closet.querySelector("form").elements;
+    fields.namedItem("birdName").value = name;
+    fields.namedItem("quiet").checked = quiet;
+    fields.namedItem("personality").value = personality;
+  } else {
+    root.querySelector('[data-action="dress-settings"]')?.focus();
   }
 }
 
