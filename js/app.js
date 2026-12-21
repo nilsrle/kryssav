@@ -83,7 +83,7 @@ import {
 } from "./logic.js";
 import { createLoginMemory, FAMILY_KEY } from "./login.js";
 import { authNeedsReload, createFamilySubscription, createRefreshQueue, createInstaller, createReloadQueue } from "./live.js";
-import { ADD_WAYS, MORE_PAGES, inviteMessage, planText, createAppView, renderFramed, resendLabel } from "./render.js";
+import { ADD_WAYS, MORE_PAGES, inviteMessage, planText, childSummaries, createAppView, renderFramed, resendLabel } from "./render.js";
 import { emailFromRow, exportFamily, payoutsCsv, stateFromTables } from "./map.js";
 import {
   OUTDATED_DATABASE,
@@ -1614,7 +1614,17 @@ document.addEventListener("input", (event) => {
   if (form?.dataset.form !== "save-child") return;
   if (["anchorDate", "lastDate", "cycleDays"].includes(field.name)) updatePlan(form, field.name);
   if (["payerSelection", "firstPayer", "anchorDate", "lastDate", "cycleDays"].includes(field.name)) updatePayerPreview(form);
+  const summaries = childSummaries(state, readChildForm(form));
+  for (const line of form.querySelectorAll("[data-child-summary]")) {
+    line.textContent = summaries[line.dataset.childSummary];
+  }
 });
+
+// Gjør feltet synlig før nettleseren viser valideringsfeilen.
+document.addEventListener("invalid", (event) => {
+  const panel = event.target.closest("details.child-setting");
+  if (panel) panel.open = true;
+}, true);
 
 // Rekkefølgen regnes fra ukeplanens første uke, også når planen begynte i fjor.
 function updatePayerPreview(form) {
@@ -1643,8 +1653,8 @@ function updatePayerPreview(form) {
     return;
   }
   const who = payerName(payerFor(active, plan, adults), adults);
-  note.textContent = `${current ? "Denne uken" : "Neste gang"} betaler ${who} ved ny godkjenning. Godkjente beløp er uendret.` +
-    (active.payerOverride ? " Valget under Oversikt → Se uker går foran planen." : "");
+  note.textContent = `${current ? "Denne uken" : "Neste gang"} betaler ${who} ved ny godkjenning.` +
+    (active.payerOverride ? " Denne uken har et eget betalingsvalg." : "");
 }
 
 function updatePlan(form, moved) {
@@ -1875,6 +1885,13 @@ async function saveBirdSettings(form) {
 
 async function onAction(button) {
   const action = button.dataset.action;
+  // Flytt bare fokus. Utkast i begge gruppene skal bli stående.
+  if (action === "review-jump") {
+    const heading = document.getElementById(button.dataset.to);
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: "start" });
+    return;
+  }
   if (action === "bird-goal") return chooseBirdGoal(button);
   if (action === "greet-bird") return playBirdTrick(button);
   document.querySelector(".bird-reply")?.remove();
@@ -2009,6 +2026,8 @@ async function onAction(button) {
     const target = button.dataset.review ? `vurder-${button.dataset.review}` : button.dataset.to;
     const to = target ? root.querySelector(`#${CSS.escape(target)}`) : null;
     if (to) {
+      const panel = to.closest("details");
+      if (panel) panel.open = true;
       to.scrollIntoView({ block: "center" });
       to.focus({ preventScroll: true });
     } else {
