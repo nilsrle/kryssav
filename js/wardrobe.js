@@ -1,18 +1,27 @@
 // Bare utkastet endres mens barnet prøver klær. Lagring og fokus styres av app.js.
-import { BIRD_GOALS, CHRISTMAS, GARMENTS, SLOTS, birdClothes, isFavorite, validWardrobe } from "./logic.js";
+import { CHRISTMAS, GARMENTS, SLOTS, birdClothes, hasGarment, isFavorite, validWardrobe } from "./logic.js";
 
-export function openWardrobe(child, progress, owner, scroll, tryId) {
-  const clothes = birdClothes(child, progress);
-  const item = BIRD_GOALS.find(g => g.id === tryId);
-  if (item) clothes[item.slot] = item.id;
+export function openWardrobe(child, progress, owner, scroll) {
   return {
-    owner, scroll, clothes, slot: item?.slot ?? "head",
-    auto: !item && !child.wardrobe && child.birdOutfit === "auto",
+    owner, scroll, clothes: birdClothes(child, progress), slot: "head",
+    auto: !child.wardrobe && child.birdOutfit === "auto",
   };
 }
 
 export function editWardrobe(draft, child, progress, action, id) {
+  // Prøving er et eget lag. Verken automatisk stil, favoritt eller lagringsutkastet endres.
+  if (action === "dress-item" && id) {
+    const item = GARMENTS.find(g => g.id === id && g.slot === draft.slot);
+    if (!item) return;
+    if (!hasGarment(item, progress)) {
+      draft.trying = draft.trying === id ? null : id;
+      return;
+    }
+  }
+  draft.trying = null;
   switch (action) {
+    case "dress-back":
+      return;
     case "dress-slot":
       if (Object.hasOwn(SLOTS, id)) draft.slot = id;
       return;
@@ -37,7 +46,7 @@ export function editWardrobe(draft, child, progress, action, id) {
     case "dress-remove": {
       const slot = action === "dress-remove" ? id : draft.slot;
       const item = action === "dress-remove" ? "" : id;
-      if (!Object.hasOwn(SLOTS, slot) || (item && !GARMENTS.some(g => g.id === item && g.slot === slot))) return;
+      if (!Object.hasOwn(SLOTS, slot)) return;
       if (draft.auto) draft.clothes = birdClothes(null, progress);
       draft.auto = false;
       draft.clothes[slot] = item;

@@ -2,6 +2,15 @@
 
 1.48 til 1.53 er publisert. Utprøving med barn gjenstår.
 
+## 1.63 · Meg og midlertidig prøving
+
+- Ukerekke og rekord er synlige før barnet åpner forklaringen. Ett plaggmål vises på Meg, med valg i garderoben.
+- Låste plagg vises midlertidig. Bytter barnet kategori eller går tilbake til antrekket, vises det forrige plagget. Ved lagring brukes antrekket uten det låste plagget. Ugyldige lagringsforsøk avvises fortsatt.
+- «Flere valg» samler favoritt, automatisk stil, juleantrekk i desember og navn og personlighet. Plaggmål og navn lagres uavhengig av antrekket.
+- Testet lokalt med fiktive profiler i mobilbredde på 320 og 390 piksler. Prøvde låste hodetelefoner over en lue, valgte halstørkle, lagret favoritt og kontrollerte valgene etter omlasting. Den andre profilen fikk sin egen ukerekke og sitt eget plagg.
+- Kontrollerte også 3 av 7 med delvis innsending og en uke på 200 kr fra innsending til lokal registrering av betaling. Et avtalt forslag på 50 kr for neste uke endret ikke utbetalingen.
+- Ingen ekte Vipps-betaling, skysynkronisering på to enheter eller utprøving med barn i denne runden. Tidligere punkter nedenfor er historikk.
+
 ## Mål
 Barnet skal kunne prøve et plagg, se hvordan det passer sammen med resten, og lagre en egen stil uten hjelp. Garderoben skal være frivillig. Oppgaver, utbetalinger og sparemål skal fortsatt være lette å finne.
 
