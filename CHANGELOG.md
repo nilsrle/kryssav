@@ -1,5 +1,12 @@
 # Endringslogg
 
+## 1.64.0 – 2026-12-21
+
+- Oppgaver og Uker har en kompakt barnevelger. Uker viser fremdriften én gang. Oversikt beholder familiekortene og Penger beholder «Alle» og beløpene per barn.
+- Under Familien kan du åpne barnets ukeplan, betaling, ukebonus, påminnelse, tilgang og pause hver for seg. Fra den faste betalingsplanen kan du gå rett til betaler for denne uken.
+- Når både oppgaver og forslag venter, har Godkjenn to snarveier med antall. Utkast blir stående mens du hopper mellom gruppene.
+- Endringen gjelder visningen. Databaseskjemaet er fortsatt 1.62.0. Betalingsregler og historikk er uendret.
+
 ## 1.63.0 – 2026-12-21
 
 - Meg viser ukerekken, personlig rekord og neste plagg direkte. Barnet velger plaggmål i garderoben. Navn, personlighet, favoritt og automatisk antrekk ligger under Flere valg.

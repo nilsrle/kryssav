@@ -1,5 +1,14 @@
 # KryssAv – prioriteringer
 
+## 1.64 · Foreldrenes arbeidsflyt
+
+Fra [brukergjennomgangen 21. desember](brukergjennomgang-2026-12-21.md) er punkt 5–7 gjennomført i denne koden.
+
+- [x] 5. La foreldre bytte barn direkte uten å gjenta alle oversiktskortene.
+- [x] 6. Vis barnets innstillinger med sammendrag og skill fast betaling fra valget for én uke.
+- [x] 7. Gi snarveier med antall til oppgaver og forslag i Godkjenn.
+- [ ] 8. La familier prøve flytene uten veiledning. Se oppgavene i siste del av gjennomgangen og [testene for foreldresidene](oppslag/foreldre.md).
+
 ## 1.63 · Barnets uke og garderobe
 
 Fra [brukergjennomgangen 21. desember](brukergjennomgang-2026-12-21.md) er punkt 1–4 gjennomført i denne koden.
@@ -8,8 +17,6 @@ Fra [brukergjennomgangen 21. desember](brukergjennomgang-2026-12-21.md) er punkt
 - [x] Bruk én teller og forklar delvis innsending.
 - [x] Vis ukerekke, rekord og neste plagg direkte på Meg.
 - [x] La barnet prøve låste plagg uten å miste antrekket. Se [tester og avgrensning](fuglegarderoben.md).
-
-Punkt 5–8 om barnevelger, familieinnstillinger, snarveier for godkjenning og utprøving med familier står igjen.
 
 ## 1.61 · Arbeidsflyt
 

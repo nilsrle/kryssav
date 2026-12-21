@@ -1743,8 +1743,7 @@ function parentView(vm) {
   const tab = tabs[vm.tab] || overview;
   const active = tab === weeksTab || tab === overview ? "oversikt" : vm.tab;
   const many = (vm.children || []).length > 1;
-  const perChild = [choresTab, moneyTab, weeksTab].includes(tab);
-  const side = perChild && vm.child;
+  const side = [choresTab, moneyTab, weeksTab].includes(tab) && vm.child;
   return `
     <header class="top app-bar">
       <img class="logo-wide" src="./icons/logo-liggende.png" alt="KryssAv" width="557" height="120">
@@ -1756,9 +1755,9 @@ function parentView(vm) {
     ${tab === weeksTab ? '<button type="button" class="text-btn" data-action="tab" data-tab="oversikt">‹ Tilbake til oversikt</button>' : ""}
     <main class="split${side ? " two" : ""}">
     ${side ? `<div class="split-side">
-      ${tab === moneyTab && many ? moneyPicker(vm) : childCards(vm, many)}
+      ${tab === moneyTab && many ? moneyPicker(vm) : childPicker(vm, many)}
       ${tab === moneyTab && many && vm.allPayments ? "" : `<button class="text-btn" type="button" data-action="preview">Se ${e(possessive(vm.child.name))} side</button>`}
-    </div>` : perChild ? childCards(vm, many) : ""}
+    </div>` : ""}
     <div class="split-main">${tab(vm)}</div>
     </main>
     <nav class="dock icons five" aria-label="Sider">
@@ -1776,35 +1775,31 @@ export function possessive(name) {
   return /[sxz]$/i.test(text) ? `${text}'` : `${text}s`;
 }
 
-// Ett kort per barn: her eller borte, frist, hva som er gjort, hva som venter og hva barnet har til gode.
-// Med flere barn er kortene også barnevelgeren.
-function childCards(vm, many) {
-  const cards = (vm.children || []).map((child) => {
-    const current = periodForDate(vm.today, child);
-    const period = current ? vm.state.periods[current.id] : null;
-    const week = current ? periodItems(vm, current.id).filter((item) => item.status !== "taken") : [];
+// Oversikt har egne familiekort. Her vises ukestatus bare for det valgte barnet.
+function childPicker(vm, many) {
+  const child = vm.child;
+  const buttons = many ? `<nav class="kid-cards compact-picker" aria-label="Velg barn">
+    ${vm.children.map(c => `<button type="button" class="kid-card" data-action="pick-child" data-child="${e(c.id)}" aria-pressed="${c.id === child.id}"><strong>${e(c.name)}</strong></button>`).join("")}
+  </nav>` : `<strong>${e(child.name)}</strong>`;
+  const current = periodForDate(vm.today, child);
+  const period = current && vm.state.periods[current.id];
+  const paused = current && weekPaused(vm.state, child, current);
+  const owed = vm.tab === "penger" ? 0 : walletFor(vm.state, child.id, vm.today).owed;
+  const status = [];
+  if (paused) {
+    status.push(`Hos ${homeName(vm.state)} · ${pauseLine(child, vm.today).replace("Pause", "pause") || "pause denne uken"}`);
+  } else if (!current) {
+    status.push(vm.today < child.anchorDate ? `Første uke starter ${dayLabel(child.anchorDate)}`
+      : `Ikke hos ${homeName(vm.state)} nå · neste uke starter ${dayLabel(nextPeriodStart(vm.today, child))}`);
+  } else if (vm.tab !== "uker") {
+    // Uker viser allerede fremdrift og frist i kortet rett under.
+    const week = periodItems(vm, current.id).filter(item => item.status !== "taken");
     const { done, total } = taskProgress(week, period);
-    const waiting = vm.state.instances.filter((item) => item.childId === child.id && item.status === "pending").length;
-    // På Penger står beløpet stort i lommeboken rett under, så kortet viser det ikke (fra 1.28.0).
-    const owed = vm.tab === "penger" ? 0 : walletFor(vm.state, child.id, vm.today).owed;
-    const where = current && weekPaused(vm.state, child, current)
-      ? `Hos ${homeName(vm.state)} · ${pauseLine(child, vm.today).replace("Pause", "pause") || "pause denne uken"}`
-      : current
-      ? `Hos ${homeName(vm.state)} · ${period?.closed ? closedWeekLabel(week, period).toLowerCase() : deadlineText(vm.today, current.end).replace("Siste dag", "siste dag")}`
-      : vm.today < child.anchorDate ? `Første uke starter ${dayLabel(child.anchorDate)}`
-      : `Ikke hos ${homeName(vm.state)} nå · neste uke starter ${dayLabel(nextPeriodStart(vm.today, child))}`;
-    const counts = [current && total && !weekPaused(vm.state, child, current) ? `${done} av ${total} gjort` : "", waiting ? `${waiting} venter` : ""].filter(Boolean).join(" · ");
-    const inner = `
-      <span class="kid-top"><strong>${e(child.name)}</strong><span class="kid-owed">${owed ? `${e(formatKr(owed))} til utbetaling` : ""}</span></span>
-      <span class="tiny">${e(where)}</span>
-      ${counts ? `<span class="tiny">${e(counts)}</span>` : ""}`;
-    const on = vm.child?.id === child.id;
-    return many
-      ? `<button type="button" class="kid-card ${on ? "on" : ""}" data-action="pick-child" data-child="${e(child.id)}" aria-pressed="${on ? "true" : "false"}">${inner}</button>`
-      : `<div class="kid-card on">${inner}</div>`;
-  });
-  if (!cards.length) return "";
-  return many ? `<nav class="kid-cards" aria-label="Velg barn">${cards.join("")}</nav>` : `<section class="kid-cards">${cards.join("")}</section>`;
+    if (total) status.push(`${done} av ${total} gjort`);
+    status.push(period?.closed ? closedWeekLabel(week, period) : deadlineText(vm.today, current.end));
+  }
+  if (owed) status.push(`${formatKr(owed)} til utbetaling`);
+  return buttons + (status.length ? `<p class="tiny">${e(status.join(" · "))}</p>` : "");
 }
 
 // «Denne uken» for barnet som er valgt: det som gjenstår først, så det som er gjort. Står øverst under Uker.
@@ -2136,19 +2131,61 @@ function cycleOptions(selected) {
   return choices.map(([days, label]) => `<option value="${days}" ${days === selected ? "selected" : ""}>${e(label)}</option>`).join("");
 }
 
+function childSchedule(child) {
+  const cycle = CYCLE_CHOICES.find(([days]) => days === child.cycleDays)?.[1] || `Hver ${child.cycleDays}. dag`;
+  if (child.cycleDays % 7) return cycle;
+  const start = weekdayName(weekdayOf(child.anchorDate));
+  const end = weekdayName(weekdayOf(addDays(child.anchorDate, child.stayDays)));
+  return cycle + " · " + start + (child.stayDays ? "–" + end : "");
+}
+
+function childAccess(vm, child) {
+  const hasPhone = vm.codeMembers?.some(m => m.role === "child" && m.childId === child.id);
+  const invited = vm.state.allowedEmails?.some(p => p.role === "child" && p.childId === child.id);
+  return hasPhone || vm.childAccounts?.includes(child.id) ? "Har tilgang" :
+    !vm.childAccounts ? "Tilgang ukjent" : invited ? "Invitert" : "Ingen app-tilgang";
+}
+
+// Samme tekster for lagrede valg og utkast. Oppdater bare teksten når et felt endres.
+export function childSummaries(state, child) {
+  const adults = adultsOf(state);
+  const payers = child.payerSelection ? adults.filter(a => child.payerSelection.includes(a.id)) : selectedPayers(child, adults);
+  const names = listNames(payers.map(a => a.name));
+  const when = effectiveReminder(state.settings, child);
+  const count = Number(child.bonusChores);
+  const validPlan = child.anchorDate && child.stayDays !== "" && child.stayDays >= 0 && child.stayDays < Number(child.cycleDays);
+  return {
+    plan: validPlan ? childSchedule({ ...child, cycleDays: Number(child.cycleDays) }) : "Sjekk datoene",
+    payment: !payers.length ? "Velg en betaler" : payers.length === 1 ? `${names} betaler fast` : `${names} betaler etter tur`,
+    bonus: count > 0 && child.bonusAmount > 0
+      ? `${formatKr(child.bonusAmount)} ved ${count} ${count === 1 ? "godkjent oppgave" : "godkjente oppgaver"}` : "Av",
+    reminder: `${child.reminderWeekday == null ? "Familien · " : ""}${weekdayName(when.weekday)} kl. ${String(when.hour).padStart(2, "0")}:00`,
+  };
+}
+
+function childSection(key, title, text, body, open = false) {
+  return `<details class="advanced child-setting"${open ? " open" : ""}>
+    <summary>${title}<span class="summary-sub" data-child-summary="${key}">${e(text)}</span></summary>
+    <div class="stack">${body}</div>
+  </details>`;
+}
+
 function payerFields(child, vm) {
   const adults = adultsOf(vm.state);
+  const current = child?.id && periodForDate(vm.today, child);
   const chosen = selectedPayers(child, adults);
   const first = payerFor({ index: 0 }, child, adults);
   return `<fieldset class="payer-selection stack">
     <legend>Hvem betaler lommepengene?</legend>
-    <p class="tiny">Velg én fast betaler eller flere som betaler etter tur.</p>
+    <p class="tiny">Velg én fast betaler eller flere som betaler etter tur. Godkjente beløp beholder betaleren.</p>
     ${adults.map(a => `<label class="checkline"><input type="checkbox" name="payerSelection" value="${e(a.id)}"${chosen.includes(a) ? " checked" : ""}> ${e(a.name)}</label>`).join("")}
     <label class="field" data-first-payer${chosen.length < 2 ? " hidden" : ""}><span>Hvem starter i ukeplanens første uke?</span>
       <select name="firstPayer">${adults.map(a => `<option value="${e(a.id)}"${first === a.id ? " selected" : ""}${chosen.includes(a) ? "" : " disabled hidden"}>${e(a.name)}</option>`).join("")}</select>
     </label>
     <p class="tiny" data-payer-preview aria-live="polite"></p>
-    <p class="tiny">Du kan velge en annen for én uke under Oversikt → Se uker. Tidligere utbetalinger beholdes.</p>
+    ${current && vm.state.periods[current.id]
+      ? `<button type="button" class="text-btn" data-action="tab" data-tab="uker" data-child="${e(child.id)}" data-to="current-payer">Velg betaler bare for denne uken ›</button>`
+      : '<p class="tiny">Du kan bytte betaler for én uke under Oversikt → Se uker.</p>'}
   </fieldset>`;
 }
 
@@ -2161,13 +2198,15 @@ function childEditor(child, vm) {
   const plan = planText(first, addDays(first, stay), cycle, vm.today);
   // Rett etter at barnet er lagt til, står spørsmålet om telefonen øverst, under beskjeden (1.34.0).
   const fresh = !isNew && vm.screen?.fresh;
+  const summary = childSummaries(vm.state, { ...child, anchorDate: first, stayDays: stay, cycleDays: cycle });
   return `
     <button class="text-btn" type="button" data-action="close-screen">Tilbake</button>
     ${fresh ? childPhoneCard(child, vm) : ""}
     <form class="card stack" data-form="save-child" data-id="${e(child?.id || "")}" data-stay="${stay}" data-today="${e(vm.today)}">
       <h3>${isNew ? "Nytt barn" : e(name)}</h3>
       <label class="field"><span>Navn</span><input name="name" required maxlength="40" value="${e(name)}"></label>
-      ${helpTitle("Ukeplan", "ukeplan", vm)}
+      ${childSection("plan", "Ukeplan", summary.plan, `
+      ${helpTitle("Når er barnet hos dere?", "ukeplan", vm)}
       ${helpBox("ukeplan", vm, ["Hvert barn har sin egen plan. Søsken kan være hos dere i ulike uker.", "Velg en uke barnet er hos dere, gjerne den neste. Setter du første dag tilbake i tid for å treffe samværet, lages ingen gamle uker.", "Kommer barnet fredag og drar fredag uken etter, er begge fredagene med i uken."])}
       <p class="tiny" id="plan-hint">Velg første og siste dag i en uke ${name ? e(name) : "barnet"} er hos dere.</p>
       <div class="field-pair">
@@ -2176,14 +2215,16 @@ function childEditor(child, vm) {
       </div>
       <label class="field"><span>Hvor ofte kommer en ny uke?</span><select name="cycleDays" aria-describedby="plan-text">${cycleOptions(cycle)}</select></label>
       <p class="tiny plan-text${plan.error ? " warn" : ""}" id="plan-text" aria-live="polite">${e(plan.error || plan.text)}</p>
-      <h3>Betaling</h3>
+      `, isNew)}
+      ${childSection("payment", "Betaling", summary.payment, payerFields(child, vm))}
+      ${childSection("bonus", "Ukebonus", summary.bonus, `
     <label class="checkline bonus-toggle"><input type="checkbox" name="bonusEnabled"${child?.bonusAmount > 0 && child?.bonusChores > 0 ? " checked" : ""}> Bruk ukebonus</label>
     <div class="stack bonus-fields">
       <label class="field"><span>Bonus når så mange oppgaver er godkjent i uken</span><input name="bonusChores" inputmode="numeric" value="${child?.bonusChores || 3}"></label>
       <label class="field"><span>Bonusbeløp i kroner</span><input name="bonusAmount" inputmode="numeric" value="${child?.bonusAmount || 50}"></label>
     </div>
-      ${payerFields(child, vm)}
-      <h3>Påminnelse</h3>
+      `)}
+      ${childSection("reminder", "Påminnelse", summary.reminder, `
       <label class="field"><span>Dag og tid</span>
         <span class="add-row">
           <select name="reminderWeekday" aria-label="Dag">${dayOptions(child?.reminderWeekday ?? null, "Familiens dag")}</select>
@@ -2191,9 +2232,11 @@ function childEditor(child, vm) {
         </span>
       </label>
       <p class="tiny">Barnet kan også velge sin egen tid under Meg.</p>
+      `)}
       <button class="primary" type="submit">${isNew ? "Legg til barnet" : "Lagre"}</button>
     </form>
-    ${isNew || fresh ? "" : childPhoneCard(child, vm)}
+    ${isNew || fresh || vm.mode !== "cloud" ? "" : childSection("access", "Tilgang til appen", childAccess(vm, child),
+      childPhoneCard(child, vm), !!vm.addWay || vm.notePlace === "child-phone")}
     ${isNew ? "" : pauseCard(child, vm)}
     ${isNew ? "" : deleteChildCard(child, vm)}`;
 }
@@ -2271,11 +2314,11 @@ function pauseCard(child, vm) {
   const until = weeks.some((week) => week.end === pause?.until) ? pause.until : weeks[0].end;
   // Bare datoen, så valget får plass på en smal telefon: første dag i uken under Fra, siste dag under Til.
   const option = (value, selected) => `<option value="${e(value)}" ${value === selected ? "selected" : ""}>${e(formatShortDate(value))}</option>`;
-  return `
-    <form class="card stack" data-form="save-pause" data-id="${e(child.id)}">
+  return childSection("pause", "Pause", pauseLine(child, vm.today) || "Ingen pause", `
+    <form class="stack" data-form="save-pause" data-id="${e(child.id)}">
       ${helpTitle("Pause", "pause", vm)}
       ${helpBox("pause", vm, [
-        "En uke på pause har ingen oppgaver og ingen påminnelse. Den verken teller eller bryter streaken.",
+        "En uke på pause har ingen oppgaver og ingen påminnelse. Den verken teller eller bryter ukerekken.",
         "Settes pausen midt i en uke, forsvinner det barnet ikke har huket av. Det som er huket av, sendt inn eller godkjent, blir.",
         "Ekstra oppgaver dere har sagt ja til, venter til neste uke uten pause.",
       ])}
@@ -2286,7 +2329,7 @@ function pauseCard(child, vm) {
       </div>
       <button class="ghost" type="submit">${pause ? "Lagre pausen" : "Sett på pause"}</button>
       ${pause ? `<button class="text-btn" type="button" data-action="end-pause" data-id="${e(child.id)}">${pause.now ? "Avslutt pausen nå" : "Ta bort pausen"}</button>` : ""}
-    </form>`;
+    </form>`);
 }
 
 // Sletter barnet med alt som er barnets. Det siste barnet slettes sammen med hele familien.
@@ -2305,12 +2348,11 @@ function deleteChildCard(child, vm) {
 // Anbud fra barna (fra 1.24.1): tre knapper, Godta forslag, Foreslå pris og Avslå. Feltene vises først når forelderen
 // trykker Foreslå pris eller Avslå (vm.missionReply), så ett anbud ikke fyller skjermen. Knappene er lyse, så de
 // ikke konkurrerer med «Godkjenn N oppgaver» for uken.
-function offerCards(vm) {
+function offerCards(vm, proposed) {
   const { state } = vm;
-  const proposed = missionsFor(state).slice().reverse().filter((mission) => mission.status === "proposed");
   if (!proposed.length) return "";
   return `
-    <h2 class="section-title">Forslag til ekstraoppgaver</h2>
+    <h2 class="section-title" id="review-offers" tabindex="-1">Forslag til ekstraoppgaver</h2>
     ${proposed.map((mission) => {
       const name = childName(state, mission.childId);
       const reply = vm.missionReply?.id === mission.id ? vm.missionReply : null;
@@ -2372,14 +2414,22 @@ function approveTab(vm) {
     if (!groups.has(item.periodId)) groups.set(item.periodId, []);
     groups.get(item.periodId).push(item);
   }
-  const offers = offerCards(vm);
+  const proposed = missionsFor(vm.state).filter(mission => mission.status === "proposed").reverse();
+  const offers = offerCards(vm, proposed);
   const recent = vm.notice && vm.state.payouts.find(p => !p.paid && `betaling-${p.id}` === vm.paymentTarget);
   const link = recent ? `<button class="text-btn" type="button" data-action="tab" data-tab="penger" data-child="${e(recent.childId)}" data-to="betaling-${e(recent.id)}">Se utbetaling til ${e(childName(vm.state, recent.childId))} · ${e(formatKr(recent.amountKr))} ›</button>` : "";
   const weeks = weekApprovals(vm, groups);
   const checked = vm.state.instances.filter((item) => weekItemStatus(item) === "checked").length;
   const empty = weeks || offers ? "" : `<section class="card"><h3>Godkjenning</h3><p>Ingen oppgaver til godkjenning.</p>
     ${checked ? `<p class="tiny">${checked} ${checked === 1 ? "oppgave er huket av, men ikke sendt inn." : "oppgaver er huket av, men ikke sendt inn."}</p>` : ""}</section>`;
-  return link + empty + weeks + offers + missionStatus(vm);
+  const count = [...groups.values()].reduce((sum, items) => sum + items.length, 0);
+  const shortcuts = weeks && offers ? `
+    <nav class="review-links" aria-label="Gå til vurdering">
+      <button type="button" class="ghost" data-action="review-jump" data-to="review-tasks">Oppgaver (${count})</button>
+      <button type="button" class="ghost" data-action="review-jump" data-to="review-offers">Forslag (${proposed.length})</button>
+    </nav>
+    <h2 class="section-title" id="review-tasks" tabindex="-1">Oppgaver til godkjenning</h2>` : "";
+  return link + empty + shortcuts + weeks + offers + missionStatus(vm);
 }
 
 function weekApprovals(vm, groups) {
@@ -2445,7 +2495,7 @@ function moneyPicker(vm) {
     total += p.amountKr;
   }
   const choice = (name, id, amount, active) => `
-    <button type="button" class="kid-card ${active ? "on" : ""}" data-action="tab" data-tab="penger" ${id ? `data-child="${e(id)}"` : 'data-to="a-betale"'} aria-pressed="${!!active}">
+    <button type="button" class="kid-card" data-action="tab" data-tab="penger" ${id ? `data-child="${e(id)}"` : 'data-to="a-betale"'} aria-pressed="${!!active}">
       <strong>${e(name)}</strong><span class="tiny">${e(formatKr(amount))}</span>
     </button>`;
   return `<nav class="kid-cards money-picker" aria-label="Velg barn">
@@ -2541,11 +2591,11 @@ function weekPayments(vm, period, child, adults) {
   </div>`).join("");
 }
 
-function weekControls(vm, period, child, adults) {
+function weekControls(vm, period, child, adults, current = false) {
   return `
       ${weekPayments(vm, period, child, adults)}
       <label class="field week-payer"><span>Betaler ved ny godkjenning</span>
-        <select data-action="payer" data-period="${e(period.id)}">
+        <select data-action="payer" data-period="${e(period.id)}"${current ? ' id="current-payer"' : ""}>
           <option value="" ${period.payerOverride ? "" : "selected"}>Standard (${e(payerName(payerFor({ ...period, payerOverride: null }, child, adults), adults))})</option>
           ${adults.map((adult) => `<option value="${e(adult.id)}" ${period.payerOverride === adult.id ? "selected" : ""}>${e(adult.name)}</option>`).join("")}
         </select>
@@ -2570,7 +2620,7 @@ function weeksTab(vm) {
   const present = weekOverview(vm) + (now ? `<section class="card history current-payment">
     <details><summary>Betaling denne uken<span class="row-sub">${e(weekLine(vm.state, now.period, now.instances, now.status))}</span></summary>
     ${statusRows(now.instances.filter(item => item.status === "taken"))}
-    ${weekControls(vm, now.period, child, adults)}</details></section>` : "");
+    ${weekControls(vm, now.period, child, adults, true)}</details></section>` : "");
   if (!all.length) return present || '<section class="card"><h3>Uker</h3><p>Ingen uker ennå.</p></section>';
   return `${present}<section class="card history"><h3>Tidligere uker</h3>${rows.map(({ period, instances, status }, index) => `
     <details>
@@ -2762,19 +2812,13 @@ function familyPage(vm) {
 
 function childFamilyRow(vm, child) {
   const payer = listNames(familyPayers(vm, child).map(id => payerName(id, adultsOf(vm.state))));
-  const cycle = CYCLE_CHOICES.find(([days]) => days === child.cycleDays)?.[1] || `Hver ${child.cycleDays}. dag`;
   const bonus = child.bonusAmount > 0 && child.bonusChores > 0
     ? `Bonus ${formatKr(child.bonusAmount)} ved ${child.bonusChores} godkjente` : "Bonus av";
   const payment = payer ? `${payer} betaler denne uken`
     : `Neste uke starter ${formatShortDate(nextPeriodStart(vm.today, child))}`;
-  const hasPhone = vm.codeMembers?.some(m => m.role === "child" && m.childId === child.id);
-  const invited = vm.state.allowedEmails?.some(p => p.role === "child" && p.childId === child.id);
-  const access = hasPhone || vm.childAccounts?.includes(child.id) ? "Har tilgang" :
-    !vm.childAccounts ? "Tilgang ukjent" : invited ? "Invitert" : "Ingen app-tilgang";
+  const access = childAccess(vm, child);
   const pause = pauseLine(child, vm.today);
-  const start = weekdayName(weekdayOf(child.anchorDate));
-  const end = weekdayName(weekdayOf(addDays(child.anchorDate, child.stayDays)));
-  const schedule = child.cycleDays % 7 ? cycle : cycle + " · " + start + (child.stayDays ? "–" + end : "");
+  const schedule = childSchedule(child);
   return familyRow("edit-child", child.id, child.name, [schedule, pause, payer || !pause ? payment : "",
     [bonus, vm.mode === "cloud" && access].filter(Boolean).join(" · ")]);
 }
