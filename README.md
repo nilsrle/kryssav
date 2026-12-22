@@ -4,7 +4,7 @@
 
 Familiens oppgaver og lommepenger samlet på ett sted.
 
-**Tilbakemelding** finner du under Mer som forelder og «Hva synes du om KryssAv?» under Meg som barn. Bare foreldre kan be om svar. Ved innloggingsproblemer kan du bruke Kontakt oss. Se [oppsett av e-post og lagring](docs/tilbakemelding.md) før publisering av 1.65.0.
+**Tilbakemelding** finner du under Mer som forelder og «Hva synes du om KryssAv?» under Meg som barn. Bare foreldre kan be om svar. Ved innloggingsproblemer kan du bruke Kontakt oss. Se [oppsett av e-post og lagring](docs/tilbakemelding.md).
 
 Åpne **Slik fungerer KryssAv** under rollevalgene for å se hvordan familien fordeler oppgaver, godkjenner og betaler, følger sparemål og tilpasser ukeplanen til ett eller to hjem.
 
@@ -272,25 +272,19 @@ python3 -m http.server 4173
 
 Etter endringer i appfilene kjører du `npm run assets` før `npm test`. Ta med endringene i `index.html`, `personvern.html` og `sw.js` i samme commit. Versjonen er et tall beregnet fra filene. Gjentatt kjøring med samme innhold gir samme resultat. Dokumentasjon og tester påvirker ikke tallet.
 
-### Databaseoppgraderinger fra 1.60
+### Databaseoppgraderinger
 
-Bruk `supabase/schema.sql` ved ny installasjon. [Migreringene](supabase/migrations/) dekker endringer fra skjema 1.55.0. Første fil gjelder 1.55.0 → 1.59.0 og er allerede installert på kryssav.no. Versjon 1.60 krever ingen databaseoppdatering.
+Ved ny installasjon bruker du [samlet skjema](supabase/schema.sql). For en eksisterende database sjekker du først `select version from public.schema_version where id;`. Sammenlign med [forventet skjema](docs/status.md). Kjør bare manglende [migreringer](supabase/migrations/) i tidsrekkefølge fra riktig startversjon. Kjeden er 1.55.0 → 1.59.0 → 1.62.0 → 1.65.0. Hvis versjonen allerede stemmer, er du ferdig.
 
 Ved neste skjemaendring oppdaterer du både det samlede skjemaet og en ny fil med tidsstempel i `supabase/migrations/`. Sjekk startversjonen under lås, kjør endringen i én transaksjon og sett ny versjon til slutt. Verifiser `public.schema_version`, tilgang og bevarte data. GitHub Pages kjører aldri migreringer i produksjon. Eldre migreringer fra før 1.55 er ikke med i mappen.
 
 `npm run test:db` skal bare kjøres på en testserver. Den oppretter og sletter egne testdatabaser. Den tester også oppgraderingen med eksisterende oppgaver og utbetalinger. Testene i JavaScript og SQL deler [eksempler på betalerrotasjon](supabase/test/fixtures/betalere.csv).
 
-### Målinger og tidligere endringer
+### Ytelse og tester
 
-Fra 1.59 viser `npm run benchmark` også hvor mye plass pliktkryss og påminnelser tar i en syntetisk familie med opptil fem års historikk. Tallene gjelder ukomprimert JSON. Appen henter bare dagens rader fra disse to tabellene ved oppstart.
+Ved oppstart hentes dagens pliktkryss og påminnelser. Visningen `week_tasks` bruker den innloggedes tilgang i PostgreSQL 15 eller nyere og utelater tunge detaljer for avsluttede oppgaver i tidligere uker. Appen kan hente originalradene hvis visningen mangler. JSON-eksport krever full historikk.
 
-Fra 1.58 kan du teste innloggingssteg, synkronisering og garderoben samlet med `node --test js/login.test.js js/live.test.js js/wardrobe.test.js`. Testene bruker lokale data og sender ingen e-post.
-
-Fra 1.57 beholder barnets oppgaveliste uendrede kort ved avkryssing. Lagringen hopper over uendret historikk. Målingene ligger i [teknisk plan](docs/teknisk-plan.md).
-
-Fra 1.56 hentes uavhengige data parallelt under oppstart. Medlemskapet kontrolleres før familiedata leses. I 1.59 brukes databaseskjema 1.59.0. Kjør hele `supabase/schema.sql` før publisering. Visningen `week_tasks` krever PostgreSQL 15 eller nyere og bruker den innloggedes tilgang. Den samler oppgavene per uke og utelater instruksjoner, bilder, sjekkpunkter og tilbakemeldinger for godkjente og ikke utførte oppgaver i avsluttede, tidligere uker. Mangler visningen, henter appen originalene.
-
-Kjør `npm run benchmark` for å måle lokal ytelse med 4–260 uker syntetisk historikk. Sammenlign på samme maskin med samme Node-versjon. Se [teknisk plan](docs/teknisk-plan.md) for metode og målinger.
+Kjør `npm run benchmark` med 4, 52, 156 og 260 uker syntetisk historikk. Volumtallene gjelder ukomprimert JSON. Sammenlign på samme maskin med samme Node-versjon. Se [tidligere målinger](https://github.com/nilsrle/kryssav/blob/f5bceb8cb76f4fa07e864c826beefbee64c08dba/docs/teknisk-plan.md).
 
 `npm test` tester reglene, lagringen, påminnelsens adresse og feilmeldinger, at tekst fra databasen aldri blir HTML på skjermen, at bygget til GitHub Pages bare har appens filer, og at sikkerhetsreglene i siden (CSP) passer appen.
 
@@ -325,7 +319,7 @@ Arbeidsflyten publiserer med GitHub Actions. Da trengs ingen `CNAME`-fil i repoe
 
 Første gangen kan GitHub spørre om miljøet `github-pages` skal godkjennes. Godkjenn det.
 
-Beskytt `main`, så ingen kan publisere uten en pull request med grønne tester (CI-02 i [CODE_REVIEW.md](CODE_REVIEW.md)):
+Beskytt `main`, så ingen kan publisere uten en pull request med grønne tester:
 
 1. Settings → Branches → Add branch ruleset (eller «Add rule») for `main`.
 2. Krev pull request før merge, og krev at sjekken `test` er grønn.
@@ -359,7 +353,7 @@ Publishable-nøkkelen og den eldre anon-nøkkelen er laget for å ligge i nettle
 ## Supabase
 
 1. Gå til https://supabase.com og opprett et gratis prosjekt.
-2. Åpne SQL Editor, lim inn hele `supabase/schema.sql`, og kjør.
+2. Ved ny installasjon åpner du SQL Editor, limer inn hele `supabase/schema.sql` og kjører filen.
 3. Legg inn din egen Google-adresse som forelder i den første familien (`f-1`), i SQL Editor. Bytt ut adressen og navnet:
 
    ```sql
@@ -369,33 +363,8 @@ Publishable-nøkkelen og den eldre anon-nøkkelen er laget for å ligge i nettle
 
    Logg inn i appen med den adressen og trykk «Bli med». Fra 1.19.0 legger `schema.sql` ikke inn eksempeladresser. Det første barnet heter Fugl og starter i dag med én uke om gangen. Navnet og ukeplanen endres under Mer → Familien → Barn.
 4. Du kan også legge til adressene senere i appen når du selv er logget inn som forelder: en forelder under Mer → Familien → Inviter forelder, og et barn under Mer → Familien → Barn → barnet, på kortet «Telefonen til …» (fra 1.34.0). Der er barnet valgt, så kontoen er koblet til barnet med en gang. Har familien bare ett barn, kobles en barnekonto uten barn til det barnet når `schema.sql` kjøres. Fra 1.11.0 blir ingen med av seg selv. Den som står i listen, ser «Invitasjon» når den logger inn, og trykker «Bli med» eller «Nei takk». «Nei takk» fjerner e-posten fra listen. KryssAv sender ingen e-post når du legger inn en adresse. Fra 1.22.0 kommer det derfor en boks rett under skjemaet med **Del invitasjonen** (delingsmenyen på telefonen: SMS, Messenger, e-post og så videre), **Kopier teksten** og **Send på e-post**. Teksten sier hvem som er lagt inn, i hvilken familie, hva de skal trykke, og hvilken e-post de skal logge inn med, og lenken til appen følger med. For foreldre vises **Del invitasjon** mens invitasjonen venter. Fjerner du en e-post, mister den kontoen tilgangen med en gang. Appen spør først. Du kan ikke fjerne din egen konto eller gjøre den til en barnekonto. Det må den andre forelderen gjøre, så familien alltid har minst én forelder. Fra 1.34.0 bytter ingen e-post rolle i appen: fjern den først, og legg den inn på nytt på riktig sted. I SQL Editor kan du fortsatt endre alt.
-5. Kjør `supabase/schema.sql` på nytt hvis du allerede har kjørt en eldre utgave. Filen kan kjøres flere ganger. Den endrer ikke oppgaver, beløp, uker, godkjenninger eller utbetalinger som finnes. Standardoppgavene legges bare inn første gang. Når en ny versjon endrer databasen, sier `CHANGELOG.md` at filen må kjøres på nytt, og når. Kjør den da i Supabase → SQL Editor. GitHub Pages oppdaterer bare nettsiden, ikke databasen. Til det er gjort, sier appen at databasen ikke er oppdatert.
-6. Fra versjon 1.1.0 kan familien ha flere barn. Første gang den nye filen kjøres, lages barnet Fugl av de gamle innstillingene: ukeplan, bonus, betaler, Fugls påminnelse og Fugls emne. Alle oppgaver, plikter, uker, godkjenninger og utbetalinger blir Fugls. Ukene får ny id med barnet foran, for eksempel `fugl_2027-01-01`. Utbetalingene beholder sin id og følger med.
-   Fra versjon 1.4.0 kan databasen ha flere familier. Første gang den nye filen kjøres, blir alt dere har, familien «Mamma og Nils» med id `f-1`. Påminnelsen og emnene til Mamma og Nils flyttes dit fra innstillingene. Appen ser lik ut for dere. En ny familie lages foreløpig i SQL Editor, som vist under.
-   Fra versjon 1.5.0 står de voksne i familien i en egen liste. Første gang den nye filen kjøres, blir Nils og Mamma de voksne i familien `f-1`, med emnene de hadde. Hvem som betaler for hvert barn, er det samme som før.
-   Fra versjon 1.6.0 kan en utbetaling ha en takk fra forelderen (`payouts.thanks`), og familien kan velge innsending ved ukeslutt (`families.auto_submit`, av som standard).
-   Fra versjon 1.7.0 lagres en godkjenning samlet av databasefunksjonen `approve_week`. Til `schema.sql` er kjørt på nytt, lagrer appen godkjenningen som før. Databasen har også en versjon. Er den eldre enn appen, får foreldrene en gul stripe øverst om å kjøre `schema.sql` på nytt.
-   Fra versjon 1.8.0 har barna sparemål (`goals`), og påminnelsen husker hvilke utbetalinger den har minnet om (`pay_reminders`). Til `schema.sql` er kjørt på nytt, mangler sparemålet, og den som betaler, får ingen påminnelse. Resten virker.
-   Fra versjon 1.10.0 kan en familie opprettes i appen, og en forelder kan lage koder for å bli med. Det krever at `schema.sql` er kjørt. Se [Nye familier og koder](#nye-familier-og-koder). Til den er kjørt, sier appen at databasen ikke kjenner koder ennå.
-   Fra versjon 1.11.0 må den som står i familielisten, svare ja før kontoen blir med. Kontoer som allerede er med, merker ingen forskjell. En forelder kan slette et barn eller hele familien i appen. Til `schema.sql` er kjørt, sier appen at databasen ikke er oppdatert når noen prøver.
-   Fra versjon 1.12.0 kan en slettet familie hentes tilbake i sju dager. Kjør `schema.sql` før appen publiseres. Databasen virker også med 1.11.0 av appen, men 1.12.0 av appen sier at slettingen kan angres, og det stemmer ikke før `schema.sql` er kjørt.
-   Fra versjon 1.13.0 lagres «Send tilbake» av databasefunksjonen `send_back`, og en godkjent oppgave kan ikke endres med vanlig lagring. Kjør `schema.sql` **før** appen publiseres. 1.12.0 av appen virker med den nye databasen. Med en eldre database sier 1.13.0 av appen at databasen ikke er oppdatert når en forelder sender tilbake, og ingenting lagres. Godkjenning virker.
-   Fra versjon 1.15.0 gjelder en kode for en voksen i 5 minutter, og de voksne får varsel når en ny forelder kommer inn med kode. Hvem som opprettet en familie, kan ikke endres fra appen. Kjør `schema.sql`. Rekkefølgen er fri: 1.14.0 av appen virker med den nye databasen, og 1.15.0 av appen virker med den gamle, men da får foreldrene en gul stripe om å kjøre `schema.sql`.
-   Fra versjon 1.14.0 lagrer påminnelsen når den kjørte (`reminder_ran`). Foreldrene ser tidspunktet under Mer → Varsler, og får en gul stripe når det er mer enn tre timer siden. Kjør `schema.sql`. 1.13.0 av appen virker med den nye databasen. Med en eldre database går påminnelsen som før, og loggen får en gul advarsel om at tidspunktet ikke er lagret.
-   Fra versjon 1.19.0 sjekker `approve_week` at betaleren er den uken skal ha nå, barnets telefon laster ikke lenger familien om og om igjen, og påminnelsen husker hvem som ikke fikk varselet (`reminder_log.retry`). Kjør `schema.sql`. Rekkefølgen er fri. Med den gamle databasen får foreldrene en gul stripe, barnets telefon laster familien hele tiden som før, og påminnelsen sletter merket når ntfy svarer feil for alle. Fikk bare noen varselet, står det en advarsel i loggen.
-   Fra versjon 1.20.0 kopieres bildet til en oppgave ikke lenger inn i hver uke, tilgangsreglene sjekker tilgangen én gang per spørring, og `claim_membership` skriver bare når noe er endret. Kjør `schema.sql`. Rekkefølgen er fri. 1.19.0 av appen virker med den nye databasen, men viser ikke bildet i ukene før appen er oppdatert. Med den gamle databasen får foreldrene en gul stripe.
-   Fra versjon 1.22.0 kan telefonen til et barn kobles til med et tall med seks sifre (`pairings`, `start_pairing`, `pairing_status`, `offer_pairing`, `confirm_pairing`). Se [Koble til telefonen til et barn med et tall](#koble-til-telefonen-til-et-barn-med-et-tall-1220). Kjør `schema.sql`. Rekkefølgen er fri. 1.21.0 av appen virker med den nye databasen. Med den gamle databasen får foreldrene en gul stripe, og «Vis et tall» og «Koble til» sier at databasen må oppdateres. Koden fra en voksen virker som før.
-   Fra versjon 1.9.0 ser barna ikke emnene til de voksne, og databasen sender varslene som starter hos barnet. `schema.sql` slår på utvidelsen pg_net. Kan den ikke det, står det en advarsel i SQL Editor, og foreldrene får en gul stripe. Slå da på pg_net i Supabase → Database → Extensions, og kjør filen på nytt. Barna kan ha sett emnene før, så lag gjerne nye emner for de voksne under Mer → Varsler, steg 2, og abonner på dem i ntfy. Til `schema.sql` er kjørt, varsler barnets telefon som før.
-   Fra versjon 1.30.0 har databasen tabellene for varsler på telefonen (`push_subscriptions` og `push_outbox`) og funksjonene `save_push_subscription`, `forget_push_subscription`, `push_test`, `push_take` og `push_forget`. `child_action` legger et varsel i kø til de voksne når barnet sender inn uken, sender et anbud eller svarer på et motbud, men bare når en voksen i familien har slått på varsler. Kjør `schema.sql` etter at appen er publisert. 1.30.0 av appen virker med databasen 1.29.0, men viser en gul stripe, og «Slå på varsler» sier at databasen ikke er oppdatert. 1.29.0 av appen virker med den nye databasen.
-   Fra versjon 1.31.0 får barna varsler. `push_outbox` har kolonnen `child_id`, og den interne `queue_child_push` legger et varsel i kø til barnet når en voksen godkjenner uken (`approve_week`), sender en oppgave tilbake (`send_back`) eller svarer på et anbud (triggeren `push_mission_answer`). Kjør `schema.sql` etter at appen er publisert. 1.31.0 av appen virker med databasen 1.30.0, men viser en gul stripe hos de voksne, og barna får ingen varsler før `schema.sql` er kjørt. 1.30.0 av appen virker med den nye databasen.
-   Fra versjon 1.32.0 kommer påminnelsen som varsel. Påminnelsesjobben regner ut hvem som skal ha en påminnelse, og gir listen til `queue_reminders`. Bare `service_role` kan kalle den. Den merker påminnelsen (`reminder_log` eller `pay_reminders`) og legger varselet i køen i samme transaksjon. Så ber jobben `send-push` sende køen, med service-nøkkelen. Gjør dette i denne rekkefølgen: legg ut `send-push` på nytt fra `supabase/functions/send-push/` (den godtar nå service-nøkkelen), kjør `schema.sql`, og publiser appen. Publiseres appen først, sier påminnelsesjobben i loggen at påminnelsene ikke er sendt, og foreldrene får en gul stripe til `schema.sql` er kjørt. Er `send-push` ikke lagt ut på nytt, blir kjøringen rød med beskjed om det. 1.31.0 av appen virker med den nye databasen.
-   Fra versjon 1.33.1 kan en forelder legge til et barn igjen. Fra 1.20.0 til 1.33.0 avviste databasen et nytt barn fra appen med «new row violates row-level security policy for table children» (RLS-01). Regelen for å lese `children` slipper nå en forelder i familien gjennom før den slår opp barnet. Kjør `schema.sql` **før** appen publiseres. Med en eldre database får foreldrene beskjed om at databasen ikke er oppdatert. 1.33.0 av appen virker med den nye databasen.
-   Fra 1.47.0 ligger fuglens navn, antrekk og demping på barnets profil. Fra 1.48.0 lagres egne kombinasjoner i `children.bird_wardrobe`. Kjør hele `supabase/schema.sql` før publisering og kontroller at `schema_version.version` er `1.55.0`. Tidligere antrekk beholdes.
+5. For eksisterende databaser følger du [databaseoppgraderinger](#databaseoppgraderinger). Nye familier kan opprettes i appen. Her er et eksempel på manuelt oppsett.
 
-   Fra 1.36.0 krever nye foreldre en egen konto. Kjør hele `supabase/schema.sql` før den nye klienten publiseres. Gamle rotasjoner får en fast deltakerliste. Se [oppgraderingen](docs/arkitektur.md#familien-i-1360).
-
-   Fra versjon 1.33.0 kan et barn ha pause (F-01). `children` har kolonnene `pause_from` og `pause_until`, og `periods` har `paused`. `maintain_periods` setter pausen på uken som pågår, og lager ingen oppgaver i den. `child_action('pick')` avviser en uke på pause, og et barn kan ikke endre `paused`. Kjør `schema.sql` **før** appen publiseres. Appen lagrer de nye kolonnene, så med en eldre database får foreldrene beskjed om at databasen ikke er oppdatert når de lagrer. 1.32.0 av appen virker med den nye databasen, men ser ikke pausen.
-   Fra versjon 1.29.0 er ntfy fjernet. `schema.sql` sletter kolonnene med emner (`ntfy_topic`, `ntfy_nils`, `ntfy_mor`, `ntfy_fugl`), kolonnen `schema_version.notify` og funksjonene som sendte varsler. Ingen familie hadde fylt inn et emne, så ingen data går tapt. Publiser appen **før** du kjører `schema.sql`. 1.29.0 av appen virker med den gamle databasen, men viser en gul stripe til `schema.sql` er kjørt. En eldre app som fortsatt er åpen etter at `schema.sql` er kjørt, kan ikke lagre et nytt barn eller en ny voksen før den er lastet på nytt. pg_net blir stående hvis den er slått på, men brukes ikke.
    ```sql
    -- En ny familie med ett barn og en forelder, laget for hånd. Fra 1.10.0 kan forelderen gjøre dette i appen.
    -- Id-ene må være nye: små bokstaver, tall og bindestrek.
@@ -408,8 +377,8 @@ Publishable-nøkkelen og den eldre anon-nøkkelen er laget for å ligge i nettle
    ```
 
    Navnet på familien står i barnas uke, for eksempel «Per er hos Familien Berg denne uken». Forelderen logger inn, legger til oppgavene og flere voksne i appen. Samme e-post kan stå i flere familier. Da åpner appen den familien som var åpen sist på telefonen, og «Familier» under Mer eller Meg bytter.
-7. Gå til Project Settings → API Keys. Kopier Project URL og den offentlige nøkkelen. Det kan være den nye **publishable**-nøkkelen (`sb_publishable_...`) eller den eldre **anon**-nøkkelen (`eyJ...`). Begge virker i appen.
-8. Lim dem inn i `js/config.js` i feltet `supabaseAnonKey`:
+6. Gå til Project Settings → API Keys. Kopier Project URL og den offentlige nøkkelen. Det kan være den nye **publishable**-nøkkelen (`sb_publishable_...`) eller den eldre **anon**-nøkkelen (`eyJ...`). Begge virker i appen.
+7. Lim dem inn i `js/config.js` i feltet `supabaseAnonKey`:
 
 ```js
 window.KRYSSAV_CONFIG = {
@@ -420,7 +389,7 @@ window.KRYSSAV_CONFIG = {
 };
 ```
 
-9. Commit og push. Ikke lim inn `sb_secret_...` eller `service_role`.
+8. Commit og push. Ikke lim inn `sb_secret_...` eller `service_role`.
 
 Etter dette må alle logge inn. Prøvedata fra telefonen blir ikke kopiert over.
 
@@ -447,7 +416,7 @@ Barnet trenger ikke vente på en kode. Slik gjør dere:
 
 Tallet gjelder i 10 minutter. Etter at en forelder har skrevet det, har telefonen minst 5 minutter på å si ja. «Nytt tall» gir et nytt. Kjenner barnet ikke familien eller navnet, trykker det **Nei**. Da får telefonen et nytt tall, og familien som skrev tallet, får ikke telefonen. Det er derfor telefonen må si ja: et tall med seks sifre kan gjettes, men den som gjetter, kommer ikke inn uten at noen trykker «Ja» på telefonen til barnet. Databasen har bare en hash av tallet. Koden fra 1.10.0 virker fortsatt, under «Jeg har fått en kode».
 
-Tallet krever databasen 1.22.0. Kjør hele `supabase/schema.sql` i SQL Editor etter at denne versjonen er publisert, eller før. Til det er gjort, sier appen at databasen må oppdateres når noen trykker **Vis et tall** eller **Koble til**.
+Hvis **Vis et tall** eller **Koble til** melder at databasen må oppdateres, sjekk [skjemaversjonen](#databaseoppgraderinger).
 
 Nye familier er av som standard. Slik lar du alle som logger inn med en bekreftet e-post, opprette sin egen familie. Da får foreldre uten familie valget «Opprett en ny familie» på velkomstsiden.
 
@@ -516,7 +485,7 @@ På iPhone:
 
 Appen husker i en time hvilken e-post koden ble sendt til. Starter appen på nytt mens personen leser e-posten, står den fortsatt på steget med koden.
 
-Får noen ikke e-postkoden, sier appen hvorfor. Uten egen e-posttjeneste (SMTP) i Supabase sendes koden bare til medlemmer av Supabase-teamet, og appen ber da om Google-innlogging eller en kode fra en voksen. Se OPS-04 i [CODE_REVIEW.md](CODE_REVIEW.md). KryssAv sender koden fra hei@kryssav.no. Se [E-post fra kryssav.no](#e-post-fra-kryssavno).
+Får noen ikke e-postkoden, sier appen hvorfor. Uten egen e-posttjeneste (SMTP) i Supabase sendes koden bare til medlemmer av Supabase-teamet, og appen ber da om Google-innlogging eller en kode fra en voksen. KryssAv sender koden fra hei@kryssav.no. Se [E-post fra kryssav.no](#e-post-fra-kryssavno).
 
 ### Logg inn som forelder
 
@@ -636,17 +605,17 @@ Slik settes det opp, én gang:
    ```
 
    Legger du den ut fra Supabase-sidene, slå av «Verify JWT» under funksjonens innstillinger.
-4. Kjør `supabase/schema.sql` i Supabase → SQL Editor.
+4. Kontroller at [databasen er oppdatert](#databaseoppgraderinger).
 5. Lim inn den offentlige nøkkelen i `vapidPublicKey` i `js/config.js`, og push til `main`. Den offentlige nøkkelen er laget for å ligge i nettleseren.
 6. Hver voksen åpner Mer → Varsler på sin telefon og trykker **Slå på varsler på denne telefonen**, og så **Send testvarsel**. Barna gjør det samme under Meg → Innstillinger (fra 1.31.0). På iPhone og iPad må appen ligge på Hjem-skjermen først (iOS 16.4 eller nyere). Åpne den derfra.
 
-KryssAv har gjort steg 1 til 5: nøklene er laget og ligger i Supabase, `send-push` er lagt ut, databasen er 1.31.0, og den offentlige nøkkelen står i `js/config.js`. For påminnelsen (1.32.0) må `send-push` legges ut på nytt og `schema.sql` kjøres. Telefonene henter `config.js` fra nettet først, så nøkkelen kommer frem uten en ny versjon av appen. Det som gjenstår, er steg 6 på hver telefon.
+Ved endringer i `send-push` må funksjonen publiseres separat fra GitHub Pages. Telefonene henter `config.js` fra nettet først.
 
 Slik virker det:
 
 - Databasen legger varselet i en kø (`push_outbox`) i samme transaksjon som det barnet eller den voksne gjorde. Det skjer bare når mottakeren har slått på varsler: en voksen i familien, eller barnet selv.
 - Appen ber funksjonen `send-push` sende køen. Påminnelsesjobben gjør det samme hver gang den kjører, med service-nøkkelen (fra 1.32.0). Funksjonen tar ingen data fra den som kaller. Den henter køen med service-nøkkelen, krypterer hvert varsel for hver telefon og sender det. Svarer tjenesten at telefonen er borte, sletter den telefonen.
-- Et varsel som ikke er sendt etter et døgn, slettes. Det samme gjør telefonene til en konto som ikke har vært med i noen familie på et døgn.
+- Køen reserverer varsler i fem minutter. Ved midlertidig feil kan samme varsel prøves igjen. Ved neste uttak fjernes varsler eldre enn ett døgn og varsler med fem forsøk etter at reservasjonen er utløpt. Abonnement eldre enn ett døgn fjernes hvis kontoen mangler familiemedlemskap.
 - Loggen til funksjonen har bare antall og statuskoder, aldri tekst, navn eller adresser.
 - Bytter du nøkler, slås varsler av på alle telefonene neste gang appen åpnes. Da må hver voksen og hvert barn trykke «Slå på varsler» igjen.
 
@@ -670,13 +639,13 @@ Feiler kjøringen, står årsaken i loggen på linjen med rødt merke:
 
 - «Adressen i SUPABASE_URL ser feil ut»: lim inn Project URL på nytt.
 - «Supabase avviste nøkkelen»: `SUPABASE_SERVICE_ROLE_KEY` er den offentlige nøkkelen eller skrevet feil.
-- «Service-nøkkelen får ikke lese tabellene» eller «Databasen er ikke oppdatert»: kjør hele `supabase/schema.sql` på nytt i Supabase → SQL Editor.
+- Ved feil om lesetilgang eller utdatert database, kontroller service-nøkkelen, rettighetene og [skjemaversjonen](#databaseoppgraderinger).
 - «Sendefunksjonen avviste nøkkelen (send-push → 401)»: legg ut `send-push` fra 1.32.0 på nytt. En eldre `send-push` godtar bare innloggede brukere.
-- En gul advarsel «Påminnelsene er ikke sendt»: databasen er eldre enn 1.32.0. Kjør `schema.sql`. «Varslene er ikke sendt nå (send-push → 503)»: VAPID-nøklene mangler i Supabase.
+- Ved «Påminnelsene er ikke sendt», sjekk Påminnelse i GitHub Actions. Ved 503 fra `send-push`, kontroller VAPID-nøklene i Supabase.
 
 ### Start påminnelsen fra Cloudflare
 
-GitHub starter planlagte oppdrag sent eller ikke i det hele tatt (OPS-03 i [CODE_REVIEW.md](CODE_REVIEW.md)). En liten Cloudflare Worker starter derfor oppdraget «Påminnelse» 8 og 38 minutter over hver time. Workeren ber bare GitHub kjøre oppdraget. Påminnelsen kjører fortsatt i GitHub Actions, og nøkkelen til Supabase ligger bare der. Cloudflares gratisplan holder, og kontoen fra Turnstile kan brukes.
+GitHub starter planlagte oppdrag sent eller ikke i det hele tatt. En liten Cloudflare Worker starter derfor oppdraget «Påminnelse» 8 og 38 minutter over hver time. Workeren ber bare GitHub kjøre oppdraget. Påminnelsen kjører fortsatt i GitHub Actions, og nøkkelen til Supabase ligger bare der. Cloudflares gratisplan holder, og kontoen fra Turnstile kan brukes.
 
 Sett den opp når 1.14.0 er på `main`. Før det tar ikke oppdraget imot starten fra workeren.
 
@@ -774,7 +743,7 @@ Dette gjøres én gang, i denne rekkefølgen. Gjør det en kveld når ingen bruk
 
 Har en telefon appen fra den gamle adressen, henter service workeren siden fra nettet først og blir sendt videre. Svarer ikke nettet innen 3 sekunder, viser den kopien på den gamle adressen. Den virker, men neste gang med nett havner telefonen på kryssav.no.
 
-Cloudflare-proxyen (oransje sky) er av. Da lager og fornyer GitHub sertifikatet selv, og en ny versjon kommer ut med en gang. Svarhodene fra SEC-09 i [CODE_REVIEW.md](CODE_REVIEW.md) krever proxyen og kommer i en egen versjon. Legg da bare faste hoder i Cloudflare, for eksempel `frame-ancestors`, HSTS og `nosniff`. CSP-en med hashen av importkartet blir i `index.html`, fordi hashen endres i hver versjon.
+Cloudflare-proxyen (oransje sky) er av. Da lager og fornyer GitHub sertifikatet selv, og en ny versjon kommer ut med en gang. Ekstra svarhoder kan settes dersom proxyen aktiveres. Legg da bare faste hoder i Cloudflare, for eksempel `frame-ancestors`, HSTS og `nosniff`. CSP-en med hashen av importkartet blir i `index.html`, fordi hashen endres i hver versjon.
 
 Når ingen bruker den gamle adressen lenger: slett `https://nilsrle.github.io/kryssav/` fra Redirect URLs i Supabase og `nilsrle.github.io` fra Turnstile.
 
@@ -809,6 +778,4 @@ Etterpå:
 
 ## Videre endringer
 
-Les `AGENTS.md` før du endrer noe. Der står arkitektur, filkart, dataflyt og reglene agenten må følge. Lengre forklaring av skjema og lagring ligger i `docs/arkitektur.md`. Oppdater README, `docs/regler.md` og `CHANGELOG.md` i samme endring når oppførselen endres.
-
-Siste kodegjennomgang står i [CODE_REVIEW.md](CODE_REVIEW.md), med funn og en handlingsplan. Forslag til ny funksjonalitet, med kilder, står i [docs/funksjonsforslag.md](docs/funksjonsforslag.md).
+Start med [AGENTS.md](AGENTS.md), [kodekartet](docs/kodekart.md) og [åpne oppgaver](docs/prosjektplan.md). Se [arkitektur](docs/arkitektur.md) for skjema og lagring. Oppdater README, [regler](docs/regler.md) og [endringslogg](CHANGELOG.md) når oppførselen endres.

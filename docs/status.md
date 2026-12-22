@@ -5,7 +5,7 @@ Oppdateres av `npm run release` fra endringsloggen, appen og prosjektplanen.
 - Utgave i denne koden **1.65.0** · 2026-12-22
 - Forventet databaseskjema **1.65.0**
 - Hurtigbuffer `kryssav-v53801842224311`
-- Neste forslag i planen: Konfigurer avsender og sendenøkkel, og kontroller levering til kontakt@kryssav.no. Skjemaet i produksjon ble oppgradert til 1.65.0 den 22. desember. Se [driftsbeskrivelsen](tilbakemelding.md).
+- Neste forslag i planen: Kontroller avsender, sendenøkkel og levering til kontakt@kryssav.no etter [driftsbeskrivelsen](tilbakemelding.md).
 
 [Produksjon](https://kryssav.no/) · [Endringer](../CHANGELOG.md) · [Plan](prosjektplan.md) · [Kodekart](kodekart.md) · [Publisering](publisering.md)
 
