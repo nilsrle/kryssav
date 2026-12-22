@@ -31,9 +31,13 @@ export function sendNetim(password, ids, run = spawnSync) {
     const escaped = password.replaceAll("\\", "\\\\").replaceAll('"', '\\"');
     const result = run("curl", [
       "--disable", "--silent", "--config", "-", "--proto", "=smtps", "--tlsv1.2",
-      "--connect-timeout", "10", "--max-time", "30", "--mail-from", sender, "--mail-rcpt", recipient,
+      "--connect-timeout", "25", "--max-time", "45", "--write-out", "tcp=%{time_connect};bytes=%{size_upload}", "--mail-from", sender, "--mail-rcpt", recipient,
       "--upload-file", file, "smtps://mail1.netim.hosting:465",
-    ], { input: `user = "${sender}:${escaped}"\n`, env: { PATH: process.env.PATH }, timeout: 35000 });
+    ], { input: `user = "${sender}:${escaped}"\n`, env: { PATH: process.env.PATH }, timeout: 50000 });
+    // Bare et dokumentert brudd før TCP-tilkobling kan utløse en ny test.
+    if (result.status === 28 && /^tcp=0(?:\.0+)?;bytes=0$/.test(String(result.stdout))) {
+      throw Object.assign(new Error("SMTP feilet (curl 28)"), { code: "NETIM_UNREACHABLE" });
+    }
     if (result.status !== 0) throw new Error("SMTP feilet (curl " + (result.status ?? "ukjent") + ")");
   } finally {
     rmSync(file, { force: true });
@@ -70,7 +74,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
   } catch (error) {
     const reason = /^SMTP feilet \(curl (\d+|ukjent)\)$/.test(error.message) ? error.message : "Kontroller oppsettet";
-    console.error("::error::" + reason + ". Sjekk NETIM_SMTP_PASSWORD og Netim. Ubekreftede varsler prøves igjen.");
-    process.exitCode = 1;
+    if (error.code === "NETIM_UNREACHABLE") console.warn("::warning::Ingen TCP-forbindelse til Netim. Ingen e-post er sendt.");
+    else console.error("::error::" + reason + ". Sjekk NETIM_SMTP_PASSWORD og Netim. Ubekreftede varsler prøves igjen.");
+    process.exitCode = process.argv.includes("--test-mail") && error.code === "NETIM_UNREACHABLE" ? 75 : 1;
   }
 }
