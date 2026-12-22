@@ -2,7 +2,7 @@
 
 ## Utviklerverktøy
 
-- Netim-testen prøver én annen maskin hvis første forsøk fikk tidsavbrudd før tilkobling.
+- Netim-testen prøver én annen maskin hvis første forsøk fikk tidsavbrudd før tilkobling. Videresending til innboksen ble bekreftet 22. desember 2026.
 
 - Git bruker LF for tekstfiler. GitHub tester mobilflyten i Chrome med syntetiske data. Mobiltesten bytter service worker og kontrollerer lagret antrekk og betaling etter omstart uten nett.
 - `npm run check:feedback` sjekker GitHub for manglende e-postoppsett uten å sende meldinger.

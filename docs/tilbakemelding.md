@@ -2,6 +2,8 @@
 
 ## Netim SMTP fra 1.65.1
 
+22. desember 2026 godkjente Netim [testmeldingen fra GitHub Actions](https://github.com/nilsrle/kryssav/actions/runs/51055100623). Meldingen fra hei@kryssav.no til kontakt@kryssav.no ble også funnet i innboksen etter videresending. Ingen ekstra sending var nødvendig i denne kjøringen. Testen bekrefter e-postveien. Den brukte ingen meldinger fra Supabase.
+
 - `scripts/feedback.mjs` bruker curl med sertifikatkontroll og kryptert SMTP direkte til [mail1.netim.hosting på port 465](https://support.netim.com/en/docs/general-public/email/set-up-my-email-client). Avsender og brukernavn er hei@kryssav.no. Mottaker er kontakt@kryssav.no som videresendes hos Netim.
 - Lagre postkassepassordet i GitHub Settings → Secrets and variables → Actions → `NETIM_SMTP_PASSWORD`. Oppdater også Supabase Authentication → SMTP Settings ved passordbytte. Begge tjenestene bruker samme konto. Ikke endre DNS for denne overgangen. Tidligere sendenøkkel brukes ikke lenger.
 - Velg Actions → Test Netim SMTP → Run workflow på main. Testen kan også startes med `[test-netim]` i en commit på main som endrer `scripts/feedback.mjs`. Den sender én fast melding med emnet «Test av e-postvarsler fra KryssAv». Testen har ingen Supabase-nøkkel og berører ingen meldinger i køen.
