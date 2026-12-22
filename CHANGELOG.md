@@ -2,7 +2,7 @@
 
 ## Utviklerverktøy
 
-- Git bruker LF for tekstfiler. GitHub tester mobilflyten i Chrome med syntetiske data.
+- Git bruker LF for tekstfiler. GitHub tester mobilflyten i Chrome med syntetiske data. Mobiltesten bytter service worker og kontrollerer lagret antrekk og betaling etter omstart uten nett.
 - `npm run check:feedback` sjekker GitHub for manglende e-postoppsett uten å sende meldinger.
 
 ## 1.65.1 – 2026-12-22
