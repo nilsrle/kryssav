@@ -46,6 +46,10 @@ try {
   }
   await login.context().close();
 
+  // Start med et annet cachenavn. Bytt til den faktiske workeren etter lagring.
+  const worker = files.get("/sw.js");
+  const version = worker.toString().match(/const CACHE = "(kryssav-v\d+)"/)[1];
+  files.set("/sw.js", worker.toString().replace(version, "kryssav-v0"));
   const page = await browser.newPage(mobile);
   page.setDefaultTimeout(5000);
   page.on("pageerror", error => errors.push(error.message));
@@ -54,6 +58,14 @@ try {
   await page.goto(origin + "/?dato=2026-12-02");
   await page.getByText("Prøvemodus", { exact: true }).waitFor();
   await click('[data-role="child"]');
+
+  const cap = '[data-action="dress-item"][data-id="cap"]';
+  await click('[data-tab="meg"]');
+  await click('[data-action="dress-open"]');
+  await click('[data-action="dress-slot"][data-id="head"]');
+  await click(cap);
+  await click('[data-action="dress-save"]');
+  await click('[data-tab="oppgaver"]');
 
   await page.getByRole("button", { name: /Vask badet oppe.*Vis sjekkliste/ }).click();
   for (let i = 0; i < 3; i++) await click('[data-action="criterion"][aria-pressed="false"]');
@@ -67,6 +79,14 @@ try {
   await click('[data-action="mark-paid"]');
   await page.getByText(/er registrert som betalt/).waitFor();
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  assert.ok(await page.evaluate(() => caches.has("kryssav-v0")));
+  files.set("/sw.js", worker);
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.update();
+  });
+  await page.waitForFunction(async name => await caches.has(name) && !(await caches.has("kryssav-v0")), version);
+  await page.getByText(/er registrert som betalt/).waitFor();
   await page.context().setOffline(true);
   await page.reload();
   await click('[data-role="parent"]');
@@ -74,8 +94,15 @@ try {
   await page.getByText(/Nils har betalt/).waitFor();
   assert.match(await page.locator("body").innerText(), /Betalt hittil\s+80\s+kr/);
   assert.equal(await page.locator('[data-action="mark-paid"]').count(), 0);
+  await click('[data-role="child"]');
+  const close = page.locator('[data-action="close-celebrate"]');
+  if (await close.isVisible()) await close.click();
+  await click('[data-tab="meg"]');
+  await click('[data-action="dress-open"]');
+  await click('[data-action="dress-slot"][data-id="head"]');
+  assert.equal(await page.locator(cap).getAttribute("aria-pressed"), "true");
   assert.deepEqual(errors, []);
-  console.log("OK – rollevalg, sjekkliste, innsending, godkjenning og betaling etter frakoblet omstart.");
+  console.log("OK – rollevalg, sjekkliste, innsending, godkjenning, betaling og antrekk etter oppdatering og frakoblet omstart.");
 } finally {
   await browser.close();
   server.close();

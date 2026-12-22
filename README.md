@@ -257,7 +257,7 @@ Fra 1.30.0 kan de voksne få varsler på telefonen, uten en egen app (Web Push).
 | `npm run status` | Utgave, forventet skjema, neste forslag og lokal Git-status |
 | `npm run status -- --live` | Også GitHub-kjøringer for gjeldende commit |
 | `npm run status:write` | Oppdatert statusfil fra endringslogg, skjema, cache og plan |
-| `npm run test:browser` | Mobiltest i installert Chrome etter `npm ci --ignore-scripts`. Tester rollevalg uten ekte innlogging, deretter sjekkliste, innsending, godkjenning og betaling i prøvemodus med omstart uten nett |
+| `npm run test:browser` | Mobiltest i installert Chrome etter `npm ci --ignore-scripts`. Tester rollevalg uten ekte innlogging, deretter sjekkliste, innsending, godkjenning og betaling i prøvemodus. Sjekker at antrekk og betaling overlever bytte av service worker og omstart uten nett |
 | `npm run check:feedback` | Leser siste SMTP-test og siste fullførte påminnelsesjobb på main fra GitHub. Fanger opp advarsler om manglende e-postoppsett. Bekreft faktisk levering i innboksen |
 | `npm run verify` | Node-tester og lokalt bygg |
 | `npm run release` | Klargjøring inkludert databasetester på isolert testserver. Oppretter og sletter testdatabasene |
