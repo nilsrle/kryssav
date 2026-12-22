@@ -34,3 +34,7 @@ jobs:
         run: npm test
       - name: Databasetester
         run: npm run test:db
+      - name: Mobiltest i Chrome
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run test:browser

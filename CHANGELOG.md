@@ -1,5 +1,10 @@
 # Endringslogg
 
+## Utviklerverktøy
+
+- Git bruker LF for tekstfiler. GitHub tester mobilflyten i Chrome med syntetiske data.
+- `npm run check:feedback` sjekker GitHub for manglende e-postoppsett uten å sende meldinger.
+
 ## Dokumentasjon etter 1.65.0
 
 - Samlet åpne oppgaver i [prosjektplanen](docs/prosjektplan.md). Eldre planer, analyser og gjennomganger finnes i [Git-historikken](https://github.com/nilsrle/kryssav/tree/f5bceb8cb76f4fa07e864c826beefbee64c08dba).

@@ -4,9 +4,9 @@
 
 > Fortsett med KryssAv. Les AGENTS.md og kjør npm run status. Kontroller siste main og lokale endringer. Bruk docs/prosjektplan.md og docs/kodekart.md for å finne neste oppgave og relevante tester. Vent med publisering til jeg ber om det.
 
-Klon ved behov med `gh repo clone nilsrle/kryssav`. Bruk Node 22 eller nyere, Git og curl. GitHub CLI med lesetilgang trengs for direktestatus. Ingen npm-pakker må installeres.
+Klon ved behov med `gh repo clone nilsrle/kryssav`. Bruk Node 22 eller nyere, Git og curl. GitHub CLI med lesetilgang trengs for direktestatus. Enhetstestene og bygget krever ingen npm-pakker. Mobiltesten krever Chrome og `npm ci --ignore-scripts` før `npm run test:browser`.
 
-På Windows kan du bruke `git clone -c core.autocrlf=false https://github.com/nilsrle/kryssav.git` ved ny kloning. Behold LF i kildefilene. CRLF endrer innholdet som brukes til å beregne hurtigbufferversjon og CSP-hash, og kan gi feil i testen av arbeidsflyten for påminnelser.
+`.gitattributes` holder tekstfiler på LF også i Windows. Hvis en eldre arbeidsmappe har CRLF, test i en ny klone før du regenererer appfilene.
 
 1. Kjør `npm run status`, deretter `git fetch origin main`. Sammenlign med `git status -sb`.
 2. På ren main kan du hente endringer med `git pull --ff-only origin main`. Bevar lokale endringer og undersøk avvik før du fortsetter.

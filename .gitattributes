@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.woff2 binary
+*.png binary
+*.ico binary
+vendor/LICENSES.txt -text
