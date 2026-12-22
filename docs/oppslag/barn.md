@@ -8,7 +8,7 @@ Fra 1.63 har «Vis ferdige oppgaver» ingen egen teller. Bruk `copyRows` også i
 
 Garderoben har én inngang på Meg. Under «Flere valg» åpner `dress-settings` navn og personlighet. Behold utkastet ved retur. Prøving av et låst plagg må aldri endre `draft.clothes`, den automatiske stilen eller favoritten. Se [garderoben](../fuglegarderoben.md).
 
-Arbeidet med fuglen og «Uker på rad» er beskrevet i [P-25 i prosjektplanen](../../PRODUCT_ANALYSIS.md#p-25-arbeidsplan-for-16-desember-2026). Sjekk status der før du begynner.
+Se [fuglegarderoben](../fuglegarderoben.md) for plagg, ukerekker og tester.
 
 - Fra 1.42 deler barn og foreldre `taskProgress`. Manglende valg teller med. `find-choice` flytter fokus til første valg. Ved delvis innsending må barnet bekrefte i `dialog.week-confirm` før `submit_week`. Ekstra viser godkjenning og peker på Meg for betalingsstatus. `weeksAchieved` beregner `paidKr`. `rememberMission` beholder forslaget i minnet ved fanebytte. `childDraftOwner` avgrenser det til konto, familie og barn.
 

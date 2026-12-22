@@ -6,6 +6,8 @@
 
 Klon ved behov med `gh repo clone nilsrle/kryssav`. Bruk Node 22 eller nyere, Git og curl. GitHub CLI med lesetilgang trengs for direktestatus. Ingen npm-pakker må installeres.
 
+På Windows kan du bruke `git clone -c core.autocrlf=false https://github.com/nilsrle/kryssav.git` ved ny kloning. Behold LF i kildefilene. CRLF endrer innholdet som brukes til å beregne hurtigbufferversjon og CSP-hash, og kan gi feil i testen av arbeidsflyten for påminnelser.
+
 1. Kjør `npm run status`, deretter `git fetch origin main`. Sammenlign med `git status -sb`.
 2. På ren main kan du hente endringer med `git pull --ff-only origin main`. Bevar lokale endringer og undersøk avvik før du fortsetter.
 3. Sjekk `npm run status -- --live` for begge GitHub-kjøringene på samme commit. Les bare relevant oppslag.

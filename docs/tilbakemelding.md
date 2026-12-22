@@ -7,6 +7,8 @@
 - Velg Actions → Test Netim SMTP → Run workflow på main. Testen kan også startes med `[test-netim]` i en commit på main som endrer `scripts/feedback.mjs`. Den sender én fast melding med emnet «Test av e-postvarsler fra KryssAv». Testen har ingen Supabase-nøkkel og berører ingen meldinger i køen.
 - Kontroller at Netim godtok sendingen i Actions, og sjekk deretter innboksen og søppelpost hos mottakeren av videresendingen. Et grønt SMTP-steg bekrefter bare at Netim tok imot meldingen. Hvis videresendingen feiler, kontroller adressen i Netim og eventuelle returer til hei@kryssav.no.
 - Skjema 1.65.0 ble [installert](../supabase/migrations/20261222094451_kryssav_1_65_feedback.sql) 22. desember. Ingen ny migrering. Bruk kun oppdiktede data ved testing.
+- Hold skjemaet utenfor Data API og sanntid. Kontroller rettighetene med Supabase Security Advisor.
+- Etter utrulling kan du sende en syntetisk tilbakemelding fra en prøvefamilie. Kontroller at Påminnelse setter `notified_at` og at neste kjøring ikke sender samme gruppe på nytt.
 
 ## Les og følg opp
 

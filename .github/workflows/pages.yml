@@ -41,7 +41,7 @@ jobs:
       # Bare filene appen trenger, publiseres. README, SQL, tester og dokumentasjon blir i repoet (FUGL-01).
       - name: Bygg siden
         run: node scripts/build-site.mjs _site
-      # Festet til commit, ikke til en tag som kan flyttes (CI-03 i CODE_REVIEW.md). Dependabot foreslår nye versjoner.
+      # Festet til commit, ikke til en tag som kan flyttes. Dependabot foreslår nye versjoner.
       - name: Last opp siden
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

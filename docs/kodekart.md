@@ -14,6 +14,7 @@ Søk etter funksjonsnavnet i riktig fil. Kjør for eksempel `node --test js/stor
 | Visuell utforming | `css/app.css`, `js/render.js` → `createAppView` | [Designprofil](designprofil.md) |
 | Database, roller og RPC | `supabase/schema.sql`, `supabase/migrations/`, `supabase/test/` | `npm run test:db`, [sikkerhet](oppslag/sikkerhet.md) |
 | Varsler og påminnelser | `worker/remind.js`, `scripts/remind.mjs`, `supabase/functions/send-push/` | `scripts/remind.test.mjs`, `scripts/push.test.mjs` |
+| Tilbakemeldinger | `js/render.js` → `feedbackCard`, `js/app.js` → `submitFeedback`, `scripts/feedback.mjs` | `js/render.test.js`, `scripts/feedback.test.mjs`, `supabase/test/27-feedback.sql`, [drift](tilbakemelding.md) |
 | Offline og cache | `sw.js`, `scripts/assets.mjs`, `index.html` | `scripts/sw.test.mjs`, `scripts/assets.test.mjs`, `scripts/csp.test.mjs` |
 | Status, bygg og produksjon | `scripts/project.mjs`, `scripts/build-site.mjs`, `scripts/verify-production.mjs` | `scripts/project.test.mjs`, [publisering](publisering.md) |
 
