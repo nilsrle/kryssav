@@ -18,11 +18,12 @@ test("Tom kø sender ingenting. Manglende nøkkel og e-postfeil kvitterer aldri"
   const empty = mock([]);
   await notifyFeedback(env, empty.request);
   assert.equal(empty.calls.length, 1);
-  for (const key of ["", "demo-mail"]) {
-    const failed = mock(ids, 503);
-    await assert.rejects(notifyFeedback({ ...env, FEEDBACK_RESEND_KEY: key }, failed.request));
-    assert.ok(!failed.calls.some(c => c.url.endsWith("feedback_ack")));
-  }
+  const waiting = mock(ids);
+  assert.equal(await notifyFeedback({ ...env, FEEDBACK_RESEND_KEY: "" }, waiting.request), "unconfigured");
+  assert.equal(waiting.calls.length, 1);
+  const failed = mock(ids, 503);
+  await assert.rejects(notifyFeedback(env, failed.request));
+  assert.ok(!failed.calls.some(c => c.url.endsWith("feedback_ack")));
 });
 test("Bare fast varsel til eieren, samme nøkkel ved nytt forsøk, kvittering etter sending", async () => {
   const { calls, request } = mock(ids);
@@ -32,7 +33,7 @@ test("Bare fast varsel til eieren, samme nøkkel ved nytt forsøk, kvittering et
   assert.equal(read.headers.apikey, "demo-db");
   assert.equal(mail.url, "https://api.resend.com/emails");
   assert.equal(mail.headers.Authorization, "Bearer demo-mail");
-  assert.deepEqual(mail.body.to, ["hei@kryssav.no"]);
+  assert.deepEqual(mail.body.to, ["kontakt@kryssav.no"]);
   assert.ok(!JSON.stringify(mail).includes(ids[0]));
   assert.ok(!JSON.stringify(mail).includes("demo-db"));
   assert.equal(mail.headers["Idempotency-Key"], calls[4].headers["Idempotency-Key"]);

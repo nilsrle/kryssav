@@ -308,7 +308,7 @@ function startStep(vm) {
       ${loginIntro()}
       ${installBlock(vm)}
       <p class="tiny pilot-note">KryssAv er i pilotfasen og fungerer stabilt i daglig bruk. Vi tar vare på opplysningene dine mens vi videreutvikler appen.</p>
-      <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a> · <a href="mailto:hei@kryssav.no?subject=KryssAv">Kontakt oss</a></p>
+      <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a> · <a href="mailto:kontakt@kryssav.no?subject=KryssAv">Kontakt oss</a></p>
     </main>`;
 }
 
@@ -371,7 +371,7 @@ function accountStep(vm, child) {
         <h2>Har du fått en invitasjon?</h2>
         <p class="tiny">Bruk e-postadressen du ble invitert med, også med Google. Har du en familiekode, skriver du den inn etter innlogging.</p>
       </section>`}
-      <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a> · <a href="mailto:hei@kryssav.no?subject=KryssAv">Kontakt oss</a></p>
+      <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a> · <a href="mailto:kontakt@kryssav.no?subject=KryssAv">Kontakt oss</a></p>
     </main>`;
 }
 
@@ -706,7 +706,7 @@ function deniedView(vm) {
   const deletedOnly = (vm.deletedFamilies || []).length > 0 && !invites.length;
   const bottom = `
       <button class="ghost" data-action="logout" type="button">Logg ut</button>
-      <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a> · <a href="mailto:hei@kryssav.no?subject=KryssAv">Kontakt oss</a></p>`;
+      <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a> · <a href="mailto:kontakt@kryssav.no?subject=KryssAv">Kontakt oss</a></p>`;
   // En telefon uten e-post. Den viser et tall en voksen skriver inn, eller bruker en kode (1.22.0).
   if (vm.anonymous) return phoneView(vm, bottom);
   const email = vm.email || "";
@@ -3066,7 +3066,7 @@ function aboutMe(vm) {
         <li>Pengene du har tjent, og takken du har fått.</li>
         <li>Har du slått på varsler: adressen telefonen din får varsler på. Den slettes når du slår av varsler eller logger ut.</li>
       </ul>
-      <p class="tiny">De voksne i familien kan se alt dette. Søsknene dine kan ikke se oppgavene, pengene, de ekstra oppgavene eller sparemålet ditt. Vil du at noe skal slettes, spør en voksen. <a href="./personvern.html">Personvern</a> · <a href="mailto:hei@kryssav.no?subject=KryssAv">Kontakt oss</a></p>
+      <p class="tiny">De voksne i familien kan se alt dette. Søsknene dine kan ikke se oppgavene, pengene, de ekstra oppgavene eller sparemålet ditt. Vil du at noe skal slettes, spør en voksen. <a href="./personvern.html">Personvern</a></p>
     </details>`;
 }
 

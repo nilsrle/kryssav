@@ -2428,5 +2428,5 @@ test("Tilbakemelding under Mer og Meg, bare foreldre kan be om svar", () => {
   for (const extra of [{ mode: "local" }, { tab: "meg", preview: true }, { tab: "oppgaver" }]) {
     assert.doesNotMatch(show(extra), /data-form="feedback"/);
   }
-  assert.match(show({ authView: "login", state: null }), /mailto:hei@kryssav.no/);
+  assert.match(show({ authView: "login", state: null }), /mailto:kontakt@kryssav.no/);
 });

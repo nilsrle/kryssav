@@ -15,13 +15,13 @@ export async function notifyFeedback(env, request = fetch) {
   const rpc = (name, data) => post(restBase(url) + "/rpc/" + name, keyHeaders(key), data);
   const ids = await (await rpc("feedback_pending", {})).json();
   if (!Array.isArray(ids)) throw new Error("Uventet kø");
+  if (!mail) return "unconfigured";
   if (!ids.length) return;
-  if (!mail) throw new Error("Mangler sendenøkkel");
   const digest = createHash("sha256").update(JSON.stringify(ids)).digest("hex");
   const response = await post("https://api.resend.com/emails", {
     Authorization: "Bearer " + mail, "Content-Type": "application/json", "Idempotency-Key": "feedback-" + digest,
   }, {
-    from: "KryssAv <varsler@varsler.kryssav.no>", to: ["hei@kryssav.no"],
+    from: "KryssAv <varsler@varsler.kryssav.no>", to: ["kontakt@kryssav.no"],
     subject: "Ny tilbakemelding i KryssAv",
     text: "Du har fått tilbakemelding i KryssAv. Åpne Supabase og se tabellen feedback i skjemaet kryssav_private.",
   });
@@ -31,7 +31,9 @@ export async function notifyFeedback(env, request = fetch) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    await notifyFeedback(process.env);
+    if (await notifyFeedback(process.env) === "unconfigured") {
+      console.warn("::warning::FEEDBACK_RESEND_KEY mangler. Varsling er ikke aktivert. Eventuelle meldinger blir i køen.");
+    }
   } catch {
     console.error("::error::Kontroller tilbakemeldingskøen, FEEDBACK_RESEND_KEY og avsenderdomenet. Ubekreftede varsler prøves igjen.");
     process.exitCode = 1;

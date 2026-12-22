@@ -3,7 +3,7 @@
 ## 1.65 · Tilbakemeldinger før utprøving
 
 - [x] Skjema under Mer og Meg, kontaktlenke ved innlogging, separat lagring og kode for e-postvarsling.
-- [ ] Bekreft mottaker, konfigurer avsender og sendenøkkel, kjør migrering og kontroller et ekte varsel ved publisering. Se [driftsbeskrivelsen](tilbakemelding.md).
+- [ ] Konfigurer avsender og sendenøkkel, og kontroller levering til kontakt@kryssav.no. Skjemaet i produksjon ble oppgradert til 1.65.0 den 22. desember. Se [driftsbeskrivelsen](tilbakemelding.md).
 - [ ] Bruk tilbakemeldingene som del av punkt 8 nedenfor.
 
 ## 1.64 · Foreldrenes arbeidsflyt
