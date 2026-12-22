@@ -14,6 +14,6 @@ Noter hvor deltakerne stopper, hva de tror er lagret og når de mener pengene er
 ## Tekniske forbedringer
 
 - [ ] Mål oppstart på mobil med syntetiske familier og sammenlign med [tidligere målinger](https://github.com/nilsrle/kryssav/blob/f5bceb8cb76f4fa07e864c826beefbee64c08dba/docs/teknisk-plan.md).
-- [ ] Automatiser mobiltesten for oppgradering og åpning uten nett med historikk og fuglegarderobe.
+- [ ] Utvid mobiltesten i `scripts/browser.mjs` med oppgradering og kontroll av lagret antrekk. Testen dekker allerede betalingshistorikk etter omstart uten nett.
 
 [Prosjektstatus](status.md) · [Gjennomførte endringer](../CHANGELOG.md)

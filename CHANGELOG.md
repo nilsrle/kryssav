@@ -1,5 +1,10 @@
 # Endringslogg
 
+## Utviklerverktøy
+
+- Git bruker LF for tekstfiler. GitHub tester mobilflyten i Chrome med syntetiske data.
+- `npm run check:feedback` sjekker GitHub for manglende e-postoppsett uten å sende meldinger.
+
 ## 1.65.1 – 2026-12-22
 
 - Varsler om tilbakemeldinger går gjennom Netim SMTP fra hei@kryssav.no til kontakt@kryssav.no. Personvernerklæringen er oppdatert.

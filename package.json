@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
+    "test:browser": "node scripts/browser.mjs",
+    "check:feedback": "node scripts/check-feedback.mjs",
     "benchmark": "node scripts/benchmark.mjs",
     "test:db": "bash scripts/test-db.sh",
     "start": "python3 -m http.server 4173",
@@ -13,5 +15,8 @@
     "release": "npm run assets && npm run status:write && npm run verify && npm run test:db",
     "verify:production": "node scripts/build-site.mjs && node scripts/verify-production.mjs",
     "status:write": "node scripts/project.mjs --write"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
   }
 }
