@@ -3,13 +3,30 @@ name: Test Netim SMTP
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ["scripts/feedback.mjs"]
+    branches: [main, codex/netim-levering]
+    paths: ["scripts/feedback.mjs", ".github/workflows/test-netim.yml"]
 
 permissions:
   contents: read
 
 jobs:
+  connection:
+    if: github.ref == 'refs/heads/codex/netim-levering'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Kontroller SMTP med TLS uten pålogging eller e-post
+        shell: bash
+        run: |
+          curl --disable --silent --show-error --request NOOP --tlsv1.2 \
+            --connect-timeout 25 --max-time 40 --output /dev/null \
+            --write-out 'DNS %{time_namelookup} TCP %{time_connect} TLS %{time_appconnect} SMTP %{response_code}\n' \
+            smtps://mail1.netim.hosting:465
   test-mail:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[test-netim]'))
     runs-on: ubuntu-latest
