@@ -11,7 +11,7 @@
 - Det samme gjelder paringstallet og `pairings`. Telefonen blir aldri med i en familie før noen har trykket «Ja» på den (`confirm_pairing`), og feil tall teller i `code_attempts`.
 - En konto uten e-post (innlogget med kode) skal aldri bli forelder eller opprette en familie.
 - Aldri legg `service_role`, `sb_secret_` eller en hemmelig nøkkel i frontend, repo eller logger.
-- `SUPABASE_SERVICE_ROLE_KEY` hører bare hjemme som GitHub Actions-hemmelighet for `scripts/remind.mjs`. Fra 1.32.0 sender jobben den også til `send-push`, som sammenligner den med nøklene Supabase gir funksjonen (`SUPABASE_SECRET_KEYS` og `SUPABASE_SERVICE_ROLE_KEY`). Loggen skriver den aldri.
+- `SUPABASE_SERVICE_ROLE_KEY` hører bare hjemme som GitHub Actions-hemmelighet for `scripts/remind.mjs` og `scripts/feedback.mjs`. Fra 1.32.0 sender jobben den også til `send-push`, som sammenligner den med nøklene Supabase gir funksjonen (`SUPABASE_SECRET_KEYS` og `SUPABASE_SERVICE_ROLE_KEY`). Loggen skriver den aldri.
 - Passordet til hei@kryssav.no hører bare hjemme i Supabase → Authentication → SMTP Settings. Supabase sender innloggingskodene derfra (fra 1.20.1).
 - `GITHUB_TOKEN` til workeren hører bare hjemme som hemmelighet i Cloudflare. Den skal bare ha «Actions: Read and write» på dette repoet. Workeren sender aldri `test = "true"`, og den skal aldri få nøkkelen til Supabase.
 - Ikke svekk RLS for å få en lagring til å virke. Fiks rollen eller feilmeldingen.
@@ -42,3 +42,7 @@ npm start
 `npm test` er `node --test` og tar med `js/logic.test.js`, `js/storage.test.js`, `js/render.test.js`, `js/live.test.js`, `js/login.test.js`, `js/wardrobe.test.js`, `scripts/rest.test.mjs`, `scripts/remind.test.mjs`, `scripts/sw.test.mjs`, `scripts/push.test.mjs`, `scripts/build-site.test.mjs` og `worker/remind.test.mjs`. Viser du ny fritekst i `render.js`, legg feltet inn i `evilState` i `js/render.test.js`. `npm run test:db` trenger en lokal Postgres (standard `postgres`/`postgres` på localhost, ellers `PGHOST`, `PGUSER`, `PGPASSWORD`). Kjør den når du endrer `supabase/schema.sql`. Åpne http://127.0.0.1:4173/ . På localhost virker `?dato=2026-12-02`. Det virker ikke på GitHub Pages.
 
 Prøvemodus lokalt krever tom `supabaseUrl` og `supabaseAnonKey`. Den publiserte `js/config.js` er fylt ut, så den vanlige serveren viser innlogging. Ikke tøm nøkkelen i en commit for å teste.
+
+## Tilbakemeldinger
+
+Bruk bare serverberegnet rolle. Ingen klient kan lese meldingene. Gi aldri nettleseren `FEEDBACK_RESEND_KEY`. Se [tilgang og sletting](../tilbakemelding.md).

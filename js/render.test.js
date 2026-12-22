@@ -2409,3 +2409,24 @@ test("Godkjenn har snarveier bare når både oppgaver og forslag venter", () => 
   assert.doesNotMatch(page(), /review-jump/);
   assert.match(page(), /Rydd boden/);
 });
+
+test("Tilbakemelding under Mer og Meg, bare foreldre kan be om svar", () => {
+  const state = materialize(blankState(), DAY);
+  const show = (extra) => renderApp(viewModel(state, { tab: "mer", email: "demo@example.com", ...extra }));
+  const parent = show({});
+  assert.match(parent, /Konto og personvern[\s\S]*Gi tilbakemelding/);
+  assert.match(parent, /name="reply"/);
+  assert.doesNotMatch(parent, /name="reply" checked/);
+  const child = show({ role: "child", tab: "meg" });
+  assert.match(child, /Hva synes du om KryssAv/);
+  assert.doesNotMatch(child, /name="reply"/);
+  for (const html of [parent, child]) {
+    assert.match(html, /data-form="feedback"/);
+    assert.match(html, /name="message" rows="4" required maxlength="1500"/);
+    for (const topic of ["bug","idea","like","other"]) assert.ok(html.includes('value="' + topic + '"'));
+  }
+  for (const extra of [{ mode: "local" }, { tab: "meg", preview: true }, { tab: "oppgaver" }]) {
+    assert.doesNotMatch(show(extra), /data-form="feedback"/);
+  }
+  assert.match(show({ authView: "login", state: null }), /mailto:kontakt@kryssav.no/);
+});

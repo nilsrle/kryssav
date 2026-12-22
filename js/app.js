@@ -3377,8 +3377,60 @@ function clockTime(iso) {
   return new Date(iso).toLocaleTimeString("nb-NO", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Oslo" });
 }
 
+async function submitFeedback(form) {
+  if (mode !== "cloud" || !familyId() || ui.preview || form.dataset.sending) return;
+  const data = new FormData(form);
+  const message = data.get("message").trim();
+  const status = form.querySelector('[role="status"]');
+  if (!message) {
+    status.textContent = "Skriv en melding først.";
+    form.elements.message.focus();
+    return;
+  }
+  const owner = session?.user.id;
+  const family = familyId();
+  const ua = navigator.userAgent;
+  const browser = /Edg[A-Za-z]*\//.test(ua) ? "Edge" : /Firefox|FxiOS/.test(ua) ? "Firefox"
+    : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Annen";
+  const payload = {
+    p_family: family, p_topic: data.get("topic"), p_message: message,
+    p_reply: role() === "parent" && data.has("reply"),
+    p_version: new URL(import.meta.url).searchParams.get("v") || "local",
+    p_device: installDevice(ua, navigator.maxTouchPoints || 0), p_browser: browser,
+  };
+  const fingerprint = JSON.stringify(payload);
+  if (form.lastFeedback !== fingerprint) {
+    form.lastFeedback = fingerprint;
+    form.requestId = crypto.randomUUID();
+  }
+  const fields = [...form.elements];
+  form.dataset.sending = "true";
+  for (const field of fields) field.disabled = true;
+  status.textContent = "Sender …";
+  try {
+    const { data: result, error } = await client.rpc("submit_feedback", { ...payload, p_id: form.requestId });
+    if (!form.isConnected || owner !== session?.user.id || family !== familyId()) return;
+    if (error) throw error;
+    if (result === "limit") {
+      status.textContent = "Du har sendt flere meldinger. Prøv igjen om en time.";
+    } else if (result === "ok") {
+      form.reset();
+      delete form.lastFeedback;
+      form.replaceChildren(status);
+      status.textContent = "Takk! Tilbakemeldingen er sendt.";
+    } else throw new Error();
+  } catch {
+    status.textContent = "Kunne ikke bekrefte sendingen. Prøv igjen.";
+  } finally {
+    delete form.dataset.sending;
+    for (const field of fields) field.disabled = false;
+    if (form.isConnected) status.focus();
+  }
+}
+
 async function onSubmit(form) {
   const kind = form.dataset.form;
+  if (kind === "feedback") return submitFeedback(form);
   if (kind === "set-bird") return saveBirdSettings(form);
   if (kind === "send-code") return submitEmail(form);
   if (kind === "verify-code") return verifyCode(form);

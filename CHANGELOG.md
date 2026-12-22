@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.65.0 – 2026-12-22
+
+- Innloggede foreldre og barn kan sende tilbakemeldinger fra Mer og Meg. Innloggingssiden har en kontaktlenke.
+- Nytt skjema 1.65.0 lagrer tilbakemeldinger separat. Bare foreldre kan be om svar. Varsling og opprydding følger påminnelsesjobben.
+- Før publisering må migreringen kjøres og avsenderdomene og sendenøkkel konfigureres. Se [driftsbeskrivelsen](docs/tilbakemelding.md).
+
 ## 1.64.0 – 2026-12-21
 
 - Oppgaver og Uker har en kompakt barnevelger. Uker viser fremdriften én gang. Oversikt beholder familiekortene og Penger beholder «Alle» og beløpene per barn.

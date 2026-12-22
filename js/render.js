@@ -308,7 +308,7 @@ function startStep(vm) {
       ${loginIntro()}
       ${installBlock(vm)}
       <p class="tiny pilot-note">KryssAv er i pilotfasen og fungerer stabilt i daglig bruk. Vi tar vare på opplysningene dine mens vi videreutvikler appen.</p>
-      <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a></p>
+      <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a> · <a href="mailto:kontakt@kryssav.no?subject=KryssAv">Kontakt oss</a></p>
     </main>`;
 }
 
@@ -371,7 +371,7 @@ function accountStep(vm, child) {
         <h2>Har du fått en invitasjon?</h2>
         <p class="tiny">Bruk e-postadressen du ble invitert med, også med Google. Har du en familiekode, skriver du den inn etter innlogging.</p>
       </section>`}
-      <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a></p>
+      <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a> · <a href="mailto:kontakt@kryssav.no?subject=KryssAv">Kontakt oss</a></p>
     </main>`;
 }
 
@@ -706,7 +706,7 @@ function deniedView(vm) {
   const deletedOnly = (vm.deletedFamilies || []).length > 0 && !invites.length;
   const bottom = `
       <button class="ghost" data-action="logout" type="button">Logg ut</button>
-      <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a></p>`;
+      <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a> · <a href="mailto:kontakt@kryssav.no?subject=KryssAv">Kontakt oss</a></p>`;
   // En telefon uten e-post. Den viser et tall en voksen skriver inn, eller bruker en kode (1.22.0).
   if (vm.anonymous) return phoneView(vm, bottom);
   const email = vm.email || "";
@@ -1156,6 +1156,7 @@ function childMine(vm) {
     </section>
     ${thanks ? `<blockquote class="card thanks"><p>«${e(thanks)}»</p><footer>Siste takk fra en forelder</footer></blockquote>` : ""}
     ${achievedList(vm.state, child.id, vm.index)}
+    ${feedbackCard(vm)}
     ${childSettings(vm)}
   `;
 }
@@ -2662,6 +2663,33 @@ function settingsTab(vm) {
 }
 
 // Menyen: én rad per side, med det viktigste fra siden under navnet, så forelderen vet hva som står der.
+function feedbackCard(vm) {
+  if (vm.mode !== "cloud" || vm.preview) return "";
+  const child = vm.role === "child";
+  return `<details class="card settings feedback">
+    <summary>${child ? "Hva synes du om KryssAv?" : "Gi tilbakemelding"}</summary>
+    <form class="stack" data-form="feedback">
+      <p class="tiny">${child ? "Nils som lager KryssAv får meldingen. Ikke skriv navn, koder eller andre private ting." : "Meldingen går til Nils som lager KryssAv. Unngå navn, koder og andre private opplysninger."}</p>
+      <label class="field"><span>Hva gjelder det?</span>
+        <select name="topic" required>
+          <option value="">Velg det som passer</option>
+          <option value="bug">Noe fungerer ikke</option>
+          <option value="idea">Jeg har et forslag</option>
+          <option value="like">Noe jeg liker</option>
+          <option value="other">Annet</option>
+        </select>
+      </label>
+      <label class="field"><span>${child ? "Hva vil du fortelle?" : "Fortell oss mer"}</span>
+        <textarea name="message" rows="4" required maxlength="1500" autocomplete="off"></textarea>
+      </label>
+      ${!child && vm.email ? `<label class="checkline"><input type="checkbox" name="reply"> Jeg ønsker svar på innloggingsadressen min</label>` : ""}
+      <p class="tiny">Vi får også vite at du er ${child ? "barn" : "forelder"}, hvilken side du er på, tidspunkt, appversjon, type enhet og nettleser. <a href="./personvern.html" target="_blank" rel="noopener">Personvern</a></p>
+      <button class="primary" type="submit">Send tilbakemelding</button>
+      <p class="tiny" role="status" tabindex="-1"></p>
+    </form>
+  </details>`;
+}
+
 function moreMenu(vm) {
   const adults = adultsOf(vm.state);
   const children = vm.children || [];
@@ -2679,6 +2707,7 @@ function moreMenu(vm) {
           <span class="row-text"><span class="edit-title">${e(title)}</span><span class="row-sub">${e(sub)}</span></span><span class="chevron" aria-hidden="true">›</span>
         </button>`).join("")}
     </nav>
+    ${feedbackCard(vm)}
     ${vm.mode === "cloud" ? `<section class="card stack">${accountLine(vm)}<button class="ghost" type="button" data-action="logout">Logg ut</button></section>` : ""}
     ${installBlock(vm, true)}
   `;
@@ -3004,6 +3033,7 @@ function privacyDetails(vm) {
     <details class="privacy">
       <summary>Hva appen lagrer</summary>
       <ul>
+        <li>Frivillige tilbakemeldinger til KryssAv lagres separat i inntil 90 dager. Kun foreldre som ber om svar deler innloggingsadressen sin.</li>
         <li>Familiens navn og de voksnes navn.</li>
         <li>E-postadressene i familielisten, og hvem som er forelder og barn. Supabase lagrer også e-posten til den som logger inn.</li>
         <li>For telefoner som logget inn med kode: en konto uten e-post, hvilket barn den er, og når den ble med. Kodene lagres bare som en hash, sammen med hvem som laget og brukte dem, og ryddes bort når de er over et døgn gamle. Det samme gjelder feil forsøk på å bruke en kode eller et tall. Et tall for å koble til en telefon lagres også bare som en hash, og slettes når telefonen har svart, eller når det har gått ut.</li>
@@ -3026,6 +3056,7 @@ function aboutMe(vm) {
     <details class="card privacy">
       <summary>Dette vet appen om meg</summary>
       <ul>
+        <li>Hvis du skriver til KryssAv, lagres meldingen i opptil 90 dager. Vi legger ikke ved navnet ditt eller e-posten din.</li>
         <li>Navnet ditt, og e-posten du logger inn med hvis du har en.</li>
         <li>Hvilke uker du er hos ${e(home)}.</li>
         <li>Oppgavene dine, hva du har huket av, og beskjedene du har fått.</li>
