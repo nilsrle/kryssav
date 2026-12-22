@@ -1,41 +1,19 @@
-# KryssAv – prioriteringer
+# KryssAv – åpne oppgaver
 
-## 1.65 · Tilbakemeldinger før utprøving
+## Før utprøving
 
-- [x] Skjema under Mer og Meg, kontaktlenke ved innlogging, separat lagring og kode for e-postvarsling.
-- [ ] Konfigurer avsender og sendenøkkel, og kontroller levering til kontakt@kryssav.no. Skjemaet i produksjon ble oppgradert til 1.65.0 den 22. desember. Se [driftsbeskrivelsen](tilbakemelding.md).
-- [ ] Bruk tilbakemeldingene som del av punkt 8 nedenfor.
+- [ ] Kontroller avsender, sendenøkkel og levering til kontakt@kryssav.no etter [driftsbeskrivelsen](tilbakemelding.md).
+- [ ] Prøv oppgavene nedenfor med familier uten å veilede dem. Bruk observasjoner og innsendte tilbakemeldinger til å velge neste forbedring.
 
-## 1.64 · Foreldrenes arbeidsflyt
+**Barn og tenåringer** skal finne neste oppgave, forklare hva som skjer ved delvis innsending, finne rekorden, prøve et låst plagg og gå tilbake med samme antrekk. Se [garderoben](fuglegarderoben.md).
 
-Fra [brukergjennomgangen 21. desember](brukergjennomgang-2026-12-21.md) er punkt 5–7 gjennomført i denne koden.
+**Foreldre** skal skille et prisforslag fra utført arbeid, finne betaleren og endre betaler for bare én uke. Se [foreldresidene](oppslag/foreldre.md).
 
-- [x] 5. La foreldre bytte barn direkte uten å gjenta alle oversiktskortene.
-- [x] 6. Vis barnets innstillinger med sammendrag og skill fast betaling fra valget for én uke.
-- [x] 7. Gi snarveier med antall til oppgaver og forslag i Godkjenn.
-- [ ] 8. La familier prøve flytene uten veiledning. Se oppgavene i siste del av gjennomgangen og [testene for foreldresidene](oppslag/foreldre.md).
+Noter hvor deltakerne stopper, hva de tror er lagret og når de mener pengene er betalt.
 
-## 1.63 · Barnets uke og garderobe
+## Tekniske forbedringer
 
-Fra [brukergjennomgangen 21. desember](brukergjennomgang-2026-12-21.md) er punkt 1–4 gjennomført i denne koden.
-
-- [x] Skill prisavtale, godkjenning og betaling.
-- [x] Bruk én teller og forklar delvis innsending.
-- [x] Vis ukerekke, rekord og neste plagg direkte på Meg.
-- [x] La barnet prøve låste plagg uten å miste antrekket. Se [tester og avgrensning](fuglegarderoben.md).
-
-## 1.61 · Arbeidsflyt
-
-- [x] Kort startfil, kodekart og emnebaserte oppslag.
-- [x] Generert prosjektstatus og felles rutine for ny enhet.
-- [x] Klargjøring, testkrav og automatisk produksjonskontroll.
-
-## Forslag etter 1.61
-
-Prioriteringene er forslag. Avklar omfang før nye produktendringer.
-
-- [ ] Mål oppstartstid på mobil med syntetiske familier og sammenlign med datamengdene fra 1.59.
+- [ ] Mål oppstart på mobil med syntetiske familier og sammenlign med [tidligere målinger](https://github.com/nilsrle/kryssav/blob/f5bceb8cb76f4fa07e864c826beefbee64c08dba/docs/teknisk-plan.md).
 - [ ] Automatiser mobiltesten for oppgradering og åpning uten nett med historikk og fuglegarderobe.
-- [ ] Vurder neste brukerforbedring sammen med pilotfamiliene før valg av ny funksjon.
 
-[Publiseringsstatus](status.md) · [Teknisk historikk](teknisk-plan.md) · [Tidligere forslag](funksjonsforslag.md)
+[Prosjektstatus](status.md) · [Gjennomførte endringer](../CHANGELOG.md)

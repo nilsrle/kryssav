@@ -1,5 +1,10 @@
 # Endringslogg
 
+## Dokumentasjon etter 1.65.0
+
+- Samlet åpne oppgaver i [prosjektplanen](docs/prosjektplan.md). Eldre planer, analyser og gjennomganger finnes i [Git-historikken](https://github.com/nilsrle/kryssav/tree/f5bceb8cb76f4fa07e864c826beefbee64c08dba).
+- Rettet veiledningen for databaseoppgraderinger, godkjenning, varsler og tilbakemeldinger.
+
 ## 1.65.0 – 2026-12-22
 
 - Innloggede foreldre og barn kan sende tilbakemeldinger fra Mer og Meg. Innloggingssiden har en kontaktlenke.
