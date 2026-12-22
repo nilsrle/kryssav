@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 1.65.1 – 2026-12-22
+
+- Varsler om tilbakemeldinger går gjennom Netim SMTP fra hei@kryssav.no til kontakt@kryssav.no. Personvernerklæringen er oppdatert.
+- Egen test av SMTP uten familiedata. Mislykkede sendinger blir i køen. Ingen databaseendring.
+
 ## Dokumentasjon etter 1.65.0
 
 - Samlet åpne oppgaver i [prosjektplanen](docs/prosjektplan.md). Eldre planer, analyser og gjennomganger finnes i [Git-historikken](https://github.com/nilsrle/kryssav/tree/f5bceb8cb76f4fa07e864c826beefbee64c08dba).

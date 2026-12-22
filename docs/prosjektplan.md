@@ -2,7 +2,7 @@
 
 ## Før utprøving
 
-- [ ] Kontroller avsender, sendenøkkel og levering til kontakt@kryssav.no etter [driftsbeskrivelsen](tilbakemelding.md).
+- [ ] Bekreft at SMTP-testen til kontakt@kryssav.no er videresendt til innboksen etter [driftsbeskrivelsen](tilbakemelding.md).
 - [ ] Prøv oppgavene nedenfor med familier uten å veilede dem. Bruk observasjoner og innsendte tilbakemeldinger til å velge neste forbedring.
 
 **Barn og tenåringer** skal finne neste oppgave, forklare hva som skjer ved delvis innsending, finne rekorden, prøve et låst plagg og gå tilbake med samme antrekk. Se [garderoben](fuglegarderoben.md).
