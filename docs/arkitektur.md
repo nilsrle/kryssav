@@ -478,3 +478,5 @@ En test bytter bruker med `set role` og `test.login(uid, rolle)`, som setter `re
 ## Tilbakemeldinger fra 1.65
 
 `feedbackCard` ligger under Mer for foreldre og Meg for barn. `submitFeedback` kaller `submit_feedback` direkte uten å skrive til familiens tilstand, eksport eller sanntid. Bare foreldre kan be om svar. Se [lagring, tilgang og varsling](tilbakemelding.md).
+
+Fra 1.65.1 sender `scripts/feedback.mjs` ett standardvarsel per gruppe via Netim SMTP. Den separate [SMTP-testen](tilbakemelding.md) bruker verken Supabase eller tilbakemeldingskøen.

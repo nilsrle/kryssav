@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 1.65.1 – 2026-12-22
+
+- Varsler om tilbakemeldinger går gjennom Netim SMTP fra hei@kryssav.no til kontakt@kryssav.no. Personvernerklæringen er oppdatert.
+- Egen test av SMTP uten familiedata. Mislykkede sendinger blir i køen. Ingen databaseendring.
+
 ## 1.65.0 – 2026-12-22
 
 - Innloggede foreldre og barn kan sende tilbakemeldinger fra Mer og Meg. Innloggingssiden har en kontaktlenke.

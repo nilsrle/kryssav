@@ -582,7 +582,7 @@ Slik sender Supabase kodene fra hei@kryssav.no:
 1. Supabase → Authentication → Emails → SMTP Settings. Slå på Enable custom SMTP.
 2. Sender email: `hei@kryssav.no`. Sender name: `KryssAv`.
 3. Host: `mail1.netim.hosting`. Port: `465`. Username: `hei@kryssav.no`.
-4. Password: passordet til postkassen. Det skal bare ligge i Supabase, aldri i repoet eller i en chat.
+4. Password: passordet til postkassen. Samme passord brukes av GitHub Actions i `NETIM_SMTP_PASSWORD` for [varsler om tilbakemeldinger](docs/tilbakemelding.md). Oppdater begge ved passordbytte. Hold passordet ute av kode, logger og chat.
 5. Lagre. Logg inn med en e-postadresse som ikke er med i Supabase-teamet, og sjekk at koden kommer frem.
 6. Åpne e-posten i Gmail → Vis original. SPF, DKIM og DMARC skal stå som PASS. Står DKIM ikke som PASS, se under.
 
