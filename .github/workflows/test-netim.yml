@@ -14,6 +14,8 @@ jobs:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[test-netim]'))
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    outputs:
+      unreachable: ${{ steps.smtp.outputs.unreachable }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -22,6 +24,31 @@ jobs:
         with:
           node-version: 22
       - name: Send én test uten tilgang til Supabase
+        id: smtp
+        env:
+          NETIM_SMTP_PASSWORD: ${{ secrets.NETIM_SMTP_PASSWORD }}
+        run: |
+          status=0
+          node scripts/feedback.mjs --test-mail || status=$?
+          if [ "$status" -eq 75 ]; then
+            echo "unreachable=true" >> "$GITHUB_OUTPUT"
+          else
+            exit "$status"
+          fi
+
+  retry-mail:
+    needs: test-mail
+    if: needs.test-mail.outputs.unreachable == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Prøv fra en annen maskin etter uteblitt TCP-forbindelse
         env:
           NETIM_SMTP_PASSWORD: ${{ secrets.NETIM_SMTP_PASSWORD }}
         run: node scripts/feedback.mjs --test-mail

@@ -71,3 +71,13 @@ test("Ett fast varsel per gruppe, SMTP før kvittering, ingen sensitive data i a
   assert.match(messages[2].text, /Dette er en test/);
   assert.throws(() => sendNetim("a\nb", null, run), /NETIM_SMTP_PASSWORD/);
 });
+
+test("Kun tidsavbrudd før TCP og null sendte byte tillater ny SMTP-test", () => {
+  for (const [status, stdout, safe] of [
+    [28, "tcp=0.000000;bytes=0", true], [28, "tcp=0.175000;bytes=0", false],
+    [28, "tcp=0.000000;bytes=223", false], [28, "", false], [67, "tcp=0;bytes=0", false],
+  ]) {
+    assert.throws(() => sendNetim("demo", null, () => ({ status, stdout: Buffer.from(stdout) })),
+      err => (err.code === "NETIM_UNREACHABLE") === safe);
+  }
+});
