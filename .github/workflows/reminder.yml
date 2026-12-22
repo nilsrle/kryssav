@@ -52,5 +52,5 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          FEEDBACK_RESEND_KEY: ${{ secrets.FEEDBACK_RESEND_KEY }}
+          NETIM_SMTP_PASSWORD: ${{ secrets.NETIM_SMTP_PASSWORD }}
         run: node scripts/feedback.mjs

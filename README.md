@@ -258,7 +258,7 @@ Fra 1.30.0 kan de voksne få varsler på telefonen, uten en egen app (Web Push).
 | `npm run status -- --live` | Også GitHub-kjøringer for gjeldende commit |
 | `npm run status:write` | Oppdatert statusfil fra endringslogg, skjema, cache og plan |
 | `npm run test:browser` | Mobiltest i installert Chrome etter `npm ci --ignore-scripts`. Tester rollevalg uten ekte innlogging, deretter sjekkliste, innsending, godkjenning og betaling i prøvemodus med omstart uten nett |
-| `npm run check:feedback` | Leser siste fullførte påminnelsesjobb på main fra GitHub. Fanger opp advarsler om manglende e-postoppsett. Bekreft faktisk levering i innboksen |
+| `npm run check:feedback` | Leser siste SMTP-test og siste fullførte påminnelsesjobb på main fra GitHub. Fanger opp advarsler om manglende e-postoppsett. Bekreft faktisk levering i innboksen |
 | `npm run verify` | Node-tester og lokalt bygg |
 | `npm run release` | Klargjøring inkludert databasetester på isolert testserver. Oppretter og sletter testdatabasene |
 | `npm run verify:production` | Nytt bygg og sammenligning av alle filene på kryssav.no |
@@ -553,7 +553,7 @@ Slik sender Supabase kodene fra hei@kryssav.no:
 1. Supabase → Authentication → Emails → SMTP Settings. Slå på Enable custom SMTP.
 2. Sender email: `hei@kryssav.no`. Sender name: `KryssAv`.
 3. Host: `mail1.netim.hosting`. Port: `465`. Username: `hei@kryssav.no`.
-4. Password: passordet til postkassen. Det skal bare ligge i Supabase, aldri i repoet eller i en chat.
+4. Password: passordet til postkassen. Samme passord brukes av GitHub Actions i `NETIM_SMTP_PASSWORD` for [varsler om tilbakemeldinger](docs/tilbakemelding.md). Oppdater begge ved passordbytte. Hold passordet ute av kode, logger og chat.
 5. Lagre. Logg inn med en e-postadresse som ikke er med i Supabase-teamet, og sjekk at koden kommer frem.
 6. Åpne e-posten i Gmail → Vis original. SPF, DKIM og DMARC skal stå som PASS. Står DKIM ikke som PASS, se under.
 

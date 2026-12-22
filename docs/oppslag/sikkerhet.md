@@ -12,7 +12,7 @@
 - En konto uten e-post (innlogget med kode) skal aldri bli forelder eller opprette en familie.
 - Aldri legg `service_role`, `sb_secret_` eller en hemmelig nøkkel i frontend, repo eller logger.
 - `SUPABASE_SERVICE_ROLE_KEY` hører bare hjemme som GitHub Actions-hemmelighet for `scripts/remind.mjs` og `scripts/feedback.mjs`. Fra 1.32.0 sender jobben den også til `send-push`, som sammenligner den med nøklene Supabase gir funksjonen (`SUPABASE_SECRET_KEYS` og `SUPABASE_SERVICE_ROLE_KEY`). Loggen skriver den aldri.
-- Passordet til hei@kryssav.no hører bare hjemme i Supabase → Authentication → SMTP Settings. Supabase sender innloggingskodene derfra (fra 1.20.1).
+- Passordet til hei@kryssav.no ligger i Supabase → Authentication → SMTP Settings og GitHub Actions som `NETIM_SMTP_PASSWORD`. Ved bytte må begge oppdateres. Gi kun SMTP-steg tilgang. Aldri logg passord, SMTP-dialog eller rå feilsvar.
 - `GITHUB_TOKEN` til workeren hører bare hjemme som hemmelighet i Cloudflare. Den skal bare ha «Actions: Read and write» på dette repoet. Workeren sender aldri `test = "true"`, og den skal aldri få nøkkelen til Supabase.
 - Ikke svekk RLS for å få en lagring til å virke. Fiks rollen eller feilmeldingen.
 - Barn skal ikke kunne godkjenne, endre beløp eller skrive hele tabellen.
@@ -45,4 +45,4 @@ Prøvemodus lokalt krever tom `supabaseUrl` og `supabaseAnonKey`. Den publiserte
 
 ## Tilbakemeldinger
 
-Bruk bare serverberegnet rolle. Ingen klient kan lese meldingene. Gi aldri nettleseren `FEEDBACK_RESEND_KEY`. Se [tilgang og sletting](../tilbakemelding.md).
+Bruk bare serverberegnet rolle. Ingen klient kan lese meldingene. Gi aldri nettleseren `NETIM_SMTP_PASSWORD`. Se [tilgang og sletting](../tilbakemelding.md).

@@ -2,6 +2,14 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+export async function checkSMTP(get) {
+  const { workflow_runs: runs } = await get("actions/workflows/test-netim.yml/runs?branch=main&per_page=20");
+  const run = runs.find(item => item.conclusion !== "skipped");
+  if (!run) throw new Error("Ingen SMTP-test blant de siste 20 kjøringene.");
+  if (run.conclusion !== "success") throw new Error("SMTP-testen er ikke bestått. " + run.html_url);
+  return run;
+}
+
 export async function checkFeedback(get) {
   const { workflow_runs: runs } = await get("actions/workflows/reminder.yml/runs?branch=main&status=completed&per_page=1");
   const run = runs[0];
@@ -19,17 +27,20 @@ export async function checkFeedback(get) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try {
-    const run = await checkFeedback(async path => {
-      const response = await fetch("https://api.github.com/repos/nilsrle/kryssav/" + path,
-        { signal: AbortSignal.timeout(15000) });
-      if (!response.ok) throw new Error("GitHub svarte med " + response.status);
-      return response.json();
-    });
-    console.log("Ingen kjent oppsettsfeil i", run.html_url, "fra", run.updated_at,
-      "Dette bekrefter ikke sending eller levering til innboksen.");
-  } catch (error) {
-    console.error(error.message);
-    process.exitCode = 1;
+  const get = async path => {
+    const response = await fetch("https://api.github.com/repos/nilsrle/kryssav/" + path,
+      { signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error("GitHub svarte med " + response.status);
+    return response.json();
+  };
+  for (const check of [checkSMTP, checkFeedback]) {
+    try {
+      const run = await check(get);
+      console.log("Ingen kjent feil i", run.html_url, "fra", run.updated_at);
+    } catch (error) {
+      console.error(error.message);
+      process.exitCode = 1;
+    }
   }
+  console.log("Kontroller datoene. Bare mottakeren kan bekrefte levering til innboksen.");
 }
