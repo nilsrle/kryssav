@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.65.2 – 2026-12-22
+
+- Delte opp visningene for konto og garderobe og flyttet oppgaveskjemaet til en egen modul. Ingen endring i betalingsregler eller databaseskjema.
+- Kortere README med egne veiledninger for bruk og drift. Testene sjekker lokale Markdown-lenker og overskriftsankre.
+- Ny [oppstartsmåling i Chrome](docs/ytelse.md) med syntetisk historikk.
+
 ## Utviklerverktøy
 
 - Netim-testen prøver én annen maskin hvis første forsøk fikk tidsavbrudd før tilkobling.

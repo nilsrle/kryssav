@@ -1,6 +1,6 @@
 # Regler for KryssAv
 
-Dette er reglene appen følger. Brukerforklaringen står også i README. Reglene gjelder hvert barn for seg. Fugl er det første barnet.
+Dette er reglene appen følger. Se også [brukerveiledningen](bruk.md). Reglene gjelder hvert barn for seg. Fugl er det første barnet.
 
 ## Ukeplan
 

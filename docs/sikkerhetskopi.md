@@ -58,7 +58,7 @@ Mangler du CLI-en, kan du i Supabase → Table Editor laste ned hver tabell som 
 1. Lag et nytt prosjekt i Supabase.
 2. Legg tilbake kopien med `psql`, som i Supabase sin veiledning. Rollene og skjemaet først, så dataene. Sjekk kommandoen mot veiledningen før du kjører den.
 3. Kjør hele `supabase/schema.sql` i SQL Editor. Den legger til det som mangler, og setter `schema_version`.
-4. Sett opp innloggingen som i README (Google og e-post, Redirect URLs).
+4. Sett opp innloggingen som i [driftsveiledningen](oppsett.md#google-innlogging) (Google og e-post, Redirect URLs).
 5. Bytt `url` og `anonKey` i `js/config.js` til det nye prosjektet, og push til `main`.
 6. Bytt `SUPABASE_URL` og `SUPABASE_SERVICE_ROLE_KEY` under GitHub → Settings → Secrets and variables → Actions.
 7. Logg inn som forelder og se at ukene, utbetalingene og det barna har til gode, stemmer.

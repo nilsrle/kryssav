@@ -1,20 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
 import { projectStatus } from "./project.mjs";
 import { verify } from "./verify-production.mjs";
 
 test("prosjektstatus følger utgaven, skjemaet, cachen og planen", () => {
   assert.equal(readFileSync("docs/status.md", "utf8"), projectStatus(), "Kjør npm run status:write");
-});
-
-test("startfil og sentrale veivisere peker på eksisterende filer", () => {
-  for (const file of ["AGENTS.md", "docs/status.md", "docs/kodekart.md", "docs/publisering.md", "docs/prosjektplan.md"]) {
-    for (const [, path] of readFileSync(file, "utf8").matchAll(/\]\(([^)#]+)/g)) {
-      if (!path.startsWith("https://")) assert.ok(existsSync(join(dirname(file), path)), file + " → " + path);
-    }
-  }
 });
 
 const files = new Map([["index.html", Buffer.from("side")], ["sw.js", Buffer.from("kode")], ["ikon", Buffer.from([255,0])]]);
