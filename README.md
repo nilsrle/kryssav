@@ -43,7 +43,7 @@ Før Supabase er koblet på, virker appen i prøvemodus. Da lagres alt bare på 
 | `npm run status:write` | Oppdatert statusfil fra endringslogg, skjema, cache og plan |
 | `npm run benchmark:mobile` | [Oppstart med 4–260 ukers historikk](docs/ytelse.md) i simulert mobilvisning. Krever samme oppsett som mobiltesten |
 | `npm run test:browser` | Mobiltest i installert Chrome etter `npm ci --ignore-scripts`. Tester rollevalg uten ekte innlogging, deretter sjekkliste, innsending, godkjenning og betaling i prøvemodus. Sjekker at antrekk og betaling overlever bytte av service worker og omstart uten nett |
-| `npm run check:feedback` | Leser siste SMTP-test og siste fullførte påminnelsesjobb på main fra GitHub. Fanger opp advarsler om manglende e-postoppsett. Ved manglende TCP-forbindelse kan SMTP-testen prøve en ny maskin én gang. Bekreft faktisk levering i innboksen |
+| `npm run check:feedback` | Leser siste SMTP-test og siste fullførte påminnelsesjobb på main fra GitHub. Fanger opp advarsler om manglende e-postoppsett. Ved manglende TCP-forbindelse kan SMTP-testen prøve en ny maskin én gang. Bekreft levering i innboksen. Se [siste bekreftede levering](docs/tilbakemelding.md#bekreftet-levering-22-desember-2026). |
 | `npm run verify` | Node-tester og lokalt bygg |
 | `npm run release` | Klargjøring inkludert databasetester på isolert testserver. Oppretter og sletter testdatabasene |
 | `npm run verify:production` | Nytt bygg og sammenligning av alle filene på kryssav.no |

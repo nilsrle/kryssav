@@ -1,8 +1,10 @@
 # KryssAv – åpne oppgaver
 
-## Før utprøving
+## Utprøving med familier
 
-- [ ] Prøv oppgavene nedenfor med familier uten å veilede dem. Bruk observasjoner og innsendte tilbakemeldinger til å velge neste forbedring.
+[Levering av e-postvarsler](tilbakemelding.md#bekreftet-levering-22-desember-2026) ble bekreftet i innboksen 22. desember 2026.
+
+- [ ] La barn og foreldre prøve KryssAv uten veiledning. Bruk observasjoner og innsendte tilbakemeldinger til å velge neste forbedring.
 
 **Barn og tenåringer** skal finne neste oppgave, forklare hva som skjer ved delvis innsending, finne rekorden, prøve et låst plagg og gå tilbake med samme antrekk. Se [garderoben](fuglegarderoben.md).
 

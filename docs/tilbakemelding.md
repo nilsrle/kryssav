@@ -1,5 +1,11 @@
 # Tilbakemeldinger fra Mer og Meg
 
+## Bekreftet levering 22. desember 2026
+
+Netim godtok [testmeldingen fra GitHub Actions](https://github.com/nilsrle/kryssav/actions/runs/51055100623) på første forsøk i denne kjøringen. Vi fant meldingen fra **hei@kryssav.no** til **kontakt@kryssav.no** i innboksen etter videresending.
+
+Testen bekreftet sending og videresending. Den brukte ingen meldinger fra Supabase. Den ordinære køen må kontrolleres separat ved behov.
+
 ## Netim SMTP fra 1.65.1
 
 - `scripts/feedback.mjs` bruker curl med sertifikatkontroll og kryptert SMTP direkte til [mail1.netim.hosting på port 465](https://support.netim.com/en/docs/general-public/email/set-up-my-email-client). Avsender og brukernavn er hei@kryssav.no. Mottaker er kontakt@kryssav.no som videresendes hos Netim.
