@@ -83,7 +83,7 @@ Hos forelderen kaller `offerPairing` `offer_pairing` bare når det er seks sifre
 
 ## Del invitasjonen (1.22.0)
 
-Supabase sender ingen e-post når en adresse legges i `allowed_emails`. Etter «Legg til» setter appen `ui.invite` til adressen, og `inviteBox` viser boksen under skjemaet. `inviteMessage({ familyName, email, role, displayName, url, codeLogin })` i `js/render.js` lager `{ title, text, url, full }`. `text` er uten lenken, fordi delingsmenyen får lenken for seg (`navigator.share({ title, text, url })`). `full` har lenken til slutt, for «Kopier teksten» og e-posten. **Del invitasjonen** vises bare når `navigator.share` finnes. `shareInvite` kaller den uten `await` foran, fordi nettleseren bare åpner menyen rett etter et trykk. `AbortError` (menyen ble lukket) gjør ingenting. En annen feil viser boksen. **Send på e-post** er en `mailto:`-lenke med `subject` og `body` kodet med `encodeURIComponent`. Ingenting lagres. `ui.invite` tømmes når fanen byttes og ved utlogging.
+Supabase sender ingen e-post når en adresse legges i `allowed_emails`. Etter «Legg til» setter appen `ui.invite` til adressen, og `inviteBox` viser boksen under skjemaet. `inviteMessage({ familyName, email, role, displayName, url, codeLogin })` i `js/account-view.js` lager `{ title, text, url, full }`. `text` er uten lenken, fordi delingsmenyen får lenken for seg (`navigator.share({ title, text, url })`). `full` har lenken til slutt, for «Kopier teksten» og e-posten. **Del invitasjonen** vises bare når `navigator.share` finnes. `shareInvite` kaller den uten `await` foran, fordi nettleseren bare åpner menyen rett etter et trykk. `AbortError` (menyen ble lukket) gjør ingenting. En annen feil viser boksen. **Send på e-post** er en `mailto:`-lenke med `subject` og `body` kodet med `encodeURIComponent`. Ingenting lagres. `ui.invite` tømmes når fanen byttes og ved utlogging.
 
 ## Sletting og varsel om forelder (1.11.0)
 
@@ -111,7 +111,7 @@ Til og med 1.28.1 sendte triggeren `notify_parent_removed` på `allowed_emails` 
 
 Fra 1.20.3 (AUTH-02) sender `signInWithOtp` også `emailRedirectTo: redirectUrl()` (`js/storage.js`), som Google-innloggingen alltid har gjort med `redirectTo`. `redirectUrl` er mappen siden ligger i, uten `?`-delen, for eksempel `https://kryssav.no/`. Uten den brukte Supabase `Referer` fra nettleseren. Mot en annen side er det bare domenet. På den gamle adressen var det `https://nilsrle.github.io/`, og Supabase godtar en adresse med samme vertsnavn som Site URL. Lenken i e-posten førte da til en side som ikke finnes. Adressen må stå nøyaktig under Redirect URLs, ellers bruker Supabase Site URL. Lenken bruker PKCE og virker bare i nettleseren som ba om koden. Koden fra e-posten (`verifyOtp`) virker overalt.
 
-Om e-posten viser koden, lenken eller begge, bestemmes av malene i Supabase (Authentication → Emails → Templates), ikke av appen. `{{ .Token }}` gir koden og `{{ .ConfirmationURL }}` lenken. Standardmalene har bare lenken. Fra 13. desember 2026 viser «Magic Link» og «Confirm signup» koden stort og i emnet, og lenken smått nederst. Teksten står i README under «E-postmalene».
+Om e-posten viser koden, lenken eller begge, bestemmes av malene i Supabase (Authentication → Emails → Templates), ikke av appen. `{{ .Token }}` gir koden og `{{ .ConfirmationURL }}` lenken. Standardmalene har bare lenken. Fra 13. desember 2026 viser «Magic Link» og «Confirm signup» koden stort og i emnet, og lenken smått nederst. Teksten står i [E-postmalene](oppsett.md#e-postmalene).
 
 ## Voksne og familiens navn
 
@@ -249,7 +249,7 @@ Alt er skrevet slik at en ny kjøring ikke endrer noe. Migreringstesten sjekker 
 
 Første gang `schema.sql` fra 1.4.0 kjøres, finnes ingen rad i `families`. Da lages `f-1`, «Mamma og Nils», med påminnelsen fra `settings`. Alle rader uten familie får `f-1`. Rader i `members` får familie, barn og rolle fra familielisten. En medlemsrad uten e-post i familielisten slettes, fordi den ikke ga tilgang før heller. Så blir `family_id` påkrevd, primærnøklene i `members` og `allowed_emails` får familien med, og `guard_family` lages. Blokken «fra ett barn til flere» kjører bare når det verken finnes barn eller familier, så den lager ikke et nytt barn i en database med familier.
 
-Standardoppgavene legges bare inn når `settings` ikke har noen rad, altså første gang. Å kjøre filen på nytt setter ikke beløpene tilbake og legger ikke tilbake oppgaver som er slettet. Før 1.19.0 la filen også inn tre eksempeladresser (`bytt-ut-…`). Nå legges den første e-posten inn for hånd (README). Standarden for et nytt barn, og for `settings`, er dagens dato i Oslo og én uke om gangen (7 og 6), som i `create_family` og i prøvemodus (`DEFAULT_CHILD` og `blankState(today)` i `js/logic.js`). Testene bruker en egen, fast ukeplan (`TEST_PLAN`), så de ikke avhenger av datoen (DEMO-01). Utbetalinger, uker, godkjenninger, hverdagsplikter og påminnelsesloggen har ingen setninger i filen som endrer eksisterende rader.
+Standardoppgavene legges bare inn når `settings` ikke har noen rad, altså første gang. Å kjøre filen på nytt setter ikke beløpene tilbake og legger ikke tilbake oppgaver som er slettet. Før 1.19.0 la filen også inn tre eksempeladresser (`bytt-ut-…`). Nå legges den første e-posten inn for hånd (se [Supabase](oppsett.md#supabase)). Standarden for et nytt barn, og for `settings`, er dagens dato i Oslo og én uke om gangen (7 og 6), som i `create_family` og i prøvemodus (`DEFAULT_CHILD` og `blankState(today)` i `js/logic.js`). Testene bruker en egen, fast ukeplan (`TEST_PLAN`), så de ikke avhenger av datoen (DEMO-01). Utbetalinger, uker, godkjenninger, hverdagsplikter og påminnelsesloggen har ingen setninger i filen som endrer eksisterende rader.
 
 ## Innlogging og synkronisering i 1.58
 
@@ -361,7 +361,7 @@ Versjon 1 (1.30.0): de voksne får varsler når et barn sender inn uken, sender 
 
 ## Skjermer
 
-`js/render.js` velger visning fra `role` og `preview`.
+`js/render.js` velger visning fra `role` og `preview`. Kontoskjermene ligger i `js/account-view.js`, garderoben i `js/wardrobe-view.js` og felles tekstbeskyttelse, ikoner og beskjeder i `js/view-helpers.js`. `js/app.js` kobler oppgaveskjemaet i `js/task-form.js` til gjeldende barn og utkast. Skjemaet lagrer startverdiene per skjemaelement i en WeakMap.
 
 Fra 1.42 deler barn og foreldre `taskProgress`. Manglende valg teller med. `find-choice` flytter fokus til første valg. Ved delvis innsending må barnet bekrefte i `dialog.week-confirm` før `submit_week`. Ekstra viser godkjenning og peker på Meg for betalingsstatus. `weeksAchieved` beregner `paidKr`. `rememberMission` beholder forslaget i minnet ved fanebytte. `childDraftOwner` avgrenser det til konto, familie og barn.
 
@@ -410,7 +410,7 @@ Hashen er SHA-256 av teksten inne i `<script type="importmap">`, base64. Den end
 
 ## Innloggingen i steg (1.45.0)
 
-`ui.loginStep` i `js/app.js` styrer `loginView` i `js/render.js`. `goLoginStep` bytter skjerm og flytter fokus. Innloggingsvalget gir ingen rettigheter. `claim_membership` og den valgte familiens medlemskap styrer den innloggede visningen.
+`ui.loginStep` i `js/app.js` styrer `loginView` i `js/account-view.js`. `goLoginStep` bytter skjerm og flytter fokus. Innloggingsvalget gir ingen rettigheter. `claim_membership` og den valgte familiens medlemskap styrer den innloggede visningen.
 
 - `start` viser «Jeg er forelder» og «Jeg er barn», deretter «Slik fungerer KryssAv», eventuell installasjon og Personvern.
 - `adult` og `child-email` deler `accountStep` med ulik veiledning og tilbakeknapp. `send-code` bruker e-postfeltets `validity` for norsk feilmelding ved feltet. Barn og den installerte iOS-appen får e-post først. Google bruker samme innloggingsklient.

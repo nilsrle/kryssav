@@ -1,0 +1,392 @@
+# Oppsett og drift av KryssAv
+
+## GitHub Pages
+
+Workflow-filen `.github/workflows/pages.yml` publiserer appen når noe pushes til `main`. Jobben `build` tester og bygger, `deploy` publiserer og `verify` kontrollerer produksjon mot samme commit.
+
+Bare filene appen trenger, publiseres: de to sidene, skriptene, stilarket, manifestet, service workeren og ikonene. `scripts/build-site.mjs` kopierer dem til mappen `_site`, og det er den som lastes opp. README, `supabase/`, `docs/`, `worker/`, testene, skriptene og `package.json` ligger bare i repoet. Bygget stopper hvis en side, manifestet, `sw.js` eller et skript peker på en fil som ikke er med. Lager du en ny fil som appen laster, skriv den inn i `SITE_FILES` i `scripts/build-site.mjs`. Du kan bygge selv med `node scripts/build-site.mjs` og se hva som er med i `_site`. Bygget tømmer mappen det skriver til, så det stopper hvis mappen er repoet, en mappe over det eller en annen mappe i repoet enn `_site`.
+
+Før 1.13.0 ble hele repoet publisert. Filene er borte fra nettstedet etter neste publisering, men de ligger fortsatt i Git-historikken.
+
+Det du må gjøre én gang i GitHub:
+
+1. Åpne repoet `nilsrle/kryssav`.
+2. Gå til Settings → Pages.
+3. Under Build and deployment, sett Source til **GitHub Actions**.
+4. Merge pull requesten til `main`.
+5. Vent til oppdraget «Publiser til GitHub Pages» er grønt.
+6. Siden ligger da på https://nilsrle.github.io/kryssav/. Med et eget domene under Settings → Pages → Custom domain ligger den der i stedet. KryssAv bruker `kryssav.no` fra 1.24.2. Se [Ny adresse](navn-og-domene.md#ny-adresse).
+
+Arbeidsflyten publiserer med GitHub Actions. Da trengs ingen `CNAME`-fil i repoet, og GitHub ser bort fra en som finnes. Domenet står bare i innstillingene.
+
+Første gangen kan GitHub spørre om miljøet `github-pages` skal godkjennes. Godkjenn det.
+
+Beskytt `main`, så ingen kan publisere uten en pull request med grønne tester:
+
+1. Settings → Branches → Add branch ruleset (eller «Add rule») for `main`.
+2. Krev pull request før merge, og krev at sjekken `test` er grønn.
+3. Blokker force-push og sletting.
+4. Settings → Environments → `github-pages` → Deployment branches: bare `main`.
+5. Settings → Code security: slå på Dependabot alerts.
+
+## Sikkerhetsregler i siden (CSP)
+
+Fra 1.20.2 har `index.html` en Content Security Policy. Nettleseren laster bare appens egne filer, snakker bare med Supabase-prosjektet og Turnstile, og kjører ingen skript eller stil som står i selve HTML-en. Lurer noen inn HTML i appen, kjøres den ikke. GitHub Pages kan ikke sende svarhoder, så regelen står som en meta-tag i siden. Appen starter heller ikke inne i en annen side, så ingen kan legge den i en usynlig ramme og lure en forelder til å trykke.
+
+`npm run assets` oppdaterer hashen i `script-src` når importkartet endres. `npm test` kontrollerer den uavhengig. Bytter du Supabase-prosjekt eller legger til en tjeneste på nett, må adressen inn i CSP-en også. Detaljene står i [docs/arkitektur.md](arkitektur.md#sikkerhetsregler-i-nettleseren-csp).
+
+Hvis `deploy` feiler med «No artifacts named "github-pages"», har GitHub ikke rukket å vise opplastingen ennå. Åpne kjøringen under Actions og trykk **Re-run failed jobs**. Da publiseres de samme filene uten ny opplasting.
+
+## Det du må gjøre selv
+
+Appen kan ikke opprette Google- eller Supabase-prosjektet for deg.
+
+1. Skru på GitHub Pages med kilde **GitHub Actions**, som over.
+2. Opprett et Supabase-prosjekt og kjør `supabase/schema.sql`. Legg inn e-posten din i familielisten, som vist under [Supabase](#supabase).
+3. Lim inn Project URL og den offentlige nøkkelen i `js/config.js`, og push til `main`. Både ny publishable-nøkkel (`sb_publishable_...`) og eldre anon-nøkkel (`eyJ...`) virker. Secret- og service_role-nøkkelen skal aldri ligge der.
+4. Lag en Google OAuth-klient og slå på Google-innlogging i Supabase. Legg inn adressene under.
+5. Legg inn `SUPABASE_URL` og `SUPABASE_SERVICE_ROLE_KEY` som hemmeligheter i GitHub, så påminnelsesjobben stenger uker som er over, også når ingen åpner appen. Sett opp workeren i Cloudflare som starter den. Se [Start påminnelsen fra Cloudflare](#start-påminnelsen-fra-cloudflare).
+6. Valgfritt: slå på innlogging med kode for barn uten e-post, og la andre familier opprette seg selv. Se [Nye familier og koder](#nye-familier-og-koder).
+7. Før andre familier slipper til: slå på sjekken mot roboter. Se [CAPTCHA med Cloudflare Turnstile](#captcha-med-cloudflare-turnstile).
+8. Valgfritt: varsler på telefonen. Lag nøklene, legg den private i Supabase og den offentlige i `js/config.js`, og legg ut funksjonen `send-push`. Se [Varsler på telefonen](#varsler-på-telefonen-1300).
+
+Publishable-nøkkelen og den eldre anon-nøkkelen er laget for å ligge i nettleseren. Secret-nøkkelen og service_role-nøkkelen skal bare ligge som hemmelighet i GitHub, aldri i `js/config.js`.
+
+## Supabase
+
+1. Gå til https://supabase.com og opprett et gratis prosjekt.
+2. Ved ny installasjon åpner du SQL Editor, limer inn hele `supabase/schema.sql` og kjører filen.
+3. Legg inn din egen Google-adresse som forelder i den første familien (`f-1`), i SQL Editor. Bytt ut adressen og navnet:
+
+   ```sql
+   insert into public.allowed_emails (family_id, email, role, display_name)
+     values ('f-1', 'din.adresse@example.com', 'parent', 'Nils');
+   ```
+
+   Logg inn i appen med den adressen og trykk «Bli med». Fra 1.19.0 legger `schema.sql` ikke inn eksempeladresser. Det første barnet heter Fugl og starter i dag med én uke om gangen. Navnet og ukeplanen endres under Mer → Familien → Barn.
+4. Du kan også legge til adressene senere i appen når du selv er logget inn som forelder: en forelder under Mer → Familien → Inviter forelder, og et barn under Mer → Familien → Barn → barnet, på kortet «Telefonen til …» (fra 1.34.0). Der er barnet valgt, så kontoen er koblet til barnet med en gang. Har familien bare ett barn, kobles en barnekonto uten barn til det barnet når `schema.sql` kjøres. Fra 1.11.0 blir ingen med av seg selv. Den som står i listen, ser «Invitasjon» når den logger inn, og trykker «Bli med» eller «Nei takk». «Nei takk» fjerner e-posten fra listen. KryssAv sender ingen e-post når du legger inn en adresse. Fra 1.22.0 kommer det derfor en boks rett under skjemaet med **Del invitasjonen** (delingsmenyen på telefonen: SMS, Messenger, e-post og så videre), **Kopier teksten** og **Send på e-post**. Teksten sier hvem som er lagt inn, i hvilken familie, hva de skal trykke, og hvilken e-post de skal logge inn med, og lenken til appen følger med. For foreldre vises **Del invitasjon** mens invitasjonen venter. Fjerner du en e-post, mister den kontoen tilgangen med en gang. Appen spør først. Du kan ikke fjerne din egen konto eller gjøre den til en barnekonto. Det må den andre forelderen gjøre, så familien alltid har minst én forelder. Fra 1.34.0 bytter ingen e-post rolle i appen: fjern den først, og legg den inn på nytt på riktig sted. I SQL Editor kan du fortsatt endre alt.
+5. For eksisterende databaser følger du [databaseoppgraderinger](../README.md#databaseoppgraderinger). Nye familier kan opprettes i appen. Her er et eksempel på manuelt oppsett.
+
+   ```sql
+   -- En ny familie med ett barn og en forelder, laget for hånd. Fra 1.10.0 kan forelderen gjøre dette i appen.
+   -- Id-ene må være nye: små bokstaver, tall og bindestrek.
+   insert into public.families (id, name) values ('f-2', 'Familien Berg');
+   insert into public.adults (family_id, id, name, position) values ('f-2', 'mor', 'Mor', 0);
+   insert into public.children (id, family_id, name, position, payer_mode) values ('per', 'f-2', 'Per', 0, 'mor');
+   insert into public.allowed_emails (family_id, email, role, display_name, child_id) values
+     ('f-2', 'forelder@eksempel.no', 'parent', 'Mor', null),
+     ('f-2', 'per@eksempel.no', 'child', 'Per', 'per');
+   ```
+
+   Navnet på familien står i barnas uke, for eksempel «Per er hos Familien Berg denne uken». Forelderen logger inn, legger til oppgavene og flere voksne i appen. Samme e-post kan stå i flere familier. Da åpner appen den familien som var åpen sist på telefonen, og «Familier» under Mer eller Meg bytter.
+6. Gå til Project Settings → API Keys. Kopier Project URL og den offentlige nøkkelen. Det kan være den nye **publishable**-nøkkelen (`sb_publishable_...`) eller den eldre **anon**-nøkkelen (`eyJ...`). Begge virker i appen.
+7. Lim dem inn i `js/config.js` i feltet `supabaseAnonKey`:
+
+```js
+window.KRYSSAV_CONFIG = {
+  supabaseUrl: "https://DITT-PROSJEKT.supabase.co",
+  supabaseAnonKey: "sb_publishable_...",
+  codeLogin: false,
+  turnstileSiteKey: "",
+};
+```
+
+8. Commit og push. Ikke lim inn `sb_secret_...` eller `service_role`.
+
+Etter dette må alle logge inn. Prøvedata fra telefonen blir ikke kopiert over.
+
+### Nye familier og koder
+
+Fra 1.10.0 kan en forelder lage en kode for et barn eller en voksen. Lag barnekoden under Mer → Familien → Barn → barnet og foreldrekoden under Mer → Familien → Inviter forelder. Koden har 10 tegn, for eksempel `7K3QM-X9P2D`, og kan brukes én gang. En kode for et barn gjelder i 15 minutter. En kode for en voksen gjelder i 5 minutter, fordi den som bruker den, blir forelder og ser alt. Appen spør derfor før den lager en slik kode, og viser den med en advarsel. En e-post som står som barn i familien, kan ikke bruke en kode for en voksen. Koden lagres bare som en hash. Den som har logget inn, skriver koden under «Bli med i en familie», eller under Mer → Konto og personvern eller Meg → Innstillinger → «Bli med i en annen familie med kode».
+
+- En voksen logger inn med e-post eller Google først. E-posten havner i familielisten, og kan fjernes der som før.
+- Et barn med e-post gjør det samme.
+- Et barn uten e-post trykker «Jeg er barn» på innloggingssiden. Det krever to ting:
+  1. Slå på **Allow anonymous sign-ins** i Supabase → Authentication → Sign In / Providers.
+  2. Sett `codeLogin: true` i `js/config.js`, og push.
+
+  Telefonen blir en konto uten e-post i Supabase. Den er med til en forelder trykker «Fjern» ved telefonen under Mer → Familien → Barn → barnet. Logger barnet ut, trengs et nytt tall eller en ny kode. Supabase begrenser hvor mange slike kontoer som kan lages fra samme nettverk (30 i timen som standard, under Authentication → Rate Limits).
+- Den som skriver feil kode eller feil tall 10 ganger i løpet av en time, må vente. Det er også en grense på 300 feil forsøk til sammen på 10 minutter. Kodene og tallene teller sammen.
+
+### Koble til telefonen til et barn med et tall (1.22.0)
+
+Barnet trenger ikke vente på en kode. Slik gjør dere:
+
+1. På telefonen til barnet: trykk **Jeg er barn** og **Vis et tall**. Telefonen viser et tall med seks sifre, for eksempel `048 213`.
+2. På telefonen til en forelder: Mer → Familien → Barn → barnet → «Telefonen til Mia» → **Skriv inn tall fra barnets telefon**. Skriv tallet og trykk **Koble til**. Barnet er valgt allerede (fra 1.34.0).
+3. Telefonen til barnet viser «Kari vil koble telefonen til Familien Berg som Mia». Trykk **Ja, det stemmer**. Da er telefonen med, og den står på kortet til barnet og under «Hvem er med» hos forelderen.
+
+Tallet gjelder i 10 minutter. Etter at en forelder har skrevet det, har telefonen minst 5 minutter på å si ja. «Nytt tall» gir et nytt. Kjenner barnet ikke familien eller navnet, trykker det **Nei**. Da får telefonen et nytt tall, og familien som skrev tallet, får ikke telefonen. Det er derfor telefonen må si ja: et tall med seks sifre kan gjettes, men den som gjetter, kommer ikke inn uten at noen trykker «Ja» på telefonen til barnet. Databasen har bare en hash av tallet. Koden fra 1.10.0 virker fortsatt, under «Jeg har fått en kode».
+
+Hvis **Vis et tall** eller **Koble til** melder at databasen må oppdateres, sjekk [skjemaversjonen](../README.md#databaseoppgraderinger).
+
+Nye familier er av som standard. Slik lar du alle som logger inn med en bekreftet e-post, opprette sin egen familie. Da får foreldre uten familie valget «Opprett en ny familie» på velkomstsiden.
+
+```sql
+update public.app_settings set open_families = true;
+```
+
+Kjør det i SQL Editor. Da viser appen «Opprett en ny familie» til den som ikke er med i noen familie, og under Mer → Konto og personvern. Den som oppretter, blir forelder, og barnet som skrives inn, blir det første barnet. Familien starter uten oppgaver. En konto kan opprette høyst 3 familier, og det kan lages høyst 30 nye familier i timen til sammen. Sett verdien til `false` for å stenge igjen. Familiene som finnes, beholdes. KryssAv har den på fra 13. desember 2026.
+
+Åpner du for andre familier, slå på CAPTCHA først. Se under.
+
+### CAPTCHA med Cloudflare Turnstile
+
+Fra 1.11.0 kan innloggingen med e-postkode og med kode fra en voksen ha en sjekk mot roboter. Den er av til `turnstileSiteKey` i `js/config.js` har en verdi. De fleste ser ingenting. Vil Cloudflare at personen trykker, dukker en liten boks opp nederst på skjermen. Google-innloggingen har ingen slik sjekk.
+
+Rekkefølgen er viktig. Lim inn secret key i Supabase før site key er publisert, og stopper Supabase all innlogging med e-post og kode. Feiler Turnstile i nettleseren, sender appen innloggingen uten token. Da virker den så lenge secret key ikke er lagt inn i Supabase, og avvises etterpå.
+
+KryssAv har gjort alle fire stegene: site key ligger i `js/config.js` fra 1.11.0, og secret key er lagt inn i Supabase. Widgeten godtar `kryssav.no`, `www.kryssav.no` og `nilsrle.github.io`. Den siste kan tas bort når ingen bruker den gamle adressen lenger. En eldre versjon av appen sender ikke token, så e-postkoden og koden fra en voksen virker ikke der før 1.11.0 er publisert. Google-innloggingen virker.
+
+1. Cloudflare → Turnstile → Add widget. Legg inn vertsnavnet appen ligger på, for eksempel `kryssav.no`, og `localhost` hvis du tester lokalt. Velg **Managed**.
+2. Kopier **site key** inn i `turnstileSiteKey` i `js/config.js`, og push. Site key er offentlig.
+3. Vent til GitHub Pages har publisert, og sjekk at du fortsatt kan logge inn med e-postkoden.
+4. Supabase → Authentication → Attack Protection. Slå på CAPTCHA, velg **Turnstile by Cloudflare**, og lim inn **secret key**. Secret key skal aldri ligge i repoet.
+
+Vil du slå det av igjen, gjør det i motsatt rekkefølge: først Supabase, så `turnstileSiteKey: ""`.
+
+### Slette et barn eller hele familien
+
+- Et barn: Mer → Familien → Barn, trykk på barnet og «Slett …» nederst. Ukene, utbetalingene, anbudene, sparemålene, kontoene og oppgavene bare barnet har, slettes. Felles oppgaver blir. Har barnet tatt en felles oppgave i en uke som ikke er stengt, blir den ledig for søsknene igjen. Det siste barnet kan ikke slettes alene.
+- Hele familien: Mer → Konto og personvern → «Slett hele familien». Skriv familiens navn. Fra 1.12.0 kommer ingen inn i familien lenger, og kodene slettes. I sju dager ser foreldrene «Slettet familie» med «Angre sletting» når de logger inn. Den som trykker, henter tilbake familien med alle som var med. Etter sju dager slettes alt for godt, også kontoene i familien. Det skjer neste gang noen logger inn eller påminnelsen kjører. Kontoene i Supabase blir, men er ikke lenger med i noen familie.
+- Fra 1.59 trenger foreldre nett for å hente hele historikken som JSON i skymodus. CSV bruker utbetalingene som allerede er lest. Ta en kopi og sjekk at filen er lagret før du sletter noe.
+- Før et barn eller familien slettes, laster telefonen ned alt familien har som en JSON-fil (`kryssav-…-for-sletting.json`), slik som «Last ned» under Mer → Konto og personvern. Et barn kan ikke hentes tilbake i appen, men alt barnet hadde, står i filen.
+- En forelder som vil skade, kan fortsatt slette rader én og én. Ta derfor sikkerhetskopi som beskrevet i [docs/sikkerhetskopi.md](sikkerhetskopi.md).
+
+### Personvern
+
+`personvern.html` er personvernerklæringen. Den lenkes fra innloggingen, velkomsten, Mer → Konto og personvern og Meg. Endrer appen hva den lagrer, eller hvilke tjenester den bruker, oppdater både den og «Hva appen lagrer» i `js/render.js`. Datoen står øverst.
+
+## Google-innlogging
+
+1. Gå til https://console.cloud.google.com og lag et prosjekt, eller bruk et du har.
+2. APIs & Services → OAuth consent screen. Velg External. Fyll inn appnavnet «KryssAv» og din e-post.
+3. Mens appen står i test, legg inn de tre Gmail-adressene som testbrukere. Da slipper du Google-verifisering.
+4. APIs & Services → Credentials → Create credentials → OAuth client ID → Web application.
+5. Under Authorized redirect URIs, legg inn nøyaktig:
+   `https://DITT-PROSJEKT.supabase.co/auth/v1/callback`
+6. Kopier Client ID og Client secret.
+7. I Supabase: Authentication → Sign In / Providers → Google. Lim inn ID og secret, og slå provideren på.
+8. Authentication → Providers → Email. La e-post være på, og slå på **Confirm email**. Det er engangskoden Fugl og dere bruker fra hjemskjerm-ikonet. Ikke skru av bekreftelse: ellers kan noen registrere seg selv med en adresse som står i familielisten.
+9. Authentication → URL Configuration:
+   - Site URL: `https://kryssav.no/`
+   - Redirect URLs, én per linje:
+     - `https://kryssav.no/`
+     - `https://nilsrle.github.io/kryssav/`, til alle har flyttet til kryssav.no
+     - `http://127.0.0.1:4173/`
+     - `http://localhost:4173/`
+
+   Google-innloggingen og, fra 1.20.3, lenken i e-posten sender tilbake til adressen appen ligger på. Den adressen må stå nøyaktig under Redirect URLs. Ellers sender Supabase til Site URL.
+
+På iPhone:
+
+1. Åpne https://kryssav.no/ i Safari.
+2. Trykk **Del** og velg **Legg til på Hjem-skjermen**. Slå på **Åpne som nettapp** hvis du ser valget, og bekreft med **Legg til**.
+3. Åpne ikonet. Trykk **Jeg er forelder**, skriv e-posten og trykk **Send innloggingskode**. Skriv koden fra e-posten inn i appen. Ikke trykk på lenken i e-posten hvis den åpner Safari. Lenken virker bare i nettleseren som ba om koden.
+4. Google-knappen kan fortsatt havne i Safari, fordi iPhone holder hjemskjerm-appen og Safari adskilt. Bruk koden fra ikonet.
+
+Appen husker i en time hvilken e-post koden ble sendt til. Starter appen på nytt mens personen leser e-posten, står den fortsatt på steget med koden.
+
+Får noen ikke e-postkoden, sier appen hvorfor. Uten egen e-posttjeneste (SMTP) i Supabase sendes koden bare til medlemmer av Supabase-teamet, og appen ber da om Google-innlogging eller en kode fra en voksen. KryssAv sender koden fra hei@kryssav.no. Se [E-post fra kryssav.no](#e-post-fra-kryssavno).
+
+### E-postmalene
+
+Appen ber om koden fra e-posten. Standardmalene i Supabase er på engelsk og har bare en lenke, så de må byttes ut. For KryssAv ble det gjort 13. desember 2026. Endrer du malene i Supabase, endre teksten her også.
+
+Supabase → Authentication → Emails → Templates. Lim inn i HTML-feltet, ikke i den visuelle redigeringen.
+
+1. **Magic Link**, som brukes ved vanlig innlogging. Emne: `Koden din til KryssAv: {{ .Token }}`
+2. **Confirm signup**, som brukes første gang en e-postadresse logger inn. Emne: `Velkommen til KryssAv! Koden din er {{ .Token }}`. Innholdet er det samme, men overskriften er «Velkommen! Her er koden din».
+
+```html
+<div style="font-family: Arial, sans-serif; background: #FAF8F2; padding: 24px; color: #172E2D;">
+  <h2 style="margin: 0 0 12px;">Hei! Her er koden din</h2>
+  <p style="font-size: 17px; margin: 0 0 16px;">Skriv denne koden i KryssAv:</p>
+  <p style="font-size: 36px; font-weight: bold; letter-spacing: 6px; text-align: center; background: #FFFFFF; border: 2px solid #073F3C; border-radius: 12px; padding: 16px; margin: 0 0 16px;">{{ .Token }}</p>
+  <p style="font-size: 17px; margin: 0 0 16px;">Koden virker bare én gang og bare en kort stund. Ikke gi den til noen andre.</p>
+  <p style="font-size: 14px; color: #4D615F; margin: 24px 0 0;">Bruker du KryssAv i nettleseren på denne maskinen, kan du heller <a href="{{ .ConfirmationURL }}" style="color: #073F3C;">trykke her for å logge inn</a>. Ba du ikke om en kode, kan du se bort fra denne e-posten.</p>
+</div>
+```
+
+- `{{ .Token }}` er koden, og `{{ .ConfirmationURL }}` er lenken. Begge er den samme engangsnøkkelen, så den som brukes først, gjelder.
+- Koden står i emnet, så den vises i varselet på telefonen uten at barnet må åpne e-posten.
+- Lenken virker bare i nettleseren som ba om koden. På iPhone åpner den Safari og ikke appen på Hjem-skjerm. Derfor står den liten nederst, for voksne på PC.
+- Fargene er petrol, krem og blekk fra [designprofilen](designprofil.md). En e-post kan ikke bruke `css/app.css`, så fargene står i `style=""`. CSP-en i appen gjelder ikke e-post.
+
+### E-post fra kryssav.no
+
+Fra 1.20.1 er hei@kryssav.no appens adresse. Innloggingskodene sendes derfra, og personvernerklæringen ber folk skrive dit. Postkassen ligger hos Netim, og DNS for kryssav.no ligger i Cloudflare.
+
+Slik sender Supabase kodene fra hei@kryssav.no:
+
+1. Supabase → Authentication → Emails → SMTP Settings. Slå på Enable custom SMTP.
+2. Sender email: `hei@kryssav.no`. Sender name: `KryssAv`.
+3. Host: `mail1.netim.hosting`. Port: `465`. Username: `hei@kryssav.no`.
+4. Password: passordet til postkassen. Samme passord brukes av GitHub Actions i `NETIM_SMTP_PASSWORD` for [varsler om tilbakemeldinger](tilbakemelding.md). Oppdater begge ved passordbytte. Hold passordet ute av kode, logger og chat.
+5. Lagre. Logg inn med en e-postadresse som ikke er med i Supabase-teamet, og sjekk at koden kommer frem.
+6. Åpne e-posten i Gmail → Vis original. SPF, DKIM og DMARC skal stå som PASS. Står DKIM ikke som PASS, se under.
+
+Hvor mange e-poster Supabase sender i timen, står under Authentication → Rate Limits.
+
+Postene for e-post i DNS (Cloudflare → kryssav.no → DNS):
+
+- MX: `mx1.netim.net` og `mx2.netim.net`, fra Netim. De tar imot e-post til hei@kryssav.no.
+- SPF: `v=spf1 ip4:185.26.104.0/22 ~all`, fra Netim. Det kan bare være én SPF-post. Skal en tjeneste til sende som kryssav.no, legges den inn i den samme posten.
+- DKIM: gir Netim en DKIM-post for postkassen, legg den inn i Cloudflare. Netim kan ikke legge inn poster selv når DNS ligger i Cloudflare.
+- DMARC: `_dmarc` med `v=DMARC1; p=none; rua=mailto:hei@kryssav.no`. Den stopper ingenting ennå, men rapportene kommer til hei@kryssav.no. Når SPF og DKIM står som PASS i rapportene, strammes den inn til `p=quarantine` og så `p=reject`. Da kan ingen andre sende e-post som ser ut til å komme fra kryssav.no.
+
+## Varsling og påminnelse
+
+Fra 1.30.0 kan de voksne få varsler på telefonen (versjon 1 av varsler). Fra 1.31.0 kan barna også få varsler (versjon 2). Fra 1.32.0 kommer påminnelsen som varsel (versjon 3). Til og med 1.28.1 gikk varslene gjennom appen ntfy, men ingen tok det i bruk, så det ble fjernet i 1.29.0.
+
+Påminnelsen:
+
+1. Standard påminnelse er tirsdag klokken 18, norsk tid, under Mer → Varsler. En forelder kan gi et barn en annen tid under Mer → Familien → Barn, og barnet kan velge selv under Meg → Innstillinger.
+2. Barnet får påminnelsen på sin egen telefon, på dagen og klokkeslettet som gjelder for barnet, og på siste dag i uken, når noe ikke er sendt inn. Søsken og de voksne får den ikke.
+3. Er en ukelønn ikke markert som betalt dagen etter, får de voksne med varsler på en påminnelse på klokkeslettet under Mer → Varsler. Har familien mer enn én voksen, står det hvem som skal betale.
+4. Påminnelsen kommer når jobben kjører, fra klokkeslettet og inntil to timer etter. Hver påminnelse kommer høyst én gang. Har barnet ikke slått på varsler, merkes den ikke, så barnet får den hvis varsler slås på senere samme dag.
+5. Reglene står i `js/logic.js` (`reminderPlan` og `payerReminders`) og i [docs/regler.md](regler.md).
+
+### Varsler på telefonen (1.30.0)
+
+Varslene går som Web Push, rett fra Supabase til telefonen, uten en egen app. Apple, Google, Mozilla eller Microsoft leverer dem, etter hvilken telefon og nettleser det er. Innholdet er kryptert, så de kan ikke lese det.
+
+Hvem som får hva (versjon 1 fra 1.30.0, versjon 2 fra 1.31.0 og versjon 3 fra 1.32.0):
+
+- De voksne som har slått på varsler, får varsel når et barn sender inn uken («Ola har sendt inn uken», «3 oppgaver venter på godkjenning.»), sender et anbud («Nytt anbud fra Ola») eller svarer på et motbud («Ola sa ja til motbudet»). Trykk på varselet, så åpnes Godkjenn i riktig familie.
+- Barna slår på varsler under Meg → Innstillinger, på sin egen telefon. Et barn får varsel når uken er godkjent («Uken er godkjent», «Så fint! Du fikk 30 kr.»), når en oppgave er sendt tilbake («Se på oppgaven igjen», «Gjelder: Oppvask. Les beskjeden i appen, rett det og send inn på nytt.»), og når en voksen svarer på et anbud: ja, motbud, nei eller avlyst. Trykk på varselet, så åpnes Oppgaver eller Ekstra. En beskjed eller takk fra de voksne står aldri i varselet, bare at den finnes. Søsken og de voksne får ikke barnets varsler.
+- «Send testvarsel» går bare til telefonene til den som trykker, voksen eller barn.
+- Påminnelsen til barnet («En liten påminnelse» eller «Siste dag i uken», fra 1.32.0) går bare til barnet. Trykk på varselet, så åpnes Oppgaver.
+- Påminnelsen om ukelønn som ikke er betalt («Ukelønn som ikke er betalt», «Ola venter på 120 kr. Nils skal betale. Trykk «Marker som betalt» i appen når pengene er sendt.», fra 1.32.0) går til alle de voksne som har slått på varsler. Trykk på betalingspåminnelsen, så åpnes Penger.
+
+Slik settes det opp, én gang:
+
+1. Lag nøklene på din egen maskin, i mappen med repoet:
+
+   ```bash
+   node scripts/vapid-keys.mjs
+   ```
+
+   Skriptet skriver `VAPID_PUBLIC_KEY=` og `VAPID_PRIVATE_KEY=`. Den private nøkkelen er hemmelig. Den skal bare inn i Supabase, aldri i repoet, i en chat eller i `js/config.js`.
+2. Supabase → Edge Functions → Secrets: legg inn `VAPID_PUBLIC_KEY` og `VAPID_PRIVATE_KEY`. Valgfritt: `VAPID_SUBJECT`, en `mailto:`-adresse tjenestene kan kontakte. Standard er `mailto:hei@kryssav.no`.
+3. Legg ut funksjonen `send-push` med filene i `supabase/functions/send-push/`, uten JWT-sjekk hos Supabase. Funksjonen sjekker selv at den som kaller, er logget inn, eller er påminnelsesjobben med service-nøkkelen (fra 1.32.0):
+
+   ```bash
+   supabase functions deploy send-push --no-verify-jwt
+   ```
+
+   Legger du den ut fra Supabase-sidene, slå av «Verify JWT» under funksjonens innstillinger.
+4. Kontroller at [databasen er oppdatert](../README.md#databaseoppgraderinger).
+5. Lim inn den offentlige nøkkelen i `vapidPublicKey` i `js/config.js`, og push til `main`. Den offentlige nøkkelen er laget for å ligge i nettleseren.
+6. Hver voksen åpner Mer → Varsler på sin telefon og trykker **Slå på varsler på denne telefonen**, og så **Send testvarsel**. Barna gjør det samme under Meg → Innstillinger (fra 1.31.0). På iPhone og iPad må appen ligge på Hjem-skjermen først (iOS 16.4 eller nyere). Åpne den derfra.
+
+Ved endringer i `send-push` må funksjonen publiseres separat fra GitHub Pages. Telefonene henter `config.js` fra nettet først.
+
+Slik virker det:
+
+- Databasen legger varselet i en kø (`push_outbox`) i samme transaksjon som det barnet eller den voksne gjorde. Det skjer bare når mottakeren har slått på varsler: en voksen i familien, eller barnet selv.
+- Appen ber funksjonen `send-push` sende køen. Påminnelsesjobben gjør det samme hver gang den kjører, med service-nøkkelen (fra 1.32.0). Funksjonen tar ingen data fra den som kaller. Den henter køen med service-nøkkelen, krypterer hvert varsel for hver telefon og sender det. Svarer tjenesten at telefonen er borte, sletter den telefonen.
+- Køen reserverer varsler i fem minutter. Ved midlertidig feil kan samme varsel prøves igjen. Ved neste uttak fjernes varsler eldre enn ett døgn og varsler med fem forsøk etter at reservasjonen er utløpt. Abonnement eldre enn ett døgn fjernes hvis kontoen mangler familiemedlemskap.
+- Loggen til funksjonen har bare antall og statuskoder, aldri tekst, navn eller adresser.
+- Bytter du nøkler, slås varsler av på alle telefonene neste gang appen åpnes. Da må hver voksen og hvert barn trykke «Slå på varsler» igjen.
+
+Står det «Testvarselet ble ikke sendt. Funksjonen som sender varsler, svarer ikke ennå.», er funksjonen ikke lagt ut, nøklene mangler i Supabase, eller «Verify JWT» er på. Står det «Tjenesten for varsler tok ikke imot testvarselet», svarte Apple, Google, Mozilla eller Microsoft med en feil, for eksempel fordi nøklene i Supabase ikke er de samme som i `js/config.js`. Se loggen under Edge Functions → send-push. Den har statuskodene.
+
+Påminnelsesjobben sender påminnelsene (fra 1.32.0), stenger uker som er over, sender inn det som er huket av når familien har valgt det, og sletter familier for godt sju dager etter at de ble slettet. Det skjer også når ingen åpner appen. For at den skal gå:
+
+1. GitHub-repoet → Settings → Secrets and variables → Actions.
+2. Legg inn `SUPABASE_URL`. Det er Project URL, den samme som i `js/config.js`, for eksempel `https://xxxx.supabase.co`. Står det `/rest/v1/` til slutt, virker den også.
+3. Legg inn `SUPABASE_SERVICE_ROLE_KEY` fra Supabase → Project Settings → API Keys. Det er den eldre `service_role`-nøkkelen eller en secret-nøkkel (`sb_secret_...`). Dette er den hemmelige nøkkelen. Den skal bare ligge her, aldri i `js/config.js`. Supabase slutter å godta den eldre `service_role`-nøkkelen i løpet av 2026. Bytt til en secret-nøkkel før det. Jobben sender en secret-nøkkel bare i `apikey`, slik Supabase vil ha den, og `send-push` godtar begge.
+4. Sett opp workeren i Cloudflare som starter oppdraget «Påminnelse» to ganger i timen. Se [Start påminnelsen fra Cloudflare](#start-påminnelsen-fra-cloudflare). GitHub har også en plan, 17 og 47 minutter over hver time, men GitHub starter planlagte oppdrag når det passer GitHub. I desember 2026 ble det bare én eller to kjøringer i døgnet. Planen er derfor bare en reserve.
+5. Du kan også kjøre oppdraget manuelt med Run workflow. Valget «test» brukes ikke fra 1.29.0. Det står der fordi workeren sender det.
+
+Uten disse hemmelighetene feiler hver kjøring i Actions med rødt, så det synes. Er repoet offentlig, kan alle lese loggen. Den har bare tall: familier og barn, påminnelser i kø, varsler sendt og feilet, og familier som er slettet for godt. Aldri navn, id-er eller hvorfor et barn ikke fikk påminnelse. Feiler et kall til Supabase, står bare funksjonen, HTTP-statusen og feilkoden der, for eksempel `rpc/maintain_periods → 403 (42501)`, aldri svaret fra Supabase.
+
+Fra 1.14.0 lagrer hver kjøring når den kjørte. Under Mer → Varsler står «Påminnelsen kjørte sist 5. desember kl. 14.08» (for eksempel). Er det mer enn tre timer siden, får foreldrene en gul stripe øverst. Da sendes ingen påminnelser, og uker som er over, stenges ikke før barnet åpner appen. Se under Actions i GitHub og under workerens cron-kjøringer i Cloudflare. Et utløpt token er en mulig grunn.
+
+To kjøringer går aldri samtidig. Fra 1.20.0 stopper GitHub en kjøring etter 10 minutter. En vanlig kjøring tar under et halvt minutt. Før kunne en kjøring som hang, holde alle de neste tilbake i seks timer.
+
+Feiler kjøringen, står årsaken i loggen på linjen med rødt merke:
+
+- «Adressen i SUPABASE_URL ser feil ut»: lim inn Project URL på nytt.
+- «Supabase avviste nøkkelen»: `SUPABASE_SERVICE_ROLE_KEY` er den offentlige nøkkelen eller skrevet feil.
+- Ved feil om lesetilgang eller utdatert database, kontroller service-nøkkelen, rettighetene og [skjemaversjonen](../README.md#databaseoppgraderinger).
+- «Sendefunksjonen avviste nøkkelen (send-push → 401)»: legg ut `send-push` fra 1.32.0 på nytt. En eldre `send-push` godtar bare innloggede brukere.
+- Ved «Påminnelsene er ikke sendt», sjekk Påminnelse i GitHub Actions. Ved 503 fra `send-push`, kontroller VAPID-nøklene i Supabase.
+
+### Start påminnelsen fra Cloudflare
+
+GitHub starter planlagte oppdrag sent eller ikke i det hele tatt. En liten Cloudflare Worker starter derfor oppdraget «Påminnelse» 8 og 38 minutter over hver time. Workeren ber bare GitHub kjøre oppdraget. Påminnelsen kjører fortsatt i GitHub Actions, og nøkkelen til Supabase ligger bare der. Cloudflares gratisplan holder, og kontoen fra Turnstile kan brukes.
+
+Sett den opp når 1.14.0 er på `main`. Før det tar ikke oppdraget imot starten fra workeren.
+
+1. Lag et token i GitHub: profilbildet → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.
+   - Gi det et navn, for eksempel «KryssAv påminnelse», og en utløpsdato. Skriv datoen i kalenderen. Når tokenet er utløpt, stopper påminnelsen, og foreldrene får den gule stripen etter tre timer.
+   - Repository access: «Only select repositories», og velg bare dette repoet.
+   - Repository permissions: «Actions: Read and write». Ingenting annet. «Metadata: Read-only» kommer med av seg selv.
+   - Kopier tokenet. Det vises bare én gang.
+2. Cloudflare → Workers & Pages → Create application → Start with Hello World!. Kall den `kryssav-paminnelse`, og trykk Deploy. Navnet står også i `worker/wrangler.jsonc`. Bruker du Wrangler, må navnet der være det samme som i Cloudflare. Ellers får du to workere, og påminnelsen starter to ganger.
+3. Trykk Edit code. Erstatt alt med innholdet i [`worker/remind.js`](../worker/remind.js), og trykk Deploy. Trykk Raw på GitHub for å kopiere filen uten linjenumre.
+4. I workeren: Settings → Variables and Secrets → Add. Velg typen Secret, skriv navnet `GITHUB_TOKEN`, og lim inn tokenet. Lagre. Heter repoet noe annet enn `nilsrle/kryssav`, legg også inn `GITHUB_REPO` som tekst, for eksempel `eier/repo`.
+5. Under Settings, legg til en Cron Trigger med `8,38 * * * *`. Det er 8 og 38 minutter over hver time.
+6. Valgfritt: under Settings → Domains & Routes, trykk på workers.dev og Preview URLs og velg Disable. Workeren trenger ingen adresse. Står adressen på, svarer den bare 404 og starter ingenting.
+7. Vent til neste halvtime. Under Actions i GitHub skal det komme en kjøring av «Påminnelse» med «workflow_dispatch». I appen står det under Mer → Varsler når påminnelsen kjørte sist.
+
+Menyene i Cloudflare kan hete litt annerledes enn her. Bruker du Wrangler, ligger oppsettet i [`worker/wrangler.jsonc`](../worker/wrangler.jsonc): kjør `npx wrangler deploy` og `npx wrangler secret put GITHUB_TOKEN` i mappen `worker`. `compatibility_date` i filen er den samme som i Cloudflare. Endre den bare med vilje, og test workeren etterpå.
+
+Svarer GitHub med en feil, blir cron-kjøringen rød i Cloudflare, og feilen står i workerens logg med HTTP-statusen og hva som er galt:
+
+- 401: tokenet er feil eller utløpt. Lag et nytt, og lagre det som `GITHUB_TOKEN`.
+- 403 eller 404: tokenet mangler «Actions: Read and write» på repoet, eller `GITHUB_REPO` er feil.
+- 422: `main` har ikke `reminder.yml` fra 1.14.0 eller nyere.
+
+Tokenet kan starte, avbryte og slette kjøringer i dette repoet, men ikke lese hemmelighetene eller endre koden. Lekker tokenet, slett det i GitHub og lag et nytt.
+
+## Sikkerhetskopi
+
+Alt familien har lagt inn, også det barna har til gode, ligger bare i Supabase. På gratisplanen tar ikke Supabase en kopi du kan laste ned. Ta en egen kopi en gang i uken og legg den et privat sted, aldri i repoet. Hvordan står i `docs/sikkerhetskopi.md`, sammen med hvordan du legger den tilbake.
+
+Hvis beløpet i databasen ikke endrer seg, kjør `docs/diagnose.sql` i Supabase → SQL Editor. Der må `auth_user_id` være lik `member_user_id`, og `member_email` må være helt lik `allowed_email`, med rollen `parent` i begge. Appen kan vise forelder fra `members` selv om databasen ikke gir den rollen ved skriving. Da oppdateres ingen rad, og den nye versjonen sier ifra.
+
+- Oppgaver: med flere barn velger du barnet med kortet øverst. Listen viser barnets oppgaver og de felles. Trykk «Endre rekkefølge» for pilene opp og ned, og «Ferdig» når du er ferdig. Trykk på raden for å endre navn, hvem som gjør oppgaven, betaling og antall ganger. Ikonet kan byttes ved å trykke på det. Bruk «Sjekkliste» for punkter barnet må krysse av og «Forklaring og bilde» for valgfri hjelp. Like kopier står på én rad, og pilene flytter hele raden. Blir det færre ganger, spør appen først. Legg til nederst. Nye oppgaver hører til barnet som er valgt.
+- Hverdagsplikter ligger under oppgavene. Trykk på en plikt for å endre navnet eller hvem den gjelder: ett barn eller alle barna. Skriv en ny under «Ny hverdagsplikt» og trykk «Legg til». Er listen tom, står det hva en hverdagsplikt er (fra 1.28.1).
+- Mer har tre valg. Familien samler barn, foreldre og felles innstillinger. Varsler gjelder telefonen og påminnelser. Konto og personvern har blant annet eksport og sletting. Logg ut og familievelgeren ligger på Mer.
+- Uker: «Denne uken» står øverst. Under står «Betaling denne uken» og tidligere uker. Linjen under datoene sier statusen med tall, for eksempel «Delvis · 2 godkjent, 5 ikke gjort · 150 kr» (fra 1.28.0). Åpne uken for oppgavene. Hvem som betaler akkurat den uken, står nederst.
+
+Trykk på «?» ved en overskrift for å se forklaringen.
+
+Ikon: velg et av ikonene, eller «Auto». Med «Auto» gjetter appen ut fra navnet, for eksempel et badekar for «Vask badet» og en tallerken for oppvask. Finner den ingenting, blir det en stjerne. Et oppdrag barnet har foreslått, har alltid en lyspære.
+
+Valggruppe: skriv samme gruppenavn på oppgavene barnet kan velge mellom, og hvor mange det skal velge. Tallet du lagrer, gjelder alle oppgavene i gruppen. La feltet stå tomt hvis oppgaven alltid skal med.
+
+Et nytt barn starter med uken det er i nå. Setter du første dag tilbake i tid for å treffe samværet, lages ingen gamle uker. Kommer barnet fredag og drar fredag uken etter, er begge fredagene med i uken: velg fredag som første dag og fredagen etter som siste dag. Flytter du første dag, flytter siste dag med, så uken er like lang. Er uken lengre enn tiden mellom to uker, står det med rødt under feltene, og Lagre sier ifra.
+
+## Flytte til Vercel eller Netlify
+
+Siden har ingen absolutte stier, og byggesteget bare kopierer filer. Du kan koble det samme repoet til Vercel eller Netlify med byggekommandoen `node scripts/build-site.mjs _site` og publiseringsmappen `_site`. Publiser ikke rotmappen, for da kommer README, SQL og testene med.
+
+Etterpå:
+
+1. Sett den nye adressen som Site URL i Supabase.
+2. Legg den nye adressen inn under Redirect URLs. Behold GitHub Pages-adressen til du er ferdig med flyttingen.
+3. Google-klienten peker fortsatt bare på Supabase (`.../auth/v1/callback`). Den trenger ikke ny adresse.
+4. Du kan skru av GitHub Pages-oppdraget hvis du ikke lenger vil publisere der. Påminnelses-oppdraget kan bli stående.
+
+## Arkitektur
+
+Alt brukeren ser, er statiske filer: `index.html`, `personvern.html`, `css/app.css`, `js/`, ikonene, skriften i `fonts/` og Supabase-biblioteket i `vendor/`. Ingenting lastes fra andre nettsteder, bortsett fra Turnstile når CAPTCHA er på. Farger, skrift, logoer og ikoner er beskrevet i [docs/designprofil.md](designprofil.md), og fargene endres i `:root` øverst i `css/app.css`. Byggesteget kopierer bare de filene til mappen som publiseres (`scripts/build-site.mjs`). Reglene for uker, penger, streak og stenging ligger i `js/logic.js`, og testes med `node --test`.
+
+Når `js/config.js` har Supabase-URL og den offentlige nøkkelen, logger familien inn med Google eller en engangskode på e-post, via Supabase Auth. Et barn kan også logge inn med en kode fra en voksen, uten e-post. Bare e-postadresser i `allowed_emails` og telefoner som har brukt en kode, får en rad i `members`, med rollen `parent` eller `child`. Radbeskyttelse (RLS) i `supabase/schema.sql` gjør at:
+
+- hver familie bare ser og endrer sitt eget. Databasen kan ha flere familier, og en konto kan være med i flere
+- foreldre kan lese alt i familien, og et barn kan bare lese sine egne oppgaver, uker, plikter og penger, pluss de felles oppgavene og pliktene. Barnet ser ikke de voksne
+- barnet kan huke av, velge rekkefølge, velge i valggrupper, huke av hverdagsplikter, sende inn uken, sette sin egen påminnelse og sende, trekke og svare på sine egne anbud
+- barnet ikke kan godkjenne, endre beløp, betale eller endre oppgavelisten
+- foreldre kan alt det
+- ingenting kan leses eller kalles uten innlogging, heller ikke vedlikeholdet av ukene
+- ingen familie kan fylle databasen: tekst har en øvre lengde, og en familie kan ha høyst 12 barn, 200 oppgaver, 50 hverdagsplikter, 30 kontoer og 6 voksne. Et barn kan sende høyst 20 anbud og lage høyst 20 sparemål i døgnet
+- en ny familie kan bare opprettes når det er slått på, og bare av en konto med bekreftet e-post. Koder for å bli med lagres bare som hash, gjelder i 15 minutter (en kode for en voksen i 5), kan brukes én gang, og den som prøver seg frem, stoppes etter 10 feil forsøk. Når en voksen kommer inn med kode, får de andre voksne varsel
+
+Uten konfigurasjon brukes `localStorage` på telefonen. Da finnes en bryter med hvert barn og Forelder, så alle visningene kan prøves. Den bryteren finnes ikke når innloggingen er på.
+
+Fra 1.30.0 kan de voksne få varsler på telefonen, uten en egen app (Web Push). Hver voksen slår dem på under Mer → Varsler, på sin egen telefon. De får varsel når et barn sender inn uken, sender et anbud eller svarer på et motbud. Databasen legger varselet i en kø, og funksjonen `send-push` hos Supabase krypterer og sender det (`supabase/functions/send-push/`). Fra 1.31.0 kan barna også slå på varsler, under Meg → Innstillinger. De får varsel når uken er godkjent, når en oppgave må gjøres på nytt, og når en voksen svarer på et anbud. Fra 1.32.0 kommer påminnelsen også som varsel: til barnet når det har noe igjen i uken, og til de voksne når en ukelønn ikke er betalt dagen etter. Se [Varsler på telefonen](#varsler-på-telefonen-1300). ntfy ble fjernet i 1.29.0, fordi ingen tok det i bruk. Påminnelsesjobben kjører i GitHub Actions (`scripts/remind.mjs`), og en liten Cloudflare Worker starter den to ganger i timen (`worker/remind.js`). Den sender påminnelsene og stenger uker som er gått ut, selv om ingen har åpnet appen. Har familien valgt det, sendes det som er huket av, inn samtidig. Etter sju dager sletter jobben en slettet familie for godt. Foreldrene ser når den kjørte sist.

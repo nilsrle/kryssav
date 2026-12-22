@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,7 +37,7 @@ test("appen heter KryssAv i fanen, på hjemskjermen, på innloggingen og i perso
   assert.equal(manifest.name, "KryssAv");
   assert.equal(manifest.short_name, "KryssAv");
   assert.match(read("personvern.html"), /<title>Personvern – KryssAv<\/title>[\s\S]*<h1>Personvern i KryssAv<\/h1>/);
-  assert.match(read("js/render.js"), /<h1 class="sr">KryssAv<\/h1>/);
+  assert.match(read("js/account-view.js"), /<h1 class="sr">KryssAv<\/h1>/);
   // Testvarselet «Test fra KryssAv» er borte med ntfy fra 1.29.0.
   assert.doesNotMatch(read("js/app.js"), /Test fra/);
 
@@ -51,9 +51,10 @@ test("appen heter KryssAv i fanen, på hjemskjermen, på innloggingen og i perso
 });
 
 test("listen over filer i bygget har alle skriptene appen laster", () => {
-  for (const file of ["js/app.js", "js/logic.js", "js/render.js", "js/storage.js", "js/map.js", "js/bird.js", "js/config.js", "js/live.js", "js/wardrobe.js", "js/login.js"]) {
-    assert.ok(SITE_FILES.includes(file), file);
-  }
+  const modules = readdirSync(join(root, "js"))
+    .filter(name => name.endsWith(".js") && !name.endsWith(".test.js"))
+    .map(name => "js/" + name);
+  assert.deepEqual(SITE_FILES.filter(file => file.startsWith("js/")).sort(), modules.sort());
   assert.ok(!SITE_FILES.some((file) => file.includes(".test.")), "Ingen tester");
 });
 
@@ -71,7 +72,7 @@ test("farger, skrift og logoer står der designprofilen sier", () => {
   assert.ok(existsSync(join(root, "fonts", "OFL.txt")), "Lisensen til skriften følger med");
   const index = read("index.html");
   assert.match(index, /<link rel="preload" href="\.\/fonts\/dm-sans-5\.3\.1-latin\.woff2" as="font" type="font\/woff2" crossorigin>/);
-  for (const file of ["index.html", "personvern.html", "css/app.css", "js/storage.js", "js/render.js"]) {
+  for (const file of SITE_FILES) {
     assert.ok(!/https:\/\/(fonts\.googleapis|fonts\.gstatic|esm\.sh)/.test(read(file)), `${file} laster ingenting fra Google Fonts eller esm.sh`);
   }
   assert.match(index, /<meta name="theme-color" content="#faf8f2">/);

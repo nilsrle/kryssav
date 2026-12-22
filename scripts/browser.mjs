@@ -1,28 +1,8 @@
 import assert from "node:assert/strict";
-import { tmpdir } from "node:os";
-import { mkdtempSync, rmSync, readFileSync } from "node:fs";
-import { createServer } from "node:http";
-import { extname, resolve } from "node:path";
 import { chromium } from "playwright-core";
-import { buildSite } from "./build-site.mjs";
+import { testSite } from "./browser-site.mjs";
 
-const out = mkdtempSync(resolve(tmpdir(), "kryssav-browser-"));
-const files = new Map();
-try {
-  for (const path of buildSite(process.cwd(), out)) files.set("/" + path, readFileSync(resolve(out, path)));
-} finally {
-  rmSync(out, { recursive: true, force: true });
-}
-// Bare testserveren bruker prøvemodus. Produksjonsfilene forblir urørt.
-files.set("/js/config.js", "window.KRYSSAV_CONFIG = {};");
-const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
-  ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json" };
-const server = createServer((req, res) => {
-  const path = req.url.split("?")[0].replace(/^\/$/, "/index.html");
-  if (!files.has(path)) return res.writeHead(404).end();
-  res.writeHead(200, { "Content-Type": types[extname(path)] || "application/octet-stream" }).end(files.get(path));
-});
-
+const { server, files } = testSite();
 const browser = await chromium.launch({ channel: "chrome" });
 try {
   await new Promise((ok, fail) => server.once("error", fail).listen(0, "127.0.0.1", ok));
@@ -101,6 +81,20 @@ try {
   await click('[data-action="dress-open"]');
   await click('[data-action="dress-slot"][data-id="head"]');
   assert.equal(await page.locator(cap).getAttribute("aria-pressed"), "true");
+  await click('[data-action="dress-cancel"]');
+  await click('[data-role="parent"]');
+  await click('[data-tab="oppgaver"]');
+  await click('[data-action="edit-chore"]');
+  const form = page.locator('[data-form="save-chore"]');
+  const amount = form.locator('[name="amount"]');
+  const submit = form.locator('[type="submit"]');
+  assert.ok(await submit.isDisabled());
+  const initial = await amount.inputValue();
+  await amount.fill("125");
+  assert.ok(await submit.isEnabled());
+  assert.match(await form.locator("output").innerText(), /125/);
+  await amount.fill(initial);
+  assert.ok(await submit.isDisabled());
   assert.deepEqual(errors, []);
   console.log("OK – rollevalg, sjekkliste, innsending, godkjenning, betaling og antrekk etter oppdatering og frakoblet omstart.");
 } finally {
