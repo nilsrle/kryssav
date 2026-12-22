@@ -40,3 +40,7 @@ En ny oppgave må ha et eksplisitt beløp. La feltet stå tomt ved opprettelse o
 4. La tre oppgaver og ett forslag vente. Skriv en takk, gå til Forslag, åpne et prisforslag og skriv et beløp. Gå til Oppgaver. Begge utkast skal stå igjen og overskriften skal ha fokus.
 
 Kontrollert lokalt 21. desember med prøvefamilie i nettleser ved 320 og 390 pikslers bredde. Skydelen for tilgang er dekket med visningstester uten ekte invitasjoner.
+
+## Tilbakemeldinger fra 1.65
+
+`feedbackCard` ligger under Mer for foreldre og Meg for barn. `submitFeedback` kaller `submit_feedback` direkte uten å skrive til familiens tilstand, eksport eller sanntid. Bare foreldre kan be om svar. Se [lagring, tilgang og varsling](../tilbakemelding.md).

@@ -1,0 +1,25 @@
+# Tilbakemelding fra Mer og Meg
+
+Koden i 1.65.0 er laget for en egen utrulling. Ikke send inn ekte personopplysninger i test.
+
+## Før publisering
+
+1. Bekreft at hei@kryssav.no er ønsket mottaker. Dette er den offentlige kontaktadressen i personvern.html. Kontakt oss ved innlogging åpner e-postappen.
+2. Verifiser underdomenet varsler.kryssav.no hos [Resend](https://resend.com/docs/dashboard/domains/introduction) med leverandørens DNS-verdier i Cloudflare. Behold Netims MX og Supabase SMTP uendret. Bruk avsender varsler@varsler.kryssav.no.
+3. Lag en nøkkel med kun senderettighet for underdomenet og lagre som `FEEDBACK_RESEND_KEY` i GitHub Settings → Secrets and variables → Actions. Del aldri passord eller nøkler i chat eller kode.
+4. Kontroller skjema 1.62.0. Kjør [migreringen](../supabase/migrations/20261222094451_kryssav_1_65_feedback.sql) én gang i Supabase før publisering. Den oppretter tabeller i `kryssav_private` og tre RPC-er. Hold skjemaet utenfor Data API og sanntid. Kjør Supabase Security Advisor og kontroller rettighetene.
+5. Etter utrulling, send en syntetisk melding fra en egen prøvefamilie og kjør «Påminnelse» fra main eller vent på neste ordinære jobb. Kontroller at varselet kommer til riktig innboks og at `notified_at` er satt. Kjør igjen og kontroller at det ikke kommer et ekstra varsel. Det trengs reell tilgang til innboksen for å bekrefte levering.
+
+## Les og følg opp
+
+Åpne Supabase Table Editor → kryssav_private → feedback. Sorter etter `created_at`, nyeste først. Se `topic`, `message` og eventuelt `reply_email`. Behandle meldinger som ubetrodd tekst. Svar bare på forespørsel. Det finnes ingen lesetilgang i appen. Ikke kopier meldinger til offentlige saker eller logger.
+
+- `feedbackCard` og `submitFeedback` gir innloggede medlemmer ett skjema med fire kategorier. Prøvemodus og foreldres forhåndsvisning sender ingenting. Samme skjema bruker samme UUID ved ny innsending av uendret utkast. Appversjonen er bygge-ID fra `?v=` i app.js, også synlig i hurtigbuffernavnet i docs/status.md. Nettleser og plattform er grove anslag.
+- `submit_feedback` sjekker rollen i valgt familie og utleder Mer eller Meg fra rollen. Adressen hentes fra bekreftet konto ved aktivt svarvalg. Meldingene inneholder ingen automatisk familie-, bruker- eller barne-ID. Konto-ID i `feedback_limits` brukes separat til fem forsøk per time. Unngå private opplysninger i fritekst.
+- `feedback_pending` sletter utløpte tellere og meldinger eldre enn 90 dager ved neste kjøring. Den returnerer opptil 100 UUID-er til driftstjenesten. Jobben kjører normalt omtrent to ganger i timen og sender ett felles varsel per ikke-tomme gruppe. E-posten inneholder ingen ID-er, svaradresser eller fritekst. `feedback_ack` markerer gruppen først når Resend har godtatt sendingen. Det bekrefter ikke levering til innboksen.
+- Ved feil kontroller Actions, Resend og DNS. Kjør på nytt etter retting. Samme gruppe får samme [idempotensnøkkel](https://resend.com/docs/dashboard/emails/idempotency-keys). Ved ny gruppesammensetning eller langvarig feil etter sending kan et ekstra varsel forekomme. Ved stans i jobben må opprydding også følges opp.
+- Når appen rulles tilbake, behold køen og sørg for videre opprydding. Ikke slett innsendte meldinger ved kodeendring.
+
+## Tester
+
+`js/render.test.js` tester roller, kategorier, svarvalg, kontaktlenke og forhåndsvisning. `scripts/feedback.test.mjs` bruker simulerte HTTP-svar. `supabase/test/27-feedback.sql` testes både direkte og etter oppgradering i `05-feedback.sql`. Kontroller tom tekst, avbrutt nett og dobbel innsending på en testenhet før bred innføring.

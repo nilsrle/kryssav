@@ -4,6 +4,8 @@
 
 Familiens oppgaver og lommepenger samlet på ett sted.
 
+**Tilbakemelding** finner du under Mer som forelder og «Hva synes du om KryssAv?» under Meg som barn. Bare foreldre kan be om svar. Ved innloggingsproblemer kan du bruke Kontakt oss. Se [oppsett av e-post og lagring](docs/tilbakemelding.md) før publisering av 1.65.0.
+
 Åpne **Slik fungerer KryssAv** under rollevalgene for å se hvordan familien fordeler oppgaver, godkjenner og betaler, følger sparemål og tilpasser ukeplanen til ett eller to hjem.
 
 En enkel, mobil arbeidsliste for barna i familien. Fugl var den første. Barna huker av oppgaver på telefonen sin. Mamma og Nils godkjenner, ser hva som er tjent, og kan endre listen fra sin egen telefon.

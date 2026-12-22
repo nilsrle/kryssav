@@ -44,3 +44,7 @@ Arbeidet med fuglen og «Uker på rad» er beskrevet i [P-25 i prosjektplanen](.
 - Ikonet til en oppgave er `chores.icon`, et av `CHORE_ICONS`. Tomt betyr at `guessIcon` gjetter fra navnet. Et oppdrag har alltid `MISSION_ICON`. Bruk `choreIcon` og `instanceIcon`, ikke `chore.icon` direkte.
 - Fanene ligger `position: fixed` nederst, tre store knapper.
 - Hjelpetekst og undertekst er minst 16 px på barnets sider. Knapper med hvit tekst er petrol (`--color-primary`, `#073F3C`), og fokusrammen har samme farge. Bruk tokenene i `:root`, ikke nye fargekoder. Oransje er bare for små fremhevinger, med blekk som tekst.
+
+## Tilbakemeldinger fra 1.65
+
+`feedbackCard` ligger under Mer for foreldre og Meg for barn. `submitFeedback` kaller `submit_feedback` direkte uten å skrive til familiens tilstand, eksport eller sanntid. Bare foreldre kan be om svar. Se [lagring, tilgang og varsling](../tilbakemelding.md).

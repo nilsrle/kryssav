@@ -554,6 +554,8 @@ button.row-main:hover { background: rgba(23, 46, 45, 0.04); }
 }
 .install.card { background: var(--color-surface); padding: var(--space-4); }
 /* «Innstillinger» nederst på barnets Meg (1.23.0). Kortene inni blir flate deler med en strek mellom. */
+.feedback > form { margin-top: var(--space-3); }
+.feedback [role="status"]:empty { display: none; }
 .settings > summary { font-weight: var(--weight-bold); cursor: pointer; padding: 12px 0; margin: -12px 0; }
 .settings[open] > summary { margin-bottom: var(--space-1); }
 .settings-body > :is(.card, details.card) { border: 0; border-top: 1px solid var(--color-border); border-radius: 0; box-shadow: none; margin: 0; padding: var(--space-3) 0; background: transparent; }

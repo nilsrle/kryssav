@@ -2,10 +2,10 @@
 
 Oppdateres av `npm run release` fra endringsloggen, appen og prosjektplanen.
 
-- Utgave i denne koden **1.64.0** · 2026-12-21
-- Forventet databaseskjema **1.62.0**
-- Hurtigbuffer `kryssav-v126708270880125`
-- Neste forslag i planen: 8. La familier prøve flytene uten veiledning. Se oppgavene i siste del av gjennomgangen og [testene for foreldresidene](oppslag/foreldre.md).
+- Utgave i denne koden **1.65.0** · 2026-12-22
+- Forventet databaseskjema **1.65.0**
+- Hurtigbuffer `kryssav-v24907245599645`
+- Neste forslag i planen: Bekreft mottaker, konfigurer avsender og sendenøkkel, kjør migrering og kontroller et ekte varsel ved publisering. Se [driftsbeskrivelsen](tilbakemelding.md).
 
 [Produksjon](https://kryssav.no/) · [Endringer](../CHANGELOG.md) · [Plan](prosjektplan.md) · [Kodekart](kodekart.md) · [Publisering](publisering.md)
 
