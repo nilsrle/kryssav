@@ -26,13 +26,19 @@ export async function checkFeedback(get) {
   return run;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const get = async path => {
-    const response = await fetch("https://api.github.com/repos/nilsrle/kryssav/" + path,
-      { signal: AbortSignal.timeout(15000) });
+export function githubGet(token = process.env.GITHUB_TOKEN || "", request = fetch) {
+  const clean = String(token || "").trim();
+  const headers = clean ? { Authorization: `Bearer ${clean}` } : {};
+  return async path => {
+    const response = await request("https://api.github.com/repos/nilsrle/kryssav/" + path,
+      { headers, signal: AbortSignal.timeout(15000) });
     if (!response.ok) throw new Error("GitHub svarte med " + response.status);
     return response.json();
   };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const get = githubGet();
   for (const check of [checkSMTP, checkFeedback]) {
     try {
       const run = await check(get);

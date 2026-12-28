@@ -52,12 +52,13 @@ function worker(names, { network = { ok: false }, putFails = false, putGate = nu
     },
     match: lookup,
   };
+  let skipped = false;
   const self = {
     location: { origin: "https://eksempel.test" },
     addEventListener: (type, handler) => {
       handlers[type] = handler;
     },
-    skipWaiting: async () => {},
+    skipWaiting: async () => { skipped = true; },
     registration: {
       scope: "https://eksempel.test/kryssav/",
       showNotification: async (title, options) => {
@@ -83,7 +84,7 @@ function worker(names, { network = { ok: false }, putFails = false, putGate = nu
   };
   const fetch = async (request) => {
     fetched.push(request.url);
-    return network;
+    return typeof network === "function" ? network(request.url) : network;
   };
   vm.runInNewContext(source, { self, caches, URL, Request, Response: { error: () => "feil" }, fetch, queueMicrotask, ...timers });
   return {
@@ -92,6 +93,12 @@ function worker(names, { network = { ok: false }, putFails = false, putGate = nu
     fetched,
     notifications,
     opened,
+    get skipped() { return skipped; },
+    async install() {
+      let work = null;
+      handlers.install({ waitUntil: (promise) => { work = promise; } });
+      await work;
+    },
     async push(data) {
       let work = null;
       handlers.push({ data, waitUntil: (promise) => { work = promise; } });
@@ -296,4 +303,19 @@ test("etter tidsavbrudd leveres kopien og det sene svaret lagres", async () => {
   deliver({ ok: true, clone() { return { ok: true }; } });
   await Promise.all(sw.background);
   assert.deepEqual(sw.puts, ["https://eksempel.test/kryssav/"]);
+});
+
+test("installasjon avbrytes og sletter halvferdig cache hvis en fil feiler med HTTP-feil", async () => {
+  const sw = worker(["kryssav-v1"], {
+    network: (url) => (url.includes("js/app.js") ? { ok: false, status: 503 } : { ok: true, status: 200 }),
+  });
+  await assert.rejects(() => sw.install(), /Kunne ikke hente .*503/);
+  assert.equal(sw.skipped, false, "skipWaiting skal ikke kalles ved ufullstendig precache");
+  assert.equal(sw.stored.has(CACHE), false, "Halvferdig cache skal slettes ved feil");
+  assert.equal(sw.stored.has("kryssav-v1"), true, "Forrige fungerende cache skal beholdes");
+
+  const okSw = worker(["kryssav-v1"], { network: () => ({ ok: true, status: 200 }) });
+  await okSw.install();
+  assert.equal(okSw.skipped, true, "skipWaiting kalles når alle filer ble hentet");
+  assert.equal(okSw.stored.has(CACHE), true, "Ny cache beholdes ved fullført installasjon");
 });

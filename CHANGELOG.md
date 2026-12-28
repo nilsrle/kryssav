@@ -1,5 +1,12 @@
 # Endringslogg
 
+## 1.66.0 – 2026-12-28
+
+- Nettverk og offline: midlertidige nettverks- og tidsavbruddsfeil ved gjenopptakelse beholder sist lastede familievisning og henter automatisk inn igjen når enheten er på nett. Offline-banneret sier nå tydelig at endringer krever nett, og service workeren avbryter installasjonen og rydder halvferdig cache ved HTTP-feil på precache.
+- Pålitelighet og sanntid: `submitChoices` beholder resynkronisert skytilstand ved delvis lagringsfeil, kritiske RPC-kall har konsekvent `catch` og `setBusy()`, og sanntidsoppdateringer venter mens åpne dialoger, garderoben eller tilbakemeldingskvitteringen er aktiv.
+- Null-sikring og ytelse: trygge oppslag i garderoben og oppgaveskjemaet, gjenbruk av `vm.index` i `periodSummaries` og foreldre-/barnevisninger, enklere `updatePush` uten dobbel full-render, samlet `input`-lytter, case-insensitiv `delete-email`, statisk `stateFromTables`-import og valgfri `GITHUB_TOKEN` i `npm run check:feedback`.
+- Database (skjema 1.66.0): `submit_feedback` bruker ikke opp timens kvote ved idempotent gjensending av samme `p_id`, har et globalt tak på 200 meldinger i timen, og `kryssav_private.feedback` har indekser for uvarslede og tidsstemplede rader.
+
 ## 1.65.2 – 2026-12-22
 
 - Delte opp visningene for konto og garderobe og flyttet oppgaveskjemaet til en egen modul. Ingen endring i betalingsregler eller databaseskjema.
