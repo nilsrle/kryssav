@@ -2199,8 +2199,7 @@ export function bonusProgress(state, period, child = planFor(state, period)) {
   };
 }
 
-export function periodSummaries(state, today, childId = null) {
-  const index = indexInstances(state);
+export function periodSummaries(state, today, childId = null, index = indexInstances(state)) {
   return Object.values(state.periods)
     .filter((period) => !childId || period.childId === childId)
     .filter((period) => period.start <= today || index.byPeriod.has(period.id))

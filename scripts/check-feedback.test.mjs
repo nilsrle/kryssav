@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkFeedback, checkSMTP } from "./check-feedback.mjs";
+import { checkFeedback, checkSMTP, githubGet } from "./check-feedback.mjs";
 
 function fixture(message, conclusion = "success") {
   const run = { id: 17, conclusion: "success", html_url: "https://github.com/test" };
@@ -26,4 +26,16 @@ test("SMTP-kontrollen ser forbi hoppede tester og fanger feil", async () => {
   await assert.rejects(checkSMTP(get("failure")), /ikke bestått/);
   await assert.rejects(checkSMTP(get(null)), /ikke bestått/);
   assert.equal((await checkSMTP(get("success"))).id, 7);
+});
+
+test("githubGet sender Bearer-token når GITHUB_TOKEN er satt og ellers tomt hode", async () => {
+  const calls = [];
+  const fakeFetch = async (url, init) => {
+    calls.push({ url, headers: init.headers });
+    return { ok: true, json: async () => ({ ok: true }) };
+  };
+  await githubGet("ghp_hemmelig", fakeFetch)("actions/runs");
+  await githubGet("", fakeFetch)("actions/runs");
+  assert.deepEqual(calls[0].headers, { Authorization: "Bearer ghp_hemmelig" });
+  assert.deepEqual(calls[1].headers, {});
 });

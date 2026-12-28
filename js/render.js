@@ -215,11 +215,18 @@ export function createAppView(root) {
       const card = root.querySelector("[data-push-card]");
       const line = root.querySelector('.more-menu [data-page="varsler"] .row-sub');
       if (!card && !line) return;
-      if (card) card.outerHTML = pushSection(vm).trim();
-      if (line) line.textContent = pushStatusLine(vm.push.offer);
-      // Ikke marker andre endringer som vist hvis en synkronisering pågår.
-      const before = renderApp({ ...vm, push: { offer } });
-      previous = before === previous ? renderApp(vm) : null;
+      if (card) {
+        const before = pushSection({ ...vm, push: { offer } });
+        const after = pushSection(vm);
+        card.outerHTML = after.trim();
+        previous = previous?.replace(before, () => after) ?? null;
+      }
+      if (line) {
+        const before = `<span class="row-sub">${e(pushStatusLine(offer))}</span>`;
+        const after = `<span class="row-sub">${e(pushStatusLine(vm.push.offer))}</span>`;
+        line.textContent = pushStatusLine(vm.push.offer);
+        previous = previous?.replace(before, () => after) ?? null;
+      }
       offer = vm.push.offer;
     },
   };
@@ -267,7 +274,7 @@ function notice(vm) {
     : "";
   const database = vm.dbWarning ? `<div class="local-banner" role="status"><span>${e(vm.dbWarning)}</span></div>` : "";
   const offline = vm.offline
-    ? `<div class="local-banner offline-banner" role="status"><span>Ingen nettforbindelse. Endringer lagres i skyen når du er på nett igjen.</span></div>`
+    ? `<div class="local-banner offline-banner" role="status"><span>Ingen nettforbindelse. Du kan se siste versjon, men endringer krever nett.</span></div>`
     : "";
   // Hører beskjeden til et sted lenger ned (vm.notePlace), står den der, ved knappen som ble trykket (1.23.1).
   return local + offline + database + (vm.notePlace ? "" : notes(vm));
@@ -546,7 +553,7 @@ function moneyRows(rows) {
 
 function walletCard(wallet, vm) {
   const current = periodForDate(vm.today, vm.child);
-  const week = current ? vm.state.instances.filter((item) => item.periodId === current.id) : [];
+  const week = current ? periodItems(vm, current.id) : [];
   const amounts = weekAmounts(week);
   const payouts = current ? wallet.payouts.filter((payout) => payout.periodId === current.id) : [];
   const approved = payouts.reduce((sum, payout) => sum + payout.amountKr, 0);
@@ -712,7 +719,7 @@ function childHeader(vm, mascot = true) {
 
 // Avkrysninger gir fremdrift. Først når en voksen godkjenner arbeidet, får barnet bonusen.
 function weekBonus(vm, period, progress = taskProgress(
-  vm.state.instances.filter(i => i.periodId === period.id && i.status !== "taken"), period,
+  periodItems(vm, period.id).filter(i => i.status !== "taken"), period,
 )) {
   const possible = period.closed ? progress.done : progress.total - progress.missed;
   const { need, amount, awarded } = bonusProgress(vm.state, period, vm.child);
@@ -744,7 +751,7 @@ function childLists(vm, current, open, pending, missed, approved) {
   const editingDone = done.some(row => row.some(copy => copy.id === vm.expandedId));
   // En uke på pause har ingen valg og ingen nye oppgaver (F-01). Det barnet alt har huket av, kan sendes inn.
   const paused = weekPaused(vm.state, vm.child, current);
-  const choices = !closed && !paused ? choiceSection(vm.state, current) : "";
+  const choices = !closed && !paused ? choiceSection(vm.state, current, vm.index) : "";
   const items = [...open, ...pending, ...missed, ...approved];
   const progress = taskProgress(items, current);
   const missing = choices ? progress.missing : 0;
@@ -871,8 +878,9 @@ function weekProgress(items, progress, missing) {
     </section>`;
 }
 
-function choiceSection(state, period) {
-  const taken = new Set(state.instances.filter((item) => item.periodId === period.id).map((item) => item.choreId));
+function choiceSection(state, period, index = null) {
+  const peers = index?.byPeriod.get(period.id) || state.instances.filter((item) => item.periodId === period.id);
+  const taken = new Set(peers.map((item) => item.choreId));
   const cards = groupsOf(choresFor(state, period.childId)).map((group) => {
     const chosen = (period.picks?.[group.name] || []).length;
     return { ...group, remaining: group.chores.filter((chore) => !taken.has(chore.id)), chosen };
@@ -1299,7 +1307,7 @@ function weekTotal(vm, child, many) {
   if (many && total.shared) parts.push("Felles oppgaver er med.");
   const amount = krRange(total.minKr, total.maxKr);
   const current = periodForDate(vm.today, child);
-  const week = current ? weekAmounts(vm.state.instances.filter((item) => item.periodId === current.id)).all : null;
+  const week = current ? weekAmounts(periodItems(vm, current.id)).all : null;
   const differs = week && (week.extra || week.total !== total.choreMinKr || week.total !== total.choreMaxKr || week.count !== total.count);
   const actual = week?.count && differs ? `<p class="tiny">Oppgaver på ukelisten: ${e(taskAmountSplit(week))}${week.extra ? ` = ${e(formatKr(week.total))}` : ""}${total.bonusNeed ? " før eventuell bonus" : ""}.</p>` : "";
   if (!total.count) return actual;
@@ -1967,7 +1975,7 @@ function weeksTab(vm) {
   const child = vm.child;
   if (!child) return `<section class="card"><h3>Uker</h3><p>Legg til et barn under Mer → Familien → Barn først.</p></section>`;
   const current = periodForDate(vm.today, child);
-  const weeks = periodSummaries(vm.state, vm.today, child.id).filter(row => row.period.start <= vm.today);
+  const weeks = periodSummaries(vm.state, vm.today, child.id, vm.index).filter(row => row.period.start <= vm.today);
   const now = weeks.find(row => row.period.id === current?.id);
   const all = weeks.filter(row => row !== now);
   const rows = showOlder(vm, "weeks") ? all : all.slice(0, HISTORY_SHOWN);
@@ -2112,7 +2120,7 @@ function familyPayers(vm, child) {
   const period = vm.state.periods[current.id] || current;
   const payouts = vm.state.payouts.filter(p => p.periodId === current.id);
   const payers = payouts.map(p => p.payer);
-  if (!period.closed || !payers.length || vm.state.instances.some(i => i.periodId === current.id && i.status === "pending"))
+  if (!period.closed || !payers.length || periodItems(vm, current.id).some(i => i.status === "pending"))
     payers.push(payerFor(period, child, adultsOf(vm.state)));
   return [...new Set(payers)];
 }

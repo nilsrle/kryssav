@@ -11,6 +11,7 @@ import {
   payoutToRow,
   periodFromRow,
   settingsFromRow,
+  stateFromTables,
   tablesFromState,
 } from "./map.js";
 
@@ -252,6 +253,14 @@ export async function createClient(url, key) {
       fetch: fetchWithTimeout(),
     },
   });
+}
+
+export function isNetworkError(error, online = globalThis.navigator?.onLine !== false) {
+  const name = String(error?.name || "");
+  if (name === "TimeoutError" || name === "AbortError") return true;
+  if (online === false) return true;
+  const text = [name, error?.message, error?.details].filter(Boolean).join(" ");
+  return /failed to fetch|networkerror|network request failed|load failed|fetch failed|timed out|the internet connection appears to be offline/i.test(text);
 }
 
 export function explainSaveError(error, table) {
@@ -506,7 +515,7 @@ export const OUTDATED_DATABASE = "Databasen er ikke oppdatert til denne versjone
 
 // Versjonen av supabase/schema.sql som denne versjonen av appen trenger. Den samme står nederst i
 // schema.sql. js/storage.test.js sjekker at de er like.
-export const DB_VERSION = "1.65.0";
+export const DB_VERSION = "1.66.0";
 
 // Versjonen i databasen og når påminnelsen kjørte sist (reminderRanAt, fra 1.14.0). version "" betyr at
 // tabellen mangler (eldre enn 1.7.0), og null at den ikke kunne leses. reminderRanAt er null når
@@ -704,7 +713,6 @@ export function loadActiveTables(client, familyId, day, names = null, previous =
 
 export async function loadCloud(client, familyId, { requireComplete = false } = {}) {
   const tables = await loadTables(client, familyId, null, null, { requireComplete });
-  const { stateFromTables } = await import("./map.js");
   return stateFromTables(tables);
 }
 

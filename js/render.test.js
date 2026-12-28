@@ -2250,7 +2250,8 @@ test("feiringen bruker native dialog og offline-varsel vises når nettet er bort
 
   const offlineHtml = renderApp(viewModel(state, { mode: "cloud", role: "parent", offline: true }));
   assert.match(offlineHtml, /offline-banner/);
-  assert.match(offlineHtml, /Ingen nettforbindelse/);
+  assert.match(offlineHtml, /Ingen nettforbindelse.*endringer krever nett/);
+  assert.doesNotMatch(offlineHtml, /lagres i skyen når du er på nett igjen/);
   const onlineHtml = renderApp(viewModel(state, { mode: "cloud", role: "parent", offline: false }));
   assert.doesNotMatch(onlineHtml, /offline-banner/);
 });
@@ -2429,4 +2430,21 @@ test("Tilbakemelding under Mer og Meg, bare foreldre kan be om svar", () => {
     assert.doesNotMatch(show(extra), /data-form="feedback"/);
   }
   assert.match(show({ authView: "login", state: null }), /mailto:kontakt@kryssav.no/);
+});
+
+test("Garderoben krasjer ikke hvis et utkast inneholder et ukjent plagg-ID", () => {
+  const state = materialize(blankState(), DAY);
+  const html = renderApp(viewModel(state, {
+    role: "child",
+    tab: "meg",
+    dressing: {
+      owner: "test",
+      scroll: 0,
+      slot: "head",
+      auto: false,
+      clothes: { head: "utgatt-plagg", neck: "", tail: "", effect: "" },
+    },
+  }));
+  assert.match(html, /Garderoben/);
+  assert.doesNotMatch(html, /dress-replace/);
 });

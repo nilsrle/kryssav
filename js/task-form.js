@@ -108,7 +108,7 @@ export function createTaskForm(activeChild, currentChore) {
       valid = prices.length >= 2;
       const sum = list => list.reduce((a,b) => a+b, 0);
       const low = sum(prices.slice(0,n)), high = sum(prices.slice(-n));
-      output.textContent = valid ? `${activeChild().name} velger ${n} av ${prices.length} oppgaver. ${low === high ? "" : low + "–"}${formatKr(high)} ved godkjenning.` : "Velg minst to oppgaver.";
+      output.textContent = valid ? `${activeChild()?.name || "Barnet"} velger ${n} av ${prices.length} oppgaver. ${low === high ? "" : low + "–"}${formatKr(high)} ved godkjenning.` : "Velg minst to oppgaver.";
     } else {
       const input = readChoreForm(form);
       const price = parseAmountKr(input.amountKr);
@@ -132,23 +132,27 @@ export function createTaskForm(activeChild, currentChore) {
     const action = button.dataset.action;
     if (action === "step") {
       const input = form.querySelector(".stepper input");
+      if (!input) return true;
       input.value = Number(input.value) + Number(button.dataset.step);
     } else if (action === "icon-menu") {
       const panel = form.querySelector("#task-icons");
+      if (!panel) return true;
       panel.hidden = !panel.hidden;
       button.setAttribute("aria-expanded", String(!panel.hidden));
     } else if (action === "add-point") {
       const row = form.querySelector("[data-list] [hidden]");
+      if (!row) return true;
       row.hidden = false;
-      row.querySelector("input").focus();
+      row.querySelector("input")?.focus();
     } else if (action === "remove-point") {
       const rows = [...form.querySelectorAll("[data-list] .task-line:not([hidden])")];
       const index = rows.indexOf(button.parentElement);
+      if (index < 0) return true;
       for (let i = index; i < rows.length; i++)
         rows[i].querySelector("input").value = rows[i+1]?.querySelector("input").value || "";
       rows.at(-1).hidden = true;
       updateTask(form);
-      (rows.slice(0,-1)[index]?.querySelector("input") || form.querySelector('[data-action="add-point"]')).focus();
+      (rows.slice(0,-1)[index]?.querySelector("input") || form.querySelector('[data-action="add-point"]'))?.focus();
     } else return false;
     updateTask(form);
     return true;

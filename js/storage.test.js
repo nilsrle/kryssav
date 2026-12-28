@@ -4,7 +4,7 @@ import test from "node:test";
 import { achievementHistory, bonusProgress, periodSummaries, addDays, streakInfo, walletFor, wardrobeProgress, approveMission, approvePending, blankState as freshState, counterMission, deleteChore, endGoal, materialize, proposeMission, removeAdult, sendBack, setChildReminder, setGoal, setPause, submitWeek, toggleDuty, toggleInstance, updateFamily, updateSettings, upsertChild, upsertChore } from "./logic.js";
 import { EXPORT_FORMAT, exportFamily, payoutsCsv, stateFromTables, tablesFromState } from "./map.js";
 import { readFileSync } from "node:fs";
-import { sameData, readMembership, childCheck, DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, fetchWithTimeout, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, saveLocal, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadActiveTables, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING, storageGet, storageSet, storageRemove } from "./storage.js";
+import { sameData, readMembership, childCheck, DB_VERSION, approveCloud, codeLoginError, sendCodeError, verifyCodeError, databaseWarning, explainSaveError, fetchWithTimeout, isNetworkError, hydrate, loadCloud, missingChoreAmount, missingFunction, olderVersion, REMINDER_STALE_HOURS, reminderWarning, outdatedDatabase, planCloudSave, readAllPages, saveCloud, saveLocal, schemaInfo, schemaVersion, selectAll, sendBackCloud, refreshRows, applySaved, loadActiveTables, loadTables, returnedColumns, CLOUD_TABLES, ROW_BATCH, readPendingLogin, resendWait, PENDING_LOGIN_MS, readPairing, PAIRING_KEY, OUTDATED_PAIRING, storageGet, storageSet, storageRemove } from "./storage.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -240,13 +240,13 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(olderVersion("1.10.0", "1.7.0"), false);
   assert.equal(olderVersion("2.0", "1.7.0"), false);
   assert.equal(databaseWarning(DB_VERSION), "");
-  assert.equal(databaseWarning("1.65.1"), "");
+  assert.equal(databaseWarning("1.66.1"), "");
   assert.equal(databaseWarning(null), "");
-  assert.match(databaseWarning("1.59.0"), /trenger 1\.65\.0/);
-  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.65\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.65\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.65\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.65\.0/);
+  assert.match(databaseWarning("1.59.0"), /trenger 1\.66\.0/);
+  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.66\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.66\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.66\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.66\.0/);
   assert.match(databaseWarning(""), /eldre enn 1\.7\.0/);
 
   const answer = (result) => ({ from: () => ({ select: () => ({ limit: async () => result }) }) });
@@ -1569,4 +1569,15 @@ test("saveCloud merker feil som delvis (partial) bare når minst én tidligere t
   const secondFail = await saveCloud(makeClient("chores"), before, after).catch((err) => err);
   assert.ok(secondFail instanceof Error);
   assert.equal(secondFail.partial, true);
+});
+
+test("isNetworkError skiller nettverks- og tidsavbruddsfeil fra tilgangs- og databasefeil", () => {
+  assert.equal(isNetworkError(Object.assign(new Error("timed out"), { name: "TimeoutError" }), true), true);
+  assert.equal(isNetworkError(Object.assign(new Error("aborted"), { name: "AbortError" }), true), true);
+  assert.equal(isNetworkError({ message: "TypeError: Failed to fetch" }, true), true);
+  assert.equal(isNetworkError({ message: "signal timed out" }, true), true);
+  assert.equal(isNetworkError({ message: "Load failed" }, true), true);
+  assert.equal(isNetworkError({ message: "hva som helst" }, false), true);
+  assert.equal(isNetworkError({ code: "42501", message: "new row violates row-level security policy" }, true), false);
+  assert.equal(isNetworkError({ message: "Mangler tilgang" }, true), false);
 });

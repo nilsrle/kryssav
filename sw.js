@@ -1,4 +1,4 @@
-const CACHE = "kryssav-v96101087295478";
+const CACHE = "kryssav-v14486051611141";
 // Appens cacher heter kryssav-v og et tall. Før 1.16.0 het de fugl-v og et tall, og de slettes også.
 // Andre apper på samme adresse (for eksempel andre GitHub Pages-sider på nilsrle.github.io) har
 // sine egne cacher, og dem rører vi ikke (FUGL-05).
@@ -9,21 +9,21 @@ const ASSETS = [
   "./",
   "./index.html",
   "./personvern.html",
-  "./css/app.css?v=96101087295478",
-  "./js/app.js?v=96101087295478",
-  "./js/task-form.js?v=96101087295478",
-  "./js/view-helpers.js?v=96101087295478",
-  "./js/account-view.js?v=96101087295478",
-  "./js/wardrobe-view.js?v=96101087295478",
-  "./js/bird.js?v=96101087295478",
-  "./js/wardrobe.js?v=96101087295478",
-  "./js/login.js?v=96101087295478",
-  "./js/config.js?v=96101087295478",
-  "./js/live.js?v=96101087295478",
-  "./js/logic.js?v=96101087295478",
-  "./js/map.js?v=96101087295478",
-  "./js/render.js?v=96101087295478",
-  "./js/storage.js?v=96101087295478",
+  "./css/app.css?v=14486051611141",
+  "./js/app.js?v=14486051611141",
+  "./js/task-form.js?v=14486051611141",
+  "./js/view-helpers.js?v=14486051611141",
+  "./js/account-view.js?v=14486051611141",
+  "./js/wardrobe-view.js?v=14486051611141",
+  "./js/bird.js?v=14486051611141",
+  "./js/wardrobe.js?v=14486051611141",
+  "./js/login.js?v=14486051611141",
+  "./js/config.js?v=14486051611141",
+  "./js/live.js?v=14486051611141",
+  "./js/logic.js?v=14486051611141",
+  "./js/map.js?v=14486051611141",
+  "./js/render.js?v=14486051611141",
+  "./js/storage.js?v=14486051611141",
   "./fonts/dm-sans-5.3.1-latin.woff2",
   "./fonts/dm-sans-5.3.1-latin-ext.woff2",
   "./vendor/supabase-js-2.120.0.js",
@@ -65,10 +65,16 @@ async function put(request, response) {
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await Promise.all(ASSETS.map(async (path) => {
-      const response = await fromNetwork(path);
-      if (response.ok) await cache.put(path, response);
-    }));
+    try {
+      await Promise.all(ASSETS.map(async (path) => {
+        const response = await fromNetwork(path);
+        if (!response.ok) throw new Error(`Kunne ikke hente ${path} (${response.status})`);
+        await cache.put(path, response);
+      }));
+    } catch (error) {
+      await caches.delete(CACHE).catch(() => {});
+      throw error;
+    }
     await self.skipWaiting();
   })());
 });

@@ -88,6 +88,7 @@ import {
   createClient,
   familyRole,
   isConfigured,
+  isNetworkError,
   loadLocal,
   loadActiveTables,
   loadCloud,
@@ -217,7 +218,9 @@ let quietUntil = 0;
 // er åpent, eller når noe er skrevet uten å være sendt. Da venter innlastingen her til det er trygt,
 // i stedet for å bli forkastet (FUGL-04). Flere hendelser blir én innlasting. Se js/live.js.
 const reloads = createReloadQueue({
-  blocked: () => ui.busy || Date.now() < quietUntil || !!ui.screen || typing() || unsavedInput(),
+  blocked: () => ui.busy || Date.now() < quietUntil || !!ui.screen || !!ui.dressing
+    || !!root.querySelector("dialog[open], [data-form='feedback'][data-sending], details[open] [data-form='feedback'][data-sent]")
+    || typing() || unsavedInput(),
   currentFamily: () => familyId(),
   // Fra 1.20.0 (PERF-08): en hendelse fra sanntid laster bare radene den gjelder. Medlemskapet, versjonen
   // og kontoene med kode lastes bare ved innlogging, når appen kommer tilbake fra bakgrunnen og når dagen er ny.
@@ -504,7 +507,7 @@ function pushError(error) {
 async function enablePush() {
   const key = pushKey();
   if (ui.busy || mode !== "cloud" || !session || !key || !pushSupported()) return;
-  ui.busy = true;
+  setBusy(true);
   Object.assign(ui, { error: "", notice: "" });
   render();
   let subscription = null;
@@ -530,7 +533,7 @@ async function enablePush() {
     ui.pushOn = false;
     ui.error = pushError(error);
   } finally {
-    ui.busy = false;
+    setBusy(false);
     render();
   }
 }
@@ -553,21 +556,21 @@ async function stopPush(forget) {
 
 async function disablePush() {
   if (ui.busy) return;
-  ui.busy = true;
+  setBusy(true);
   Object.assign(ui, { error: "", notice: "" });
   render();
   try {
     await stopPush(true);
     ui.notice = "Varsler er av på denne telefonen.";
   } finally {
-    ui.busy = false;
+    setBusy(false);
     render();
   }
 }
 
 async function testPush() {
   if (ui.busy || !client || !session) return;
-  ui.busy = true;
+  setBusy(true);
   Object.assign(ui, { error: "", notice: "" });
   render();
   try {
@@ -590,7 +593,7 @@ async function testPush() {
   } catch (error) {
     ui.error = pushError(error);
   } finally {
-    ui.busy = false;
+    setBusy(false);
     render();
   }
 }
@@ -1092,12 +1095,22 @@ async function boot() {
   await queueRefresh();
 }
 
+const REFRESH_NET_ERROR = "Fikk ikke oppdatert akkurat nå. Viser sist lastede versjon.";
+const OFFLINE_LOAD_ERROR = "Fikk ikke kontakt. Sjekk nettet og prøv igjen.";
+
 async function refreshMember() {
   try {
     await refreshMemberBody();
   } catch (error) {
+    if (session && state && ui.authView === "app" && member?.user_id === session.user.id && isNetworkError(error)) {
+      ui.error = REFRESH_NET_ERROR;
+      render();
+      return;
+    }
     ui.authView = session ? "denied" : "login";
-    ui.error = error.message || "Kunne ikke åpne listen. Kjør supabase/schema.sql på nytt.";
+    ui.error = isNetworkError(error)
+      ? OFFLINE_LOAD_ERROR
+      : error.message || "Kunne ikke åpne listen. Kjør supabase/schema.sql på nytt.";
     render();
   }
 }
@@ -1122,6 +1135,7 @@ async function refreshMemberBody() {
   ui.email = session.user.email || "";
   ui.anonymous = session.user.is_anonymous === true;
   const userId = session.user.id;
+  const sameUserLoaded = !!state && ui.authView === "app" && member?.user_id === userId;
   const [{ claim, rows, error }, openFamilies] = await Promise.all([
     readMembership(client, userId),
     ui.settingsUser === userId ? ui.openFamilies : loadAppSettings(client),
@@ -1142,14 +1156,21 @@ async function refreshMemberBody() {
     purgeDay: family.purge_at ? osloToday(new Date(family.purge_at)) : "",
   }));
   if (claim.error) {
+    if (sameUserLoaded && isNetworkError(claim.error)) {
+      ui.error = REFRESH_NET_ERROR;
+      render();
+      return;
+    }
     member = null;
     state = null;
     baseline = null;
     ui.authView = "denied";
     const message = claim.error.message || "";
-    ui.error = /schema|claim_membership|function/i.test(message)
-      ? "Kunne ikke sjekke familielisten. Kjør supabase/schema.sql på nytt."
-      : message;
+    ui.error = isNetworkError(claim.error)
+      ? OFFLINE_LOAD_ERROR
+      : /schema|claim_membership|function/i.test(message)
+        ? "Kunne ikke sjekke familielisten. Kjør supabase/schema.sql på nytt."
+        : message;
     render();
     return;
   }
@@ -1166,11 +1187,17 @@ async function refreshMemberBody() {
     return;
   }
   if (error && outdatedDatabase(error)) throw new Error(OUTDATED_DATABASE);
+  if (error && sameUserLoaded && isNetworkError(error)) {
+    ui.error = REFRESH_NET_ERROR;
+    render();
+    return;
+  }
   if (error || !rows?.length) {
     // Ikke med i noen familie ennå. Velkomsten sier hva man kan gjøre, så her trengs ingen feil (1.21.0).
     // En feil fra koden eller den nye familien blir stående.
     member = null;
     ui.authView = "denied";
+    if (error && isNetworkError(error)) ui.error = OFFLINE_LOAD_ERROR;
     // En telefon uten e-post viser tallet den hadde, om appen startet på nytt (1.22.0).
     if (ui.anonymous) resumePairing();
     render();
@@ -1220,6 +1247,7 @@ async function refreshMemberBody() {
     ui.parentEmails = null;
   }
   ui.authView = "app";
+  if (ui.error === REFRESH_NET_ERROR || ui.error === OFFLINE_LOAD_ERROR) ui.error = "";
   if (ui.childLogin) setChildLogin(false);
   applyPushTarget();
   await afterLoad();
@@ -1229,7 +1257,10 @@ async function refreshMemberBody() {
 async function readFamilyTables(data) {
   if (data.role === "child") {
     const { error } = await client.rpc("child_action", { action: "maintain", payload: { child_id: data.child_id } });
-    if (error) throw new Error(outdatedDatabase(error) ? OUTDATED_DATABASE : sentence(error.message));
+    if (error) {
+      if (isNetworkError(error)) throw error;
+      throw new Error(outdatedDatabase(error) ? OUTDATED_DATABASE : sentence(error.message));
+    }
   }
   return loadActiveTables(client, data.family_id, today());
 }
@@ -1351,13 +1382,6 @@ function confirmDiscard() {
   return confirm("Forkaste endringene du ikke har lagret?");
 }
 
-document.addEventListener("input", event => {
-  if (event.target.form?.dataset.form === "set-goal") event.target.setCustomValidity("");
-  if (event.target.form?.dataset.form === "propose-mission") rememberMission(readMissionForm(event.target.form));
-  const form = event.target.closest(taskSelector);
-  if (form) updateTask(form);
-});
-
 window.addEventListener("beforeunload", event => {
   const form = root.querySelector(taskSelector);
   if ((form && hasTaskDraft(form)) || parentHasDraft()) {
@@ -1373,7 +1397,7 @@ async function submitChoices(form, dissolve = false) {
   const childId = activeChild().id;
   const name = ui.screen.name;
   const error = form.querySelector("[data-choice-error]");
-  ui.busy = true;
+  setBusy(true);
   form.inert = true;
   try {
     // Barnet kan ha startet på en oppgave mens forelderen valgte i listen.
@@ -1382,11 +1406,12 @@ async function submitChoices(form, dissolve = false) {
     materialize(next, today());
     const result = saveChoices(next, childId, name, dissolve ? [] : ids, pick);
     if (!result.ok) throw new Error(result.message);
+    baseline = structuredClone(before);
     state = next;
     try {
       await persist(before, { background: true });
     } catch (err) {
-      state = before;
+      state = baseline ? structuredClone(baseline) : before;
       throw err;
     }
     ui.screen = null;
@@ -1396,7 +1421,7 @@ async function submitChoices(form, dissolve = false) {
     error.textContent = err.message || "Kunne ikke lagre valgene.";
     error.hidden = false;
   } finally {
-    ui.busy = false;
+    setBusy(false);
     form.inert = false;
   }
 }
@@ -1439,33 +1464,38 @@ document.addEventListener("submit", (event) => {
   onSubmit(form);
 });
 
-// Limes koden inn, eller fyller telefonen den inn fra e-posten, logger appen inn med en gang.
-// Skrives koden tast for tast, venter appen på «Logg inn», fordi koden kan ha flere enn seks tegn.
-document.addEventListener("input", (event) => {
-  const field = event.target;
-  if (["join-code", "create-family"].includes(field.form?.dataset.form)) {
-    field.form.querySelector('[role="alert"]')?.remove();
-  }
-  if (field.id === "login-email") {
-    field.removeAttribute("aria-invalid");
-    field.form.querySelector("#login-email-error").hidden = true;
-  }
-  if (field.id !== "login-code" || !field.form) return;
-  if (event.inputType && !["insertFromPaste", "insertReplacementText", "insertFromDrop"].includes(event.inputType)) return;
-  if (field.value.replace(/\D/g, "").length >= 6) field.form.requestSubmit();
-});
-
-// Ukeplanen i skjemaet for barnet (fra 1.28.0). Flyttes første dag, flytter siste dag med, så uken er like
-// lang. Teksten under sier hvordan uken blir. En plan som ikke går, sperrer Lagre med samme tekst.
+// Samlet input-lytter for skjemaoppdatering, innloggingskode og ukeplan (fra 1.28.0).
 document.addEventListener("input", (event) => {
   const field = event.target;
   const form = field.form;
-  if (form?.dataset.form !== "save-child") return;
-  if (["anchorDate", "lastDate", "cycleDays"].includes(field.name)) updatePlan(form, field.name);
-  if (["payerSelection", "firstPayer", "anchorDate", "lastDate", "cycleDays"].includes(field.name)) updatePayerPreview(form);
-  const summaries = childSummaries(state, readChildForm(form));
-  for (const line of form.querySelectorAll("[data-child-summary]")) {
-    line.textContent = summaries[line.dataset.childSummary];
+  const kind = form?.dataset.form;
+  if (kind === "set-goal") field.setCustomValidity("");
+  if (kind === "propose-mission") rememberMission(readMissionForm(form));
+  const taskForm = field.closest?.(taskSelector);
+  if (taskForm) updateTask(taskForm);
+  if (kind === "join-code" || kind === "create-family") {
+    form.querySelector('[role="alert"]')?.remove();
+  }
+  if (field.id === "login-email" && form) {
+    field.removeAttribute("aria-invalid");
+    const err = form.querySelector("#login-email-error");
+    if (err) err.hidden = true;
+  }
+  // Limes koden inn, eller fyller telefonen den inn fra e-posten, logger appen inn med en gang.
+  // Skrives koden tast for tast, venter appen på «Logg inn», fordi koden kan ha flere enn seks tegn.
+  if (field.id === "login-code" && form) {
+    if (!event.inputType || ["insertFromPaste", "insertReplacementText", "insertFromDrop"].includes(event.inputType)) {
+      if (field.value.replace(/\D/g, "").length >= 6) form.requestSubmit();
+    }
+  }
+  // Ukeplanen i skjemaet for barnet: flyttes første dag, flytter siste dag med, så uken er like lang.
+  if (kind === "save-child") {
+    if (["anchorDate", "lastDate", "cycleDays"].includes(field.name)) updatePlan(form, field.name);
+    if (["payerSelection", "firstPayer", "anchorDate", "lastDate", "cycleDays"].includes(field.name)) updatePayerPreview(form);
+    const summaries = childSummaries(state, readChildForm(form));
+    for (const line of form.querySelectorAll("[data-child-summary]")) {
+      line.textContent = summaries[line.dataset.childSummary];
+    }
   }
 });
 
@@ -2198,16 +2228,18 @@ async function onAction(button) {
     return;
   }
   if (action === "delete-email") {
-    const email = button.dataset.email;
+    const email = String(button.dataset.email || "").trim();
+    const key = email.toLowerCase();
+    const matches = (value) => String(value || "").trim().toLowerCase() === key;
     if (ownEmail(email)) {
       ui.error = "Du kan ikke fjerne din egen konto. Be en annen forelder gjøre det.";
       render();
       return;
     }
-    const person = state.allowedEmails.find((item) => item.email === email);
+    const person = state.allowedEmails.find((item) => matches(item.email));
     if (button.dataset.pending === "true") {
       await loadFamilyAccounts(true);
-      if (!ui.parentEmails || ui.parentEmails.includes(email) || !state.allowedEmails.some(p => p.email === email)) {
+      if (!ui.parentEmails || ui.parentEmails.includes(key) || !state.allowedEmails.some(p => matches(p.email))) {
         ui.error = "Invitasjonen kan ikke trekkes tilbake nå. Sjekk tilgangen under Familien.";
         render();
         return;
@@ -2217,8 +2249,9 @@ async function onAction(button) {
       `Fjerne tilgang for ${person?.displayName || email}? Kontoen mister tilgangen med en gang. Betalingsavtalene beholdes.`;
     if (!window.confirm(question)) return;
     await commit(() => {
-      state.allowedEmails = state.allowedEmails.filter((item) => item.email !== email);
-      state.adults = adultsOf(state).map((adult) => adult.accountRef === `email:${email}` ? { ...adult, accountRef: null } : adult);
+      state.allowedEmails = state.allowedEmails.filter((item) => !matches(item.email));
+      state.adults = adultsOf(state).map((adult) =>
+        String(adult.accountRef || "").toLowerCase() === `email:${key}` ? { ...adult, accountRef: null } : adult);
     });
     return;
   }
@@ -2586,7 +2619,7 @@ async function sendCode(raw) {
   if (ui.loginStep === "code" && email === ui.pendingEmail && resendWait(ui.codeSentAt, Date.now()) > 0) return;
   if (!(await loginClient())) return;
   const again = ui.loginStep === "code";
-  ui.busy = true;
+  setBusy(true);
   Object.assign(ui, { pendingEmail: email, error: "", notice: "" });
   render();
   let sent = false;
@@ -2603,7 +2636,7 @@ async function sendCode(raw) {
   } catch (error) {
     ui.error = sendCodeError(error);
   } finally {
-    ui.busy = false;
+    setBusy(false);
   }
   if (sent) {
     Object.assign(ui, { loginStep: "code", codeSentAt: Date.now() });
@@ -2629,7 +2662,7 @@ async function verifyCode(form) {
     return;
   }
   if (!(await loginClient())) return;
-  ui.busy = true;
+  setBusy(true);
   ui.error = "";
   const button = form.querySelector("button[type='submit']");
   if (button) {
@@ -2642,7 +2675,7 @@ async function verifyCode(form) {
   } catch (error) {
     ui.error = verifyCodeError(error);
   } finally {
-    ui.busy = false;
+    setBusy(false);
   }
   if (ui.error && ui.authView === "login") {
     render();
@@ -2792,7 +2825,7 @@ async function joinWithCode(form) {
     return;
   }
   if (ui.busy) return;
-  ui.busy = true;
+  setBusy(true);
   bootstrapping = true;
   let message = "";
   try {
@@ -2817,7 +2850,7 @@ async function joinWithCode(form) {
     message = "Fikk ikke kontakt med innloggingen. Prøv igjen om litt.";
   } finally {
     bootstrapping = false;
-    ui.busy = false;
+    setBusy(false);
   }
   // Ny anonym økt går til telefonvisningen også ved feil. Eksisterende skjema kan stå.
   if (session && (!wasSignedIn || !message)) await queueRefresh();
@@ -2855,7 +2888,7 @@ function resumePairing() {
 
 async function startPairing() {
   if (ui.busy) return;
-  ui.busy = true;
+  setBusy(true);
   bootstrapping = true;
   let message = "";
   render();
@@ -2880,7 +2913,7 @@ async function startPairing() {
     message = "Fikk ikke kontakt med innloggingen. Prøv igjen om litt.";
   } finally {
     bootstrapping = false;
-    ui.busy = false;
+    setBusy(false);
   }
   // Feiler det før telefonen er logget inn, vises feilen i steget for barnet.
   if (!session) ui.loginStep = "child";
@@ -2940,7 +2973,7 @@ async function checkPairing() {
 
 async function confirmPairing(accept) {
   if (ui.busy || !ui.pairing || !client) return;
-  ui.busy = true;
+  setBusy(true);
   clearTimeout(pairingTimer);
   let message = "";
   let joined = null;
@@ -2955,7 +2988,7 @@ async function confirmPairing(accept) {
   } catch {
     message = "Fikk ikke kontakt. Prøv igjen.";
   } finally {
-    ui.busy = false;
+    setBusy(false);
   }
   if (message) {
     ui.error = message;
@@ -2987,7 +3020,7 @@ async function offerPairing(form) {
     render();
     return;
   }
-  ui.busy = true;
+  setBusy(true);
   try {
     const { data, error } = await client.rpc("offer_pairing", { p_family: familyId(), p_number: number, p_child: childId });
     if (error) ui.error = missingFunction(error) ? OUTDATED_PAIRING : sentence(error.message);
@@ -2999,7 +3032,7 @@ async function offerPairing(form) {
   } catch {
     ui.error = "Fikk ikke kontakt. Prøv igjen.";
   } finally {
-    ui.busy = false;
+    setBusy(false);
   }
   render();
 }
@@ -3022,26 +3055,40 @@ function watchPairedPhone(paired, tries = 0) {
   }, 4000);
 }
 
+function rpcErrorText(error, outdated) {
+  if (isNetworkError(error)) return OFFLINE_LOAD_ERROR;
+  return missingFunction(error) ? outdated : sentence(error?.message);
+}
+
 // Ny familie. Den som oppretter den, blir forelder, og barnet blir det første barnet.
 async function createFamily(form) {
   if (ui.busy) return;
   const field = (name) => String(form.elements.namedItem(name)?.value || "").trim();
   const name = field("familyName");
   const child = field("childName");
-  ui.busy = true;
+  setBusy(true);
+  let created = false;
   try {
     const { data, error } = await client.rpc("create_family", { p_name: name, p_adult: field("adultName"), p_child: child });
     if (error) {
-      formProblem(form, missingFunction(error) ? OUTDATED_CODES : sentence(error.message));
+      formProblem(form, rpcErrorText(error, OUTDATED_CODES));
       return;
     }
     storageSet(FAMILY_KEY, data);
     Object.assign(ui, { childId: null, tab: null, screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false, error: "" });
     ui.notice = `${name} er opprettet. Legg inn oppgavene til ${child} under Oppgaver.`;
+    created = true;
+  } catch (error) {
+    if (form.isConnected) formProblem(form, isNetworkError(error) ? OFFLINE_LOAD_ERROR : "Kunne ikke opprette familien. Prøv igjen.");
+    else {
+      ui.error = isNetworkError(error) ? OFFLINE_LOAD_ERROR : "Kunne ikke opprette familien. Prøv igjen.";
+      render();
+    }
+    return;
   } finally {
-    ui.busy = false;
+    setBusy(false);
   }
-  await queueRefresh();
+  if (created) await queueRefresh();
 }
 
 // Bytter til en annen familie kontoen er med i. Rollen kan være en annen der.
@@ -3068,19 +3115,22 @@ async function makeCode(who) {
     return;
   }
   if (parent && !confirm("Den som bruker koden, blir forelder og ser alt i familien. Koden gjelder i 5 minutter. Lag koden?")) return;
-  ui.busy = true;
+  setBusy(true);
   try {
     const params = parent ? { p_family: familyId(), p_role: "parent" } : { p_family: familyId(), p_role: "child", p_child: child.id };
     const { data, error } = await client.rpc("create_join_code", params);
     if (error) {
       ui.joinCode = null;
-      ui.error = missingFunction(error) ? OUTDATED_CODES : sentence(error.message);
+      ui.error = rpcErrorText(error, OUTDATED_CODES);
     } else {
       ui.error = "";
       ui.joinCode = { code: data.code, role: parent ? "parent" : "child", label: parent ? "en voksen" : child.name, until: clockTime(data.expires_at) };
     }
+  } catch (error) {
+    ui.joinCode = null;
+    ui.error = isNetworkError(error) ? OFFLINE_LOAD_ERROR : "Kunne ikke lage kode. Prøv igjen.";
   } finally {
-    ui.busy = false;
+    setBusy(false);
   }
   render();
 }
@@ -3089,11 +3139,12 @@ async function makeCode(who) {
 async function answerInvite(family, accept, name) {
   if (ui.busy || !client || !family) return;
   if (!accept && !confirm(`Si nei takk til ${name || "familien"}? E-posten din fjernes fra listen deres.`)) return;
-  ui.busy = true;
+  setBusy(true);
+  let answered = false;
   try {
     const { data, error } = await client.rpc(accept ? "accept_invite" : "decline_invite", { p_family: family });
     if (error) {
-      ui.error = missingFunction(error) ? OUTDATED_DATABASE : sentence(error.message);
+      ui.error = rpcErrorText(error, OUTDATED_DATABASE);
       render();
       return;
     }
@@ -3105,10 +3156,15 @@ async function answerInvite(family, accept, name) {
       ui.notice = "Du sa nei takk.";
     }
     ui.error = "";
+    answered = true;
+  } catch (error) {
+    ui.error = isNetworkError(error) ? OFFLINE_LOAD_ERROR : "Kunne ikke svare på invitasjonen. Prøv igjen.";
+    render();
+    return;
   } finally {
-    ui.busy = false;
+    setBusy(false);
   }
-  await queueRefresh();
+  if (answered) await queueRefresh();
 }
 
 // Sletter et barn med alt som er barnets. I skyen gjør databasen det samlet (delete_child).
@@ -3129,20 +3185,26 @@ async function deleteChild(id) {
     });
     return;
   }
-  ui.busy = true;
+  setBusy(true);
+  let deleted = false;
   try {
     const { error } = await client.rpc("delete_child", { p_family: familyId(), p_child: id });
     if (error) {
-      ui.error = missingFunction(error) ? OUTDATED_DATABASE : sentence(error.message);
+      ui.error = rpcErrorText(error, OUTDATED_DATABASE);
       render();
       return;
     }
     Object.assign(ui, { screen: null, childId: null, error: "" });
     ui.notice = `${child.name} er slettet. Det som ble lastet ned, ligger på denne telefonen.`;
+    deleted = true;
+  } catch (error) {
+    ui.error = isNetworkError(error) ? OFFLINE_LOAD_ERROR : "Kunne ikke slette barnet. Prøv igjen.";
+    render();
+    return;
   } finally {
-    ui.busy = false;
+    setBusy(false);
   }
-  await queueRefresh();
+  if (deleted) await queueRefresh();
 }
 
 // Sletter hele familien. Navnet må skrives, og databasen sjekker det samme (delete_family).
@@ -3156,41 +3218,53 @@ async function deleteFamily(typed) {
   }
   if (!confirm(`Slette ${name}? Ingen kommer inn i familien lenger. En forelder kan angre i sju dager, og så slettes alt for godt. Telefonen laster ned alt familien har først.`)) return;
   if (!await downloadFamily(true)) return;
-  ui.busy = true;
+  setBusy(true);
+  let deleted = false;
   try {
     const { error } = await client.rpc("delete_family", { p_family: familyId(), p_name: typed });
     if (error) {
-      ui.error = missingFunction(error) ? OUTDATED_DATABASE : sentence(error.message);
+      ui.error = rpcErrorText(error, OUTDATED_DATABASE);
       render();
       return;
     }
     storageRemove(FAMILY_KEY);
     Object.assign(ui, { childId: null, tab: null, screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false, error: "" });
     ui.notice = `${name} er slettet. Du kan angre i sju dager.`;
+    deleted = true;
+  } catch (error) {
+    ui.error = isNetworkError(error) ? OFFLINE_LOAD_ERROR : "Kunne ikke slette familien. Prøv igjen.";
+    render();
+    return;
   } finally {
-    ui.busy = false;
+    setBusy(false);
   }
-  await queueRefresh();
+  if (deleted) await queueRefresh();
 }
 
 // Henter tilbake en familie som er slettet de siste sju dagene (restore_family, fra 1.12.0).
 async function restoreFamily(family, name) {
   if (ui.busy || !client || !family) return;
-  ui.busy = true;
+  setBusy(true);
+  let restored = false;
   try {
     const { data, error } = await client.rpc("restore_family", { p_family: family });
     if (error) {
-      ui.error = missingFunction(error) ? OUTDATED_DATABASE : sentence(error.message);
+      ui.error = rpcErrorText(error, OUTDATED_DATABASE);
       render();
       return;
     }
     storageSet(FAMILY_KEY, data?.family_id || family);
     Object.assign(ui, { childId: null, tab: null, screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false, error: "" });
     ui.notice = name ? `${name} er hentet tilbake.` : "Familien er hentet tilbake.";
+    restored = true;
+  } catch (error) {
+    ui.error = isNetworkError(error) ? OFFLINE_LOAD_ERROR : "Kunne ikke hente tilbake familien. Prøv igjen.";
+    render();
+    return;
   } finally {
-    ui.busy = false;
+    setBusy(false);
   }
-  await queueRefresh();
+  if (restored) await queueRefresh();
 }
 
 // Ikke slett hvis sikkerhetskopien mangler historikk eller kontoen ble byttet.
@@ -3199,7 +3273,7 @@ async function downloadFamily(beforeDelete = false) {
   const owner = member;
   const userId = session?.user.id;
   const family = familyId();
-  ui.busy = true;
+  setBusy(true);
   try {
     let full = state;
     if (mode === "cloud") {
@@ -3217,7 +3291,7 @@ async function downloadFamily(beforeDelete = false) {
     ui.notice = "";
     return false;
   } finally {
-    ui.busy = false;
+    setBusy(false);
     if (ui.error) render();
   }
 }
@@ -3230,8 +3304,9 @@ async function submitFeedback(form) {
   if (mode !== "cloud" || !familyId() || ui.preview || form.dataset.sending) return;
   const data = new FormData(form);
   const message = data.get("message").trim();
-  const status = form.querySelector('[role="status"]');
+  const status = form.querySelector('[role="status"], [role="alert"]');
   if (!message) {
+    status.setAttribute("role", "alert");
     status.textContent = "Skriv en melding først.";
     form.elements.message.focus();
     return;
@@ -3255,20 +3330,24 @@ async function submitFeedback(form) {
   const fields = [...form.elements];
   form.dataset.sending = "true";
   for (const field of fields) field.disabled = true;
+  status.setAttribute("role", "status");
   status.textContent = "Sender …";
   try {
     const { data: result, error } = await client.rpc("submit_feedback", { ...payload, p_id: form.requestId });
     if (!form.isConnected || owner !== session?.user.id || family !== familyId()) return;
     if (error) throw error;
     if (result === "limit") {
+      status.setAttribute("role", "alert");
       status.textContent = "Du har sendt flere meldinger. Prøv igjen om en time.";
     } else if (result === "ok") {
       form.reset();
       delete form.lastFeedback;
+      form.dataset.sent = "true";
       form.replaceChildren(status);
       status.textContent = "Takk! Tilbakemeldingen er sendt.";
     } else throw new Error();
   } catch {
+    status.setAttribute("role", "alert");
     status.textContent = "Kunne ikke bekrefte sendingen. Prøv igjen.";
   } finally {
     delete form.dataset.sending;
@@ -3658,7 +3737,10 @@ window.addEventListener("online", () => {
   ui.offline = false;
   if (mode === "cloud") {
     render();
-    if (session && state) scheduleReload();
+    if (session) {
+      if (state) scheduleReload();
+      else queueRefresh();
+    }
   }
 });
 

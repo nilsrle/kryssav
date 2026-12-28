@@ -2328,3 +2328,11 @@ test("safeImage godtar bare lokale rasterbilder som data-URL, ikke eksterne lenk
   assert.equal(safeImage("javascript:alert(1)"), null);
   assert.equal(safeImage(""), null);
 });
+
+test("periodSummaries gir samme resultat med ferdigbygd indeks fra indexInstances", () => {
+  const state = materialize(blankState(), "2026-12-02");
+  const childId = state.children[0].id;
+  const fresh = periodSummaries(state, "2026-12-02", childId);
+  const indexed = periodSummaries(state, "2026-12-02", childId, indexInstances(state));
+  assert.deepEqual(indexed, fresh);
+});

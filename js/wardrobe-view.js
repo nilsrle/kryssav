@@ -56,7 +56,10 @@ export function dressingRoom(vm) {
       ${Object.entries(SLOTS).map(([id, label]) => `<button type="button" data-action="dress-slot" data-id="${id}" aria-pressed="${id === slot}">
         <span aria-hidden="true">${({ head:"🧢", neck:"🧣", tail:"🎀", effect:"✨" })[id]}</span>${label}</button>`).join("")}
     </div>
-    ${!trial && clothes[slot] ? `<p class="tiny dress-replace">Velger du et nytt plagg her, erstatter det «${GARMENTS.find(g => g.id === clothes[slot]).name}».</p>` : ""}
+    ${(() => {
+      const current = !trial && clothes[slot] ? GARMENTS.find(g => g.id === clothes[slot]) : null;
+      return current ? `<p class="tiny dress-replace">Velger du et nytt plagg her, erstatter det «${e(current.name)}».</p>` : "";
+    })()}
     <div class="garments count-${options.length}" role="group" aria-label="${SLOTS[slot]}">
       ${options.map(g => {
         const chosen = (trial ? trial.id : clothes[slot]) === g.id;
