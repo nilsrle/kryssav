@@ -24,6 +24,11 @@ try {
     await login.locator('[data-step="' + step + '"]').click();
     await login.getByRole("heading", { name: "Logg inn som " + role }).waitFor();
   }
+  await login.goto(origin);
+  await login.locator('[data-action="try-demo"]').click();
+  await login.getByText("Prøvemodus", { exact: true }).waitFor();
+  await login.locator('[data-action="exit-demo"]').click();
+  await login.locator('[data-action="try-demo"]').waitFor();
   await login.context().close();
 
   // Start med et annet cachenavn. Bytt til den faktiske workeren etter lagring.

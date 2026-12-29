@@ -37,7 +37,7 @@ test("appen heter KryssAv i fanen, på hjemskjermen, på innloggingen og i perso
   assert.equal(manifest.name, "KryssAv");
   assert.equal(manifest.short_name, "KryssAv");
   assert.match(read("personvern.html"), /<title>Personvern – KryssAv<\/title>[\s\S]*<h1>Personvern i KryssAv<\/h1>/);
-  assert.match(read("js/account-view.js"), /<h1 class="sr">KryssAv<\/h1>/);
+  assert.match(read("js/account-view.js"), /class="login-logo"[^>]*alt="KryssAv"/);
   // Testvarselet «Test fra KryssAv» er borte med ntfy fra 1.29.0.
   assert.doesNotMatch(read("js/app.js"), /Test fra/);
 

@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.67.0 – 2026-12-28
+
+- Ny forside: tydeligere hierarki med fylt hovedknapp, merket eksempelkort (fuglen, oppgaver, sparemål og Vipps-oppgjør), høydepunkter og åpen «Slik fungerer KryssAv»-oversikt uten pilotfase-forbehold.
+- «Prøv uten konto» på forsiden lar besøkende teste hele appen lokalt som både barn og forelder, med «Logg inn»-snarvei tilbake til forsiden i prøvemodus-stripen.
+- Universell utforming (WCAG 2.2 AA) og innloggingsskjemaer: synlig `<h1>` på forsiden, minst 3:1 kantkontrast på knapper, 44 px trykkflater på bunnlenker og tilbakeknapp, konsekvent norsk inline-validering med `aria-describedby`/`aria-invalid` på `verify-code` og `join-code`, inline plassering av Cloudflare Turnstile, enklere paringstekst for barn og dynamisk sidetittel per steg. Ingen endring i databaseskjema (fortsatt 1.66.0).
+
 ## 1.66.0 – 2026-12-28
 
 - Nettverk og offline: midlertidige nettverks- og tidsavbruddsfeil ved gjenopptakelse beholder sist lastede familievisning og henter automatisk inn igjen når enheten er på nett. Offline-banneret sier nå tydelig at endringer krever nett, og service workeren avbryter installasjonen og rydder halvferdig cache ved HTTP-feil på precache.

@@ -356,6 +356,8 @@ function viewModel() {
     busy: ui.busy,
     missionDraft: ui.missionDraft?.input || null,
     codeLogin: window.KRYSSAV_CONFIG?.codeLogin === true,
+    canDemo: isConfigured(),
+    canLeaveDemo: isConfigured(),
     anonymous: ui.anonymous,
     openFamilies: ui.openFamilies,
     families: ui.families,
@@ -669,12 +671,21 @@ async function openFromPush(tab, family) {
   render();
 }
 
+function pageTitle() {
+  if (ui.authView !== "login") return "KryssAv";
+  if (ui.loginStep === "adult") return "Logg inn som forelder – KryssAv";
+  if (ui.loginStep === "child" || ui.loginStep === "child-email") return "Logg inn som barn – KryssAv";
+  if (ui.loginStep === "code" && ui.pendingEmail) return "Sjekk e-posten – KryssAv";
+  return "KryssAv – Små oppgaver. Stor mestring.";
+}
+
 function render({ background = false } = {}) {
   if (state && mode === "cloud" && loadedDay && loadedDay !== today() && Date.now() > dayReloadAfter) {
     dayReloadAfter = Date.now() + 30000;
     scheduleReload();
   }
   if (state) materialize(state, today());
+  document.title = pageTitle();
   root.classList.toggle("child-tabs", ui.authView === "app" && !!state && (role() === "child" || ui.preview));
   const enteringWelcome = ui.authView === "denied" && !root.querySelector(".welcome");
   const focus = focusKey();
@@ -1117,6 +1128,7 @@ async function refreshMember() {
 
 async function refreshMemberBody() {
   if (!session) {
+    if (mode === "local") return;
     subscribeFamily(client, null);
     member = null;
     state = null;
@@ -1130,6 +1142,7 @@ async function refreshMemberBody() {
     render();
     return;
   }
+  mode = "cloud";
   // Innlogget. Koden som ble sendt, trengs ikke lenger.
   if (ui.loginStep !== "start" || ui.pendingEmail) resetLogin();
   ui.email = session.user.email || "";
@@ -1447,7 +1460,7 @@ function readChildForm(form) {
 document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
-  const openActions = ["login", "login-step", "resend-code", "recheck", "logout", "install", "dismiss-install", "accept-invite", "decline-invite", "restore-family",
+  const openActions = ["login", "login-step", "try-demo", "exit-demo", "resend-code", "recheck", "logout", "install", "dismiss-install", "accept-invite", "decline-invite", "restore-family",
     "start-pairing", "new-pairing", "confirm-pairing", "decline-pairing"];
   if (!state && !openActions.includes(button.dataset.action)) return;
   // Et kort med data-notes viser feil og beskjeder selv, ved knappene sine (1.34.0).
@@ -1474,6 +1487,8 @@ document.addEventListener("input", (event) => {
   const taskForm = field.closest?.(taskSelector);
   if (taskForm) updateTask(taskForm);
   if (kind === "join-code" || kind === "create-family") {
+    field.removeAttribute("aria-invalid");
+    field.removeAttribute("aria-describedby");
     form.querySelector('[role="alert"]')?.remove();
   }
   if (field.id === "login-email" && form) {
@@ -1484,6 +1499,9 @@ document.addEventListener("input", (event) => {
   // Limes koden inn, eller fyller telefonen den inn fra e-posten, logger appen inn med en gang.
   // Skrives koden tast for tast, venter appen på «Logg inn», fordi koden kan ha flere enn seks tegn.
   if (field.id === "login-code" && form) {
+    field.removeAttribute("aria-invalid");
+    const err = form.querySelector("#login-code-error");
+    if (err) err.hidden = true;
     if (!event.inputType || ["insertFromPaste", "insertReplacementText", "insertFromDrop"].includes(event.inputType)) {
       if (field.value.replace(/\D/g, "").length >= 6) form.requestSubmit();
     }
@@ -1783,7 +1801,7 @@ async function onAction(button) {
     if (!["remove-image", "delete-chore"].includes(action) && taskDirty(task) &&
         !confirm("Forkaste endringene du ikke har lagret?")) return;
   }
-  const leavesPage = ["tab", "more-page", "more-back", "close-screen", "pick-child", "role", "preview", "logout", "accept-invite", "restore-family"].includes(action);
+  const leavesPage = ["tab", "more-page", "more-back", "close-screen", "pick-child", "role", "preview", "logout", "exit-demo", "accept-invite", "restore-family"].includes(action);
   const safe = ["help", "step", "add-point", "remove-point", "icon-menu", "remove-image", "payer"].includes(action);
   const quick = action === "new-chore" ? button.closest('form[data-form="add-chore"]') : null;
   const submitting = quick || (["counter-mission", "reject-mission"].includes(action) ? button.closest("form") : null);
@@ -1800,7 +1818,7 @@ async function onAction(button) {
   if (action === "dismiss-install") {
     installer.dismiss();
     refreshInstall();
-    root.querySelector(".login-start .about summary")?.focus({ preventScroll: true });
+    root.querySelector(".login-start .about")?.focus({ preventScroll: true });
     return;
   }
   if (action === "install") {
@@ -1812,6 +1830,8 @@ async function onAction(button) {
   }
   if (action === "login") return googleLogin();
   if (action === "login-step") return goLoginStep(button.dataset.step);
+  if (action === "try-demo") return enterDemo();
+  if (action === "exit-demo") return exitDemo();
   if (action === "resend-code") return sendCode(ui.pendingEmail);
   if (action === "recheck") return recheckInvites();
   if (action === "start-pairing" || action === "new-pairing") return startPairing();
@@ -2609,6 +2629,56 @@ function goLoginStep(step) {
   if (step !== "start") root.querySelector("main.login h1")?.focus({ preventScroll: true });
 }
 
+// Lar nye besøkende prøve hele appen lokalt som både barn og forelder uten å lage konto først.
+function enterDemo() {
+  if (ui.busy || session) return;
+  subscribeFamily(client, null);
+  mode = "local";
+  state = loadLocal();
+  Object.assign(ui, {
+    authView: "app",
+    roleLocal: "child",
+    tab: null,
+    preview: false,
+    screen: null,
+    morePage: null,
+    dressing: null,
+    celebrate: null,
+    expandedId: null,
+    reorder: false,
+    error: "",
+    notice: "",
+    notePlace: null,
+  });
+  maybeCelebrateApproval();
+  render();
+  window.scrollTo(0, 0);
+}
+
+// Tilbake til forsiden fra prøvemodus når skyinnlogging er slått på.
+function exitDemo() {
+  if (ui.busy || !isConfigured()) return;
+  mode = "cloud";
+  state = null;
+  Object.assign(ui, {
+    authView: "login",
+    loginStep: "start",
+    tab: null,
+    preview: false,
+    screen: null,
+    morePage: null,
+    dressing: null,
+    celebrate: null,
+    expandedId: null,
+    reorder: false,
+    error: "",
+    notice: "",
+    notePlace: null,
+  });
+  render();
+  window.scrollTo(0, 0);
+}
+
 // Sender en kode på e-post. Kontoen lages hvis den ikke finnes, så en ny voksen logger inn på samme måte.
 async function sendCode(raw) {
   // To trykk skal ikke sende to e-poster, og ikke dele ett token fra Turnstile (CODE-03).
@@ -2650,15 +2720,24 @@ async function sendCode(raw) {
 // Koden fra e-posten. Når den stemmer, melder Supabase innloggingen, og onAuthStateChange laster familien.
 async function verifyCode(form) {
   if (ui.busy) return;
+  const field = form.elements.namedItem("token");
   // Koden fra Supabase er bare sifre. Resten tas bort, så «Koden din er 123 456» limt inn virker.
-  const token = String(form.elements.namedItem("token")?.value || "").replace(/\D/g, "");
+  const token = String(field?.value || "").replace(/\D/g, "");
   if (!ui.pendingEmail) {
     goLoginStep(ui.childLogin ? "child-email" : "adult");
     return;
   }
   if (!token) {
-    ui.error = "Skriv koden fra e-posten.";
-    render();
+    const note = form.querySelector("#login-code-error");
+    if (note && field) {
+      note.textContent = "Skriv koden fra e-posten.";
+      note.hidden = false;
+      field.setAttribute("aria-invalid", "true");
+      field.focus();
+    } else {
+      ui.error = "Skriv koden fra e-posten.";
+      render();
+    }
     return;
   }
   if (!(await loginClient())) return;
@@ -2754,12 +2833,13 @@ function captchaToken() {
 
 async function solveCaptcha(sitekey) {
   const turnstile = await loadTurnstile();
+  const host = root.querySelector("[data-captcha-slot]") || document.body;
   let box = document.getElementById("captcha");
   if (!box) {
     box = document.createElement("div");
     box.id = "captcha";
-    document.body.append(box);
   }
+  if (box.parentElement !== host) host.append(box);
   return new Promise((resolve, reject) => {
     let widget = null;
     let settled = false;
@@ -2808,7 +2888,12 @@ function formProblem(form, message, field) {
     note.setAttribute("role", "alert");
     form.querySelector('button[type="submit"]').before(note);
   }
+  if (!note.id) note.id = `form-error-${form.dataset.form || "field"}`;
   note.textContent = message;
+  if (field) {
+    field.setAttribute("aria-invalid", "true");
+    field.setAttribute("aria-describedby", note.id);
+  }
   (field || note).focus();
 }
 

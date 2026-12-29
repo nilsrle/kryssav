@@ -356,23 +356,35 @@ test("en forelder sletter et barn eller hele familien, kan angre i sju dager, og
   assert.ok(!renderApp(viewModel(state, { ...quiet, deletedFamilies, preview: true, role: "parent" })).includes('data-action="restore-family"'), "Ikke i forhåndsvisningen");
 
   const login = renderApp(viewModel(state, { ...quiet, authView: "login" }));
-  const slogan = login.indexOf("Små oppgaver. Stor mestring.");
-  const description = login.indexOf("Familiens oppgaver og lommepenger samlet på ett sted.");
+  const slogan = login.indexOf('<h1 class="login-lead">Små oppgaver. Stor mestring.</h1>');
+  const description = login.indexOf("Familiens oppgaver og lommepenger samlet på ett sted");
   assert.ok(slogan >= 0 && slogan < description && description < login.indexOf("Jeg er forelder"));
-  assert.match(login, /Jeg er barn[\s\S]*KryssAv er i pilotfasen[\s\S]*Vi tar vare på opplysningene dine[\s\S]*Personvern/);
+  assert.ok(!login.includes("pilotfasen"), "Forsiden skal ikke lenger ha pilotfase-forbehold");
+  assert.match(login, /Jeg er barn[\s\S]*data-action="try-demo"[\s\S]*Prøv uten konto[\s\S]*Data lagret i EU[\s\S]*Personvern/);
+  assert.ok(login.includes('class="hero-preview" aria-hidden="true"') && login.includes("Eksempelvisning"));
   assert.ok(login.includes('href="./personvern.html"'));
+
+  const noDemo = renderApp(viewModel(state, { ...quiet, authView: "login", canDemo: false }));
+  assert.ok(!noDemo.includes('data-action="try-demo"'));
+
+  const demoBanner = renderApp(viewModel(state, { ...quiet, mode: "local", canLeaveDemo: true }));
+  assert.ok(demoBanner.includes('data-action="exit-demo">Logg inn</button>'));
+  const localOnlyBanner = renderApp(viewModel(state, { ...quiet, mode: "local", canLeaveDemo: false }));
+  assert.ok(!localOnlyBanner.includes('data-action="exit-demo"'));
 });
 
-test("Slik fungerer KryssAv er lukket fra start og forklarer oppgaver, betaling, sparing og to hjem", () => {
+test("Slik fungerer KryssAv vises direkte på forsiden og forklarer oppgaver, betaling, sparing og to hjem", () => {
   const html = renderApp(viewModel(blankState(), { authView: "login" }));
-  const about = html.match(/<details class="advanced about">([\s\S]*?)<\/details>/)?.[1];
+  const about = html.match(/<section class="about"[\s\S]*?<\/section>/)?.[0];
   assert.ok(about && html.indexOf(about) > html.indexOf("Jeg er barn"));
+  assert.ok(about.includes(">Slik fungerer KryssAv</h2>"));
   assert.equal(about.match(/<li>/g)?.length, 5);
   assert.equal(about.match(/<svg [^>]*aria-hidden="true"/g)?.length, 5);
   for (const text of ["hverdagsplikter uten lønn", "foreslå egne ekstraoppgaver", "Vipps eller nettbank",
-    "marker beløpet som betalt", "egne sparemål", "ett eller to hjem", "Ingen reklame. Ingen sporing."]) {
+    "marker beløpet som betalt", "egne sparemål", "ett eller to hjem"]) {
     assert.ok(about.includes(text), text);
   }
+  assert.ok(html.includes("100 % gratis · Ingen reklame · Ingen sporing"));
 });
 
 // Innloggingen i steg (1.21.0): forsiden, de voksne, koden fra e-posten og barnet.
@@ -385,7 +397,7 @@ test("innloggingen spør om du er voksen eller barn, og de voksne logger inn ute
   const start = renderApp(viewModel(state, { ...quiet, authView: "login", install: android }));
   assert.ok(start.includes('data-action="login-step" data-step="adult"><strong>Jeg er forelder</strong>'));
   assert.ok(start.includes('data-action="login-step" data-step="child"><strong>Jeg er barn</strong>'));
-  assert.ok(start.includes("<summary>Slik fungerer KryssAv</summary>"));
+  assert.ok(start.includes(">Slik fungerer KryssAv</h2>"));
   assert.ok(!start.includes('id="login-email"'), "E-posten kommer først etter «Jeg er forelder»");
   assert.equal(renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "start", install: android })), start);
 
@@ -394,6 +406,7 @@ test("innloggingen spør om du er voksen eller barn, og de voksne logger inn ute
   assert.ok(adult.includes("eller med e-post") && adult.includes(">Send innloggingskode</button>"));
   assert.ok(adult.includes('placeholder="navn@eksempel.no"') && !adult.includes("gmail"));
   assert.ok(adult.includes('type="email" required autocomplete="email"'));
+  assert.ok(adult.includes("data-captcha-slot"));
   assert.ok(adult.includes("Du trenger ikke passord"));
   assert.ok(adult.includes("<h2>Har du fått en invitasjon?</h2>"));
   assert.ok(adult.includes('data-action="login-step" data-step="start"'), "Tilbake til forsiden");
@@ -408,7 +421,8 @@ test("innloggingen spør om du er voksen eller barn, og de voksne logger inn ute
 
   const code = renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "code", pendingEmail: "ola@example.com", resendIn: 42, install: android }));
   assert.ok(code.includes("<h1 tabindex=\"-1\">Sjekk e-posten</h1>") && code.includes("<strong>ola@example.com</strong>"));
-  assert.ok(code.includes('data-form="verify-code"') && code.includes('autocomplete="one-time-code"') && code.includes('inputmode="numeric"'));
+  assert.ok(code.includes('data-form="verify-code" novalidate') && code.includes('autocomplete="one-time-code"') && code.includes('inputmode="numeric"'));
+  assert.ok(code.includes('aria-describedby="login-code-hint login-code-error"') && code.includes('id="login-code-error"'));
   assert.ok(code.includes('data-action="resend-code" disabled>Send ny kode om 42 s</button>'));
   assert.ok(code.includes('data-action="login-step" data-step="adult"') && code.includes("Bruk en annen e-post"));
   assert.ok(code.includes("søppelposten"));
@@ -419,9 +433,10 @@ test("innloggingen spør om du er voksen eller barn, og de voksne logger inn ute
   // Uten e-post finnes det ingen kode å skrive. Da vises forsiden.
   assert.ok(renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "code", install: android })).includes("Jeg er forelder"));
 
-  // Feilen står i steget, ikke øverst på siden.
+  // Feilen står i steget, ikke øverst på siden, og markerer feltet ugyldig.
   const failed = renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "code", pendingEmail: "ola@example.com", error: "Koden stemte ikke.", install: android }));
   assert.ok(failed.indexOf('<div class="note" role="alert">Koden stemte ikke.</div>') > failed.indexOf("Sjekk e-posten"));
+  assert.ok(failed.includes('aria-invalid="true"'));
 
   for (const loginStep of ["start", "adult", "code", "child", "child-email"]) {
     assertSafe(renderApp(viewModel(state, { authView: "login", loginStep, codeLogin: true })), `innlogging, ${loginStep}`);
@@ -629,8 +644,8 @@ test("logoene og fuglen er bilder, ikke knapper, og ingen sier «Du er en fugl!�
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
   const quiet = { notice: "", error: "", dbWarning: "", missionDraft: null, codeSent: false, pendingEmail: "" };
   const login = renderApp(viewModel(state, { ...quiet, authView: "login" }));
-  assert.ok(login.includes('<img class="login-logo" src="./icons/logo-staende.png" alt=""'), "Navnet står i overskriften, så logoen er pynt");
-  assert.ok(login.includes('<h1 class="sr">KryssAv</h1>'));
+  assert.ok(login.includes('<img class="login-logo" src="./icons/logo-staende.png" alt="KryssAv"'), "Appens navn står i logoen på forsiden");
+  assert.ok(login.includes('<h1 class="login-lead">Små oppgaver. Stor mestring.</h1>'));
   const parent = renderApp(viewModel(state, { ...quiet }));
   assert.ok(parent.includes('<img class="logo-wide" src="./icons/logo-liggende.png" alt="KryssAv"'), "Appens navn står bare i logoen");
   assert.ok(parent.includes("<h1>Familie</h1>"));
@@ -897,7 +912,8 @@ test("telefonen til barnet viser tallet og spør om familien stemmer", () => {
   const waiting = renderApp(viewModel(state, { ...quiet, pairing: { number: "048213", until: "18:15", status: "waiting" } }));
   assert.ok(waiting.includes('<p class="pair-number" aria-label="Tallet er 0 4 8 2 1 3">048 213</p>'));
   assert.ok(waiting.includes("Venter på en voksen") && waiting.includes("Tallet gjelder til kl. 18:15."));
-  assert.ok(waiting.includes("Mer → Familien → Barn, velge navnet ditt og trykke «Skriv inn tall fra barnets telefon»"), "Tallet skrives på kortet til barnet (1.34.0)");
+  assert.ok(waiting.includes("Den voksne skriver tallet inn på sin telefon."));
+  assert.ok(waiting.includes("For voksne: åpne Mer → Familien → Barn, velg barnets navn og trykk «Skriv inn tall fra barnets telefon»."), "Tallet skrives på kortet til barnet (1.34.0)");
   assert.ok(waiting.includes('data-action="new-pairing">Nytt tall</button>') && waiting.includes('data-form="join-code"'));
   assert.ok(!waiting.includes('data-action="confirm-pairing"'), "Ingen ja før en voksen har skrevet tallet");
 
