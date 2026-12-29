@@ -269,6 +269,7 @@ function notice(vm) {
         <div class="roles" aria-label="Bytt rolle">
           ${(vm.children || []).map((child) => `<button type="button" data-action="role" data-role="child" data-child="${e(child.id)}" class="${vm.role === "child" && !vm.preview && vm.child?.id === child.id ? "on" : ""}">${e(child.name)}</button>`).join("")}
           <button type="button" data-action="role" data-role="parent" class="${vm.role === "parent" && !vm.preview ? "on" : ""}">Forelder</button>
+          ${vm.canLeaveDemo ? `<button type="button" class="demo-exit" data-action="exit-demo">Logg inn</button>` : ""}
         </div>
       </div>`
     : "";

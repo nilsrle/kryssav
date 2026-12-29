@@ -118,8 +118,8 @@ Oppgaveraden (`choreRow` i `js/render.js`, `.chore` i `css/app.css`) er mønster
 - «?» ved en overskrift (`.help-btn`): rund, 44 × 44 px, lys petrol. Åpen er den petrol med hvit tekst.
 - Paringstallet (`.pair-number`, fra 1.22.0): 2,6 rem, fet, tabelltall og 0,12 em mellom sifrene, i to grupper på tre («048 213»), så det er lett å lese opp. Under står «Venter på en voksen …» dempet (`.pair-wait`). Spørsmålet «Er dette familien din?» har teksten litt større (`.pair-question`), **Ja, det stemmer** som hovedknapp og **Nei** som lys knapp under. Fuglen er glad når familien vises.
 - Boksen etter «Legg til» og etter «Koble til» (`.invite-share`, fra 1.22.0) har stiplet kant som koden for å bli med. **Del invitasjonen** er hovedknappen. **Kopier teksten** og **Send på e-post** er lyse knapper side om side, og hver på sin linje når de ikke får plass. Teksten brytes ikke inne i knappen. «Del» og «Fjern» i kontolisten står sammen til høyre (`.row-actions`).
-- På forsiden står «Små oppgaver. Stor mestring.» i fet skrift under logoen. «Familiens oppgaver og lommepenger samlet på ett sted.» står i dempet tekst mellom slagordet og rollevalgene.
-- «Slik fungerer KryssAv» er lukket ved oppstart. De fem punktene har en kort overskrift med et dekorativt linjeikon og en forklaring som bruker hele bredden på mobil.
+- På forsiden står logoen, «100 % gratis · Ingen reklame · Ingen sporing», slagordet «Små oppgaver. Stor mestring.» og en kort forklaring over rollevalgene og knappen «Prøv uten konto». Ved siden av (på nettbrett og datamaskin) eller under (på mobil) står et dekorativt eksempelkort som viser barnevisningen med fuglen, oppgaver, sparemål og Vipps-oppgjør.
+- «Slik fungerer KryssAv» vises åpent rett under høydepunktene som fem kort med dekorative linjeikoner.
 - Installasjonsruten ligger under «Slik fungerer KryssAv» og over Personvern. Bruk `icons/icon-192.png` i 44 × 44 piksler, en kort enhetstilpasset overskrift og «Installer KryssAv» eller «Vis hvordan». «Ikke nå» vises bare på forsiden.
 - Rollevalg på innloggingen (`.role-btn`, fra 1.21.0): hvitt kort med 2 px kant, 16 px hjørner og minst 76 px høyt. Overskriften er petrol og fet, undertittelen dempet, og en petrol «›» står til høyre. «Jeg er forelder» har petrol kant, «Jeg er barn» vanlig kant. Lys petrol når pekeren er over.
 - Tilbake på innloggingen (`.login-back`): tekstknapp uten strek, «‹ Tilbake» eller «‹ Bruk en annen e-post», øverst til venstre i steget.
@@ -147,7 +147,7 @@ Bruk bildefilene, ikke en ny tegning. Begge er petrol med oransje nebb og gjenno
 
 - Logoene er bilder, ikke knapper.
 - Logoen hos forelderen har `alt="KryssAv"`, fordi appens navn ikke står noe annet sted der.
-- Innloggingen har `<h1 class="sr">KryssAv</h1>`, fordi navnet står i bildet. Logoen der har `alt=""`, så navnet ikke leses to ganger.
+- Forsiden har synlig `<h1>` med slagordet, og logoen har `alt="KryssAv"`, så både navnet og hovedoverskriften leses opp én gang.
 - Logoen i personvernerklæringen er pynt, med `alt=""`.
 - Barnets side har ingen logo. Der står fuglen ved hilsenen, så det ikke blir to fugler øverst.
 

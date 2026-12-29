@@ -31,53 +31,123 @@ function backButton(step, label = "Tilbake") {
 }
 
 function startStep(vm) {
+  const demo = vm.canDemo === false ? "" : `
+    <button class="ghost demo-btn" type="button" data-action="try-demo">
+      <strong>Prøv uten konto</strong>
+      <span>Test som barn og forelder · lagres bare her</span>
+    </button>`;
   return `
     <main class="login login-start">
-      <img class="login-logo" src="./icons/logo-staende.png" alt="" width="480" height="410">
-      <h1 class="sr">KryssAv</h1>
-      <p class="login-lead">Små oppgaver. Stor mestring.</p>
-      <p class="login-description">Familiens oppgaver og lommepenger samlet på ett sted.</p>
-      ${loginNotes(vm)}
-      <div class="role-choice">
-        <button class="role-btn" type="button" data-action="login-step" data-step="adult"><strong>Jeg er forelder</strong><span>Logg inn, opprett en familie eller bli med</span></button>
-        <button class="role-btn" type="button" data-action="login-step" data-step="child"><strong>Jeg er barn</strong><span>Se oppgavene og lommepengene dine</span></button>
-      </div>
+      <section class="landing-hero">
+        <div class="hero-main">
+          <div class="hero-brand">
+            <img class="login-logo" src="./icons/logo-staende.png" alt="KryssAv" width="480" height="410">
+            <p class="hero-badge">100 % gratis · Ingen reklame · Ingen sporing</p>
+          </div>
+          <h1 class="login-lead">Små oppgaver. Stor mestring.</h1>
+          <p class="login-description">Familiens oppgaver og lommepenger samlet på ett sted – laget for både ett og to hjem.</p>
+          ${loginNotes(vm)}
+          <div class="role-choice">
+            <button class="role-btn" type="button" data-action="login-step" data-step="adult"><strong>Jeg er forelder</strong><span>Logg inn eller opprett familie</span></button>
+            <button class="role-btn" type="button" data-action="login-step" data-step="child"><strong>Jeg er barn</strong><span>Se oppgavene og lommepengene dine</span></button>
+          </div>
+          ${demo}
+        </div>
+        ${landingPreview()}
+      </section>
+      <ul class="landing-pillars" aria-label="Høydepunkter">
+        <li><strong>Enkel tilkobling</strong><span>Koble til barnets telefon med en kode – uten e&#8209;post</span></li>
+        <li><strong>Ett eller to hjem</strong><span>Egen ukeplan og betalerrotasjon per barn</span></li>
+        <li><strong>Ekte motivasjon</strong><span>Sparemål, milepæler og lekne belønninger</span></li>
+      </ul>
       ${loginIntro()}
       ${installBlock(vm)}
-      <p class="tiny pilot-note">KryssAv er i pilotfasen og fungerer stabilt i daglig bruk. Vi tar vare på opplysningene dine mens vi videreutvikler appen.</p>
-      <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a> · <a href="mailto:kontakt@kryssav.no?subject=KryssAv">Kontakt oss</a></p>
+      <footer class="landing-footer">
+        <p class="tiny trust-note">Laget for norske familier · Data lagret i EU · Last ned eller slett alt når du vil</p>
+        <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a><span aria-hidden="true">·</span><a href="mailto:kontakt@kryssav.no?subject=KryssAv">Kontakt oss</a></p>
+      </footer>
     </main>`;
 }
 
-// Kort om appen for den som lander på innloggingen uten å vite hva den er.
+// Eksempelkort som viser appens uttrykk uten å kreve innlogging. Rent dekorativt for skjermlesere.
+function landingPreview() {
+  return `
+    <div class="hero-preview" aria-hidden="true">
+      <div class="preview-phone">
+        <p class="preview-kicker">Eksempelvisning</p>
+        <div class="preview-head">
+          <div>
+            <p class="preview-hi">Hei, Maja</p>
+            <p class="preview-sub">Siste dag fredag · 2 av 3 gjort</p>
+          </div>
+          ${birdMarkup({ head: "cap", neck: "bandana", tail: "bow" }, "happy", true)}
+        </div>
+        <div class="preview-meter">
+          <div class="preview-meter-top">
+            <span>120 av 160 kr</span>
+            <span class="pill green">+50 kr bonus</span>
+          </div>
+          <div class="preview-bar"><span class="preview-bar-fill"></span></div>
+        </div>
+        <ul class="preview-list">
+          <li class="preview-row done">
+            <span class="preview-check"></span>
+            <span class="preview-icon">🍽️</span>
+            <span class="preview-copy"><strong>Ta ut av oppvaskmaskin</strong><span>50 kr · Ferdig</span></span>
+          </li>
+          <li class="preview-row done">
+            <span class="preview-check"></span>
+            <span class="preview-icon">🛁</span>
+            <span class="preview-copy"><strong>Vask badet</strong><span>70 kr · 3 av 3 punkter</span></span>
+          </li>
+          <li class="preview-row next">
+            <span class="preview-check"></span>
+            <span class="preview-icon">👕</span>
+            <span class="preview-copy"><strong>Brett klær</strong><span><em class="pill accent">Neste</em> 40 kr</span></span>
+          </li>
+        </ul>
+        <div class="preview-foot">
+          <div class="preview-chip">
+            <span class="preview-chip-label">Sparemål · Ny sykkel</span>
+            <strong>68 % nådd</strong>
+          </div>
+          <div class="preview-chip">
+            <span class="preview-chip-label">Klar til Vipps</span>
+            <strong>210 kr</strong>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+// Kort om appen for den som lander på forsiden uten å vite hva den er.
 function loginIntro() {
   return `
-    <details class="advanced about">
-      <summary>Slik fungerer KryssAv</summary>
+    <section class="about" aria-labelledby="about-title" tabindex="-1">
+      <h2 id="about-title" class="about-title">Slik fungerer KryssAv</h2>
       <ul>
         <li>
-          <h2>${DOCK_ICONS.oppgaver}Foreldrene fordeler oppgaver</h2>
+          <h3>${DOCK_ICONS.oppgaver}Foreldrene fordeler oppgaver</h3>
           <p>Velg hvem som gjør hva, hvor ofte og hva hver oppgave er verdt. Legg også til hverdagsplikter uten lønn.</p>
         </li>
         <li>
-          <h2>${DOCK_ICONS.godkjenn}Barna tar ansvar</h2>
+          <h3>${DOCK_ICONS.godkjenn}Barna tar ansvar</h3>
           <p>Barna huker av det de har gjort, ser hva de kan tjene og kan foreslå egne ekstraoppgaver.</p>
         </li>
         <li>
-          <h2>${DOCK_ICONS.penger}Foreldrene godkjenner og betaler</h2>
+          <h3>${DOCK_ICONS.penger}Foreldrene godkjenner og betaler</h3>
           <p>Godkjenn det som er gjort, og se hvem som skal betale hvor mye. Betal med Vipps eller nettbank og marker beløpet som betalt i KryssAv.</p>
         </li>
         <li>
-          <h2>${svgIcon('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>')}Barna lærer å spare</h2>
-          <p>Barna kan sette egne sparemål og se hvor mye de har igjen til målet.</p>
+          <h3>${svgIcon('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>')}Barna lærer å spare</h3>
+          <p>Barna kan sette egne sparemål, følge uker på rad og låse opp nye antrekk til fuglen sin.</p>
         </li>
         <li>
-          <h2>${DOCK_ICONS.oversikt}Tilpasset deres familie</h2>
-          <p>Flere barn, flere foreldre, ett eller to hjem. Hvert barn kan ha sin egen ukeplan.</p>
+          <h3>${DOCK_ICONS.oversikt}Tilpasset deres familie</h3>
+          <p>Flere barn, flere foreldre, ett eller to hjem. Hvert barn kan ha sin egen ukeplan og feriepause.</p>
         </li>
       </ul>
-      <p class="tiny">Ingen reklame. Ingen sporing.</p>
-    </details>`;
+    </section>`;
 }
 
 // Google øverst. Åpnes appen fra hjemskjermen på iPhone, kommer e-posten først, fordi Google der kan
@@ -89,6 +159,7 @@ function accountStep(vm, child) {
     <form class="stack login-email" data-form="send-code" novalidate>
       <label class="field"><span>E-postadresse</span><input id="login-email" aria-describedby="login-email-error" name="email" type="email" required autocomplete="email" autocapitalize="off" spellcheck="false" value="${e(vm.pendingEmail || "")}" placeholder="navn@eksempel.no"></label>
       <span id="login-email-error" class="note" role="alert" hidden></span>
+      <div class="captcha-slot" data-captcha-slot></div>
       <button class="primary" type="submit" ${vm.busy ? "disabled" : ""}>${vm.busy ? "Sender …" : "Send innloggingskode"}</button>
     </form>
     <p class="tiny">Vi sender en kode på e-post. Du trenger ikke passord.</p>`;
@@ -108,7 +179,7 @@ function accountStep(vm, child) {
         <h2>Har du fått en invitasjon?</h2>
         <p class="tiny">Bruk e-postadressen du ble invitert med, også med Google. Har du en familiekode, skriver du den inn etter innlogging.</p>
       </section>`}
-      <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a> · <a href="mailto:kontakt@kryssav.no?subject=KryssAv">Kontakt oss</a></p>
+      <p class="tiny privacy-link"><a href="./personvern.html">Personvern</a><span aria-hidden="true">·</span><a href="mailto:kontakt@kryssav.no?subject=KryssAv">Kontakt oss</a></p>
     </main>`;
 }
 
@@ -119,19 +190,22 @@ export function resendLabel(wait) {
 
 function codeStep(vm) {
   const wait = Math.max(0, Math.ceil(vm.resendIn || 0));
+  const invalid = vm.error ? ' aria-invalid="true"' : "";
   return `
     <main class="login login-step">
       ${backButton(vm.childLogin ? "child-email" : "adult", "Bruk en annen e-post")}
       <h1 tabindex="-1">Sjekk e-posten</h1>
       <p>Vi har sendt en kode til <strong>${e(vm.pendingEmail)}</strong>.</p>
       ${loginNotes(vm)}
-      <form class="stack" data-form="verify-code">
-        <label class="field code-field"><span>Innloggingskoden fra e-posten</span><input id="login-code" name="token" required inputmode="numeric" autocomplete="one-time-code" spellcheck="false"></label>
-        <button class="primary" type="submit">Logg inn</button>
+      <form class="stack login-verify" data-form="verify-code" novalidate>
+        <label class="field code-field"><span>Innloggingskoden fra e-posten</span><input id="login-code" aria-describedby="login-code-hint login-code-error"${invalid} name="token" required inputmode="numeric" autocomplete="one-time-code" spellcheck="false"></label>
+        <p id="login-code-hint" class="tiny">Skriv inn 6–8 sifre fra e-posten.</p>
+        <span id="login-code-error" class="note" role="alert" hidden></span>
+        <div class="captcha-slot" data-captcha-slot></div>
+        <button class="primary" type="submit" ${vm.busy ? "disabled" : ""}>${vm.busy ? "Logger inn …" : "Logg inn"}</button>
       </form>
       <button class="text-btn resend" type="button" data-action="resend-code" ${wait ? "disabled" : ""}>${resendLabel(wait)}</button>
       <p class="tiny">Ser du ingen e-post, se i søppelposten. Den kan bruke noen minutter.</p>
-      <p class="tiny">Lenken i e-posten virker også, men bare i nettleseren på telefonen der du åpner den. Bruker du appen fra hjemskjermen, skriv koden her.</p>
     </main>`;
 }
 
@@ -146,6 +220,7 @@ function childStep(vm) {
       <section class="new-here">
         <h2>Koble til sammen med en forelder</h2>
         <p class="tiny">Vis et tall som forelderen skriver inn på sin telefon. Du trenger ikke e-post.</p>
+        <div class="captcha-slot" data-captcha-slot></div>
         <button class="primary" type="button" data-action="start-pairing"${vm.busy ? " disabled" : ""}>${vm.busy ? "Henter tall …" : "Vis et tall"}</button>
       </section>
       ${childCodeChoice()}
@@ -199,7 +274,7 @@ export function deletedFamiliesCard(vm) {
 // Koden en voksen har laget under Mer. Den kan skrives med små bokstaver og mellomrom.
 function joinCodeForm(button, label = "Familiekode") {
   return `
-    <form class="stack" data-form="join-code">
+    <form class="stack" data-form="join-code" novalidate>
       <label class="field"><span>${e(label)}</span><input name="code" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-12345"></label>
       <button class="primary" type="submit">${e(button)}</button>
     </form>`;
@@ -393,9 +468,11 @@ function phoneView(vm, bottom) {
     body = `
       <h1 tabindex="-1">Vis tallet til en voksen</h1>
       <p class="pair-number" aria-label="Tallet er ${e(digits.replace(/ /g, "").split("").join(" "))}">${e(digits)}</p>
-      <p>Be en forelder åpne Mer → Familien → Barn, velge navnet ditt og trykke «Skriv inn tall fra barnets telefon».</p>
+      <p>Den voksne skriver tallet inn på sin telefon.</p>
+      <p class="tiny">For voksne: åpne Mer → Familien → Barn, velg barnets navn og trykk «Skriv inn tall fra barnets telefon».</p>
       ${loginNotes(vm)}
       <p class="tiny pair-wait">Venter på en voksen …${pairing.until ? ` Tallet gjelder til kl. ${e(pairing.until)}.` : ""}</p>
+      <div class="captcha-slot" data-captcha-slot></div>
       <button class="text-btn" type="button" data-action="new-pairing">Nytt tall</button>
       ${code}`;
   } else if (pairing) {
@@ -403,6 +480,7 @@ function phoneView(vm, bottom) {
       <h1 tabindex="-1">Tallet virker ikke lenger</h1>
       <p>Det har gått ut, eller det er brukt. Få et nytt tall, og vis det til en voksen.</p>
       ${loginNotes(vm)}
+      <div class="captcha-slot" data-captcha-slot></div>
       <button class="primary" type="button" data-action="new-pairing">Nytt tall</button>
       ${code}`;
   } else {
