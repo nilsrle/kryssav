@@ -140,7 +140,7 @@ select test.logout();
 -- Køen. Barnas varsler har faste tekster, uten beskjeden eller takken fra Eva.
 select test.ok((select array_agg(title || ' | ' || body || ' | ' || tab order by id) from public.push_outbox where child_id = 'tuva') = array[
   'Se på oppgavene igjen | Gjelder: Oppvask, Vask bilen. Les beskjeden i appen, rett det og send inn på nytt. | oppgaver',
-  'Uken er godkjent | Så fint! Du fikk 30 kr. Åpne appen, du har fått en hilsen. | oppgaver',
+  'Oppgave godkjent | Så fint! Du fikk 30 kr. Åpne appen, du har fått en hilsen. | oppgaver',
   'Du fikk ja til den ekstra oppgaven | Male boden: 300 kr. Den kommer i listen din neste uke. | oppdrag',
   'Ny pris på den ekstra oppgaven din | Hylla på badet: 80 kr i stedet for 100 kr. Svar under Ekstra. | oppdrag',
   'Du fikk nei til den ekstra oppgaven | Bilen inni. Les hvorfor under Ekstra. | oppdrag',

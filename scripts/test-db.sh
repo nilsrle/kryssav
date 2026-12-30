@@ -49,6 +49,7 @@ run supabase/test/migrering/03-ukehistorikk.sql
 run supabase/test/migrering/04-omgang2.sql
 run supabase/test/migrering/05-feedback.sql
 run supabase/test/migrering/06-feedback-hardening.sql
+run supabase/test/migrering/07-rolling-approval.sql
 
 echo "  (schema.sql på nytt etter at det finnes data)"
 run supabase/schema.sql

@@ -1018,23 +1018,64 @@ function seenPayouts() {
   }
 }
 
+function readSeenMap(key) {
+  try {
+    const raw = JSON.parse(storageGet(key, "{}"));
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
 const CELEBRATE_WITHIN_MS = 1000 * 60 * 60 * 24 * 7;
 function maybeCelebrateApproval() {
   if (role() !== "child" && !ui.preview) return;
   const child = activeChild();
   if (!child) return;
   const seen = seenPayouts();
-  // Feiringen vises én gang per godkjenning, neste gang barnet åpner appen innen en uke.
-  const fresh = state.payouts.filter((item) =>
-    item.childId === child.id && !seen.has(item.id) && Date.now() - Date.parse(item.createdAt) < CELEBRATE_WITHIN_MS);
+  const seenAmounts = readSeenMap("kryssav-sett-belop");
+  const seenThanks = readSeenMap("kryssav-sett-takk");
+  let seeded = false;
+  // Feiringen vises én gang per godkjenning (også når flere godkjenninger slås sammen i én ubetalt utbetaling).
+  const freshEntries = [];
+  for (const item of state.payouts) {
+    if (item.childId !== child.id) continue;
+    if (Date.now() - Date.parse(item.createdAt) >= CELEBRATE_WITHIN_MS) continue;
+    const prev = seenAmounts[item.id];
+    if (typeof prev === "number") {
+      const delta = item.amountKr - prev;
+      if (delta > 0) freshEntries.push({ item, delta });
+    } else if (seen.has(item.id)) {
+      seenAmounts[item.id] = item.amountKr;
+      if (item.thanks) seenThanks[item.id] = item.thanks;
+      seeded = true;
+    } else {
+      freshEntries.push({ item, delta: item.amountKr });
+    }
+  }
+  const fresh = freshEntries.map((entry) => entry.item);
   const progress = wardrobeProgress(state, child.id, 0);
   const count = seen.size;
   const garments = newGarments(progress, seen, JSON.stringify([familyId(), child.id]));
-  if (!fresh.length && seen.size === count) return;
-  const amount = fresh.reduce((sum, item) => sum + item.amountKr, 0);
-  const thanks = fresh.filter((item) => item.thanks).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]?.thanks || "";
-  fresh.forEach((item) => seen.add(item.id));
+  if (!fresh.length && seen.size === count) {
+    if (seeded) {
+      storageSet("kryssav-sett-belop", JSON.stringify(seenAmounts));
+      storageSet("kryssav-sett-takk", JSON.stringify(seenThanks));
+    }
+    return;
+  }
+  const amount = freshEntries.reduce((sum, entry) => sum + entry.delta, 0);
+  const thanks = fresh
+    .filter((item) => item.thanks && item.thanks !== seenThanks[item.id])
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]?.thanks || "";
+  for (const item of fresh) {
+    seen.add(item.id);
+    seenAmounts[item.id] = item.amountKr;
+    if (item.thanks) seenThanks[item.id] = item.thanks;
+  }
   storageSet("kryssav-sett-utbetaling", JSON.stringify([...seen]));
+  storageSet("kryssav-sett-belop", JSON.stringify(seenAmounts));
+  storageSet("kryssav-sett-takk", JSON.stringify(seenThanks));
   if (!fresh.length && !garments.length) return;
   const { outfits, record } = birdAwards(state, today(), child.id, fresh);
   const lines = fresh.length ? [`${formatKr(amount)} godkjent.`] : [];
@@ -2302,31 +2343,21 @@ async function onAction(button) {
     heading?.scrollIntoView({ block: "start" });
     return;
   }
-  if (action === "continue-week") {
-    button.closest("dialog").close();
-    return;
-  }
-  if (action === "submit-week" || action === "confirm-week") {
+  if (action === "submit-week") {
     if (ui.busy || ui.preview || !state.periods[button.dataset.period]) return;
-    const dialog = root.querySelector(".week-confirm");
-    if (action === "submit-week" && dialog) {
-      dialog.showModal();
-      return;
-    }
-    if (action === "confirm-week") {
-      if (!dialog?.open || !dialog.contains(button)) return;
-      dialog.close();
-    }
+    const periodId = button.dataset.period;
     if (cloudChild()) {
       await commit(async () => {
-        await childDo("submit_week", { period_id: button.dataset.period });
-        celebrate("Sendt!", "En forelder ser på det nå.");
+        await childDo("submit_week", { period_id: periodId });
+        const openLeft = state.instances.some((item) => item.periodId === periodId && item.status === "open");
+        celebrate("Sendt!", openLeft ? "En forelder ser på det nå. Resten av uken forblir åpen." : "En forelder ser på det nå.");
       });
       return;
     }
     await commit(async () => {
-      if (!changed(submitWeek(state, button.dataset.period, today()))) return false;
-      celebrate("Sendt!", "En forelder ser på det nå.");
+      const result = submitWeek(state, periodId, today());
+      if (!changed(result)) return false;
+      celebrate("Sendt!", result.remainingOpen ? "En forelder ser på det nå. Resten av uken forblir åpen." : "En forelder ser på det nå.");
     });
     return;
   }
@@ -2551,8 +2582,10 @@ async function approveWeek(periodId, thanks) {
     approval = result;
     const payout = result.payout;
     ui.paymentTarget = `betaling-${payout.id}`;
-    ui.notice = `Godkjent. ${payerName(payout.payer, adultsOf(state))} betaler ${formatKr(payout.amountKr)}.`;
-  }, kickParentPush, (before) => saveReview(before, () => approveCloud(client, approval.payout, approval.instances.map((item) => item.id))));
+    ui.notice = result.merged
+      ? `Godkjent (${formatKr(result.delta.amountKr)}). ${payerName(payout.payer, adultsOf(state))} betaler nå samlet ${formatKr(payout.amountKr)} for uken.`
+      : `Godkjent. ${payerName(payout.payer, adultsOf(state))} betaler ${formatKr(payout.amountKr)}.`;
+  }, kickParentPush, (before) => saveReview(before, () => approveCloud(client, approval.delta, approval.instances.map((item) => item.id))));
 }
 
 async function sendBackItems(periodId, ids, note) {

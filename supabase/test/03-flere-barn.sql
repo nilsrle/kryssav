@@ -162,14 +162,31 @@ reset role;
 select test.logout();
 
 select test.ok((select status from public.chore_instances where child_id = 'ola' and chore_id = 'hund') = 'pending', 'Olas hund venter på godkjenning');
-select test.ok((select status from public.chore_instances where child_id = 'ola' and chore_id = 'rydd-a') = 'missed', 'Stuen Ola ikke ryddet, er ikke gjort');
+select test.ok((select status from public.chore_instances where child_id = 'ola' and chore_id = 'rydd-a') = 'open', 'Stuen Ola ikke ryddet, er fortsatt åpen etter delvis innsending');
+select test.ok((select not closed from public.periods where child_id = 'ola'), 'Olas uke forblir åpen ved delvis innsending');
 select test.ok((select status from public.chore_instances where child_id = 'ola' and chore_id = 'soppel') = 'taken', 'Søppelet Fugl tok, er fortsatt Fugls');
 select test.ok((select count(*) from public.duty_checks, dag where day = d) = 3, 'Plikter huket av per barn');
 select test.ok(exists (select 1 from public.duty_checks, dag where id = 'tenner|ola|' || d), 'Olas tannpuss har barnet i id-en');
 select test.ok((select reminder_weekday from public.children where id = 'ola') = 2, 'Ola velger sin egen påminnelse');
 select test.ok((select reminder_weekday from public.children where id = 'fugl') = 3, 'Fugls påminnelse er uendret');
 
--- Fugl angrer etter at Olas uke er sendt inn. Søppelet kommer ikke tilbake i en stengt uke.
+-- Fugl angrer mens Olas uke fortsatt er åpen: søppelet kommer tilbake til Ola.
+-- Når Olas uke deretter stenges og Fugl angrer igjen, kommer det ikke tilbake i en stengt uke.
+set role authenticated;
+select test.login('22222222-2222-2222-2222-222222222222');
+select public.child_action('set_checked', jsonb_build_object(
+  'instance_id', (select id from public.chore_instances where chore_id = 'soppel'), 'checked', false));
+reset role;
+select test.logout();
+select test.ok((select status from public.chore_instances where child_id = 'ola' and chore_id = 'soppel') = 'open', 'Søppelet kommer tilbake mens Olas uke er åpen');
+
+set role authenticated;
+select test.login('22222222-2222-2222-2222-222222222222');
+select public.child_action('set_checked', jsonb_build_object(
+  'instance_id', (select id from public.chore_instances where chore_id = 'soppel'), 'checked', true));
+reset role;
+select test.logout();
+update public.periods set closed = true where child_id = 'ola';
 set role authenticated;
 select test.login('22222222-2222-2222-2222-222222222222');
 select public.child_action('set_checked', jsonb_build_object(

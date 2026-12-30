@@ -1476,22 +1476,14 @@ export function submitWeek(state, periodId, today) {
       return { ok: false, message: `Sjekk alle punktene på «${instance.title}».` };
     }
   }
-  const missed = [];
-  for (const instance of state.instances) {
-    if (instance.periodId !== periodId || instance.status !== "open") continue;
-    if (instance.checked) {
-      instance.status = "pending";
-      instance.submittedOn = today;
-      instance.reviewNote = null;
-    } else {
-      instance.status = "missed";
-      instance.criteriaDone = [];
-      missed.push(instance);
-    }
+  for (const instance of chosen) {
+    instance.status = "pending";
+    instance.submittedOn = today;
+    instance.reviewNote = null;
   }
-  period.closed = true;
-  period.requirementsFrozen = true;
-  return { ok: true, instances: chosen, missed };
+  if (!period.requirementsFrozen && waitingOnApproval(state, period)) period.requirementsFrozen = true;
+  const remainingOpen = state.instances.filter((item) => item.periodId === periodId && item.status === "open").length;
+  return { ok: true, instances: chosen, missed: [], remainingOpen };
 }
 
 function payoutId(periodId, instances) {
@@ -1552,24 +1544,46 @@ export function approvePending(state, periodId, today, nowIso = new Date().toISO
   if (bonusKr) period.bonusAwarded = true;
   // En kort takk fra forelderen. Barnet ser den i feiringen. Den sendes ikke i varselet.
   const note = String(thanks || "").trim().slice(0, THANKS_MAX);
-  const payout = {
+  const payer = payerFor(period, child, adultsOf(state));
+  const delta = {
     id: payoutId(periodId, pending),
     periodId,
     childId: period.childId || null,
     amountKr: choreKr + bonusKr,
     bonusKr,
     choreKr,
-    payer: payerFor(period, child, adultsOf(state)),
+    payer,
     detail,
     paid: false,
     paidAt: null,
     createdAt: nowIso,
     thanks: note || null,
   };
-  if (!state.payouts.some((item) => item.id === payout.id)) state.payouts.push(payout);
+  // Løpende godkjenning (1.69.0): flere godkjenninger i samme uke for samme betaler slås sammen i én ubetalt utbetaling.
+  const existing = state.payouts.find((item) => item.periodId === periodId && item.payer === payer && !item.paid);
+  let payout;
+  let merged = false;
+  if (existing) {
+    const baseChore = existing.choreKr ?? Math.max(0, (existing.amountKr || 0) - (existing.bonusKr || 0));
+    existing.choreKr = baseChore + choreKr;
+    existing.bonusKr = (existing.bonusKr || 0) + bonusKr;
+    existing.amountKr = existing.choreKr + existing.bonusKr;
+    existing.detail = [...(existing.detail || []), ...detail];
+    existing.createdAt = nowIso;
+    if (note) existing.thanks = note;
+    payout = existing;
+    merged = true;
+  } else {
+    if (state.payouts.some((item) => item.id === delta.id)) {
+      delta.id = `pay-${periodId}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+    state.payouts.push(delta);
+    payout = delta;
+  }
   period.feedback = null;
-  // I skyen lagrer approve_week i databasen det samme i én transaksjon. Den får oppgavene og utbetalingen herfra.
-  return { ok: true, payout, instances: pending, today };
+  if (!period.requirementsFrozen && periodQualifies(state, period)) period.requirementsFrozen = true;
+  // I skyen lagrer approve_week i databasen det samme i én transaksjon. Den får oppgavene og deltaet herfra.
+  return { ok: true, payout, delta, merged, instances: pending, today };
 }
 
 export function sendBack(state, periodId, ids, note, today) {

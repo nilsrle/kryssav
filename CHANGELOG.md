@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.69.0 – 2026-12-30
+
+- Løpende godkjenning gjennom uken: barnet kan sende inn ferdige oppgaver fortløpende uten at resten av uken stenges eller gir 0 kr, og advarselsdialogen ved delvis innsending er fjernet. Når alle ukens vanlige oppgaver er sendt inn, fryses ukekravene som før.
+- Samlet ukesutbetaling: flere godkjenninger i samme uke og for samme betaler slås sammen i én ubetalt utbetaling i Penger-fanen (med alle oppgaver og bonus samlet), mens utbetalinger som allerede er markert som betalt forblir urørt. Barnefeiringen sporer nye godkjente beløp og hilsener også når de slås inn i ukens ubetalte utbetaling.
+- Database (skjema 1.69.0): oppdatert `child_action` (`submit_week`) og `approve_week` samt ny delvis indeks `payouts_period_unpaid` i `supabase/schema.sql` og `supabase/migrations/20261230100000_kryssav_1_69_rolling_approval.sql`.
+
 ## 1.68.0 – 2026-12-30
 
 - Aldersbaserte oppgavepakker ved familieoppretting og for barn uten oppgaver under Oppgaver: foreldre kan velge barnets alder (brukes bare til forslaget og lagres ikke) eller starte med tom liste. Fire nivåer (5–7, 8–10, 11–13 og 14+ år) med oppgavesummer kalibrert mot norske ukelønnstall, tydelig skille mellom betalte oppgaver og hverdagsplikter uten lønn, sjekkpunkter, valgfri ukebonus og valggruppe for eldre barn. Hver oppgave og plikt kan hukes av eller på før lagring. Ingen endring i databaseskjema (fortsatt 1.66.0).

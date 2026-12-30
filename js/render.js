@@ -317,8 +317,13 @@ function childWeekLine(vm) {
     return weekBanner(child, today, "child", homeName(state), state).replace('class="banner', 'class="banner compact');
   }
   const items = periodItems(vm, current.id);
+  const period = state.periods?.[current.id];
+  const own = items.filter((item) => item.status !== "taken");
+  const hasOpen = own.some((item) => item.status === "open");
+  const missingChoices = !period?.closed && taskProgress(own, period).missing > 0;
+  const allSubmitted = !hasOpen && !missingChoices && own.length > 0;
   const when = weekPaused(state, child, current) ? pauseLine(child, today) || "Pause denne uken"
-    : state.periods?.[current.id]?.closed ? closedWeekLabel(items, state.periods[current.id])
+    : period?.closed || allSubmitted ? closedWeekLabel(items, period)
     : items.some(i => i.status === "open" && i.reviewNote) ? `Må gjøres på nytt · ${deadlineText(today, current.end)}`
     : deadlineText(today, current.end);
   const many = (vm.families || []).length > 1;
@@ -721,16 +726,17 @@ function childHeader(vm, mascot = true) {
 // Avkrysninger gir fremdrift. Først når en voksen godkjenner arbeidet, får barnet bonusen.
 function weekBonus(vm, period, progress = taskProgress(
   periodItems(vm, period.id).filter(i => i.status !== "taken"), period,
-)) {
+), items = periodItems(vm, period.id)) {
   const possible = period.closed ? progress.done : progress.total - progress.missed;
   const { need, amount, awarded } = bonusProgress(vm.state, period, vm.child);
   const earned = vm.state.payouts.find(p => p.periodId === period.id && p.bonusKr > 0);
   if (earned) return `<p class="tiny task-bonus">Bonus godkjent · ${e(formatKr(earned.bonusKr))}</p>`;
   if (awarded || !need || !amount || need > possible) return "";
   const left = need - progress.done;
+  const submitted = items.filter((item) => item.status === "pending" || item.status === "approved").length;
   const message = left > 0
     ? `Gjør ${left} ${left === 1 ? "oppgave" : "oppgaver"} til og få ${left === 1 ? "den" : "dem"} godkjent.`
-    : period.closed ? "Venter på godkjenning."
+    : period.closed || submitted >= need ? "Venter på godkjenning."
     : progress.done < progress.total ? "Nok huket av. Bonus krever godkjenning." : "Send inn for å få bonusen godkjent.";
   return `<p class="tiny task-bonus"><strong>${e(formatKr(amount))} i bonus</strong> · ${message}</p>`;
 }
@@ -762,7 +768,7 @@ function childLists(vm, current, open, pending, missed, approved) {
   }Du beholder ukene på rad.</p></section>` : "";
   return {
     side: weekProgress(items, progress, missing) +
-      (paused ? "" : weekBonus(vm, current, progress)),
+      (paused ? "" : weekBonus(vm, current, progress, items)),
     main: `
     ${pauseCard}
     ${empty && !paused ? `<section class="card empty-card"><p><strong>Ingen oppgaver denne uken</strong></p><p class="tiny">Spør en voksen hvis du savner noe.</p></section>` : ""}
@@ -777,7 +783,7 @@ function childLists(vm, current, open, pending, missed, approved) {
     ${approved.length ? `<h2 class="section-title">Godkjent</h2>${copyRows(approved, vm.state).map((row) => choreRow(row, vm, false)).join("")}` : ""}
     ${missed.length ? `<h2 class="section-title">Ikke gjort</h2>${copyRows(missed, vm.state).map((row) => choreRow(row, vm, false)).join("")}` : ""}
     ${dutiesBlock(vm)}
-    ${closed || vm.preview || !open.length ? "" : submitButton(current, checked, remaining, missing, sum, vm.today, vm.state)}
+    ${closed || vm.preview || !open.length ? "" : submitButton(current, checked, remaining, missing, sum)}
     ${weekHelp(vm)}
   `,
   };
@@ -789,39 +795,15 @@ function reorderButton(vm, open, closed) {
   return `<div class="list-tools"><button class="text-btn" type="button" data-action="reorder" aria-pressed="${vm.reorder ? "true" : "false"}">${vm.reorder ? "Ferdig" : "Endre rekkefølge"}</button></div>`;
 }
 
-// Barnet kan fortsatt sende inn en del av uken, men ser først hva som blir stengt.
-function submitButton(current, checked, remaining, missing, sum, today, state) {
+// Løpende godkjenning (1.69.0): barnet kan sende inn ferdige oppgaver underveis uten å stenge resten av uken.
+function submitButton(current, checked, remaining, missing, sum) {
   if (!checked.length) return "";
   const left = remaining.length + missing;
   const label = left
-    ? `Send inn ${checked.length} av ${checked.length + left} · ${formatKr(sum)}`
-    : `Send til en voksen · ${formatKr(sum)}`;
-  const note = left ? `<span class="btn-note">${left} ${left === 1 ? "oppgave" : "oppgaver"} blir stengt og gir 0 kr</span>` : "";
-  const style = !left || (!missing && today >= current.end) ? "primary sticky above-dock" : "ghost submit-early";
-  const button = `<button class="${style}" type="button" data-action="submit-week" data-period="${e(current.id)}"${left ? ' aria-haspopup="dialog"' : ""}>${e(label)}${note}</button>`;
-  if (!left) return button;
-  const incomplete = !current.paused && (missing > 0 || remaining.some(item => !item.missionId));
-  const rows = copyRows([...checked, ...remaining], state);
-  const list = rows.map(row => {
-    const count = row.filter(i => !i.checked).length;
-    if (!count) return "";
-    const times = count > 1 ? ` × ${count}` : row.length > 1 ? " · 1 gang igjen" : "";
-    return `<li>${e(row[0].title)}${times}</li>`;
-  }).join("");
-  return `${button}
-    <dialog class="week-confirm" aria-labelledby="submit-title">
-      <h2 id="submit-title">${left === 1 ? "Du har 1 oppgave igjen" : `Du har ${left} oppgaver igjen`}</h2>
-      <p>${left === 1 ? "Sender du inn nå, blir denne oppgaven stengt. Du får 0 kr for den." : "Sender du inn nå, blir disse oppgavene stengt. Du får 0 kr for dem."}</p>
-      <ul>
-        ${list}
-        ${missing ? `<li>Du må fortsatt velge ${missing === 1 ? "1 oppgave" : `${missing} oppgaver`}.</li>` : ""}
-      </ul>
-      ${incomplete ? "<p>Uken teller da ikke som en hel uke. Du beholder plaggene dine.</p>" : ""}
-      <div class="stack">
-        <button type="button" class="primary" data-action="continue-week" autofocus>Fortsett med oppgavene</button>
-        <button type="button" class="ghost" data-action="confirm-week" data-period="${e(current.id)}">Send inn likevel · ${e(formatKr(sum))}</button>
-      </div>
-    </dialog>`;
+    ? `Send ${checked.length === 1 ? "1 oppgave" : `${checked.length} oppgaver`} til godkjenning · ${formatKr(sum)}`
+    : `Send til godkjenning · ${formatKr(sum)}`;
+  const note = left ? `<span class="btn-note">Resten av uken forblir åpen</span>` : "";
+  return `<button class="primary sticky above-dock" type="button" data-action="submit-week" data-period="${e(current.id)}">${e(label)}${note}</button>`;
 }
 
 // Reglene for uken står nederst i oppgavelisten, bak «?» (fra 1.23.0 her og ikke på Meg). De forklarer
@@ -830,10 +812,10 @@ function weekHelp(vm) {
   return `<section class="card week-help">${helpTitle("Slik virker uken", "uke", vm)}
     ${helpBox("uke", vm, [
       "En hel uke teller når alle vanlige oppgaver er sendt inn i tide og godkjent. Ekstraoppgaver er frivillige.",
-      "Når du sender inn uken, ser en voksen på det du har gjort. Oppgaver du ikke har gjort, blir stengt og gir ingen penger.",
+      "Når du sender inn oppgaver, ser en voksen på det du har gjort. Resten av uken forblir åpen til siste dag, så du kan fortsette når du vil.",
       vm.state.settings?.autoSubmit
-        ? "Glemmer du å trykke, sendes det du har huket av, inn av seg selv når uken er over. Det som ikke er huket av, gir ingen penger."
-        : "Glemmer du å trykke før uken er over, stenges hele uken. Da gir heller ikke det du har huket av, penger.",
+        ? "Glemmer du å trykke før uken er over, sendes det du har huket av, inn av seg selv. Oppgaver som ikke er gjort, gir ingen penger."
+        : "Når uken er over, stenges oppgaver som ikke er sendt inn, og de gir ingen penger.",
       "Neste uke starter med en helt ny liste. Ingenting blir med fra forrige uke.",
     ])}</section>`;
 }
@@ -1825,6 +1807,10 @@ function weekApprovals(vm, groups) {
       const preview = approvalPreview(vm.state, periodId);
       const peers = periodItems(vm, periodId);
       const payer = payerName(preview.payer, adults);
+      const existingUnpaid = (vm.state.payouts || []).find((p) => p.periodId === periodId && p.payer === preview.payer && !p.paid);
+      const payNote = existingUnpaid
+        ? `${e(payer)} betaler ${e(child.name)} samlet ${e(formatKr(existingUnpaid.amountKr + preview.amountKr))} for uken.`
+        : `${e(payer)} betaler ${e(child.name)} etter godkjenning.`;
       return `
       <form class="card stack approve" data-form="approve" data-period="${e(periodId)}" id="vurder-${e(periodId)}" tabindex="-1">
         <h3>${many ? `${e(child.name)} · ${e(range)}` : e(range)}</h3>
@@ -1835,7 +1821,7 @@ function weekApprovals(vm, groups) {
         <label class="field"><span>Takk til ${e(child.name)} (valgfritt)</span><textarea name="thanks" rows="2" maxlength="${THANKS_MAX}" placeholder="Takk for at du tok badet så grundig!"></textarea></label>
         <div class="approval-total">
           ${moneyRows([["Oppgaver", preview.choreKr], ...(preview.bonusKr ? [["Bonus", preview.bonusKr]] : []), ["Ved godkjenning", preview.amountKr]])}
-          <p class="tiny">${e(payer)} betaler ${e(child.name)} etter godkjenning.</p>
+          <p class="tiny">${payNote}</p>
         </div>
         <button class="primary" type="submit">Godkjenn ${preview.count} ${preview.count === 1 ? "oppgave" : "oppgaver"}</button>
       </form>`;

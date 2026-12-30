@@ -158,4 +158,6 @@ select test.ok(
 );
 select test.ok(exists(select 1 from pg_indexes where schemaname = 'kryssav_private' and indexname = 'feedback_pending_idx'),
   'Partiell indeks på uvarslede tilbakemeldinger består etter ny kjøring');
-select test.ok((select version from public.schema_version) = '1.66.0', 'Databasen er 1.66.0');
+select test.ok(exists(select 1 from pg_indexes where schemaname = 'public' and indexname = 'payouts_period_unpaid'),
+  'Partiell indeks på ubetalte utbetalinger består etter ny kjøring');
+select test.ok((select version from public.schema_version) = '1.69.0', 'Databasen er 1.69.0');
