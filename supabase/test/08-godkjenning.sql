@@ -127,15 +127,22 @@ reset role;
 select test.logout();
 select test.ok((select count(*) from public.payouts where period_id = 'mia_2026-01-05') = 1, 'Det finnes bare én utbetaling');
 
--- Kommer mer inn senere i samme uke, gis ikke bonusen en gang til.
+-- Kommer mer inn senere i samme uke for samme ubetalte betaler, slås det sammen i eksisterende utbetaling uten ekstra bonus.
 update public.chore_instances set status = 'pending', checked = true where id = 'i-mia_2026-01-05-m-hund';
 set role authenticated;
 select test.login('aaaaaaaa-0000-0000-0000-000000000005');
 select public.approve_week(payout, ids) from forsok where navn = 'neste';
 reset role;
 select test.logout();
-select test.ok((select amount_kr = 30 and bonus_kr = 0 and payer = 'far' and thanks is null
-  from public.payouts where id = 'pay-mia_2026-01-05-b1'), 'Den andre utbetalingen har ingen bonus og ingen takk');
+select test.ok((select count(*) from public.payouts where period_id = 'mia_2026-01-05') = 1,
+  'Andre godkjenning slås sammen i den ubetalte utbetalingen');
+select test.ok((select amount_kr = 170 and chore_kr = 140 and bonus_kr = 30 and payer = 'far' and thanks = 'Takk for hjelpen!'
+  from public.payouts where id = 'pay-mia_2026-01-05-a1'),
+  'Sammenslått utbetaling har økt beløp uten ny bonus og beholder forrige takk');
+
+-- En ekstra ubetalt utbetaling fra en annen betaler til testen av betalingspåminnelser.
+insert into public.payouts (id, family_id, period_id, child_id, amount_kr, bonus_kr, chore_kr, payer)
+  values ('pay-mia_2026-01-05-b1', 'f-5', 'mia_2026-01-05', 'mia', 30, 0, 30, 'mor');
 
 -- Påminnelsen om betaling (fra 1.8.0): service-nøkkelen leser utbetalingene og skriver i sin egen logg.
 set role service_role;

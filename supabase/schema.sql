@@ -1298,6 +1298,7 @@ create index if not exists push_outbox_child on public.push_outbox (child_id);
 create index if not exists chore_instances_child on public.chore_instances (child_id);
 create index if not exists periods_child on public.periods (child_id, start_date);
 create index if not exists payouts_child on public.payouts (child_id);
+create index if not exists payouts_period_unpaid on public.payouts (period_id, payer) where not paid;
 create index if not exists duty_checks_child on public.duty_checks (child_id);
 create index if not exists reminder_log_family on public.reminder_log (family_id);
 
@@ -2318,6 +2319,7 @@ declare
   g_target int;
   n_name text;
   n_count int;
+  n_open int;
   clothes jsonb;
   required_weeks int;
 begin
@@ -2621,16 +2623,21 @@ begin
     update public.chore_instances
       set status = 'pending', submitted_on = today, review_note = null
       where period_id = period.id and status = 'open' and checked;
-    update public.chore_instances
-      set status = 'missed', checked = false, criteria_done = '[]'::jsonb
-      where period_id = period.id and status = 'open';
-    update public.periods
-      set closed = true, requirements_frozen = true
-      where id = period.id;
+    -- Løpende godkjenning (1.69.0): uken forblir åpen til siste dag, så barnet kan sende inn underveis.
     -- Varsel til de voksne (fra 1.30.0). En takk eller en beskjed sendes aldri i et varsel.
     select name into n_name from public.children where id = me;
     select count(*) into n_count from public.chore_instances where period_id = period.id and status = 'pending';
-    perform public.queue_parent_push(period.family_id, n_name || ' har sendt inn uken',
+    select count(*) into n_open from public.chore_instances where period_id = period.id and status = 'open';
+    if n_open = 0 and not exists (
+      select 1 from jsonb_array_elements(coalesce(period.requirements->'groups', '[]'::jsonb)) g
+      where jsonb_array_length(coalesce(period.picks->(g->>'name'), '[]'::jsonb)) < coalesce((g->>'pick')::int, 0)
+    ) then
+      update public.periods set requirements_frozen = true where id = period.id;
+    end if;
+    perform public.queue_parent_push(period.family_id,
+      n_name || case when n_open > 0
+        then ' har sendt inn ' || n_count || case when n_count = 1 then ' oppgave' else ' oppgaver' end
+        else ' har sendt inn uken' end,
       n_count || case when n_count = 1 then ' oppgave venter' else ' oppgaver venter' end || ' på godkjenning.',
       'godkjenning');
   elsif action = 'set_duty' then
@@ -2857,6 +2864,7 @@ as $$
 declare
   per public.periods%rowtype;
   kid public.children%rowtype;
+  existing public.payouts%rowtype;
   waiting text[];
   wanted text[];
   chore_sum int;
@@ -2868,6 +2876,7 @@ declare
   pay_id text;
   prefix text;
   changed int;
+  has_open boolean;
 begin
   select * into per from public.periods where id = p_payout->>'period_id' for update;
   if not found or not public.is_parent(per.family_id) then
@@ -2924,26 +2933,48 @@ begin
     set bonus_awarded = bonus_awarded or bonus > 0, feedback = null
     where id = per.id;
 
-  -- Unngå at kollisjon på id sletter utbetalingen i stillhet (fra 1.62.0). Mangler id, lages den her.
-  -- Finnes en gyldig id fra før i samme uke, legges det på et unikt suffiks. Ugyldig id avvises fortsatt
-  -- av guard_family, og uten on conflict do nothing rulles hele godkjenningen tilbake hvis innsetting feiler.
-  prefix := 'pay-' || per.id || '-';
-  pay_id := nullif(btrim(coalesce(p_payout->>'id', '')), '');
-  if pay_id is null then
-    pay_id := prefix || substr(md5(gen_random_uuid()::text), 1, 8);
-  elsif left(pay_id, char_length(prefix)) = prefix
-    and exists (select 1 from public.payouts where id = pay_id) then
-    pay_id := prefix || substr(md5(gen_random_uuid()::text), 1, 8);
-  end if;
+  -- Løpende godkjenning (1.69.0): samle flere godkjenninger i samme uke og for samme betaler
+  -- i én ubetalt utbetaling. Er forrige utbetaling alt markert som betalt, lages en ny rad.
+  select * into existing from public.payouts
+    where period_id = per.id and payer = who and not paid
+    order by created_at desc, id desc
+    limit 1
+    for update;
+  if found then
+    update public.payouts
+      set chore_kr = chore_kr + chore_sum,
+          bonus_kr = bonus_kr + bonus,
+          amount_kr = amount_kr + chore_sum + bonus,
+          detail = coalesce(detail, '[]'::jsonb) || lines,
+          created_at = now(),
+          thanks = coalesce(left(note, 200), thanks)
+      where id = existing.id;
+  else
+    -- Unngå at kollisjon på id sletter utbetalingen i stillhet (fra 1.62.0). Mangler id, lages den her.
+    -- Finnes en gyldig id fra før i samme uke, legges det på et unikt suffiks. Ugyldig id avvises fortsatt
+    -- av guard_family, og uten on conflict do nothing rulles hele godkjenningen tilbake hvis innsetting feiler.
+    prefix := 'pay-' || per.id || '-';
+    pay_id := nullif(btrim(coalesce(p_payout->>'id', '')), '');
+    if pay_id is null then
+      pay_id := prefix || substr(md5(gen_random_uuid()::text), 1, 8);
+    elsif left(pay_id, char_length(prefix)) = prefix
+      and exists (select 1 from public.payouts where id = pay_id) then
+      pay_id := prefix || substr(md5(gen_random_uuid()::text), 1, 8);
+    end if;
 
-  insert into public.payouts (
-    id, family_id, period_id, child_id, amount_kr, bonus_kr, chore_kr, payer, detail, paid, paid_at, created_at, thanks
-  ) values (
-    pay_id, per.family_id, per.id, per.child_id, chore_sum + bonus, bonus, chore_sum, who, lines,
-    false, null, now(), left(note, 200)
-  );
+    insert into public.payouts (
+      id, family_id, period_id, child_id, amount_kr, bonus_kr, chore_kr, payer, detail, paid, paid_at, created_at, thanks
+    ) values (
+      pay_id, per.family_id, per.id, per.child_id, chore_sum + bonus, bonus, chore_sum, who, lines,
+      false, null, now(), left(note, 200)
+    );
+  end if;
+  select exists (select 1 from public.chore_instances where period_id = per.id and status = 'open') into has_open;
   -- Varsel til barnet (fra 1.31.0). Takken står aldri i varselet, bare at den finnes. Barnet ser den i appen.
-  perform public.queue_child_push(per.child_id, 'Uken er godkjent',
+  perform public.queue_child_push(per.child_id,
+    case when has_open then
+      case when cardinality(waiting) = 1 then 'Oppgave godkjent' else 'Oppgaver godkjent' end
+    else 'Uken er godkjent' end,
     'Så fint! Du fikk ' || public.push_kr(chore_sum + bonus) || '.'
       || case when note is not null then ' Åpne appen, du har fått en hilsen.' else '' end,
     'oppgaver');
@@ -4106,6 +4137,6 @@ grant execute on function public.feedback_pending(), public.feedback_ack(uuid[])
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.66.0')
+  values (true, '1.69.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 

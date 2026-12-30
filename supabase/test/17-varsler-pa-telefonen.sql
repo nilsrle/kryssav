@@ -145,7 +145,7 @@ select test.ok((select count(*) from public.push_outbox) = 5, 'Fem varsler i kø
 select test.ok((select count(*) from public.push_outbox where user_id = '17171717-0000-0000-0000-000000000001' and title = 'Testvarsel fra KryssAv') = 1,
   'Testvarselet er bare til Anna');
 select test.ok((select array_agg(title || ' | ' || body || ' | ' || tab order by id) from public.push_outbox where family_id = 'f-17') = array[
-  'Ida har sendt inn uken | 2 oppgaver venter på godkjenning. | godkjenning',
+  'Ida har sendt inn 2 oppgaver | 2 oppgaver venter på godkjenning. | godkjenning',
   'Nytt anbud fra Ida | Hylla: 1' || chr(160) || '250 kr. Svar under Godkjenn. | godkjenning',
   'Ida sa ja til motbudet | Gjerdet: 250 kr. | godkjenning',
   'Ida sa nei takk til motbudet | Hylla. Anbudet er trukket. | godkjenning'

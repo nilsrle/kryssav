@@ -100,7 +100,7 @@ select public.child_action('submit_week', jsonb_build_object('period_id', (selec
 reset role;
 select test.logout();
 
--- Første godkjenning av fjell-c med eksplisitt id.
+-- Første godkjenning av fjell-c med eksplisitt id, deretter markert betalt så neste godkjenning må opprette ny rad.
 set role authenticated;
 select test.login('26262626-0000-0000-0000-000000000001');
 select public.approve_week(
@@ -108,6 +108,7 @@ select public.approve_week(
     'amount_kr', 25, 'bonus_kr', 0, 'chore_kr', 25, 'payer', 'kari', 'detail', '[]'::jsonb) from idag26),
   (select array['i-ask_' || d || '-fjell-c'] from idag26)
 );
+update public.payouts set paid = true, paid_at = now() where family_id = 'f-26' and not paid;
 reset role;
 select test.logout();
 
@@ -121,6 +122,7 @@ select public.approve_week(
     'amount_kr', 20, 'bonus_kr', 0, 'chore_kr', 20, 'payer', 'kari', 'detail', '[]'::jsonb) from idag26),
   (select array['i-ask_' || d || '-fjell-a'] from idag26)
 );
+update public.payouts set paid = true, paid_at = now() where family_id = 'f-26' and not paid;
 reset role;
 select test.logout();
 

@@ -272,20 +272,20 @@ test("én oppgave kan sendes tilbake med sin egen beskjed, resten godkjennes", (
   assert.equal(bath.status, "open");
 });
 
-test("uferdig oppgave stenges og neste uke starter på nytt", () => {
+test("delvis innsending lar uferdige oppgaver stå åpne til uken er over, og neste uke starter på nytt", () => {
   const state = materialize(blankState(), "2026-12-15");
   const bath = task(state, "bad");
   toggleInstance(state, bath.id);
   const submitted = submitWeek(state, "fugl_2026-12-11", "2026-12-15");
   assert.equal(submitted.ok, true);
   assert.equal(bath.status, "pending");
-  assert.equal(task(state, "gang").status, "missed");
-  assert.equal(state.periods["fugl_2026-12-11"].closed, true);
-  assert.equal(submitWeek(state, "fugl_2026-12-11", "2026-12-16").ok, false);
+  assert.equal(task(state, "gang").status, "open");
+  assert.equal(state.periods["fugl_2026-12-11"].closed, false);
   assert.equal(approvePending(state, "fugl_2026-12-11", "2026-12-15", "2026-12-15T12:00:00Z").payout.choreKr, 80);
   assert.equal(streakInfo(state, "2026-12-15").streak, 0);
 
   materialize(state, "2026-12-26");
+  assert.equal(state.periods["fugl_2026-12-11"].closed, true);
   const fresh = state.instances.find((item) => item.periodId === "fugl_2026-12-25" && item.choreId === "gang");
   assert.equal(fresh.status, "open");
   assert.equal(fresh.checked, false);
@@ -524,6 +524,7 @@ test("endring av åpen oppgave gjelder nå, stengt beløp står", () => {
   upsertChore(state, { ...state.chores.find((item) => item.id === "bad"), amountKr: 10, title: "Badet, nytt navn" });
   assert.equal(bath.amountKr, 80);
   assert.equal(bath.title, "Vask badet oppe");
+  materialize(state, "2026-12-19");
   upsertChore(state, { ...state.chores.find((item) => item.id === "gang"), amountKr: 99, title: "Annet" });
   assert.equal(gang.amountKr, 15);
   assert.equal(gang.status, "missed");
@@ -898,7 +899,7 @@ test("felles oppgave som allerede er tatt, kommer inn som tatt i en ny uke", () 
   assert.equal(ola.takenBy, "fugl");
 });
 
-test("en avslått felles oppgave åpnes ikke i en uke som er sendt inn", () => {
+test("en avslått felles oppgave åpnes igjen i åpen uke, men ikke når uken er stengt", () => {
   const state = family();
   const shared = upsertChore(state, { title: "Tøm søppel", amountKr: 30, childId: null }).chore;
   materialize(state, "2026-12-02");
@@ -907,6 +908,10 @@ test("en avslått felles oppgave åpnes ikke i en uke som er sendt inn", () => {
   toggleInstance(state, ola.id, "2026-12-02");
   toggleInstance(state, find(state, "fugl", "bad", "2026-11-27").id, "2026-12-02");
   submitWeek(state, "fugl_2026-11-27", "2026-12-02");
+  toggleInstance(state, ola.id, "2026-12-02");
+  assert.equal(fugl.status, "open", "Fugls uke er fortsatt åpen etter delvis innsending");
+  toggleInstance(state, ola.id, "2026-12-02");
+  state.periods["fugl_2026-11-27"].closed = true;
   toggleInstance(state, ola.id, "2026-12-02");
   assert.equal(fugl.status, "taken");
 });
@@ -1124,13 +1129,14 @@ test("et oppdrag som ikke blir gjort, gir 0 kr men bryter ikke rekken", () => {
   for (const row of state.instances.filter((row) => row.status === "open" && !row.missionId)) toggleInstance(state, row.id);
   const sent = submitWeek(state, "fugl_2026-12-11", "2026-12-16");
   assert.equal(sent.ok, true);
-  assert.equal(missionTask(state, mission).status, "missed");
+  assert.equal(missionTask(state, mission).status, "open", "Ekstraoppdraget står fortsatt åpent til uken er over");
   assert.equal(streakInfo(state, "2026-12-16").pendingWouldQualify, true);
   const payout = approvePending(state, "fugl_2026-12-11", "2026-12-16", "2026-12-16T18:00:00Z").payout;
   assert.equal(payout.choreKr, 370);
   assert.equal(streakInfo(state, "2026-12-16").streak, 1);
-  // Et ugjort oppdrag kommer ikke tilbake neste uke.
+  // Et ugjort oppdrag stenges ved ukeslutt og kommer ikke tilbake neste uke.
   materialize(state, "2026-12-26");
+  assert.equal(missionTask(state, mission).status, "missed");
   assert.equal(state.instances.filter((row) => row.missionId === mission.id).length, 1);
 });
 
@@ -1147,7 +1153,7 @@ test("en uke med bare et oppdrag er ikke en hel uke", () => {
   assert.equal(stats(state).earned, 40);
 });
 
-test("godkjent når barnet ikke er her, eller uken er sendt inn: venter til neste uke", () => {
+test("godkjent når barnet ikke er her, venter til neste uke; etter delvis innsending kommer oppdrag inn i uken", () => {
   const state = materialize(blankState(), "2026-12-20");
   const away = proposeMission(state, "fugl", idea).mission;
   approveMission(state, away.id, "2026-12-20");
@@ -1160,11 +1166,9 @@ test("godkjent når barnet ikke er her, eller uken er sendt inn: venter til nest
 
   toggleInstance(state, task(state, "bad", "fugl_2026-12-25").id);
   submitWeek(state, "fugl_2026-12-25", "2026-12-26");
-  const late = proposeMission(state, "fugl", { ...idea, title: "Rydde boden" }).mission;
-  approveMission(state, late.id, "2026-12-27");
-  assert.equal(late.instanceId, null);
-  materialize(state, "2027-01-08");
-  assert.equal(late.instanceId, "i-fugl_2027-01-08-" + late.id);
+  const midweek = proposeMission(state, "fugl", { ...idea, title: "Rydde boden" }).mission;
+  approveMission(state, midweek.id, "2026-12-27");
+  assert.equal(midweek.instanceId, "i-fugl_2026-12-25-" + midweek.id);
 });
 
 test("motbud: barnet må si ja før oppdraget starter", () => {
@@ -2040,13 +2044,14 @@ test("F-01: pause midt i uken fjerner det som ikke er huket av, og uten pause ko
   assert.equal(state.periods[week].paused, false);
   assert.equal(state.instances.filter((item) => item.periodId === week && !item.missionId).length, own.length);
 
-  // På pause igjen: det som er huket av, kan sendes inn. Innsendingen stenger uken, og pausen står fast.
+  // På pause igjen: det som er huket av, kan sendes inn, og pausen står fast når uken stenges ved ukeslutt.
   setPause(state, "fugl", "2026-12-11", "2026-12-18", "2026-12-16");
   materialize(state, "2026-12-16");
   assert.equal(submitWeek(state, week, "2026-12-16").ok, true);
   assert.equal(state.instances.find((item) => item.id === own[0].id).status, "pending");
+  materialize(state, "2026-12-19");
   setPause(state, "fugl", null, null);
-  materialize(state, "2026-12-17");
+  materialize(state, "2026-12-20");
   assert.equal(state.periods[week].paused, true);
 });
 
@@ -2119,11 +2124,12 @@ test("påbegynt arbeid beholdes, og ugyldige valg endrer ingenting", () => {
   assert.deepEqual(bad.criteriaDone, ["Speil klart"]);
 });
 
-test("valg endrer ikke innsendte uker eller andre barns oppgaver", () => {
+test("valg endrer ikke lukkede uker eller andre barns oppgaver", () => {
   const { state, period, open } = catalogState();
-  const bad = open().find(i => i.choreId === "bad");
-  bad.checked = true;
-  bad.criteriaDone = [...bad.doneCriteria];
+  for (const item of open()) {
+    item.checked = true;
+    item.criteriaDone = [...item.doneCriteria];
+  }
   assert.ok(submitWeek(state, period.id, "2026-12-15").ok);
   const submitted = structuredClone({ period, items: state.instances });
   assert.equal(saveChoices(state, "annet", "", ["bad", "gang"], 1).ok, false);
@@ -2335,4 +2341,57 @@ test("periodSummaries gir samme resultat med ferdigbygd indeks fra indexInstance
   const fresh = periodSummaries(state, "2026-12-02", childId);
   const indexed = periodSummaries(state, "2026-12-02", childId, indexInstances(state));
   assert.deepEqual(indexed, fresh);
+});
+
+test("løpende godkjenning slår sammen ubetalte utbetalinger, gir bonus én gang og lar betalte stå (1.69.0)", () => {
+  const state = materialize(blankState(), "2026-12-12");
+  const periodId = "fugl_2026-12-11";
+  const open = () => state.instances.filter((item) => item.periodId === periodId && item.status === "open");
+
+  // Mandag: 1 oppgave sendes inn og godkjennes. Resten forblir åpen.
+  toggleInstance(state, open()[0].id, "2026-12-12");
+  const firstSubmit = submitWeek(state, periodId, "2026-12-12");
+  assert.equal(firstSubmit.ok, true);
+  assert.equal(firstSubmit.remainingOpen, 6);
+  assert.equal(state.periods[periodId].closed, false);
+
+  const firstApproval = approvePending(state, periodId, "2026-12-12", "2026-12-12T18:00:00Z", "Bra start!");
+  assert.equal(firstApproval.ok, true);
+  assert.equal(firstApproval.merged, false);
+  assert.equal(firstApproval.payout.amountKr, 80);
+  assert.equal(firstApproval.payout.bonusKr, 0);
+  assert.equal(state.payouts.length, 1);
+
+  // Onsdag: 2 oppgaver til sendes inn og godkjennes -> bonus (+50) utløses og slås sammen i samme ubetalte utbetaling.
+  const mid = open().slice(0, 2);
+  for (const item of mid) toggleInstance(state, item.id, "2026-12-14");
+  assert.equal(submitWeek(state, periodId, "2026-12-14").ok, true);
+  const secondApproval = approvePending(state, periodId, "2026-12-14", "2026-12-14T18:00:00Z", "");
+  assert.equal(secondApproval.ok, true);
+  assert.equal(secondApproval.merged, true);
+  assert.equal(secondApproval.delta.choreKr, 120);
+  assert.equal(secondApproval.delta.bonusKr, 50);
+  assert.equal(secondApproval.delta.amountKr, 170);
+  assert.equal(state.payouts.length, 1, "Samles i samme ubetalte utbetaling");
+  assert.equal(secondApproval.payout.amountKr, 250);
+  assert.equal(secondApproval.payout.choreKr, 200);
+  assert.equal(secondApproval.payout.bonusKr, 50);
+  assert.equal(secondApproval.payout.detail.length, 3);
+  assert.equal(secondApproval.payout.thanks, "Bra start!", "Eksisterende takk beholdes når ny takk er tom");
+
+  // Forelderen betaler den første delen, og barnet sender inn de siste 4 oppgavene fredag.
+  markPaid(state, secondApproval.payout.id, "2026-12-15T10:00:00Z");
+  for (const item of open()) toggleInstance(state, item.id, "2026-12-16");
+  const lastSubmit = submitWeek(state, periodId, "2026-12-16");
+  assert.equal(lastSubmit.ok, true);
+  assert.equal(lastSubmit.remainingOpen, 0);
+  assert.equal(state.periods[periodId].requirementsFrozen, true);
+
+  const thirdApproval = approvePending(state, periodId, "2026-12-16", "2026-12-16T18:00:00Z", "Hel uke!");
+  assert.equal(thirdApproval.ok, true);
+  assert.equal(thirdApproval.merged, false, "Betalt utbetaling endres ikke; ny rad opprettes");
+  assert.equal(thirdApproval.payout.bonusKr, 0, "Bonus gis aldri to ganger i samme uke");
+  assert.equal(thirdApproval.payout.amountKr, 170);
+  assert.equal(state.payouts.length, 2);
+  assert.equal(streakInfo(state, "2026-12-16").streak, 1);
 });

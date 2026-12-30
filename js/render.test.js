@@ -965,8 +965,8 @@ test("forelderen skriver tallet på kortet til barnet under Barna (1.34.0)", () 
   assertSafe(renderApp(viewModel(evil, { tab: "mer", screen: { type: "child", child: childrenOf(evil)[0] }, addWay: "number", codeLogin: true, paired: { childName: EVIL, count: 0 } })), "tall under Barna");
 });
 
-// 1.23.0: knappen for å sende inn frister ikke midt i uken og dekker ikke listen.
-test("Send inn: ingen knapp før noe er huket av, lys knapp i listen midt i uken, fast hovedknapp når uken er klar (1.23.0)", () => {
+// 1.69.0: løpende godkjenning – barnet kan sende inn ferdige oppgaver uten å stenge resten av uken.
+test("Send inn: ingen knapp før noe er huket av, tydelig hovedknapp med melding om åpen uke (1.69.0)", () => {
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
   const period = Object.values(state.periods).find((item) => item.start <= DAY && item.end >= DAY);
   const week = state.instances.filter((item) => item.periodId === period.id && item.status === "open");
@@ -982,17 +982,16 @@ test("Send inn: ingen knapp før noe er huket av, lys knapp i listen midt i uken
   toggleInstance(state, week[0].id);
   const early = submit(child(DAY));
   assert.ok(early, "Knappen kommer når noe er huket av");
-  assert.equal(early[1], "ghost submit-early", "Midt i uken er knappen lys og ikke fast");
-  assert.match(early[2], new RegExp(`Send inn 1 av ${week.length}`));
-  assert.match(early[2], /blir stengt og gir 0 kr/);
-
-  const last = submit(child(period.end));
-  assert.equal(last[1], "primary sticky above-dock", "Siste dag er den fast over menyen");
+  assert.equal(early[1], "primary sticky above-dock");
+  assert.match(early[2], /Send 1 oppgave til godkjenning/);
+  assert.match(early[2], /Resten av uken forblir åpen/);
+  assert.doesNotMatch(child(DAY), /class="week-confirm"/);
 
   for (const item of week.slice(1)) toggleInstance(state, item.id);
   const ready = submit(child(DAY));
   assert.equal(ready[1], "primary sticky above-dock", "Når alt er huket av, er den fast over menyen");
-  assert.match(ready[2], /^Send til en voksen · /);
+  assert.match(ready[2], /^Send til godkjenning · /);
+  assert.doesNotMatch(ready[2], /Resten av uken forblir åpen/);
 });
 
 test("Meg: fuglen, pengene og sparemålet, og resten under en lukket Innstillinger nederst (1.23.0)", () => {
@@ -1631,7 +1630,7 @@ test("Uker sier hva statusen betyr, med tall, og hvem som betaler står nederst 
   const quiet = { notice: "", error: "", dbWarning: "" };
   const html = renderApp(viewModel(state, { ...quiet, tab: "uker" }));
   const first = html.slice(html.indexOf('class="card history current-payment"'));
-  assert.match(first, /<summary>Betaling denne uken<span class="row-sub">Delvis · 2 godkjent, 5 ikke gjort · 150\s?kr godkjent<\/span><\/summary>/);
+  assert.match(first, /<summary>Betaling denne uken<span class="row-sub">Pågår · 2 godkjent, 5 gjenstår · 150\s?kr godkjent<\/span><\/summary>/);
   assert.ok(html.indexOf('class="week-list"') < html.indexOf('data-action="payer"'));
   assert.ok(first.includes('<label class="field week-payer">'));
   assert.match(html, /<small class="tiny">\d+\s?kr<\/small><\/span><span class="week-status">Godkjent<\/span>/);
@@ -1866,7 +1865,7 @@ test("delvis uke beholder alle sju oppgaver i fremdriften (1.38)", () => {
   assert.ok(submitWeek(state, period.id, DAY).ok);
   const weeks = () => renderApp(viewModel(state, { tab: "uker" }));
   assert.equal((weeks().match(/2 av 7 gjort/g) || []).length, 1);
-  assert.match(weeks(), /5 ikke gjort\./);
+  assert.match(weeks(), /5 gjenstår/);
   assert.ok(approvePending(state, period.id, DAY).ok);
   assert.equal((weeks().match(/2 av 7 gjort/g) || []).length, 1);
   items[2].status = "taken";
@@ -2017,21 +2016,19 @@ test("Barnets fremdrift og innsending teller valget som mangler, også siste dag
   assert.match(missing, /5 av 6 gjort/);
   assert.match(missing, /<progress max="6" value="5"/);
   assert.match(missing, /data-action="find-choice"/);
-  assert.match(missing, /class="ghost submit-early"[^>]*>Send inn 5 av 6/);
-  assert.match(missing, /Du må fortsatt velge 1 oppgave/);
-  assert.match(missing, /Uken teller da ikke som en hel uke/);
-  assert.match(missing, /data-action="continue-week" autofocus/);
-  assert.doesNotMatch(missing, /Send til en voksen|Send inn uken for å få/);
+  assert.match(missing, /class="primary sticky above-dock"[^>]*>Send 5 oppgaver til godkjenning/);
+  assert.match(missing, /Resten av uken forblir åpen/);
+  assert.doesNotMatch(missing, /class="week-confirm"/);
   const option = state.chores[0];
   assert.ok(pickChore(state, period.id, option.id).ok);
   const chosen = child();
   assert.match(chosen, /5 av 6 gjort/);
   assert.doesNotMatch(chosen, /data-action="find-choice"/);
-  assert.ok(chosen.includes(`<li>${option.title}</li>`));
   toggleInstance(state, state.instances.find(i => i.periodId === period.id && i.choreId === option.id).id);
   const ready = child();
   assert.match(ready, /6 av 6 gjort/);
-  assert.match(ready, /Send til en voksen/);
+  assert.match(ready, /Send til godkjenning/);
+  assert.doesNotMatch(ready, /class="btn-note"/);
   assert.doesNotMatch(ready, /<dialog/);
 });
 
@@ -2273,23 +2270,24 @@ test("feiringen bruker native dialog og offline-varsel vises når nettet er bort
   assert.doesNotMatch(onlineHtml, /offline-banner/);
 });
 
-test("delvis innsending grupperer gjentakelser og varsler bare ved manglende vanlige oppgaver", () => {
+test("delvis innsending lar uken stå åpen og viser samlet beløp i Godkjenn ved sammenslåing (1.69.0)", () => {
   const state = materialize(blankState(), DAY);
   const page = () => renderApp(viewModel(state, { role: "child" }));
   const week = state.instances.filter(i => i.status === "open");
-  for (const item of week.slice(0, 3)) toggleInstance(state, item.id);
+  const period = week[0].periodId;
+  for (const item of week.slice(0, 2)) toggleInstance(state, item.id);
   const partial = page();
-  assert.match(partial, /3 av 7 gjort/);
+  assert.match(partial, /2 av 7 gjort/);
   assert.match(partial, /Vis ferdige oppgaver/);
   assert.doesNotMatch(partial, /Ferdig \(\d/);
-  assert.match(partial, /1 gang igjen/);
-  assert.match(partial, /Brett klær × 2/);
-  assert.match(partial, /Uken teller da ikke som en hel uke/);
-  for (const item of week.slice(3)) toggleInstance(state, item.id);
-  const { mission } = proposeMission(state, "fugl", { title: "Boden", solution: "Rydd", priceKr: 30 });
-  assert.ok(approveMission(state, mission.id, DAY).ok);
-  assert.match(page(), /Du har 1 oppgave igjen/);
-  assert.doesNotMatch(page(), /Uken teller da ikke som en hel uke/);
+  assert.match(partial, /Send 2 oppgaver til godkjenning/);
+  assert.match(partial, /Resten av uken forblir åpen/);
+  assert.ok(submitWeek(state, period, DAY).ok);
+  assert.ok(approvePending(state, period, DAY).ok);
+  toggleInstance(state, week[2].id);
+  assert.ok(submitWeek(state, period, DAY).ok);
+  const approve = renderApp(viewModel(state, { tab: "godkjenning" }));
+  assert.match(approve, /betaler Fugl samlet 250\s?kr for uken/);
 });
 
 test("innsendt, avtalt, godkjent og betalt er forskjellige steg", () => {
@@ -2299,15 +2297,15 @@ test("innsendt, avtalt, godkjent og betalt er forskjellige steg", () => {
   const period = open[0].periodId;
   for (const i of open) toggleInstance(state, i.id);
   submitWeek(state, period, DAY);
-  const { mission } = proposeMission(state, "fugl", { title: "Boden", solution: "Rydd", priceKr: 30 });
-  assert.ok(approveMission(state, mission.id, DAY).ok);
-  assert.match(page("oppdrag"), />Avtalt</);
-  assert.doesNotMatch(page("oppdrag"), />Godkjent</);
   assert.match(page("oppgaver"), /class="week-line">Til godkjenning</);
   assert.match(page("meg"), /<h3>Til godkjenning<\/h3>/);
   const { payout } = approvePending(state, period, DAY);
   assert.match(page("oppgaver"), /class="week-line">Uken er godkjent</);
   assert.match(page("meg"), /<h3>Til utbetaling<\/h3>/);
+  const { mission } = proposeMission(state, "fugl", { title: "Boden", solution: "Rydd", priceKr: 30 });
+  assert.ok(approveMission(state, mission.id, "2026-12-20").ok);
+  assert.match(page("oppdrag"), />Avtalt</);
+  assert.doesNotMatch(page("oppdrag"), />Godkjent</);
   assert.ok(markPaid(state, payout.id).ok);
   assert.match(page("meg"), /Betalt hittil/);
   assert.match(page("oppdrag"), />Avtalt</);

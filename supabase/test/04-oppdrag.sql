@@ -185,10 +185,15 @@ set role authenticated;
 select test.login('11111111-1111-1111-1111-111111111111');
 select test.throws_with($$update public.missions set status = 'rejected', parent_note = 'Avlyst.' where title = 'Fikse knotten'$$,
   'allerede sendt inn', 'Nils avlyser et oppdrag som er sendt inn');
--- Godkjent etter at uken er sendt inn: venter til Karis neste uke.
+-- Godkjent etter at uken er stengt: venter til Karis neste uke.
+reset role;
+select test.logout();
+update public.periods set closed = true where child_id = 'kari';
+set role authenticated;
+select test.login('11111111-1111-1111-1111-111111111111');
 update public.missions set status = 'accepted' where title = 'Rydde boden';
 select public.maintain_periods();
-select test.ok((select instance_id from public.missions where title = 'Rydde boden') is null, 'Et oppdrag kommer ikke i en uke som er sendt inn');
+select test.ok((select instance_id from public.missions where title = 'Rydde boden') is null, 'Et oppdrag kommer ikke i en stengt uke');
 reset role;
 select test.logout();
 
