@@ -2279,4 +2279,33 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
   line-height: 1;
 }
 
+/* Delt enhet / barne-modus på forelderens telefon (1.77.0). */
+.shared-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+}
+.shared-bar .text-btn {
+  min-height: 36px;
+  padding: 4px 0;
+}
+.preview-bar .ghost {
+  width: auto;
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: var(--text-xs);
+}
+.home-child .shared-open {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+
 

@@ -2742,4 +2742,38 @@ test("Alderstilpasset barnevisning: enkel visning uten fugl og ikoner på hverda
   assert.doesNotMatch(simpleCelebrate, /<svg class="bird/);
 });
 
+test("Delt enhet (barne-modus på forelderens enhet) lar barnet krysse av og sende inn uten tilgang til foreldrekonto (1.77.0)", () => {
+  const state = blankState();
+  state.chores[0].doneCriteria = [];
+  materialize(state, DAY);
+  const period = Object.values(state.periods).find((item) => item.start <= DAY && item.end >= DAY);
+  const open = state.instances.filter((item) => item.periodId === period.id && item.status === "open");
+  const simpleTask = open.find((item) => !(item.doneCriteria || []).length);
+  assert.ok(simpleTask);
 
+  // Oversikt viser snarvei for å åpne delt enhet-modus for barnet.
+  const overview = renderApp(viewModel(state, { role: "parent", tab: "oversikt" }));
+  assert.match(overview, /data-action="shared-child" data-child="fugl"[^>]*>La Fugl krysse av her<\/button>/);
+
+  // Forhåndsvisning har snarvei til å gå rett over i aktiv delt enhet-modus.
+  const preview = renderApp(viewModel(state, { role: "parent", tab: "oppgaver", preview: true }));
+  assert.match(preview, /data-action="shared-child"[^>]*>La Fugl krysse av her<\/button>/);
+
+  // I delt enhet-modus er avkrysningsbokser og innsending aktive (ikke disabled), og topplinjen har «Tilbake til forelder».
+  toggleInstance(state, simpleTask.id);
+  const sharedTasks = renderApp(viewModel(state, { role: "parent", tab: "oppgaver", sharedChild: true }));
+  assert.match(sharedTasks, /class="shared-bar"[\s\S]*delt enhet[\s\S]*data-action="exit-shared-child"/);
+  assert.match(sharedTasks, /data-action="submit-week"/);
+  assert.doesNotMatch(rowOf(sharedTasks, simpleTask.id), /data-action="toggle"[^>]*disabled/);
+
+  // Ekstra-fanen viser status uten aktivt forslagsskjema.
+  const sharedExtra = renderApp(viewModel(state, { role: "parent", tab: "oppdrag", sharedChild: true }));
+  assert.match(sharedExtra, /På delt enhet kan du se ekstraoppgaver her/);
+  assert.doesNotMatch(sharedExtra, /data-form="propose-mission"/);
+
+  // Meg-fanen skjuler forelderens innstillinger, Logg ut, tilbakemelding og garderobeknapp.
+  assert.equal(setGoal(state, "fugl", { title: "Sykkel", targetKr: 500 }, `${DAY}T09:00:00Z`).ok, true);
+  const sharedMeg = renderApp(viewModel(state, { role: "parent", tab: "meg", sharedChild: true, mode: "cloud", email: "forelder@test.no" }));
+  assert.match(sharedMeg, /Sparemålet mitt[\s\S]*Sykkel/);
+  assert.doesNotMatch(sharedMeg, /Innstillinger|data-action="logout"|data-action="dress-open"|data-form="feedback"|forelder@test\.no|Endre målet/);
+});

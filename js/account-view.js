@@ -239,7 +239,7 @@ function childCodeChoice() {
 // Invitasjoner fra en familie. Ingen blir med uten å svare ja (SEC-06).
 export function invitesCard(vm) {
   const invites = vm.invites || [];
-  if (vm.mode !== "cloud" || vm.preview || !invites.length) return "";
+  if (vm.mode !== "cloud" || vm.preview || vm.sharedChild || !invites.length) return "";
   const as = (invite) => invite.role === "parent" ? "som forelder" : invite.childName ? `som ${e(invite.childName)}` : "som barn";
   return `
     <section class="card stack invites">
@@ -259,7 +259,7 @@ export function invitesCard(vm) {
 // Familier kontoen var forelder i, som er slettet de siste sju dagene (fra 1.12.0). En forelder kan angre.
 export function deletedFamiliesCard(vm) {
   const list = vm.deletedFamilies || [];
-  if (vm.mode !== "cloud" || vm.preview || !list.length) return "";
+  if (vm.mode !== "cloud" || vm.preview || vm.sharedChild || !list.length) return "";
   return `
     <section class="card stack invites deleted-families">
       <h2>${list.length > 1 ? "Slettede familier" : "Slettet familie"}</h2>
@@ -399,7 +399,7 @@ export function createFamilyForm() {
 // Den som er med i flere familier, bytter her. Rollen kan være forskjellig i hver familie.
 export function familySwitcher(vm) {
   const families = vm.families || [];
-  if (vm.mode !== "cloud" || vm.preview || families.length < 2) return "";
+  if (vm.mode !== "cloud" || vm.preview || vm.sharedChild || families.length < 2) return "";
   return `
     <form class="card stack" data-form="switch-family">
       <h3>Familier</h3>
@@ -412,7 +412,7 @@ export function familySwitcher(vm) {
 
 // Bli med i en familie til, for eksempel hjemmet til den andre forelderen.
 export function joinOtherFamily(vm) {
-  if (vm.mode !== "cloud" || vm.preview) return "";
+  if (vm.mode !== "cloud" || vm.preview || vm.sharedChild) return "";
   return `
     <details class="card advanced join">
       <summary>Bli med i en annen familie med kode</summary>

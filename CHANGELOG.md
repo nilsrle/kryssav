@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 1.77.0 – 2026-12-30
+
+- Delt enhet / barne-modus på forelderens telefon eller nettbrett: foreldre med yngre barn uten egen mobil kan nå åpne en aktiv barnevisning via **La [barnets navn] krysse av her** direkte fra barnekortet på **Oversikt** (eller fra forhåndsvisningen). Barnet kan huke av oppgaver, sjekklister, valgoppgaver og hverdagsplikter, sende inn til godkjenning og se fremdrift, lommebok, sparemål og godkjenningsfeiring – uten tilgang til forelderens innstillinger, utlogging eller konto. Retur til foreldervisning krever en egen bekreftelse. Ingen endring i databaseskjema (fortsatt 1.76.0).
+
 ## 1.76.0 – 2026-12-30
 
 - Alderstilpasset barnevisning («Enkel visning» for eldre barn og ungdom): under **Meg → Innstillinger → Visning** kan barnet når som helst velge mellom **Med fugl** og **Enkel visning**. I enkel visning skjules fuglemaskoten i topplinjen, heiarop på Oppgaver og garderobe/pynt, «Fuglen min» erstattes av et nøytralt «Ukeoversikt»-kort med fremdrift og ukerekke, og godkjenningsfeiringen viser beløp og takk uten fugleprat. Alle opptjente plagg og fuglenavn tas vare på hvis man bytter tilbake.

@@ -8,7 +8,7 @@ Helt ferdige rader ligger under **Ferdige oppgaver (N)** med teksten «Klar(e) t
 
 Når hun er fornøyd, trykker hun **Send til godkjenning**. Da sendes de avhukede oppgavene til godkjenning mens resten av uken forblir åpen. En forelder godkjenner, eller sender én oppgave tilbake med en beskjed til akkurat den oppgaven. Først når en forelder godkjenner, telles pengene. Forelderen kan skrive en kort takk eller velge et ferdig hurtigvalg. Neste gang barnet åpner appen, innen en uke, feirer fuglen med beløpet og takken. Feiringen vises én gang.
 
-Foreldre starter på **Oversikt**. De fem fanene er Oversikt, Oppgaver, Godkjenn, Penger og Mer. Når noe venter, åpner «Venter på svar» godkjenningene og «Til utbetaling» de ubetalte beløpene. Hvert barn har et kort med fremdrift, frist og hvem som betaler. Velg **Se uker** for ukeoppgaver og historikk, eller åpne barnets side for å se det barnet ser.
+Foreldre starter på **Oversikt**. De fem fanene er Oversikt, Oppgaver, Godkjenn, Penger og Mer. Når noe venter, åpner «Venter på svar» godkjenningene og «Til utbetaling» de ubetalte beløpene. Hvert barn har et kort med fremdrift, frist og hvem som betaler. Velg **Se uker** for ukeoppgaver og historikk, **Se [barnets] side** for ren lesevisning, eller **La [barnet] krysse av her** for å gi telefonen til et yngre barn uten egen mobil slik at barnet kan huke av oppgaver, plikter og sende inn selv (retur til foreldervisning krever bekreftelse).
 
 Velg barn med navneknappene i **Oppgaver** og **Uker**. **Penger** viser samlet ubetalt beløp under «Alle» og beløpet for hvert barn. Når både oppgaver og forslag venter, kan du hoppe mellom dem i **Godkjenn** uten å miste en påbegynt takk eller et prisforslag.
 
