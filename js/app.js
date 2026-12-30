@@ -1105,14 +1105,17 @@ function maybeCelebrateApproval() {
   storageSet("kryssav-sett-utbetaling", JSON.stringify([...seen]));
   storageSet("kryssav-sett-belop", JSON.stringify(seenAmounts));
   storageSet("kryssav-sett-takk", JSON.stringify(seenThanks));
-  if (!fresh.length && !garments.length) return;
+  const simple = !!child.birdHidden;
+  if (!fresh.length && (simple || !garments.length)) return;
   const { outfits, record } = birdAwards(state, today(), child.id, fresh);
   const lines = fresh.length ? [`${formatKr(amount)} godkjent.`] : [];
-  for (const outfit of outfits) lines.push(`Nytt antrekk til fuglen din – ${outfit.name}!`);
+  if (!simple) {
+    for (const outfit of outfits) lines.push(`Nytt antrekk til fuglen din – ${outfit.name}!`);
+  }
   if (record) lines.push(`Ny personlig rekord! ${record} ${record === 1 ? "uke" : "uker"} på rad.`);
-  if (garments.length) lines.push(`Nytt i garderoben – ${garments.map(g => g.name).join(", ")}!`);
+  if (!simple && garments.length) lines.push(`Nytt i garderoben – ${garments.map(g => g.name).join(", ")}!`);
   const newest = garments.at(-1);
-  const outfit = newest ? { [newest.slot]: newest.id } : outfits.at(-1)?.id;
+  const outfit = simple ? null : newest ? { [newest.slot]: newest.id } : outfits.at(-1)?.id;
   celebrate(fresh.length ? "Godkjent!" : "Nye plagg!", lines.join(" "), thanks, { outfit, record });
 }
 
@@ -1871,6 +1874,21 @@ async function saveBirdSettings(form) {
   }
 }
 
+async function setBirdHidden(button) {
+  const child = activeChild();
+  if (!child || ui.preview || ui.busy) return;
+  const hidden = button.dataset.hidden === "1";
+  if (!!child.birdHidden === hidden) return;
+  ui.settingsOpen = true;
+  ui.notePlace = "display-mode";
+  await commit(async () => {
+    if (cloudChild()) await childDo("set_bird_hidden", { hidden });
+    else child.birdHidden = hidden;
+    if (hidden) ui.dressing = null;
+    ui.notice = hidden ? "Byttet til enkel visning uten fugl." : "Fuglen er tilbake.";
+  });
+}
+
 async function onAction(button) {
   const action = button.dataset.action;
   // Flytt bare fokus. Utkast i begge gruppene skal bli stående.
@@ -1881,6 +1899,7 @@ async function onAction(button) {
     return;
   }
   if (action === "bird-goal") return chooseBirdGoal(button);
+  if (action === "bird-hidden") return setBirdHidden(button);
   if (action === "greet-bird") return playBirdTrick(button);
   document.querySelector(".bird-reply")?.remove();
   if (action.startsWith("dress-")) return dressBird(action, button.dataset.id);
@@ -2312,7 +2331,7 @@ async function onAction(button) {
       if (!wasChecked && state.instances.find(item => item.id === id)?.checked && ui.expandedId === id) ui.expandedId = null;
     });
     const child = activeChild();
-    if (!wasChecked && !ui.error && owner && owner === childDraftOwner() && !child.birdQuiet &&
+    if (!wasChecked && !ui.error && owner && owner === childDraftOwner() && !child.birdQuiet && !child.birdHidden &&
         state.instances.find(item => item.id === id)?.checked) {
       const period = state.periods[instance.periodId];
       const items = state.instances.filter(item => item.periodId === instance.periodId && item.status !== "taken");

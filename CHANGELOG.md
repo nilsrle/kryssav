@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.76.0 – 2026-12-30
+
+- Alderstilpasset barnevisning («Enkel visning» for eldre barn og ungdom): under **Meg → Innstillinger → Visning** kan barnet når som helst velge mellom **Med fugl** og **Enkel visning**. I enkel visning skjules fuglemaskoten i topplinjen, heiarop på Oppgaver og garderobe/pynt, «Fuglen min» erstattes av et nøytralt «Ukeoversikt»-kort med fremdrift og ukerekke, og godkjenningsfeiringen viser beløp og takk uten fugleprat. Alle opptjente plagg og fuglenavn tas vare på hvis man bytter tilbake.
+- Ikoner på hverdagsplikter: hverdagsplikter får nå gjenkjennelige ikoner hos både barn og foreldre (inkludert støtte for vanlige plikter som skittentøy, sengetøy og matboks), slik at yngre barn lettere skiller pliktene fra hverandre uten å lese all teksten.
+- Database (skjema 1.76.0): ny kolonne `bird_hidden` (`boolean not null default false`) på `public.children` og ny handling `set_bird_hidden` i `public.child_action` i `supabase/schema.sql` og `supabase/migrations/20261230170000_kryssav_1_76_bird_hidden.sql`.
+
 ## 1.75.0 – 2026-12-30
 
 - Enklere oppstart for foreldre og nye barn: ved første innlogging uten invitasjoner står «Opprett en ny familie» nå øverst og åpen som standard. Når du legger til flere barn under Mer → Familien → Barn, kan du velge en aldersbasert oppgavepakke direkte i skjemaet, «Ukeplan» starter lukket med tydelig sammendrag og har hurtigvalg for «Hver uke» og «Annenhver uke (to hjem)».

@@ -2695,3 +2695,51 @@ test("Sparemål-stripe på Oppgaver, sjekkliste-punktteller og raske takkechips 
   assert.match(approveForm, /data-action="thanks-chip" data-text="God innsats denne uken!"/);
 });
 
+test("Alderstilpasset barnevisning: enkel visning uten fugl og ikoner på hverdagsplikter (1.76.0)", () => {
+  const state = materialize(blankState(), DAY);
+  state.duties = [
+    { id: "d-1", title: "Legge skittentøy i skittentøyskurven", childId: "fugl", position: 0, active: true },
+    { id: "d-2", title: "Skifte eget sengetøy", childId: "fugl", position: 1, active: true },
+    { id: "d-3", title: "Skylle matboksen", childId: "fugl", position: 2, active: true },
+  ];
+
+  // Standardvisning viser fugl i topplinjen, Fuglen min på Meg og ikoner på hverdagsplikter.
+  const normalTasks = renderApp(viewModel(state, { role: "child", tab: "oppgaver" }));
+  assert.match(normalTasks, /class="bird/);
+  assert.match(normalTasks, /<article class="duty">[\s\S]*<span class="chore-icon small" aria-hidden="true">🧺<\/span>[\s\S]*Legge skittentøy/);
+  assert.match(normalTasks, /<span class="chore-icon small" aria-hidden="true">🛏️<\/span>[\s\S]*Skifte eget sengetøy/);
+  assert.match(normalTasks, /<span class="chore-icon small" aria-hidden="true">🎒<\/span>[\s\S]*Skylle matboksen/);
+
+  const normalMeg = renderApp(viewModel(state, { role: "child", tab: "meg" }));
+  assert.match(normalMeg, /<h2>Fuglen min<\/h2>/);
+  assert.match(normalMeg, /data-action="bird-hidden" data-hidden="0" aria-pressed="true"/);
+  assert.match(normalMeg, /data-action="bird-hidden" data-hidden="1" aria-pressed="false"/);
+
+  // Foreldre ser også ikonene i sin hverdagsplikt-liste.
+  const parentTasks = renderApp(viewModel(state, { role: "parent", tab: "oppgaver" }));
+  assert.match(parentTasks, /data-action="edit-duty" data-id="d-1"[\s\S]*🧺/);
+
+  // Enkel visning skjuler fuglen i topplinjen, erstatter Fuglen min med Ukeoversikt og tilpasser feiringen.
+  state.children[0].birdHidden = true;
+  const simpleTasks = renderApp(viewModel(state, { role: "child", tab: "oppgaver" }));
+  assert.doesNotMatch(simpleTasks, /<svg class="bird/);
+  const simpleExtra = renderApp(viewModel(state, { role: "child", tab: "oppdrag", missionDraft: null }));
+  assert.doesNotMatch(simpleExtra, /<svg class="bird/);
+
+  const simpleMeg = renderApp(viewModel(state, { role: "child", tab: "meg" }));
+  assert.doesNotMatch(simpleMeg, /Fuglen min|Kle på fuglen|<svg class="bird/);
+  assert.match(simpleMeg, /<h2>Ukeoversikt<\/h2>/);
+  assert.match(simpleMeg, /data-action="bird-hidden" data-hidden="1" aria-pressed="true"/);
+
+  const simpleCelebrate = renderApp(viewModel(state, {
+    role: "child",
+    tab: "oppgaver",
+    celebrate: { title: "Godkjent!", text: "150 kr godkjent.", quote: "Bra jobbet!" },
+  }));
+  assert.match(simpleCelebrate, /class="celebrate simple"/);
+  assert.match(simpleCelebrate, /class="celebrate-badge"/);
+  assert.match(simpleCelebrate, />Flott!<\/button>/);
+  assert.doesNotMatch(simpleCelebrate, /<svg class="bird/);
+});
+
+

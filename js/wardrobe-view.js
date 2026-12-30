@@ -123,6 +123,7 @@ function birdCloset(child, vm) {
             </label>`).join("")}
         </fieldset>
         <label class="checkline"><input type="checkbox" name="quiet" ${child.birdQuiet ? "checked" : ""}>Slå av både bevegelse og heiarop på Oppgaver</label>
+        <p class="tiny">Vil du skjule fuglen helt? Velg «Enkel visning» under Meg → Innstillinger.</p>
         <button type="submit" class="primary">Lagre fuglen</button>
       </fieldset>
     </form>

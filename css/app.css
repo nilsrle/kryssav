@@ -2256,3 +2256,27 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
   margin-top: var(--space-1);
 }
 
+/* Alderstilpasset barnevisning (1.76.0): enkel visning uten fugl. */
+.streak-card h2 {
+  margin: 0 0 var(--space-2);
+}
+.streak-card progress {
+  width: 100%;
+  margin: var(--space-1) 0 var(--space-3);
+}
+.display-mode h3 {
+  margin: 0;
+}
+.celebrate-badge {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto var(--space-3);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-primary-soft);
+  font-size: 2.2rem;
+  line-height: 1;
+}
+
+

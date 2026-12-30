@@ -219,8 +219,23 @@ try {
   await page.getByText(/Leo er lagt til med forslag for 8–10 år/).waitFor();
   await click('[data-tab="oppgaver"]');
   assert.equal(await page.locator('[data-form="apply-starter-pack"]').count(), 0);
+  // Alderstilpasset barnevisning (1.76.0): bytt til enkel visning uten fugl og tilbake igjen.
+  await click('[data-role="child"]');
+  const closeBeforeSimple = page.locator('[data-action="close-celebrate"]');
+  if (await closeBeforeSimple.isVisible()) await closeBeforeSimple.click();
+  await click('[data-tab="meg"]');
+  await click('[data-action="settings"]');
+  await click('[data-action="bird-hidden"][data-hidden="1"]');
+  await page.locator(".streak-card", { hasText: "Ukeoversikt" }).waitFor();
+  assert.equal(await page.locator(".bird-card").count(), 0);
+  await click('[data-tab="oppgaver"]');
+  assert.equal(await page.locator(".top .bird").count(), 0);
+  await click('[data-tab="meg"]');
+  await click('[data-action="settings"]');
+  await click('[data-action="bird-hidden"][data-hidden="0"]');
+  await page.locator(".bird-card", { hasText: "Fuglen min" }).waitFor();
   assert.deepEqual(errors, []);
-  console.log("OK – rollevalg, sjekkliste, innsending, godkjenning, betaling, antrekk, oppgavepakker, ekstrajobb, sparemål, bonus og hurtigvalg etter oppdatering og frakoblet omstart.");
+  console.log("OK – rollevalg, sjekkliste, innsending, godkjenning, betaling, antrekk, oppgavepakker, ekstrajobb, sparemål, bonus, hurtigvalg og enkel visning etter oppdatering og frakoblet omstart.");
 } finally {
   await browser.close();
   server.close();

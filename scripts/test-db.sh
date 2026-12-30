@@ -53,6 +53,7 @@ run supabase/test/migrering/07-rolling-approval.sql
 run supabase/test/migrering/08-one-off-chores.sql
 run supabase/test/migrering/09-flexible-goals.sql
 run supabase/test/migrering/10-give-bonus.sql
+run supabase/test/migrering/11-bird-hidden.sql
 
 echo "  (schema.sql på nytt etter at det finnes data)"
 run supabase/schema.sql
