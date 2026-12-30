@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, markPaid, materialize, pickChore, proposeMission, rejectMission, sendBack, setGoal, setPause, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
-import { ADD_WAYS, HISTORY_SHOWN, MORE_PAGES, childSummaries, createAppView, earnedBoxes, escapeHtml, inviteMessage, planText, renderApp, renderFramed, resendLabel, weekLine } from "./render.js";
+import { ADD_WAYS, HISTORY_SHOWN, MORE_PAGES, childSummaries, createAppView, earnedBoxes, escapeHtml, inviteMessage, planText, renderApp, renderFramed, resendLabel, starterPackPreviewMarkup, weekLine } from "./render.js";
+import { packForAge } from "./starter-packs.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
 // Prøvemodus starter i dag med én uke om gangen (DEMO-01).
@@ -2463,4 +2464,28 @@ test("Garderoben krasjer ikke hvis et utkast inneholder et ukjent plagg-ID", () 
   }));
   assert.match(html, /Garderoben/);
   assert.doesNotMatch(html, /dress-replace/);
+});
+
+test("Aldersbaserte oppgavepakker i familieoppretting og for barn uten oppgaver", () => {
+  const state = materialize(blankState(), DAY);
+  const welcome = renderApp(viewModel(state, { authView: "denied", openFamilies: true, email: "mor@example.com", mode: "cloud" }));
+  assert.match(welcome, /name="childAge" data-pack-age/);
+  assert.match(welcome, /Start med tom liste/);
+  assert.match(welcome, /lagres ikke/);
+
+  const preview14 = starterPackPreviewMarkup(packForAge(15));
+  assert.match(preview14, /Forslag for 14\+ år/);
+  assert.match(preview14, /Vask av badet/);
+  assert.match(preview14, /Barnet velger 1 av 2/);
+  assert.match(preview14, /Ukebonus \(\+20/);
+  assert.match(preview14, /Hverdagsplikter \(uten lønn\)/);
+
+  const hasChores = renderApp(viewModel(state, { tab: "oppgaver" }));
+  assert.doesNotMatch(hasChores, /data-form="apply-starter-pack"/);
+
+  const empty = materialize(blankState(), DAY);
+  empty.chores = [];
+  const noChores = renderApp(viewModel(empty, { tab: "oppgaver" }));
+  assert.match(noChores, /Kom raskt i gang med oppgaver/);
+  assert.match(noChores, /data-form="apply-starter-pack"/);
 });

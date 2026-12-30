@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 1.68.0 – 2026-12-30
+
+- Aldersbaserte oppgavepakker ved familieoppretting og for barn uten oppgaver under Oppgaver: foreldre kan velge barnets alder (brukes bare til forslaget og lagres ikke) eller starte med tom liste. Fire nivåer (5–7, 8–10, 11–13 og 14+ år) med oppgavesummer kalibrert mot norske ukelønnstall, tydelig skille mellom betalte oppgaver og hverdagsplikter uten lønn, sjekkpunkter, valgfri ukebonus og valggruppe for eldre barn. Hver oppgave og plikt kan hukes av eller på før lagring. Ingen endring i databaseskjema (fortsatt 1.66.0).
+
 ## 1.67.0 – 2026-12-28
 
 - Ny forside: tydeligere hierarki med fylt hovedknapp, merket eksempelkort (fuglen, oppgaver, sparemål og Vipps-oppgjør), høydepunkter og åpen «Slik fungerer KryssAv»-oversikt uten pilotfase-forbehold.

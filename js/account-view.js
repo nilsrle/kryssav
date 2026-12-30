@@ -1,6 +1,7 @@
 import { escapeHtml as e, svgIcon, DOCK_ICONS } from "./view-helpers.js";
 import { birdMarkup } from "./bird.js";
-import { formatShortDate, installOffer } from "./logic.js";
+import { formatKr, formatShortDate, installOffer } from "./logic.js";
+import { PACK_AGES, packForAge, packSummary } from "./starter-packs.js";
 
 // Googles «G» slik Google selv tegner den på innloggingsknapper. Fargene skal ikke endres.
 const GOOGLE_G = `<svg class="google-g" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
@@ -280,6 +281,108 @@ function joinCodeForm(button, label = "Familiekode") {
     </form>`;
 }
 
+export function starterPackSummaryText(pack, selection = {}) {
+  const s = packSummary(pack, selection);
+  if (s.choreCount === 0 && s.dutyCount === 0) return "Ingen valgt – starter med tom liste";
+  const parts = [];
+  if (s.choreCount > 0) parts.push(`${s.choreCount} ${s.choreCount === 1 ? "oppgave" : "oppgaver"}`);
+  if (s.dutyCount > 0) parts.push(`${s.dutyCount} ${s.dutyCount === 1 ? "hverdagsplikt" : "hverdagsplikter"}`);
+  if (s.choreCount > 0) {
+    parts.push(s.bonusKr > 0 ? `opptil ${formatKr(s.totalKr)}/uke inkl. bonus` : `${formatKr(s.choreKr)}/uke`);
+  }
+  return parts.join(" · ");
+}
+
+function packChoreItem(chore) {
+  const times = chore.times > 1 ? `${formatKr(chore.amountKr)} × ${chore.times} i uken` : formatKr(chore.amountKr);
+  const meta = chore.choiceGroup ? `${times} · Valgfri` : times;
+  return `
+    <label class="pack-item">
+      <input type="checkbox" name="packChore" value="${e(chore.key)}" checked>
+      <span class="pack-item-icon" aria-hidden="true">${e(chore.icon)}</span>
+      <span class="pack-item-copy">
+        <span class="pack-item-title">${e(chore.title)}</span>
+        <span class="pack-item-meta">${e(meta)}</span>
+      </span>
+    </label>`;
+}
+
+// Forhåndsvisning og avkryssing for valgt alderspakke. Brukes både ved familieoppretting og i Oppgaver-fanen.
+export function starterPackPreviewMarkup(pack, { clearLabel = "Start med tom liste", showClear = true } = {}) {
+  if (!pack) return "";
+  const fixed = pack.chores.filter((chore) => !chore.choiceGroup);
+  const choices = pack.chores.filter((chore) => chore.choiceGroup);
+  const choicePick = choices[0]?.choicePick || 1;
+  return `
+    <div class="pack-head">
+      <div>
+        <strong class="pack-title">Forslag for ${e(pack.label)}</strong>
+        <p class="tiny pack-summary" data-pack-summary>${e(starterPackSummaryText(pack))}</p>
+      </div>
+      ${showClear ? `<button class="text-btn pack-clear" type="button" data-action="clear-pack">${e(clearLabel)}</button>` : ""}
+    </div>
+    <fieldset class="pack-group">
+      <legend>Betalte oppgaver</legend>
+      <div class="pack-list">
+        ${fixed.map(packChoreItem).join("")}
+      </div>
+      ${choices.length ? `
+        <p class="tiny pack-subhead">Barnet velger ${choicePick} av ${choices.length}</p>
+        <div class="pack-list">
+          ${choices.map(packChoreItem).join("")}
+        </div>` : ""}
+      ${pack.bonusAmount > 0 ? `
+        <label class="pack-item pack-bonus">
+          <input type="checkbox" name="packBonus" value="1" checked>
+          <span class="pack-item-icon" aria-hidden="true">⭐</span>
+          <span class="pack-item-copy">
+            <span class="pack-item-title">Ukebonus (+${e(formatKr(pack.bonusAmount))})</span>
+            <span class="pack-item-meta" data-pack-bonus-meta>Når minst ${pack.bonusChores} oppgaver er godkjent</span>
+          </span>
+        </label>` : ""}
+    </fieldset>
+    ${pack.duties.length ? `
+      <fieldset class="pack-group">
+        <legend>Hverdagsplikter (uten lønn)</legend>
+        <div class="pack-list">
+          ${pack.duties.map((duty) => `
+            <label class="pack-item">
+              <input type="checkbox" name="packDuty" value="${e(duty.key)}" checked>
+              <span class="pack-item-copy">
+                <span class="pack-item-title">${e(duty.title)}</span>
+              </span>
+            </label>`).join("")}
+        </div>
+      </fieldset>` : ""}
+    <p class="tiny">Huk bort det som ikke passer. Du kan endre beløp, sjekkpunkter og oppgaver etterpå.</p>`;
+}
+
+export function starterPackPicker({
+  prefix = "create",
+  age = "",
+  label = "Barnets alder (valgfritt)",
+  hint = "Velg alder for å få forslag til oppgaver. Alderen brukes bare til forslaget og lagres ikke.",
+  emptyLabel = "Start med tom liste",
+  clearLabel = "Start med tom liste",
+  showClear = true,
+} = {}) {
+  const pack = packForAge(age);
+  const selected = pack ? String(Number(age)) : "";
+  const hintId = `${prefix}-pack-hint`;
+  return `
+    <div class="pack-picker" data-pack-picker>
+      <label class="field">
+        <span>${e(label)}</span>
+        <select name="childAge" data-pack-age aria-describedby="${e(hintId)}">
+          <option value="">${e(emptyLabel)}</option>
+          ${PACK_AGES.map((item) => `<option value="${item.value}"${selected === String(item.value) ? " selected" : ""}>${e(item.label)}</option>`).join("")}
+        </select>
+      </label>
+      <p id="${e(hintId)}" class="tiny">${e(hint)}</p>
+      <div class="pack-preview stack" data-pack-preview data-clear-label="${e(clearLabel)}" data-show-clear="${showClear ? "1" : "0"}" aria-live="polite"${pack ? "" : " hidden"}>${pack ? starterPackPreviewMarkup(pack, { clearLabel, showClear }) : ""}</div>
+    </div>`;
+}
+
 // Den som oppretter familien, blir forelder i den. Barnet blir det første barnet.
 export function createFamilyForm() {
   return `
@@ -288,6 +391,7 @@ export function createFamilyForm() {
       <label class="field"><span>Familiens navn</span><input name="familyName" required maxlength="60" autocomplete="off" placeholder="For eksempel Mamma og Per"></label>
       <label class="field"><span>Ditt navn</span><input name="adultName" required maxlength="40" autocomplete="given-name"></label>
       <label class="field"><span>Barnets navn</span><input name="childName" required maxlength="40" autocomplete="off"></label>
+      ${starterPackPicker({ prefix: "create", emptyLabel: "Start med tom liste" })}
       <button class="primary" type="submit">Opprett familien</button>
     </form>`;
 }

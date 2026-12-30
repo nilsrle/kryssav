@@ -100,8 +100,27 @@ try {
   assert.match(await form.locator("output").innerText(), /125/);
   await amount.fill(initial);
   assert.ok(await submit.isDisabled());
+  await click('[data-action="close-screen"]');
+  await click('[data-tab="mer"]');
+  await click('[data-action="more-page"][data-page="familien"]');
+  await click('[data-action="new-child"]');
+  const childForm = page.locator('[data-form="save-child"]');
+  await childForm.locator('[name="name"]').fill("Maja");
+  await childForm.locator('[type="submit"]').click();
+  await click('[data-tab="oppgaver"]');
+  await click('[data-action="pick-child"]:has-text("Maja")');
+  const packForm = page.locator('[data-form="apply-starter-pack"]');
+  await packForm.waitFor();
+  await packForm.locator('[data-pack-age]').selectOption("11");
+  await packForm.getByText("Forslag for 11–13 år").waitFor();
+  assert.match(await packForm.locator('[data-pack-summary]').innerText(), /130\s*kr\/uke/);
+  await packForm.locator('input[name="packChore"][value="bad"]').uncheck();
+  assert.match(await packForm.locator('[data-pack-summary]').innerText(), /95\s*kr\/uke/);
+  await packForm.locator('[data-pack-submit]').click();
+  await page.getByText(/La til forslag for 11–13 år/).waitFor();
+  assert.equal(await packForm.count(), 0);
   assert.deepEqual(errors, []);
-  console.log("OK – rollevalg, sjekkliste, innsending, godkjenning, betaling og antrekk etter oppdatering og frakoblet omstart.");
+  console.log("OK – rollevalg, sjekkliste, innsending, godkjenning, betaling, antrekk og aldersbaserte oppgavepakker etter oppdatering og frakoblet omstart.");
 } finally {
   await browser.close();
   server.close();

@@ -4,7 +4,7 @@ Søk etter funksjonsnavnet i riktig fil. Kjør for eksempel `node --test js/stor
 
 | Område | Start i | Test eller oppslag |
 |---|---|---|
-| Oppstart og konto | `js/app.js` → `boot`, `refreshMemberBody`, `js/login.js`, `js/account-view.js` | `js/login.test.js`, [familie](oppslag/familie.md) |
+| Oppstart og konto | `js/app.js` → `boot`, `refreshMemberBody`, `js/login.js`, `js/account-view.js`, `js/starter-packs.js` | `js/login.test.js`, `js/starter-packs.test.js`, [familie](oppslag/familie.md) |
 | Sanntid, lagring og eksport | `js/app.js` → `commit`, `refreshData`, `downloadFamily`, `js/live.js` | `js/live.test.js`, `js/storage.test.js` |
 | Leserader og konvertering | `js/storage.js` → `loadActiveTables`, `loadCloud`, `planCloudSave`, `js/map.js` | `js/storage.test.js` |
 | Ukeskifte, bonus, penger og rekorder | `js/logic.js` → `materialize`, `approvalPreview`, `walletFor`, `streakInfo` | `js/logic.test.js`, [regler](oppslag/regler.md) |
