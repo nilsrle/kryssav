@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 1.79.0 – 2026-12-30
+
+- «Se forslag etter alder» i eksisterende familier: på **Oppgaver** ligger det nå en sammenfoldet **Se forslag etter alder**-seksjon også for barn som allerede har oppgaver, slik at foreldre enkelt kan hente inspirasjon og legge til flere oppgaver eller hverdagsplikter etter hvert som barnet vokser. Oppgaver og plikter som allerede står på listen markeres med «Allerede på listen» og er huket bort på forhånd, og eksisterende ukebonus beholdes uendret med mindre forelderen aktivt huker av for å erstatte den. Ingen endring i databaseskjema (fortsatt 1.76.0).
+
 ## 1.78.0 – 2026-12-30
 
 - Enklere tilkobling av barnets telefon: barnekortene på **Oversikt** viser nå en direkte snarvei **«Koble til [barnets] telefon ›»** for barn som ikke har app-tilgang eller ventende invitasjon ennå. I tilkoblingskortet har hvert valg (e-post, tall fra barnets telefon og engangskode) fått en kort forklaring som viser hva som anbefales uten e-post, sammen med et tips om delt enhet når barnet ikke har egen mobil.

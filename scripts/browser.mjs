@@ -132,7 +132,8 @@ try {
   assert.match(await packForm.locator('[data-pack-summary]').innerText(), /95\s*kr\/uke/);
   await packForm.locator('[data-pack-submit]').click();
   await page.getByText(/La til forslag for 11–13 år/).waitFor();
-  assert.equal(await packForm.count(), 0);
+  assert.equal(await page.locator(".starter-card").count(), 0);
+  assert.equal(await page.locator(".starter-more").count(), 1);
   // Engangsoppgave fra forelder («Ekstrajobb denne uken», 1.70.0) lagt ut felles fra Oversikt.
   await click('[data-tab="oversikt"]');
   await click('[data-action="new-one-off"]');
@@ -220,7 +221,22 @@ try {
   await leoForm.locator('[type="submit"]').click();
   await page.getByText(/Leo er lagt til med forslag for 8–10 år/).waitFor();
   await click('[data-tab="oppgaver"]');
-  assert.equal(await page.locator('[data-form="apply-starter-pack"]').count(), 0);
+  assert.equal(await page.locator('.starter-card').count(), 0);
+  // «Se forslag etter alder» for barn som allerede har oppgaver (1.79.0): eksisterende oppgaver og bonus er huket bort på forhånd.
+  const morePack = page.locator('.starter-more');
+  await morePack.locator('summary').click();
+  await morePack.locator('[data-pack-age]').selectOption("11");
+  await morePack.getByText("Forslag for 11–13 år").waitFor();
+  assert.equal(await morePack.locator('input[name="packBonus"]').isChecked(), false, "Eksisterende ukebonus røres ikke som standard");
+  assert.ok(await morePack.locator('.pack-existing').count() > 0, "Eksisterende oppgaver/plikter markeres som allerede på listen");
+  await morePack.locator('input[name="packChore"]:checked').evaluateAll((els) => {
+    for (let i = 1; i < els.length; i++) els[i].click();
+  });
+  await morePack.locator('input[name="packDuty"]:checked').evaluateAll((els) => {
+    for (const el of els) el.click();
+  });
+  await morePack.locator('[data-pack-submit]').click();
+  await page.getByText(/La til forslag for 11–13 år til Leo/).waitFor();
   // Alderstilpasset barnevisning (1.76.0): bytt til enkel visning uten fugl og tilbake igjen.
   await click('[data-role="child"]');
   const closeBeforeSimple = page.locator('[data-action="close-celebrate"]');

@@ -2509,13 +2509,24 @@ test("Aldersbaserte oppgavepakker i familieoppretting og for barn uten oppgaver"
   assert.match(preview14, /Hverdagsplikter \(uten lønn\)/);
 
   const hasChores = renderApp(viewModel(state, { tab: "oppgaver" }));
-  assert.doesNotMatch(hasChores, /data-form="apply-starter-pack"/);
+  assert.doesNotMatch(hasChores, /Kom raskt i gang med oppgaver/);
+  assert.match(hasChores, /class="card stack starter-more"[\s\S]*Se forslag etter alder[\s\S]*data-pack-append="1"/);
+
+  const appendPreview = starterPackPreviewMarkup(packForAge(15), {
+    existingChores: ["Vask av badet"],
+    existingDuties: ["Skifte eget sengetøy ved behov"],
+    keepExistingBonus: true,
+  });
+  assert.match(appendPreview, /class="pack-item pack-existing"[\s\S]*value="bad-vask"(?! checked)[\s\S]*Allerede på listen/);
+  assert.match(appendPreview, /name="packBonus" value="1"(?! checked)[\s\S]*Beholder gjeldende ukebonus/);
+  assert.match(appendPreview, /class="pack-item pack-existing"[\s\S]*name="packDuty" value="sengetoy"(?! checked)[\s\S]*Allerede på listen/);
 
   const empty = materialize(blankState(), DAY);
   empty.chores = [];
   const noChores = renderApp(viewModel(empty, { tab: "oppgaver" }));
   assert.match(noChores, /Kom raskt i gang med oppgaver/);
   assert.match(noChores, /data-form="apply-starter-pack"/);
+  assert.doesNotMatch(noChores, /class="card stack starter-more"/);
 });
 
 test("Ekstrajobber denne uken vises på Oversikt, Oppgaver, skjema, barnevisning og Godkjenn (1.70.0)", () => {

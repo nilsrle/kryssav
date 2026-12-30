@@ -5,7 +5,7 @@
   <!-- Sikkerhetsregler for siden (SEC-09). Bare appens egne filer, Supabase og Turnstile er lov.
        npm run assets oppdaterer importkartet og hashen sammen.
        frame-ancestors virker ikke her. Sperren mot innramming ligger i js/app.js (SEC-14). -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fxCBfhhQYsXMARmmCubGFAssg9gaG/KOGcqDWcuY7EY=' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://qjkeohhskmhglyeozoxo.supabase.co wss://qjkeohhskmhglyeozoxo.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-kH7MeFqh0TDoO5/1uYKW2Z8ZkxYzwopyUSeLngDCfFg=' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://qjkeohhskmhglyeozoxo.supabase.co wss://qjkeohhskmhglyeozoxo.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#faf8f2">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,47 +18,47 @@
   <link rel="icon" href="./icons/favicon-16.png" sizes="16x16" type="image/png">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="preload" href="./fonts/dm-sans-5.3.1-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./css/app.css?v=234267285503488">
+  <link rel="stylesheet" href="./css/app.css?v=223746219184790">
   <script type="importmap">
   {
     "imports": {
-      "./js/app.js": "./js/app.js?v=234267285503488",
-      "./js/task-form.js": "./js/task-form.js?v=234267285503488",
-      "./js/view-helpers.js": "./js/view-helpers.js?v=234267285503488",
-      "./js/account-view.js": "./js/account-view.js?v=234267285503488",
-      "./js/wardrobe-view.js": "./js/wardrobe-view.js?v=234267285503488",
-      "./js/bird.js": "./js/bird.js?v=234267285503488",
-      "./js/wardrobe.js": "./js/wardrobe.js?v=234267285503488",
-      "./js/login.js": "./js/login.js?v=234267285503488",
-      "./js/config.js": "./js/config.js?v=234267285503488",
-      "./js/live.js": "./js/live.js?v=234267285503488",
-      "./js/logic.js": "./js/logic.js?v=234267285503488",
-      "./js/map.js": "./js/map.js?v=234267285503488",
-      "./js/render.js": "./js/render.js?v=234267285503488",
-      "./js/starter-packs.js": "./js/starter-packs.js?v=234267285503488",
-      "./js/storage.js": "./js/storage.js?v=234267285503488"
+      "./js/app.js": "./js/app.js?v=223746219184790",
+      "./js/task-form.js": "./js/task-form.js?v=223746219184790",
+      "./js/view-helpers.js": "./js/view-helpers.js?v=223746219184790",
+      "./js/account-view.js": "./js/account-view.js?v=223746219184790",
+      "./js/wardrobe-view.js": "./js/wardrobe-view.js?v=223746219184790",
+      "./js/bird.js": "./js/bird.js?v=223746219184790",
+      "./js/wardrobe.js": "./js/wardrobe.js?v=223746219184790",
+      "./js/login.js": "./js/login.js?v=223746219184790",
+      "./js/config.js": "./js/config.js?v=223746219184790",
+      "./js/live.js": "./js/live.js?v=223746219184790",
+      "./js/logic.js": "./js/logic.js?v=223746219184790",
+      "./js/map.js": "./js/map.js?v=223746219184790",
+      "./js/render.js": "./js/render.js?v=223746219184790",
+      "./js/starter-packs.js": "./js/starter-packs.js?v=223746219184790",
+      "./js/storage.js": "./js/storage.js?v=223746219184790"
     }
   }
   </script>
   <!-- Nettleseren henter modulene med en gang, i stedet for å lese app.js først (PERF-11). -->
-  <link rel="modulepreload" href="./js/app.js?v=234267285503488">
-  <link rel="modulepreload" href="./js/task-form.js?v=234267285503488">
-  <link rel="modulepreload" href="./js/view-helpers.js?v=234267285503488">
-  <link rel="modulepreload" href="./js/account-view.js?v=234267285503488">
-  <link rel="modulepreload" href="./js/wardrobe-view.js?v=234267285503488">
-  <link rel="modulepreload" href="./js/bird.js?v=234267285503488">
-  <link rel="modulepreload" href="./js/wardrobe.js?v=234267285503488">
-  <link rel="modulepreload" href="./js/login.js?v=234267285503488">
-  <link rel="modulepreload" href="./js/live.js?v=234267285503488">
-  <link rel="modulepreload" href="./js/logic.js?v=234267285503488">
-  <link rel="modulepreload" href="./js/map.js?v=234267285503488">
-  <link rel="modulepreload" href="./js/render.js?v=234267285503488">
-  <link rel="modulepreload" href="./js/starter-packs.js?v=234267285503488">
-  <link rel="modulepreload" href="./js/storage.js?v=234267285503488">
+  <link rel="modulepreload" href="./js/app.js?v=223746219184790">
+  <link rel="modulepreload" href="./js/task-form.js?v=223746219184790">
+  <link rel="modulepreload" href="./js/view-helpers.js?v=223746219184790">
+  <link rel="modulepreload" href="./js/account-view.js?v=223746219184790">
+  <link rel="modulepreload" href="./js/wardrobe-view.js?v=223746219184790">
+  <link rel="modulepreload" href="./js/bird.js?v=223746219184790">
+  <link rel="modulepreload" href="./js/wardrobe.js?v=223746219184790">
+  <link rel="modulepreload" href="./js/login.js?v=223746219184790">
+  <link rel="modulepreload" href="./js/live.js?v=223746219184790">
+  <link rel="modulepreload" href="./js/logic.js?v=223746219184790">
+  <link rel="modulepreload" href="./js/map.js?v=223746219184790">
+  <link rel="modulepreload" href="./js/render.js?v=223746219184790">
+  <link rel="modulepreload" href="./js/starter-packs.js?v=223746219184790">
+  <link rel="modulepreload" href="./js/storage.js?v=223746219184790">
 </head>
 <body>
   <div id="app" class="app">Laster…</div>
-  <script src="./js/config.js?v=234267285503488"></script>
-  <script type="module" src="./js/app.js?v=234267285503488"></script>
+  <script src="./js/config.js?v=223746219184790"></script>
+  <script type="module" src="./js/app.js?v=223746219184790"></script>
 </body>
 </html>
