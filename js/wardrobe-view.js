@@ -63,7 +63,7 @@ export function dressingRoom(vm) {
         const slotItems = visibleGarments.filter(g => g.slot === id);
         const slotOwned = slotItems.filter(g => hasGarment(g, progress)).length;
         return `<button type="button" data-action="dress-slot" data-id="${id}" aria-pressed="${id === slot}">
-          <span aria-hidden="true">${({ head:"🧢", neck:"🧣", tail:"🎀", effect:"✨" })[id]}</span>${label}<small>${slotOwned}/${slotItems.length}</small></button>`;
+          <span class="slot-ico" aria-hidden="true">${({ head:"🧢", neck:"🧣", tail:"🎀", effect:"✨" })[id]}</span><span class="slot-name">${label}</span><small>${slotOwned}/${slotItems.length}</small></button>`;
       }).join("")}
     </div>
     <div class="garments count-${options.length}" role="group" aria-label="${SLOTS[slot]}">

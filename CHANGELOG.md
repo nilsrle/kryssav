@@ -2,7 +2,8 @@
 
 ## 1.79.0 – 2026-12-30
 
-- «Se forslag etter alder» i eksisterende familier: på **Oppgaver** ligger det nå en sammenfoldet **Se forslag etter alder**-seksjon også for barn som allerede har oppgaver, slik at foreldre enkelt kan hente inspirasjon og legge til flere oppgaver eller hverdagsplikter etter hvert som barnet vokser. Oppgaver og plikter som allerede står på listen markeres med «Allerede på listen» og er huket bort på forhånd, og eksisterende ukebonus beholdes uendret med mindre forelderen aktivt huker av for å erstatte den. Ingen endring i databaseskjema (fortsatt 1.76.0).
+- «Se forslag etter alder» i eksisterende familier: på **Oppgaver** ligger det nå en sammenfoldet **Se forslag etter alder**-seksjon også for barn som allerede har oppgaver, slik at foreldre enkelt kan hente inspirasjon og legge til flere oppgaver eller hverdagsplikter etter hvert som barnet vokser. Oppgaver og plikter som allerede står på listen markeres med «Allerede på listen» og er huket bort på forhånd, og eksisterende ukebonus beholdes uendret med mindre forelderen aktivt huker av for å erstatte den.
+- Mobil- og UU-finpuss fra 375 px gjennomgang: riktig temafarge på fremdriftsstolpen i «Ukeoversikt» (enkel visning), full 44 px trykkflate på hurtigchips og delt-enhet-knapper, tydelig åpne-pil på sammenfoldet forslagsseksjon og renere merking på aktiv kategorifane i Garderoben. Ingen endring i databaseskjema (fortsatt 1.76.0).
 
 ## 1.78.0 – 2026-12-30
 
