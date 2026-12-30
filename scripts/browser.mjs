@@ -152,8 +152,31 @@ try {
   assert.match(await page.locator('[data-form="approve"]').innerText(), /Klipp plenen[\s\S]*Ekstrajobb/);
   await page.locator('[data-form="approve"] [type="submit"]').click();
   await page.getByText(/Godkjent/).waitFor();
+  // Fleksible sparemål (1.72.0): allerede spart, feiring når målet nås og historikk etter omstart.
+  await click('[data-role="child"]');
+  const closeAfterExtra = page.locator('[data-action="close-celebrate"]');
+  if (await closeAfterExtra.isVisible()) await closeAfterExtra.click();
+  await click('[data-tab="meg"]');
+  await click(".goal-new summary");
+  const goalForm = page.locator('[data-form="set-goal"]');
+  await goalForm.locator('[name="title"]').fill("Sparkesykkel");
+  await goalForm.locator('[name="target"]').fill("500");
+  await goalForm.locator('[name="startKr"]').fill("400");
+  await goalForm.locator('[type="submit"]').click();
+  await page.locator(".goal", { hasText: "Sparkesykkel" }).waitFor();
+  assert.match(await page.locator(".goal").first().innerText(), /400 kr spart fra før/);
+  await click(".goal-edit summary");
+  const editGoal = page.locator('[data-form="set-goal"]');
+  await editGoal.locator('[name="startKr"]').fill("500");
+  await editGoal.locator('[type="submit"]').click();
+  await page.locator(".goal-celebrate", { hasText: "Hurra! Målet er nådd!" }).waitFor();
+  await click('[data-action="end-goal"][data-reached="1"]');
+  await page.locator(".goal-history summary", { hasText: "Nådde sparemål (1)" }).waitFor();
+  await page.reload();
+  await click('[data-tab="meg"]');
+  await page.locator(".goal-history summary", { hasText: "Nådde sparemål (1)" }).waitFor();
   assert.deepEqual(errors, []);
-  console.log("OK – rollevalg, sjekkliste, innsending, godkjenning, betaling, antrekk, oppgavepakker og ekstrajobb etter oppdatering og frakoblet omstart.");
+  console.log("OK – rollevalg, sjekkliste, innsending, godkjenning, betaling, antrekk, oppgavepakker, ekstrajobb og sparemål etter oppdatering og frakoblet omstart.");
 } finally {
   await browser.close();
   server.close();

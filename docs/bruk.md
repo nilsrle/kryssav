@@ -54,7 +54,7 @@ Velg én fast betaler eller flere foreldre som betaler etter tur under **Mer →
 
 Er en godkjent utbetaling ikke markert som betalt dagen etter, står det «Ubetalt i 1 dag» under Penger. Til og med 1.28.1 fikk den som skal betale, også en påminnelse i ntfy. Fra 1.29.0 sendes den ikke.
 
-Sparemål: barnet har ett sparemål om gangen. Det som teller, er det barnet har tjent siden målet ble satt: alt som er godkjent fra da av, med bonus, betalt eller ikke. Det som var tjent før, teller ikke. Endrer barnet navnet eller beløpet, teller det fortsatt fra da målet ble satt. Et nytt mål starter på null. Foreldrene ser målet under Penger, men bare barnet kan endre det. Søsken ser ikke hverandres mål.
+Sparemål: barnet har ett aktivt sparemål om gangen. Barnet kan valgfritt legge inn et beløp som allerede er spart (for eksempel bursdagspenger eller kontanter), og alt som godkjennes fra målet ble satt (med bonus, betalt eller ikke) legges til oppå dette. Endrer barnet navnet, målbeløpet eller allerede spart beløp, teller fremdriften fortsatt fra da målet ble satt. Når målet er nådd, fremheves det med feiring og knapp for å lage et nytt mål, og fullførte mål samles under «Nådde sparemål». Foreldrene ser både aktivt mål og nådde sparemål under Penger, men bare barnet kan endre dem. Søsken ser ikke hverandres mål.
 
 ### Flere barn og felles oppgaver
 

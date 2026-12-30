@@ -240,13 +240,13 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(olderVersion("1.10.0", "1.7.0"), false);
   assert.equal(olderVersion("2.0", "1.7.0"), false);
   assert.equal(databaseWarning(DB_VERSION), "");
-  assert.equal(databaseWarning("1.70.1"), "");
+  assert.equal(databaseWarning("1.72.1"), "");
   assert.equal(databaseWarning(null), "");
-  assert.match(databaseWarning("1.59.0"), /trenger 1\.70\.0/);
-  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.70\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.70\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.70\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.70\.0/);
+  assert.match(databaseWarning("1.59.0"), /trenger 1\.72\.0/);
+  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.72\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.72\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.72\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.72\.0/);
   assert.match(databaseWarning(""), /eldre enn 1\.7\.0/);
 
   const answer = (result) => ({ from: () => ({ select: () => ({ limit: async () => result }) }) });
@@ -626,12 +626,12 @@ test("egne oppdrag kommer likt tilbake fra databasen og fra telefonen", () => {
 
 test("sparemål kommer likt tilbake fra databasen og fra telefonen, og forelderen skriver dem aldri", async () => {
   const state = familyState();
-  setGoal(state, "fugl", { title: "Sykkel", targetKr: 500 }, "2026-12-01T10:00:00Z");
+  setGoal(state, "fugl", { title: "Sykkel", targetKr: 500, startKr: 150 }, "2026-12-01T10:00:00Z");
   endGoal(state, "fugl", "2026-12-02T10:00:00Z");
   setGoal(state, "fugl", { title: "Fotball", targetKr: 300 }, "2026-12-02T11:00:00Z");
   const tables = tablesFromState(state);
-  assert.deepEqual(tables.goals.map((row) => [row.title, row.target_kr, row.family_id, row.ended_at]),
-    [["Sykkel", 500, "f-1", "2026-12-02T10:00:00Z"], ["Fotball", 300, "f-1", null]]);
+  assert.deepEqual(tables.goals.map((row) => [row.title, row.target_kr, row.start_kr, row.family_id, row.ended_at]),
+    [["Sykkel", 500, 150, "f-1", "2026-12-02T10:00:00Z"], ["Fotball", 300, 0, "f-1", null]]);
   assert.deepEqual(stateFromTables(tables).goals, state.goals);
   assert.deepEqual(hydrate(JSON.parse(JSON.stringify(state))).goals, state.goals);
   assert.deepEqual(hydrate({}).goals, []);

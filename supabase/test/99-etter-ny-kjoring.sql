@@ -164,4 +164,6 @@ select test.ok(exists(select 1 from information_schema.columns where table_schem
   'Kolonnen one_off på chore_instances består etter ny kjøring');
 select test.ok(not has_function_privilege('anon', 'public.add_one_off_chore(text, text, text, int, text, jsonb)', 'execute'),
   'anon kan ikke kalle add_one_off_chore etter ny kjøring');
-select test.ok((select version from public.schema_version) = '1.70.0', 'Databasen er 1.70.0');
+select test.ok(exists(select 1 from information_schema.columns where table_schema = 'public' and table_name = 'goals' and column_name = 'start_kr'),
+  'Kolonnen start_kr på goals består etter ny kjøring');
+select test.ok((select version from public.schema_version) = '1.72.0', 'Databasen er 1.72.0');

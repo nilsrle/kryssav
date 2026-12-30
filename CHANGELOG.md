@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.72.0 – 2026-12-30
+
+- Mer fleksible sparemål: barnet kan legge inn valgfritt startbeløp («Allerede spart», f.eks. bursdagspenger eller kontanter) når sparemålet lages eller oppdateres underveis. Fremdriftslinjen viser prosent og fordelingen mellom allerede spart beløp og det som er tjent i KryssAv.
+- Feiring og historikk for nådde sparemål: når målet er nådd, fremheves kortet med «Hurra! Målet er nådd!» og snarvei til å starte et nytt mål. Avsluttede mål som ble nådd samles under «Nådde sparemål» på barnets Meg-fane og hos foreldrene under Penger.
+- Database (skjema 1.72.0): ny kolonne `start_kr` (`0..50000`, standard `0`) på `public.goals` og bakoverkompatibel oppdatering av `child_action` (`set_goal`) i `supabase/schema.sql` og `supabase/migrations/20261230150000_kryssav_1_72_flexible_goals.sql`.
+
 ## 1.71.0 – 2026-12-30
 
 - «Kom i gang»-sjekkliste på Oversikt for nye familier i skymodus: viser status og ett-trykks snarveier for å legge til oppgaver, koble til barnets telefon (åpner «Tilgang til appen» direkte) og slå på varsler når nettleseren støtter det. Kortet forsvinner automatisk så snart alle steg er gjort eller familien har sin første utbetaling, og kan også skjules med «Skjul». Ingen endring i databaseskjema (fortsatt 1.70.0).

@@ -156,6 +156,7 @@ export function hydrate(raw) {
       child_id: item.childId || item.child_id,
       title: item.title || "",
       target_kr: item.targetKr ?? item.target_kr ?? 0,
+      start_kr: item.startKr ?? item.start_kr ?? 0,
       started_at: item.startedAt || item.started_at || null,
       ended_at: item.endedAt || item.ended_at || null,
     }));
@@ -516,7 +517,7 @@ export const OUTDATED_DATABASE = "Databasen er ikke oppdatert til denne versjone
 
 // Versjonen av supabase/schema.sql som denne versjonen av appen trenger. Den samme står nederst i
 // schema.sql. js/storage.test.js sjekker at de er like.
-export const DB_VERSION = "1.70.0";
+export const DB_VERSION = "1.72.0";
 
 // Versjonen i databasen og når påminnelsen kjørte sist (reminderRanAt, fra 1.14.0). version "" betyr at
 // tabellen mangler (eldre enn 1.7.0), og null at den ikke kunne leses. reminderRanAt er null når

@@ -2454,7 +2454,7 @@ async function onAction(button) {
     await commit(async () => {
       if (cloudChild()) await childDo("end_goal");
       else if (!changed(endGoal(state, child.id))) return false;
-      ui.notice = reached ? "Godt jobbet! Lag et nytt mål når du vil." : "Sparemålet er avsluttet.";
+      ui.notice = reached ? "Godt jobbet! Målet er lagret under Nådde sparemål – lag et nytt når du vil." : "Sparemålet er avsluttet.";
     });
     const next = root.querySelector(".goal-new");
     if (reached && next && !ui.error) {
@@ -3700,10 +3700,14 @@ async function onSubmit(form) {
     }
     const child = activeChild();
     if (!child) return;
-    const input = { title: form.querySelector('[name="title"]').value, targetKr: form.querySelector('[name="target"]').value };
+    const input = {
+      title: form.querySelector('[name="title"]').value,
+      targetKr: form.querySelector('[name="target"]').value,
+      startKr: form.querySelector('[name="startKr"]')?.value ?? "",
+    };
     const checked = validateGoal(input);
     if (!checked.ok) {
-      const field = form.elements.namedItem(input.title.trim() ? "target" : "title");
+      const field = form.elements.namedItem(checked.field || (input.title.trim() ? "target" : "title"));
       field.setCustomValidity(checked.message);
       field.reportValidity();
       return;
@@ -3711,7 +3715,11 @@ async function onSubmit(form) {
     const owner = childDraftOwner();
     await commit(async () => {
       if (cloudChild()) {
-        await childDo("set_goal", { title: checked.goal.title, target_kr: checked.goal.targetKr });
+        await childDo("set_goal", {
+          title: checked.goal.title,
+          target_kr: checked.goal.targetKr,
+          start_kr: checked.goal.startKr,
+        });
       } else if (!changed(setGoal(state, child.id, input))) {
         return false;
       }
@@ -3723,6 +3731,8 @@ async function onSubmit(form) {
       retry.closest("details").open = true;
       retry.elements.namedItem("title").value = input.title;
       retry.elements.namedItem("target").value = input.targetKr;
+      const startInput = retry.elements.namedItem("startKr");
+      if (startInput) startInput.value = input.startKr;
     }
     return;
   }
