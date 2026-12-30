@@ -254,18 +254,22 @@ create table if not exists public.pay_reminders (
 create index if not exists pay_reminders_family on public.pay_reminders (family_id);
 alter table public.pay_reminders enable row level security;
 
--- Sparemål (fra 1.8.0). Barnet har ett mål om gangen, og lager og endrer det med child_action.
--- Fremdriften regnes ut i appen: det barnet har tjent fra started_at. ended_at settes når målet er
--- avsluttet. Barnet ser bare sine egne mål, foreldrene alle i familien. Ingen skriver direkte i tabellen.
+-- Sparemål (fra 1.8.0, med valgfritt startbeløp start_kr fra 1.72.0). Barnet har ett mål om gangen,
+-- og lager og endrer det med child_action. Fremdriften regnes ut i appen: start_kr pluss det barnet
+-- har tjent fra started_at. ended_at settes når målet er avsluttet. Barnet ser bare sine egne mål,
+-- foreldrene alle i familien. Ingen skriver direkte i tabellen.
 create table if not exists public.goals (
   id text primary key,
   family_id text not null references public.families (id) on delete cascade,
   child_id text not null references public.children (id) on delete cascade,
   title text not null check (char_length(btrim(title)) between 1 and 40),
   target_kr int not null check (target_kr between 1 and 50000),
+  start_kr int not null default 0 check (start_kr between 0 and 50000),
   started_at timestamptz not null default now(),
   ended_at timestamptz
 );
+alter table public.goals add column if not exists start_kr int not null default 0
+  check (start_kr between 0 and 50000);
 create unique index if not exists goals_one_active on public.goals (child_id) where ended_at is null;
 create index if not exists goals_family on public.goals (family_id);
 alter table public.goals enable row level security;
@@ -2320,6 +2324,8 @@ declare
   m_price int;
   g_title text;
   g_target int;
+  g_start int;
+  g_has_start boolean;
   n_name text;
   n_count int;
   n_open int;
@@ -2737,7 +2743,8 @@ begin
         mission.title || '. Anbudet er trukket.', 'godkjenning');
     end if;
   elsif action = 'set_goal' then
-    -- Lager et sparemål, eller endrer navnet og beløpet på målet barnet har. started_at endres ikke.
+    -- Lager et sparemål, eller endrer navnet, beløpet og eventuelt allerede spart beløp på målet barnet har.
+    -- started_at endres ikke.
     g_title := btrim(coalesce(payload->>'title', ''));
     if g_title = '' then
       raise exception 'skriv hva du sparer til';
@@ -2752,16 +2759,32 @@ begin
     if g_target < 1 or g_target > 50000 then
       raise exception 'skriv beløpet som et helt tall fra 1 til 50 000, for eksempel 500';
     end if;
+    g_has_start := payload ? 'start_kr';
+    if g_has_start and nullif(btrim(coalesce(payload->>'start_kr', '')), '') is not null then
+      if btrim(payload->>'start_kr') !~ '^[0-9]{1,6}$' then
+        raise exception 'skriv det du har spart som et helt tall fra 0 til 50 000';
+      end if;
+      g_start := btrim(payload->>'start_kr')::int;
+      if g_start < 0 or g_start > 50000 then
+        raise exception 'skriv det du har spart som et helt tall fra 0 til 50 000';
+      end if;
+    else
+      g_start := 0;
+    end if;
     -- Lås barnet, så to forsøk samtidig ikke lager to mål.
     perform 1 from public.children where id = me for update;
-    update public.goals set title = g_title, target_kr = g_target where child_id = me and ended_at is null;
+    update public.goals
+      set title = g_title,
+          target_kr = g_target,
+          start_kr = case when g_has_start then g_start else start_kr end
+      where child_id = me and ended_at is null;
     if not found then
       -- Mot misbruk: et nytt mål i ett kan ikke fylle databasen.
       if (select count(*) from public.goals where child_id = me and started_at > now() - interval '1 day') >= 20 then
         raise exception 'du har laget 20 sparemål det siste døgnet. Prøv igjen i morgen';
       end if;
-      insert into public.goals (id, family_id, child_id, title, target_kr)
-        select 'g-' || replace(gen_random_uuid()::text, '-', ''), c.family_id, me, g_title, g_target
+      insert into public.goals (id, family_id, child_id, title, target_kr, start_kr)
+        select 'g-' || replace(gen_random_uuid()::text, '-', ''), c.family_id, me, g_title, g_target, g_start
         from public.children c where c.id = me;
     end if;
   elsif action = 'end_goal' then
@@ -4324,6 +4347,6 @@ grant execute on function public.feedback_pending(), public.feedback_ack(uuid[])
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.70.0')
+  values (true, '1.72.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 

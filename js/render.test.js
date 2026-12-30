@@ -204,11 +204,29 @@ test("barnet lager et sparemål på Meg og ser fremdriften, og forelderen ser de
   state.payouts[0].amountKr = 600;
   const reached = renderApp(viewModel(state, { role: "child", tab: "meg", ...quiet }));
   assert.ok(reached.includes("Nådd!"));
+  assert.ok(reached.includes("Hurra! Målet er nådd!"));
+  assert.ok(reached.includes("goal-reached"));
   assert.ok(reached.includes('<progress max="500" value="500"'));
   assert.ok(reached.includes('data-action="end-goal" data-reached="1"'));
   // I forhåndsvisningen kan forelderen se, men ikke endre.
   const preview = renderApp(viewModel(state, { role: "parent", preview: true, tab: "meg", ...quiet }));
   assert.ok(/data-action="end-goal" data-reached="1" disabled/.test(preview));
+
+  // Allerede spart og historikk for nådde sparemål (1.72.0).
+  state.goals[0].endedAt = "2026-12-12T10:00:00Z";
+  setGoal(state, "fugl", { title: "Hodetelefoner", targetKr: 800, startKr: 250 }, "2026-12-13T08:00:00Z");
+  state.payouts.push({ id: "p-2", childId: "fugl", periodId: "x2", amountKr: 150, bonusKr: 0, choreKr: 150, payer: "nils", detail: [], paid: false, createdAt: "2026-12-14T08:00:00Z" });
+  const withStart = renderApp(viewModel(state, { role: "child", tab: "meg", ...quiet }));
+  assert.ok(withStart.includes('name="startKr"'));
+  assert.ok(withStart.includes("400 av 800 kr"));
+  assert.ok(withStart.includes("50 %"));
+  assert.ok(withStart.includes("250 kr spart fra før og 150 kr tjent i KryssAv"));
+  assert.ok(withStart.includes("Nådde sparemål (1)"));
+  assert.ok(withStart.includes("Sykkel"));
+  const parentWithStart = renderApp(viewModel(state, { tab: "penger", ...quiet }));
+  assert.ok(parentWithStart.includes("Sparemål: Hodetelefoner"));
+  assert.ok(parentWithStart.includes("250 kr spart fra før og 150 kr tjent siden målet ble satt"));
+  assert.ok(parentWithStart.includes("Nådde sparemål for Fugl (1)"));
 });
 
 test("koder, nye familier og bytte av familie viser navn og koder som tekst", () => {

@@ -1433,9 +1433,36 @@ button.kid-card[aria-pressed="true"] { border-color: var(--color-primary); box-s
 /* Sparemålet på Meg og under Penger. */
 .goal .progress { margin: var(--space-2) 0; }
 .goal .row h3 { margin: 0; overflow-wrap: anywhere; }
+.goal-reached {
+  border-color: var(--color-ok-border, #b7dfc5);
+  background: linear-gradient(180deg, rgba(46, 133, 85, 0.08), rgba(46, 133, 85, 0.02));
+}
+.goal-celebrate {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: rgba(46, 133, 85, 0.12);
+  color: var(--color-ok-ink, #1b5e38);
+  font-size: var(--text-sm);
+}
+.goal-trophy { font-size: 1.1em; line-height: 1; }
 .goal-edit { margin-top: var(--space-2); }
 .goal-edit summary { font-weight: var(--weight-bold); cursor: pointer; padding: 11px 0; }
 .goal-edit[open] summary { margin-bottom: var(--space-2); }
+.goal-history { padding-block: var(--space-2); }
+.goal-history[open] { padding-bottom: var(--space-4); }
+.goal-history summary {
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+  padding: 11px 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.goal-history[open] summary { margin-bottom: var(--space-2); }
 
 /* Nettbrett: ukeoversikten til venstre og oppgavene til høyre.
    Oppgaveradene blir ikke bredere enn --content-max, så avkrysningen hører til oppgaven. */

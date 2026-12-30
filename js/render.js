@@ -45,6 +45,7 @@ import {
   unpaidLabel,
   WEEKS_SHOWN,
   achievementHistory, indexInstances,
+  achievedGoals,
   goalProgress,
   GOAL_TITLE_MAX,
   LIMITS,
@@ -629,50 +630,93 @@ function childWalletCard(wallet, vm, bonus) {
 // På Meg åpner barnet skjemaet ved behov, også første gang.
 function goalForm(vm, goal, label) {
   const locked = vm.preview ? "disabled" : "";
+  const startValue = goal?.startKr ? String(goal.startKr) : "";
   return `
     <form class="stack" data-form="set-goal">
       <label class="field"><span>Hva sparer du til?</span><input name="title" maxlength="${GOAL_TITLE_MAX}" value="${e(goal?.title || "")}" placeholder="En ny sykkel" ${locked}></label>
       <label class="field"><span>Hva koster det i kroner?</span><input name="target" inputmode="numeric" value="${e(goal?.targetKr || "")}" placeholder="500" ${locked}></label>
+      <label class="field"><span>Allerede spart i kroner (valgfritt)</span><input name="startKr" inputmode="numeric" value="${e(startValue)}" placeholder="0" ${locked}><span class="tiny">F.eks. bursdagspenger eller kontanter du allerede har.</span></label>
       <button class="primary" type="submit" ${locked}>${e(label)}</button>
     </form>`;
+}
+
+function goalDateLabel(iso) {
+  const day = String(iso || "").slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? formatShortDate(day) : "";
+}
+
+function achievedGoalsList(done, heading = "Nådde sparemål") {
+  if (!done.length) return "";
+  return `
+    <details class="card goal-history">
+      <summary><span class="goal-trophy" aria-hidden="true">🏆</span> ${e(heading)} (${e(done.length)})</summary>
+      <ul class="pay-list done-list">
+        ${done.map((item) => {
+          const dateText = goalDateLabel(item.goal.endedAt);
+          const parts = [
+            formatKr(item.goal.targetKr),
+            item.startKr > 0 ? `${formatKr(item.startKr)} spart fra før + ${formatKr(item.fromChoresKr)} tjent` : "",
+            dateText ? `Nådd ${dateText}` : "",
+          ].filter(Boolean);
+          return `
+            <li>
+              <span>
+                <strong>${e(item.goal.title)}</strong>
+                <span class="tiny">${e(parts.join(" · "))}</span>
+              </span>
+              <span class="pill green">Nådd</span>
+            </li>`;
+        }).join("")}
+      </ul>
+    </details>`;
 }
 
 function goalCard(vm) {
   const child = vm.child;
   if (!child) return "";
   const progress = goalProgress(vm.state, child.id);
+  const done = achievedGoals(vm.state, child.id);
   const locked = vm.preview ? "disabled" : "";
   if (!progress) {
     return `
     <details class="card goal goal-new">
       <summary>Lag sparemål</summary>
-      <p class="tiny">Det du tjener etter at du har laget målet, teller med.</p>
+      <p class="tiny">Du kan ta med det du allerede har spart, og alt du tjener videre teller med.</p>
       ${goalForm(vm, null, "Lagre målet")}
-    </details>`;
+    </details>
+    ${achievedGoalsList(done)}`;
   }
-  const { goal, earnedKr, leftKr, reached } = progress;
+  const { goal, startKr, fromChoresKr, earnedKr, leftKr, reached } = progress;
+  const reachedText = startKr > 0 && fromChoresKr > 0
+    ? `Du har nådd målet med ${formatKr(startKr)} spart fra før og ${formatKr(fromChoresKr)} tjent her. Det holder til ${goal.title}!`
+    : startKr > 0
+      ? `Du har nådd målet med ${formatKr(startKr)} som du allerede hadde spart. Det holder til ${goal.title}!`
+      : `Du har tjent ${formatKr(earnedKr)} siden du satte målet. Det holder til ${goal.title}!`;
+  const pendingText = startKr > 0
+    ? `${formatKr(leftKr)} igjen. ${formatKr(startKr)} spart fra før og ${formatKr(fromChoresKr)} tjent i KryssAv.`
+    : `${formatKr(leftKr)} igjen. Vi teller det du har tjent siden du laget målet.`;
   return `
-    <section class="card goal">
+    <section class="card goal${reached ? " goal-reached" : ""}">
       <p class="tiny">Sparemålet mitt</p>
       <div class="row"><h3>${e(goal.title)}</h3>${reached ? `<span class="pill green">Nådd!</span>` : ""}</div>
       ${goalBar(progress)}
-      <p class="tiny">${reached
-        ? `Du har tjent ${e(formatKr(earnedKr))} siden du satte målet. Det holder til ${e(goal.title)}.`
-        : `${e(formatKr(leftKr))} igjen. Vi teller det du har tjent siden du laget målet.`}</p>
+      ${reached ? `<div class="goal-celebrate"><span class="goal-trophy" aria-hidden="true">🎉</span><strong>Hurra! Målet er nådd!</strong></div>` : ""}
+      <p class="tiny">${e(reached ? reachedText : pendingText)}</p>
       ${reached ? `<button class="primary" type="button" data-action="end-goal" data-reached="1" ${locked}>Lag et nytt mål</button>` : ""}
       <details class="goal-edit">
         <summary>Endre målet</summary>
         ${goalForm(vm, goal, "Lagre")}
         ${reached ? "" : `<button class="text-btn" type="button" data-action="end-goal" ${locked}>Avslutt målet</button>`}
       </details>
-    </section>`;
+    </section>
+    ${achievedGoalsList(done)}`;
 }
 
-function goalBar({ goal, earnedKr }) {
+function goalBar({ goal, earnedKr, percent }) {
   const shown = Math.min(earnedKr, goal.targetKr);
   return `
     <div class="progress">
-      <div class="progress-top"><strong>${e(formatKr(shown).replace(" kr", ""))} av ${e(formatKr(goal.targetKr))}</strong></div>
+      <div class="progress-top"><strong>${e(formatKr(shown).replace(" kr", ""))} av ${e(formatKr(goal.targetKr))}</strong><span class="tiny">${e(percent)} %</span></div>
       <progress max="${e(goal.targetKr)}" value="${e(shown)}" aria-label="${e(formatKr(earnedKr))} av ${e(formatKr(goal.targetKr))} til ${e(goal.title)}"></progress>
     </div>`;
 }
@@ -680,13 +724,17 @@ function goalBar({ goal, earnedKr }) {
 // Foreldrene ser barnets sparemål under Penger, men endrer det ikke. Målet er barnets.
 function goalSummary(state, child) {
   const progress = goalProgress(state, child.id);
-  if (!progress) return "";
-  return `
-    <section class="card goal">
+  const done = achievedGoals(state, child.id);
+  if (!progress && !done.length) return "";
+  const active = progress ? `
+    <section class="card goal${progress.reached ? " goal-reached" : ""}">
       <div class="row"><h3>Sparemål: ${e(progress.goal.title)}</h3>${progress.reached ? `<span class="pill green">Nådd</span>` : ""}</div>
       ${goalBar(progress)}
-      <p class="tiny">Teller det ${e(child.name)} har tjent siden målet ble satt. Bare ${e(child.name)} kan endre det.</p>
-    </section>`;
+      <p class="tiny">${e(progress.startKr > 0
+        ? `${formatKr(progress.startKr)} spart fra før og ${formatKr(progress.fromChoresKr)} tjent siden målet ble satt. Bare ${child.name} kan endre det.`
+        : `Teller det ${child.name} har tjent siden målet ble satt. Bare ${child.name} kan endre det.`)}</p>
+    </section>` : "";
+  return `${active}${achievedGoalsList(done, `Nådde sparemål for ${child.name}`)}`;
 }
 
 // «Det jeg har fått til»: én linje per uke der noe er godkjent, med oppgavene, beløpet og takken.

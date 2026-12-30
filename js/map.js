@@ -326,6 +326,7 @@ export function goalToRow(goal) {
     child_id: goal.childId,
     title: goal.title,
     target_kr: goal.targetKr,
+    start_kr: Math.max(0, Number(goal.startKr) || 0),
     started_at: goal.startedAt,
     ended_at: goal.endedAt || null,
   };
@@ -337,6 +338,7 @@ export function goalFromRow(row) {
     childId: row.child_id,
     title: row.title,
     targetKr: row.target_kr,
+    startKr: Math.max(0, Number(row.start_kr) || 0),
     startedAt: row.started_at,
     endedAt: row.ended_at || null,
   };

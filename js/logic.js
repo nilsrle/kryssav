@@ -2554,10 +2554,12 @@ export function cancelMission(state, id, nowIso = new Date().toISOString()) {
   return { ok: true, mission };
 }
 
-// Sparemål. Barnet har ett mål om gangen, med navn og beløp. Fremdriften er det barnet har tjent siden
-// målet ble satt: utbetalingene fra da av, med bonus, betalt eller ikke. Det som var tjent før, teller
-// ikke. Endres navnet eller beløpet, teller fremdriften fortsatt fra da målet ble satt. Et nytt mål
-// starter på null. I skyen lager og endrer barnet målet med child_action (set_goal og end_goal).
+// Sparemål. Barnet har ett aktivt mål om gangen, med navn, beløp og valgfritt beløp som allerede
+// er spart (for eksempel bursdagspenger). Fremdriften er startbeløpet pluss det barnet har tjent
+// siden målet ble satt: utbetalingene fra da av, med bonus, betalt eller ikke. Endres navnet,
+// målbeløpet eller startbeløpet, teller fremdriften fortsatt fra da målet ble satt. Avsluttede mål
+// som ble nådd vises i historikken over nådde sparemål. I skyen bruker barnet child_action
+// (set_goal og end_goal).
 export const GOAL_TITLE_MAX = 40;
 export const GOAL_MAX_KR = 50000;
 
@@ -2567,14 +2569,22 @@ function newGoalId() {
 
 export function validateGoal(input = {}) {
   const title = String(input.title || "").trim();
-  if (!title) return { ok: false, message: "Skriv hva du sparer til." };
-  if (title.length > GOAL_TITLE_MAX) return { ok: false, message: `Navnet på målet kan ha ${GOAL_TITLE_MAX} tegn.` };
+  if (!title) return { ok: false, field: "title", message: "Skriv hva du sparer til." };
+  if (title.length > GOAL_TITLE_MAX) return { ok: false, field: "title", message: `Navnet på målet kan ha ${GOAL_TITLE_MAX} tegn.` };
   const text = String(input.targetKr ?? "").trim().replace(/\s+/g, "").replace(/kr$/i, "");
   const targetKr = /^\d{1,6}$/.test(text) ? Number(text) : 0;
   if (targetKr < 1 || targetKr > GOAL_MAX_KR) {
-    return { ok: false, message: "Skriv beløpet som et helt tall fra 1 til 50 000, for eksempel 500." };
+    return { ok: false, field: "target", message: "Skriv beløpet som et helt tall fra 1 til 50 000, for eksempel 500." };
   }
-  return { ok: true, goal: { title, targetKr } };
+  const startText = String(input.startKr ?? "").trim().replace(/\s+/g, "").replace(/kr$/i, "");
+  let startKr = 0;
+  if (startText !== "") {
+    if (!/^\d{1,6}$/.test(startText) || Number(startText) > GOAL_MAX_KR) {
+      return { ok: false, field: "startKr", message: "Skriv det du har spart som et helt tall fra 0 til 50 000." };
+    }
+    startKr = Number(startText);
+  }
+  return { ok: true, goal: { title, targetKr, startKr } };
 }
 
 export function activeGoal(state, childId) {
@@ -2587,15 +2597,25 @@ function timeOf(iso) {
 }
 
 // Tidspunktene kommer både fra databasen og fra telefonen, med ulikt format. Derfor sammenlignes tid, ikke tekst.
-export function goalProgress(state, childId) {
-  const goal = activeGoal(state, childId);
+export function goalProgress(state, childId, goal = activeGoal(state, childId)) {
   if (!goal) return null;
   const start = timeOf(goal.startedAt);
-  const earnedKr = start === null ? 0 : state.payouts
-    .filter((payout) => payout.childId === childId && (timeOf(payout.createdAt) ?? -Infinity) >= start)
+  const end = goal.endedAt ? timeOf(goal.endedAt) : null;
+  const fromChoresKr = start === null ? 0 : state.payouts
+    .filter((payout) => {
+      if (payout.childId !== childId) return false;
+      const at = timeOf(payout.createdAt);
+      if (at === null || at < start) return false;
+      if (end !== null && at > end) return false;
+      return true;
+    })
     .reduce((sum, payout) => sum + payout.amountKr, 0);
+  const startKr = Math.max(0, Number(goal.startKr) || 0);
+  const earnedKr = startKr + fromChoresKr;
   return {
     goal,
+    startKr,
+    fromChoresKr,
     earnedKr,
     leftKr: Math.max(0, goal.targetKr - earnedKr),
     percent: Math.min(100, Math.floor((earnedKr * 100) / goal.targetKr)),
@@ -2603,14 +2623,28 @@ export function goalProgress(state, childId) {
   };
 }
 
-// Lager et mål, eller endrer navnet og beløpet på målet barnet har.
+// Tidligere sparemål som ble avsluttet etter at målet var nådd, nyeste først.
+export function achievedGoals(state, childId) {
+  return (state.goals || [])
+    .filter((goal) => goal.childId === childId && Boolean(goal.endedAt))
+    .map((goal) => goalProgress(state, childId, goal))
+    .filter((progress) => progress && progress.reached)
+    .sort((a, b) => (timeOf(b.goal.endedAt) ?? 0) - (timeOf(a.goal.endedAt) ?? 0)
+      || (timeOf(b.goal.startedAt) ?? 0) - (timeOf(a.goal.startedAt) ?? 0)
+      || String(b.goal.id).localeCompare(String(a.goal.id)));
+}
+
+// Lager et mål, eller endrer navnet, målbeløpet og eventuelt allerede spart beløp på målet barnet har.
 export function setGoal(state, childId, input, nowIso = new Date().toISOString()) {
   if (!childById(state, childId)) return { ok: false, message: "Fant ikke barnet." };
   const checked = validateGoal(input);
   if (!checked.ok) return checked;
+  const hasStart = Boolean(input && Object.prototype.hasOwnProperty.call(input, "startKr") && input.startKr !== undefined);
   const current = activeGoal(state, childId);
   if (current) {
-    Object.assign(current, checked.goal);
+    current.title = checked.goal.title;
+    current.targetKr = checked.goal.targetKr;
+    if (hasStart) current.startKr = checked.goal.startKr;
     return { ok: true, goal: current, created: false };
   }
   const goal = { id: newGoalId(), childId, ...checked.goal, startedAt: nowIso, endedAt: null };

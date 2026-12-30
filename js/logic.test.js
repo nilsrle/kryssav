@@ -42,6 +42,7 @@ import {
   approvePending,
   PAY_LATE_DAYS,
   GOAL_MAX_KR,
+  achievedGoals,
   activeGoal,
   endGoal,
   goalProgress,
@@ -1581,7 +1582,55 @@ test("sparemålet trenger et navn og et helt beløp", () => {
   for (const bad of ["", "0", "mye", "12,5", "-5", String(GOAL_MAX_KR + 1)]) {
     assert.equal(validateGoal({ title: "Sykkel", targetKr: bad }).ok, false, bad);
   }
-  assert.deepEqual(validateGoal({ title: "Sykkel", targetKr: "50 000" }).goal, { title: "Sykkel", targetKr: 50000 });
+  assert.deepEqual(validateGoal({ title: "Sykkel", targetKr: "50 000" }).goal, { title: "Sykkel", targetKr: 50000, startKr: 0 });
+  assert.deepEqual(validateGoal({ title: "Sykkel", targetKr: 500, startKr: " 250 kr " }).goal, { title: "Sykkel", targetKr: 500, startKr: 250 });
+  assert.deepEqual(validateGoal({ title: "Sykkel", targetKr: 500, startKr: "" }).goal, { title: "Sykkel", targetKr: 500, startKr: 0 });
+  for (const badStart of ["-1", "mye", "12,5", String(GOAL_MAX_KR + 1)]) {
+    const res = validateGoal({ title: "Sykkel", targetKr: 500, startKr: badStart });
+    assert.equal(res.ok, false, badStart);
+    assert.equal(res.field, "startKr");
+  }
+});
+
+test("sparemål med allerede spart beløp og historikk for nådde sparemål (1.72.0)", () => {
+  const state = payState();
+  // p-1 (140 kr, 14. des) og p-3 (30 kr, 15. des) = 170 kr tjent etter 12. des.
+  setGoal(state, "fugl", { title: "Sykkel", targetKr: 500, startKr: 200 }, "2026-12-12T10:00:00Z");
+  let progress = goalProgress(state, "fugl");
+  assert.equal(progress.startKr, 200);
+  assert.equal(progress.fromChoresKr, 170);
+  assert.equal(progress.earnedKr, 370);
+  assert.equal(progress.leftKr, 130);
+  assert.equal(progress.percent, 74);
+  assert.equal(progress.reached, false);
+
+  // Oppdatering uten startKr beholder startKr.
+  setGoal(state, "fugl", { title: "Ny sykkel", targetKr: 500 }, "2026-12-15T12:00:00Z");
+  assert.equal(goalProgress(state, "fugl").startKr, 200);
+
+  // Oppdatering av startKr (f.eks. bursdagspenger) gjør at målet nås.
+  setGoal(state, "fugl", { title: "Ny sykkel", targetKr: 500, startKr: 350 }, "2026-12-16T10:00:00Z");
+  progress = goalProgress(state, "fugl");
+  assert.equal(progress.earnedKr, 520);
+  assert.equal(progress.reached, true);
+
+  // Når et nådd mål avsluttes, havner det i achievedGoals.
+  endGoal(state, "fugl", "2026-12-16T12:00:00Z");
+  assert.equal(activeGoal(state, "fugl"), null);
+
+  // Et avbrutt mål som IKKE ble nådd skal ikke inn i achievedGoals.
+  setGoal(state, "fugl", { title: "Avbrutt mål", targetKr: 1000, startKr: 100 }, "2026-12-17T10:00:00Z");
+  endGoal(state, "fugl", "2026-12-17T12:00:00Z");
+
+  // Et nyere nådd mål (med bare bursdagspenger) skal komme øverst, og senere utbetalinger skal ikke telle på eldre mål.
+  setGoal(state, "fugl", { title: "Fotball", targetKr: 300, startKr: 300 }, "2026-12-18T10:00:00Z");
+  endGoal(state, "fugl", "2026-12-18T12:00:00Z");
+  state.payouts.push({ ...state.payouts[0], id: "p-senere", amountKr: 900, createdAt: "2026-12-20T10:00:00Z" });
+
+  const done = achievedGoals(state, "fugl");
+  assert.deepEqual(done.map((item) => item.goal.title), ["Fotball", "Ny sykkel"]);
+  assert.equal(done[1].earnedKr, 520);
+  assert.deepEqual(achievedGoals(state, "ola"), []);
 });
 
 test("grensene mot misbruk gjelder lengde og antall, og er de samme som i databasen", () => {

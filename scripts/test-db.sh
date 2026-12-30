@@ -51,6 +51,7 @@ run supabase/test/migrering/05-feedback.sql
 run supabase/test/migrering/06-feedback-hardening.sql
 run supabase/test/migrering/07-rolling-approval.sql
 run supabase/test/migrering/08-one-off-chores.sql
+run supabase/test/migrering/09-flexible-goals.sql
 
 echo "  (schema.sql på nytt etter at det finnes data)"
 run supabase/schema.sql
