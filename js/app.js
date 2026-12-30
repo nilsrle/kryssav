@@ -1588,6 +1588,12 @@ document.addEventListener("input", (event) => {
       line.textContent = summaries[line.dataset.childSummary];
     }
   }
+  if (kind === "approve" && field.name === "thanks") {
+    const text = field.value.trim();
+    for (const chip of form.querySelectorAll('[data-action="thanks-chip"]')) {
+      chip.setAttribute("aria-pressed", chip.dataset.text === text ? "true" : "false");
+    }
+  }
 });
 
 // Gjør feltet synlig før nettleseren viser valideringsfeilen.
@@ -1641,6 +1647,10 @@ function updatePlan(form, moved) {
   note.textContent = plan.error || plan.text;
   note.classList.toggle("warn", !!plan.error);
   last.setCustomValidity(plan.error);
+  const currentStay = Number(form.dataset.stay);
+  for (const preset of form.querySelectorAll('[data-action="plan-preset"]')) {
+    preset.setAttribute("aria-pressed", Number(preset.dataset.cycle) === Number(cycle.value) && currentStay === 6 ? "true" : "false");
+  }
 }
 
 document.addEventListener("change", async (event) => {
@@ -1883,7 +1893,7 @@ async function onAction(button) {
         !confirm("Forkaste endringene du ikke har lagret?")) return;
   }
   const leavesPage = ["tab", "more-page", "more-back", "close-screen", "pick-child", "role", "preview", "logout", "exit-demo", "accept-invite", "restore-family"].includes(action);
-  const safe = ["help", "step", "add-point", "remove-point", "icon-menu", "remove-image", "payer"].includes(action);
+  const safe = ["help", "step", "add-point", "remove-point", "icon-menu", "remove-image", "payer", "clear-pack", "plan-preset", "thanks-chip"].includes(action);
   const quick = action === "new-chore" ? button.closest('form[data-form="add-chore"]') : null;
   const submitting = quick || (["counter-mission", "reject-mission"].includes(action) ? button.closest("form") : null);
   if (!safe && parentHasDraft(submitting, !leavesPage) && !confirmDiscard()) return;
@@ -1936,6 +1946,37 @@ async function onAction(button) {
       select.value = "";
       updatePackPicker(picker, true);
       select.focus({ preventScroll: true });
+    }
+    return;
+  }
+  if (action === "plan-preset") {
+    const form = button.closest('[data-form="save-child"]');
+    const first = form?.querySelector('[name="anchorDate"]');
+    const last = form?.querySelector('[name="lastDate"]');
+    const cycle = form?.querySelector('[name="cycleDays"]');
+    if (form && first && last && cycle) {
+      cycle.value = String(button.dataset.cycle || "7");
+      if (first.value) last.value = addDays(first.value, 6);
+      form.dataset.stay = "6";
+      updatePlan(form, "cycleDays");
+      updatePayerPreview(form);
+      const summaries = childSummaries(state, readChildForm(form));
+      for (const line of form.querySelectorAll("[data-child-summary]")) {
+        line.textContent = summaries[line.dataset.childSummary];
+      }
+    }
+    return;
+  }
+  if (action === "thanks-chip") {
+    const form = button.closest('[data-form="approve"]');
+    const field = form?.querySelector('textarea[name="thanks"]');
+    if (field) {
+      const text = button.dataset.text || "";
+      const next = field.value.trim() === text ? "" : text;
+      field.value = next;
+      for (const chip of form.querySelectorAll('[data-action="thanks-chip"]')) {
+        chip.setAttribute("aria-pressed", chip.dataset.text === next ? "true" : "false");
+      }
     }
     return;
   }
@@ -3860,13 +3901,24 @@ async function onSubmit(form) {
   }
   if (kind === "save-child") {
     const previous = ui.screen;
+    const isNew = !form.dataset.id;
+    const packSelection = isNew ? readPackForm(form) : null;
+    const hasPack = Boolean(packSelection && (packSelection.choreKeys.length || packSelection.dutyKeys.length));
+    const manualBonus = Boolean(form.elements.bonusEnabled?.checked);
     let added = null;
     await commit(() => {
       const result = upsertChild(state, readChildForm(form));
       if (!changed(result)) return false;
       chooseChild(result.child.id);
-      ui.notice = form.dataset.id ? `${result.child.name} er lagret.` : `${result.child.name} er lagt til. Legg inn oppgaver under Oppgaver.`;
-      if (!form.dataset.id && mode === "cloud") added = result.child;
+      let notice = isNew
+        ? `${result.child.name} er lagt til. Legg inn oppgaver under Oppgaver.`
+        : `${result.child.name} er lagret.`;
+      if (hasPack) {
+        const applied = applyStarterPack(state, result.child.id, manualBonus ? { ...packSelection, includeBonus: false } : packSelection);
+        if (applied?.ok) notice = `${result.child.name} er lagt til med forslag for ${applied.pack.label}.`;
+      }
+      ui.notice = notice;
+      if (isNew && mode === "cloud") added = result.child;
     }, () => {
       // Barnet er lagret. Skjermen står åpen og spør om barnet skal ha appen på sin egen telefon (1.34.0).
       ui.screen = previous?.fromParent || null;
