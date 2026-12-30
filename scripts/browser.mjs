@@ -150,9 +150,17 @@ try {
   await click('[data-role="parent"]');
   await click('[data-tab="godkjenning"]');
   assert.match(await page.locator('[data-form="approve"]').innerText(), /Klipp plenen[\s\S]*Ekstrajobb/);
+  // Hurtigvalg for takk og direkte betalingskort rett etter godkjenning (1.75.0).
+  const thanksChip = page.locator('[data-action="thanks-chip"][data-text="Kjempebra jobbet!"]');
+  await thanksChip.click();
+  assert.equal(await thanksChip.getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator('[data-form="approve"] textarea[name="thanks"]').inputValue(), "Kjempebra jobbet!");
   await page.locator('[data-form="approve"] [type="submit"]').click();
   await page.getByText(/Godkjent/).waitFor();
-  // Fleksible sparemål (1.72.0): allerede spart, feiring når målet nås og historikk etter omstart.
+  await page.locator(".approve-pay-card", { hasText: "Klar til utbetaling" }).waitFor();
+  assert.equal(await page.locator('.approve-pay-card [data-action="open-vipps"]').count(), 1);
+  assert.equal(await page.locator('.approve-pay-card [data-action="mark-paid"]').count(), 1);
+  // Fleksible sparemål (1.72.0) og kompakt sparemål-stripe på Oppgaver (1.75.0).
   await click('[data-role="child"]');
   const closeAfterExtra = page.locator('[data-action="close-celebrate"]');
   if (await closeAfterExtra.isVisible()) await closeAfterExtra.click();
@@ -160,11 +168,17 @@ try {
   await click(".goal-new summary");
   const goalForm = page.locator('[data-form="set-goal"]');
   await goalForm.locator('[name="title"]').fill("Sparkesykkel");
-  await goalForm.locator('[name="target"]').fill("500");
+  await goalForm.locator('[name="target"]').fill("700");
   await goalForm.locator('[name="startKr"]').fill("400");
   await goalForm.locator('[type="submit"]').click();
   await page.locator(".goal", { hasText: "Sparkesykkel" }).waitFor();
   assert.match(await page.locator(".goal").first().innerText(), /400 kr spart fra før/);
+  await click('[data-tab="oppgaver"]');
+  const strip = page.locator(".goal-strip", { hasText: "Sparkesykkel" });
+  await strip.waitFor();
+  assert.match(await strip.innerText(), /40 kr igjen/);
+  await strip.click();
+  await page.locator("#sparemal", { hasText: "Sparkesykkel" }).waitFor();
   await click(".goal-edit summary");
   const editGoal = page.locator('[data-form="set-goal"]');
   await editGoal.locator('[name="startKr"]').fill("500");
@@ -190,8 +204,23 @@ try {
   await page.reload();
   await click('[data-tab="penger"]');
   await page.locator(".payer-summary", { hasText: "Fordeling mellom voksne" }).waitFor();
+  // Nytt barn med hurtigvalg for ukeplan og oppgavepakke direkte i skjemaet (1.75.0).
+  await click('[data-tab="mer"]');
+  await click('[data-action="more-page"][data-page="familien"]');
+  await click('[data-action="new-child"]');
+  const leoForm = page.locator('[data-form="save-child"]');
+  await leoForm.locator('[name="name"]').fill("Leo");
+  await leoForm.locator('[data-pack-age]').selectOption("8");
+  await leoForm.getByText("Forslag for 8–10 år").waitFor();
+  await leoForm.locator("summary", { hasText: "Ukeplan" }).click();
+  await leoForm.locator('[data-action="plan-preset"][data-cycle="14"]').click();
+  assert.match(await leoForm.locator('[data-child-summary="plan"]').innerText(), /Annenhver uke/);
+  await leoForm.locator('[type="submit"]').click();
+  await page.getByText(/Leo er lagt til med forslag for 8–10 år/).waitFor();
+  await click('[data-tab="oppgaver"]');
+  assert.equal(await page.locator('[data-form="apply-starter-pack"]').count(), 0);
   assert.deepEqual(errors, []);
-  console.log("OK – rollevalg, sjekkliste, innsending, godkjenning, betaling, antrekk, oppgavepakker, ekstrajobb, sparemål og bonus etter oppdatering og frakoblet omstart.");
+  console.log("OK – rollevalg, sjekkliste, innsending, godkjenning, betaling, antrekk, oppgavepakker, ekstrajobb, sparemål, bonus og hurtigvalg etter oppdatering og frakoblet omstart.");
 } finally {
   await browser.close();
   server.close();

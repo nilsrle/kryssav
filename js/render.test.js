@@ -559,8 +559,9 @@ test("den som ikke er med i en familie, får en velkomst og kan starte en famili
   assert.ok(open.includes("<h1>Velkommen til KryssAv</h1>") && !open.includes("Ikke med ennå"));
   assert.ok(open.includes("Innlogget som kim@example.com"));
   assert.ok(open.includes('<form class="stack" data-form="create-family">') && open.includes("Opprett en ny familie"));
-  assert.ok(open.indexOf("Bli med i en familie") < open.indexOf("Opprett en ny familie"));
-  assert.equal(open.match(/name="family-choice">/g)?.length, 2, "Begge valgene starter lukket");
+  assert.ok(open.indexOf("Opprett en ny familie") < open.indexOf("Bli med i en familie"));
+  assert.match(open, /name="family-choice" open>\s*<summary>Opprett en ny familie/);
+  assert.match(open, /name="family-choice">\s*<summary>Bli med i en familie/);
   assert.ok(open.includes("e-postadressen du ble invitert med") && open.includes("Familiekode"));
   assert.ok(open.includes('data-action="recheck"') && open.includes('data-form="join-code"'));
   assert.ok(!open.includes("ikke åpnet for nye familier"));
@@ -1581,7 +1582,7 @@ test("Penger samler betalingene og Godkjenn peker på siste godkjente beløp", (
   const approve = renderApp(viewModel(state, { ...quiet, tab: "godkjenning", notice: "Godkjent.", paymentTarget: `betaling-${id}` }));
   assert.ok(approve.includes(`data-tab="penger" data-child="fugl" data-to="betaling-${id}"`));
   assert.ok(approve.includes("Ingen oppgaver til godkjenning"));
-  assert.doesNotMatch(approve, /data-action="mark-paid"/);
+  assert.match(approve, /approve-pay-card[\s\S]*Klar til utbetaling[\s\S]*data-action="open-vipps"[\s\S]*data-action="mark-paid"/);
   // Tall som er ulike, står alle tre.
   const boxes = earnedBoxes({ weekLabel: "denne uken", weekKr: 50, monthLabel: "i desember", monthKr: 250, earned: 300 });
   assert.deepEqual(boxes.map(([label]) => label), ["denne uken", "i desember", "totalt"]);
@@ -2092,7 +2093,7 @@ test("Oppgaver viser uferdige først, lar enkle oppgaver krysses av og samler fe
   toggleInstance(state, item.id);
   const html = page();
   assert.ok(html.indexOf('class="next-tag"') < html.indexOf('class="finished-tasks"'));
-  assert.match(html, /<details class="finished-tasks">\s*<summary id="finished-summary">Vis ferdige oppgaver<\/summary>/);
+  assert.match(html, /<details class="finished-tasks">\s*<summary id="finished-summary">Ferdige oppgaver \(1\)<span class="summary-sub">Klar til å sendes inn<\/span><\/summary>/);
   assert.match(rowOf(html, item.id), /data-action="toggle"[^>]*aria-pressed="true"/);
   assert.doesNotMatch(html.split("finished-tasks")[0], /data-action="toggle"/);
   toggleInstance(state, item.id);
@@ -2304,7 +2305,7 @@ test("delvis innsending lar uken stå åpen og viser samlet beløp i Godkjenn ve
   for (const item of week.slice(0, 2)) toggleInstance(state, item.id);
   const partial = page();
   assert.match(partial, /2 av 7 gjort/);
-  assert.match(partial, /Vis ferdige oppgaver/);
+  assert.match(partial, /Ferdige oppgaver \(2\)<span class="summary-sub">Klare til å sendes inn<\/span>/);
   assert.doesNotMatch(partial, /Ferdig \(\d/);
   assert.match(partial, /Send 2 oppgaver til godkjenning/);
   assert.match(partial, /Resten av uken forblir åpen/);
@@ -2416,7 +2417,10 @@ test("Barnets innstillinger skiller fast betaler fra ukens valg, tilgang og paus
   assert.doesNotMatch(edit(child, { mode: "demo" }), /data-child-summary="access"/);
   assert.doesNotMatch(edit(child, { today: "2026-12-21" }), /data-to="current-payer"/);
   const fresh = edit(null);
-  assert.match(fresh, /child-setting" open>\s*<summary>Ukeplan/);
+  assert.match(fresh, /child-setting">\s*<summary>Ukeplan/);
+  assert.match(fresh, /data-pack-age/);
+  assert.match(fresh, /data-action="plan-preset" data-cycle="7" aria-pressed="true"/);
+  assert.match(fresh, /data-action="plan-preset" data-cycle="14" aria-pressed="false"/);
   assert.match(fresh, /data-child-summary="bonus">Av/);
   assert.doesNotMatch(fresh, /data-to="current-payer"|data-child-summary="(access|pause)"/);
 });
@@ -2642,3 +2646,52 @@ test("Penger viser fordeling mellom voksne og spontan bonus uten å trigge ukens
   assert.match(childMeg, /Bonus · 35 kr/);
   assert.match(childMeg, /Hjalp til med middagen/);
 });
+
+test("Sparemål-stripe på Oppgaver, sjekkliste-punktteller og raske takkechips i Godkjenn (1.75.0)", () => {
+  const state = materialize(blankState(), DAY);
+  const period = Object.values(state.periods).find((item) => item.start <= DAY && item.end >= DAY);
+  const week = state.instances.filter((item) => item.periodId === period.id);
+  const withChecklist = week.find((item) => (item.doneCriteria || []).length >= 2);
+  assert.ok(withChecklist, "Testen trenger en oppgave med minst to punkter");
+
+  // Uten aktivt sparemål vises ikke sparemål-stripen på Oppgaver.
+  const beforeGoal = renderApp(viewModel(state, { role: "child", tab: "oppgaver" }));
+  assert.doesNotMatch(beforeGoal, /class="goal-strip/);
+
+  // Sjekkliste-boksen viser 0/N før noe er huket av, 1/N med .partial ved delvis fullføring, og forsvinner ved ferdig.
+  const n = withChecklist.doneCriteria.length;
+  assert.match(rowOf(beforeGoal, withChecklist.id), new RegExp(`<span class="checklist-count">0/${n}</span>`));
+  toggleCriterion(state, withChecklist.id, withChecklist.doneCriteria[0]);
+  const partialHtml = renderApp(viewModel(state, { role: "child", tab: "oppgaver" }));
+  const partialRow = rowOf(partialHtml, withChecklist.id);
+  assert.match(partialRow, /class="check checklist partial"/);
+  assert.match(partialRow, new RegExp(`<span class="checklist-count">1/${n}</span>`));
+
+  // Aktivt sparemål vises som kompakt stripe på Oppgaver som lenker til #sparemal på Meg.
+  assert.equal(setGoal(state, "fugl", { title: "Ny sparkesykkel", targetKr: 400, startKr: 150 }, `${DAY}T09:00:00Z`).ok, true);
+  const withGoal = renderApp(viewModel(state, { role: "child", tab: "oppgaver" }));
+  assert.match(withGoal, /class="goal-strip"[^>]*data-tab="meg" data-to="sparemal"/);
+  assert.match(withGoal, /Sparemål: <strong>Ny sparkesykkel<\/strong>/);
+  assert.match(withGoal, /250 kr igjen · 37 %/);
+  assert.match(withGoal, /<progress class="goal-strip-bar"/);
+
+  // Når målet nås, vises feiringstekst i stripen.
+  assert.equal(giveBonus(state, DAY, { childId: "fugl", reason: "Hjalp i hagen", amountKr: 250, payer: "nils" }, `${DAY}T10:00:00Z`).ok, true);
+  const reachedGoal = renderApp(viewModel(state, { role: "child", tab: "oppgaver" }));
+  assert.match(reachedGoal, /class="goal-strip goal-reached"/);
+  assert.match(reachedGoal, /Målet er nådd! Se på Meg/);
+
+  // Meg-fanen har ankeret id="sparemal" for direkte hopp fra Oppgaver.
+  const megHtml = renderApp(viewModel(state, { role: "child", tab: "meg" }));
+  assert.match(megHtml, /id="sparemal"/);
+
+  // Godkjenn-skjemaet viser raske takkechips.
+  toggleInstance(state, week[0].id);
+  assert.equal(submitWeek(state, period.id, DAY).ok, true);
+  const approveForm = renderApp(viewModel(state, { tab: "godkjenning" }));
+  assert.match(approveForm, /data-action="thanks-chip" data-text="Kjempebra jobbet!"/);
+  assert.match(approveForm, /data-action="thanks-chip" data-text="Takk for god hjelp!"/);
+  assert.match(approveForm, /data-action="thanks-chip" data-text="Ryddig og fint!"/);
+  assert.match(approveForm, /data-action="thanks-chip" data-text="God innsats denne uken!"/);
+});
+

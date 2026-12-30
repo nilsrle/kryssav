@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.75.0 – 2026-12-30
+
+- Enklere oppstart for foreldre og nye barn: ved første innlogging uten invitasjoner står «Opprett en ny familie» nå øverst og åpen som standard. Når du legger til flere barn under Mer → Familien → Barn, kan du velge en aldersbasert oppgavepakke direkte i skjemaet, «Ukeplan» starter lukket med tydelig sammendrag og har hurtigvalg for «Hver uke» og «Annenhver uke (to hjem)».
+- Tydeligere tilbakemelding på barnets Oppgaver-fane: avhukede rader samles under «Ferdige oppgaver (N)» med statusen «Klar(e) til å sendes inn», sjekkliste-oppgaver viser fremdrift direkte i boksen (`0/3`, `1/3`), og aktive sparemål vises som en kompakt fremdriftsstripe over oppgavene med direkte hopp til sparemålet på Meg.
+- Sømløs godkjenning og utbetaling: godkjenningsskjemaet har fått fire ett-trykks hurtigvalg for takk til barnet, og rett etter godkjenning vises et eget «Klar til utbetaling»-kort øverst på Godkjenn med direkte knapper for «Åpne Vipps» og «Marker som betalt». Ingen endring i databaseskjema (fortsatt 1.73.0).
+
 ## 1.74.0 – 2026-12-30
 
 - Språk- og begrepsrydding i appen: konsekvent sammensatt norsk skrivemåte («ekstraoppgave» / «ekstraoppgaver») på tvers av barnets Ekstra-fane, oppgaveliste, pausehjelp, varselbeskrivelser og personvernside, samt oppdaterte avlysnings- og feilmeldinger uten eldre «oppdrag»-rester.

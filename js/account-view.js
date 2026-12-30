@@ -631,6 +631,7 @@ export function deniedView(vm) {
   const email = vm.email || "";
   // Rollevalget på innloggingen styrer veiledningen. Medlemskapet bestemmes av Supabase.
   const canCreate = vm.openFamilies && email && !vm.childLogin;
+  const createOpen = canCreate && !invites.length && !deletedOnly;
   const joinOpen = !canCreate && !invites.length && !deletedOnly;
   return `
     <main class="login welcome">
@@ -640,6 +641,10 @@ export function deniedView(vm) {
       ${loginNotes(vm)}
       ${invitesCard(vm)}
       ${deletedFamiliesCard(vm)}
+      ${canCreate ? `<details class="card advanced join family-choice" name="family-choice"${createOpen ? " open" : ""}>
+        <summary>Opprett en ny familie<span class="summary-sub">Start med deg selv og ett barn</span></summary>
+        ${createFamilyForm()}
+      </details>` : ""}
       <details class="card advanced join family-choice" name="family-choice"${joinOpen ? " open" : ""}>
         <summary>Bli med i en familie<span class="summary-sub">Jeg har en invitasjon eller familiekode</span></summary>
         <p class="tiny">${vm.childLogin
@@ -650,10 +655,6 @@ export function deniedView(vm) {
         <p class="tiny">Har du fått en familiekode fra en forelder? Skriv den her.</p>
         ${joinCodeForm("Bli med")}
       </details>
-      ${canCreate ? `<details class="card advanced join family-choice" name="family-choice">
-        <summary>Opprett en ny familie<span class="summary-sub">Start med deg selv og ett barn</span></summary>
-        ${createFamilyForm()}
-      </details>` : ""}
       ${!vm.openFamilies && !vm.childLogin ? `<p class="tiny">Det er ikke åpnet for nye familier ennå.</p>` : ""}
       ${bottom}
     </main>`;
