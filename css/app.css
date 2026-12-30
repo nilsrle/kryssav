@@ -2302,10 +2302,86 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
   padding: 6px 12px;
   font-size: var(--text-xs);
 }
+.home-child-foot {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) 0 var(--space-3);
+}
 .home-child .shared-open {
-  margin-top: var(--space-2);
+  margin-top: 0;
+  font-size: var(--text-sm);
+}
+.home-child .home-connect {
+  justify-self: start;
+  min-height: 40px;
+  padding: 4px 0;
   font-size: var(--text-sm);
 }
 
+/* Enklere «Koble til barnets telefon» med korte forklaringer på hvert valg (1.78.0). */
+.child-phone .way-choice {
+  display: grid;
+  gap: var(--space-2);
+}
+.child-phone .way-option {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  justify-items: start;
+  padding: 12px 14px;
+  flex: none;
+}
+.child-phone .way-option strong {
+  font-size: var(--text-sm);
+}
+.child-phone .way-option small {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+}
+.child-phone .way-option[aria-pressed="true"] small {
+  color: rgba(255, 255, 255, 0.88);
+}
 
-
+/* Ryddigere Garderobe med antall åpne plagg og tydeligere skille på låste plagg (1.78.0). */
+.dress-title-group {
+  display: grid;
+  gap: 2px;
+}
+.dress-title-group .tiny {
+  margin: 0;
+}
+.dress-slots button small {
+  font-size: 0.72rem;
+  font-weight: var(--weight-medium);
+  color: var(--color-text-muted);
+}
+.dress-slots button[aria-pressed="true"] small {
+  color: rgba(255, 255, 255, 0.88);
+}
+.garments button.locked {
+  border-style: dashed;
+  background: var(--color-surface-muted);
+}
+.garments button.locked .bird {
+  opacity: 0.72;
+}
+.garments button.locked[aria-pressed="true"] .bird {
+  opacity: 1;
+}
+.dress-goal.active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 6px 12px;
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+}
+.dress-goal.active .text-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+}

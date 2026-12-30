@@ -47,6 +47,8 @@ try {
   const cap = '[data-action="dress-item"][data-id="cap"]';
   await click('[data-tab="meg"]');
   await click('[data-action="dress-open"]');
+  await page.getByText(/\d+ av \d+ plagg åpnet/).waitFor();
+  assert.ok(await page.locator('.garments button.locked').count() > 0, "Garderoben markerer låste plagg");
   await click('[data-action="dress-slot"][data-id="head"]');
   await click(cap);
   await click('[data-action="dress-save"]');

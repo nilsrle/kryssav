@@ -2777,3 +2777,50 @@ test("Delt enhet (barne-modus på forelderens enhet) lar barnet krysse av og sen
   assert.match(sharedMeg, /Sparemålet mitt[\s\S]*Sykkel/);
   assert.doesNotMatch(sharedMeg, /Innstillinger|data-action="logout"|data-action="dress-open"|data-form="feedback"|forelder@test\.no|Endre målet/);
 });
+
+test("Oversikt har snarvei til telefonkobling, tydeligere tilkoblingsvalg og ryddigere Garderobe (1.78.0)", () => {
+  const state = materialize(blankState(), DAY);
+  const child = state.children[0];
+
+  // Oversikt viser snarvei når barnet ikke har app-tilgang i skyen, og skjuler den når barnet har tilgang, er invitert eller i prøvemodus.
+  const cloudNoPhone = renderApp(viewModel(state, { role: "parent", tab: "oversikt", mode: "cloud", childAccounts: [], codeMembers: [] }));
+  assert.match(cloudNoPhone, /data-action="setup-child-phone" data-id="fugl"[^>]*>Koble til Fugls telefon ›<\/button>/);
+
+  const cloudConnected = renderApp(viewModel(state, { role: "parent", tab: "oversikt", mode: "cloud", childAccounts: ["fugl"], codeMembers: [] }));
+  assert.doesNotMatch(cloudConnected, /class="text-btn home-connect"/);
+
+  const cloudInvited = renderApp(viewModel({
+    ...state,
+    allowedEmails: [{ email: "fugl@example.com", role: "child", childId: "fugl", displayName: "Fugl" }],
+  }, { role: "parent", tab: "oversikt", mode: "cloud", childAccounts: [], codeMembers: [] }));
+  assert.doesNotMatch(cloudInvited, /class="text-btn home-connect"/);
+
+  const localOverview = renderApp(viewModel(state, { role: "parent", tab: "oversikt", mode: "local", childAccounts: [], codeMembers: [] }));
+  assert.doesNotMatch(localOverview, /class="text-btn home-connect"/);
+
+  // Tilkoblingskortet forklarer hvert valg tydelig og tipser om delt enhet når ingen telefon er koblet til.
+  const phoneCard = renderApp(viewModel(state, {
+    tab: "mer",
+    morePage: "familien",
+    mode: "cloud",
+    codeLogin: true,
+    screen: { type: "child", child, openAccess: true },
+  }));
+  assert.match(phoneCard, /Anbefalt uten e-post/);
+  assert.match(phoneCard, /Barnet har egen e-post eller Google-konto/);
+  assert.match(phoneCard, /Du får en engangskode du taster inn på barnets telefon/);
+  assert.match(phoneCard, /krysse av på din enhet fra Oversikt/);
+
+  // Garderoben viser antall åpne plagg totalt og per kategori, markerer låste plagg tydelig og har fjernet erstatningsteksten.
+  const room = renderApp(viewModel(state, {
+    role: "child",
+    tab: "meg",
+    dressing: { slot: "head", auto: true, clothes: { head: "cap", neck: "", tail: "", effect: "" } },
+  }));
+  assert.match(room, /\d+ av \d+ plagg åpnet/);
+  assert.match(room, /Ukeantrekk · /);
+  assert.match(room, /data-action="dress-slot" data-id="head"[\s\S]*?<small>\d+\/\d+<\/small>/);
+  assert.match(room, /class="locked" data-action="dress-item"/);
+  assert.match(room, /🔒 /);
+  assert.doesNotMatch(room, /dress-replace/);
+});

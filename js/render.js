@@ -1283,6 +1283,7 @@ function overviewChild(vm, child, pending, unpaid) {
     : left ? `${left} gjenstår` : "Alt er huket av";
   const id = e(child.id);
   const name = e(child.name);
+  const needsPhone = vm.mode === "cloud" && vm.childAccounts != null && childAccess(vm, child) === "Ingen app-tilgang";
   return `<article class="card home-child">
     <div class="home-title">
       <h3>${name}</h3>
@@ -1299,7 +1300,10 @@ function overviewChild(vm, child, pending, unpaid) {
       <button type="button" data-action="tab" data-tab="uker" data-child="${id}" aria-label="Se uker for ${name}">${DOCK_ICONS.uker}Se uker</button>
       <button type="button" data-action="preview" data-child="${id}">Se ${e(possessive(child.name))} side</button>
     </div>
-    <button class="ghost shared-open" type="button" data-action="shared-child" data-child="${id}">La ${name} krysse av her</button>
+    <div class="home-child-foot">
+      <button class="ghost shared-open" type="button" data-action="shared-child" data-child="${id}">La ${name} krysse av her</button>
+      ${needsPhone ? `<button class="text-btn home-connect" type="button" data-action="setup-child-phone" data-id="${id}">Koble til ${e(possessive(child.name))} telefon ›</button>` : ""}
+    </div>
   </article>`;
 }
 
@@ -2000,6 +2004,11 @@ function childPhoneCard(child, vm) {
       </form>`,
   }[way] || "";
   const box = { email: inviteBox(vm), number: pairedBox(vm), code: joinCodeBox(vm) }[way] || "";
+  const wayHints = {
+    email: "Barnet har egen e-post eller Google-konto",
+    number: "Anbefalt uten e-post · barnet viser et tall på sin telefon",
+    code: "Du får en engangskode du taster inn på barnets telefon",
+  };
   return `
     <section class="card stack child-phone" id="child-phone" data-notes="child-phone">
       ${helpTitle(fresh ? `Skal ${name} ha appen på sin egen telefon?` : `Telefonen til ${name}`, "barnetelefon", vm)}
@@ -2011,10 +2020,10 @@ function childPhoneCard(child, vm) {
       ])}
       ${emails.map((person) => `<div class="row"><span>Med e-post<br><span class="tiny">${e(person.email)}</span></span><span class="row-actions"><button class="tiny-btn" type="button" data-action="share-invite" data-email="${e(person.email)}" aria-label="Del invitasjonen til ${e(person.email)}">Del</button><button class="tiny-btn" type="button" data-action="delete-email" data-email="${e(person.email)}" aria-label="Fjern ${e(person.email)}">Fjern</button></span></div>`).join("")}
       ${phones.map((device) => `<div class="row"><span>Med kode eller tall<br><span class="tiny">Med siden ${e(formatDate(device.since))}</span></span><button class="tiny-btn" type="button" data-action="remove-code-member" data-user="${e(device.userId)}" data-name="${e(name)}">Fjern</button></div>`).join("")}
-      ${emails.length || phones.length ? "" : `<p class="tiny">Ingen telefon er koblet til ${e(name)} ennå.</p>`}
+      ${emails.length || phones.length ? "" : `<p class="tiny">Ingen telefon er koblet til ${e(name)} ennå.</p><p class="tiny">Har ikke ${e(name)} egen telefon? Du kan også la ${e(name)} krysse av på din enhet fra Oversikt.</p>`}
       <p class="tiny" id="child-way">Hvordan skal ${e(name)} logge inn?</p>
       <div class="way-choice" role="group" aria-labelledby="child-way">
-        ${ways.map((item) => `<button class="ghost" type="button" data-action="add-way" data-way="${item}" aria-pressed="${item === way ? "true" : "false"}">${ADD_WAY_LABELS[item]}</button>`).join("")}
+        ${ways.map((item) => `<button class="ghost way-option" type="button" data-action="add-way" data-way="${item}" aria-pressed="${item === way ? "true" : "false"}"><strong>${ADD_WAY_LABELS[item]}</strong><small>${wayHints[item]}</small></button>`).join("")}
       </div>
       ${intro ? `<p class="tiny${way === "number" ? " pair-help" : ""}">${e(intro)}</p>` : ""}
       ${form}

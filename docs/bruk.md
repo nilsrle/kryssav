@@ -228,7 +228,7 @@ Velg **Jeg er forelder**. Fortsett med Google eller skriv e-postadressen din og 
 
 Velg **Jeg er barn** og den måten som passer.
 
-- **Vis et tall** når en forelder er sammen med deg. Forelderen åpner Mer → Familien → Barn → ditt navn → **Skriv inn tall fra barnets telefon**. Sjekk navnene på telefonen din før du sier ja.
+- **Vis et tall** når en forelder er sammen med deg. Forelderen åpner **Koble til telefon** på barnets kort under Oversikt (eller Mer → Familien → Barn → ditt navn) og velger **Skriv inn tall fra barnets telefon**. Sjekk navnene på telefonen din før du sier ja.
 - **Jeg har fått en kode** når en forelder har laget en engangskode til deg.
 - **Logg inn med e-post** når en forelder har invitert e-postadressen din. Google kan også brukes med den samme adressen. Hvis `codeLogin` er av, kommer du rett til e-post og Google.
 
