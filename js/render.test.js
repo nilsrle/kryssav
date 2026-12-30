@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addDays, addOneOffChore, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, markPaid, materialize, pickChore, proposeMission, rejectMission, sendBack, setGoal, setPause, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
+import { addDays, addOneOffChore, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, giveBonus, instanceSort, markPaid, materialize, pickChore, proposeMission, rejectMission, sendBack, setGoal, setPause, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
 import { ADD_WAYS, HISTORY_SHOWN, MORE_PAGES, childSummaries, createAppView, earnedBoxes, escapeHtml, inviteMessage, onboardingSteps, planText, renderApp, renderFramed, resendLabel, starterPackPreviewMarkup, weekLine } from "./render.js";
 import { packForAge } from "./starter-packs.js";
 
@@ -2588,4 +2588,49 @@ test("Kom i gang-sjekkliste på Oversikt vises bare for nye skyfamilier og forsv
     screen: { type: "child", child: state.children[0], openAccess: true },
   }));
   assert.match(accessOpen, /child-setting" open>\s*<summary>Tilgang til appen/);
+});
+
+test("Penger viser fordeling mellom voksne og spontan bonus uten å trigge ukens oppgavebonus (1.73.0)", () => {
+  const state = materialize(blankState(), DAY);
+  state.children[0].bonusAmount = 50;
+  state.children[0].bonusChores = 2;
+
+  // Før utbetalinger vises knappen + Gi en bonus, men ikke fordeling mellom voksne.
+  const emptyPenger = renderApp(viewModel(state, { tab: "penger" }));
+  assert.match(emptyPenger, /data-action="new-bonus"/);
+  assert.doesNotMatch(emptyPenger, /Fordeling mellom voksne/);
+
+  // Bonus-skjemaet viser begrunnelse, beløp, betaler og hilsen.
+  const formHtml = renderApp(viewModel(state, { tab: "penger", screen: { type: "bonus", childId: "fugl" } }));
+  assert.match(formHtml, /data-form="give-bonus"/);
+  assert.match(formHtml, /name="reason"/);
+  assert.match(formHtml, /name="amount"/);
+  assert.match(formHtml, /name="payer"/);
+  assert.match(formHtml, /name="thanks"/);
+
+  // Spontan bonus vises under Penger med «Se bonus» og «Fordeling mellom voksne».
+  const res = giveBonus(state, DAY, {
+    childId: "fugl",
+    reason: "Hjalp til med middagen",
+    amountKr: 35,
+    payer: "nils",
+    thanks: "Flott innsats!",
+  }, `${DAY}T12:00:00Z`);
+  assert.equal(res.ok, true);
+  const pengerHtml = renderApp(viewModel(state, { tab: "penger" }));
+  assert.match(pengerHtml, /Se bonus/);
+  assert.match(pengerHtml, /Hjalp til med middagen/);
+  assert.match(pengerHtml, /Fordeling mellom voksne/);
+  assert.match(pengerHtml, /35 kr ubetalt/);
+  assert.match(pengerHtml, /Ajour/);
+
+  // Spontan bonus skal IKKE vise «Bonus godkjent» for ukens oppgavebonus hos barnet.
+  const childTasks = renderApp(viewModel(state, { role: "child", tab: "oppgaver" }));
+  assert.doesNotMatch(childTasks, /Bonus godkjent/);
+  assert.match(childTasks, /50 kr i bonus/);
+
+  // På barnets Meg vises bonusen under Tidligere uker og betalinger som «Bonus · 35 kr», ikke «0 oppgaver».
+  const childMeg = renderApp(viewModel(state, { role: "child", tab: "meg" }));
+  assert.match(childMeg, /Bonus · 35 kr/);
+  assert.match(childMeg, /Hjalp til med middagen/);
 });

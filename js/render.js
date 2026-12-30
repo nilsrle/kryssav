@@ -63,6 +63,7 @@ import {
   openChildrenForOneOff,
   openMissions,
   payerFor,
+  payerTotals,
   selectedPayers,
   MAX_ADULTS,
   payerName,
@@ -73,6 +74,7 @@ import {
   streakInfo,
   THANKS_MAX,
   walletFor,
+  weeklyBonusKr,
   weekdayName,
   weekdayOf,
 } from "./logic.js";
@@ -748,8 +750,10 @@ function achievedList(state, childId, index) {
         ${weeks.map((week) => `
           <li>
             <span>
-              <strong>${week.period ? e(formatRange(week.period.start, week.period.end)) : "Uke"}</strong>
-              <span class="tiny">${week.count === 1 ? "1 oppgave" : `${e(week.count)} oppgaver`} · ${e(formatKr(week.amountKr))}${week.bonusKr ? `, med bonus ${e(formatKr(week.bonusKr))}` : ""}</span>
+              <strong>${week.period ? e(formatRange(week.period.start, week.period.end)) : "Bonus"}</strong>
+              <span class="tiny">${week.count === 0 && week.bonusKr > 0
+                ? `Bonus · ${e(formatKr(week.amountKr))}`
+                : `${week.count === 1 ? "1 oppgave" : `${e(week.count)} oppgaver`} · ${e(formatKr(week.amountKr))}${week.bonusKr ? `, med bonus ${e(formatKr(week.bonusKr))}` : ""}`}</span>
               ${week.titles.length ? `<span class="tiny">${e(week.titles.join(", "))}</span>` : ""}
               ${week.thanks.map((text) => `<span class="tiny thanks-line">«${e(text)}»</span>`).join("")}
             </span>
@@ -780,8 +784,8 @@ function weekBonus(vm, period, progress = taskProgress(
 ), items = periodItems(vm, period.id)) {
   const possible = period.closed ? progress.done : progress.total - progress.missed;
   const { need, amount, awarded } = bonusProgress(vm.state, period, vm.child);
-  const earned = vm.state.payouts.find(p => p.periodId === period.id && p.bonusKr > 0);
-  if (earned) return `<p class="tiny task-bonus">Bonus godkjent · ${e(formatKr(earned.bonusKr))}</p>`;
+  const earned = vm.state.payouts.find(p => p.periodId === period.id && weeklyBonusKr(p) > 0);
+  if (earned) return `<p class="tiny task-bonus">Bonus godkjent · ${e(formatKr(weeklyBonusKr(earned)))}</p>`;
   if (awarded || !need || !amount || need > possible) return "";
   const left = need - progress.done;
   const submitted = items.filter((item) => item.status === "pending" || item.status === "approved").length;
@@ -1216,6 +1220,7 @@ function parentView(vm) {
   if (vm.screen?.type === "choices") return `<main>${accountLine(vm)}${choiceEditor(vm)}</main>`;
   if (vm.screen?.type === "chore") return `<main>${accountLine(vm)}${choreEditor(vm.screen.chore, vm)}</main>`;
   if (vm.screen?.type === "one-off") return `<main>${accountLine(vm)}${oneOffEditor(vm)}</main>`;
+  if (vm.screen?.type === "bonus") return `<main>${accountLine(vm)}${bonusEditor(vm)}</main>`;
   if (vm.screen?.type === "duty") return `<main>${accountLine(vm)}${dutyEditor(vm.screen.duty, vm)}</main>`;
   if (vm.screen?.type === "parent") return `<main>${parentEditor(vm)}</main>`;
   if (vm.screen?.type === "child") return `<main>${accountLine(vm)}${childEditor(vm.screen.child, vm)}</main>`;
@@ -1656,6 +1661,43 @@ function oneOffEditor(vm) {
         </details>
         <button class="primary" type="submit">Legg ut denne uken</button>`
         : `<p class="empty">Ingen barn har en åpen uke akkurat nå.</p>`}
+      <button class="text-btn" type="button" data-action="close-screen">Avbryt</button>
+    </form>`;
+}
+
+function bonusEditor(vm) {
+  const kids = vm.children || [];
+  const requested = vm.screen?.childId || vm.child?.id || "";
+  const selectedChild = kids.find((c) => c.id === requested) || kids[0] || null;
+  const adults = adultsOf(vm.state);
+  const current = selectedChild ? periodForDate(vm.today, selectedChild) : null;
+  const period = (current && vm.state.periods?.[current.id])
+    || (selectedChild ? Object.values(vm.state.periods || {})
+      .filter((p) => p.childId === selectedChild.id && p.start <= vm.today)
+      .sort((a, b) => b.start.localeCompare(a.start))[0] : null);
+  const defaultPayer = selectedChild && period ? payerFor(period, selectedChild, adults) : (adults[0]?.id || "nils");
+  return `
+    <button class="text-btn" type="button" data-action="close-screen">Tilbake</button>
+    <form class="card stack" data-form="give-bonus">
+      <h3>Gi en bonus</h3>
+      <p class="tiny">En ekstra påskjønnelse uten oppgave – legges rett til utbetaling og teller mot sparemålet.</p>
+      ${selectedChild ? `
+        ${kids.length > 1 ? `
+          <fieldset class="field"><legend>Hvem får bonusen?</legend><div class="task-options">
+            ${kids.map((c) => `<label><input type="radio" name="childId" value="${e(c.id)}"${c.id === selectedChild.id ? " checked" : ""}>${e(c.name)}</label>`).join("")}
+          </div></fieldset>` : `
+          <input type="hidden" name="childId" value="${e(selectedChild.id)}">
+          <p class="tiny">Gis til ${e(selectedChild.name)}.</p>`}
+        <label class="field"><span>Hva er bonusen for?</span><input name="reason" required maxlength="${LIMITS.titleChars}" placeholder="Hjalp lillebror med leksene, ryddet uten å bli bedt …"></label>
+        <label class="field"><span>Beløp (kr)</span><input name="amount" inputmode="numeric" required placeholder="30"></label>
+        ${adults.length > 1 ? `
+          <fieldset class="field"><legend>Hvem betaler?</legend><div class="task-options">
+            ${adults.map((a) => `<label><input type="radio" name="payer" value="${e(a.id)}"${a.id === defaultPayer ? " checked" : ""}>${e(a.name)}</label>`).join("")}
+          </div></fieldset>` : `
+          <input type="hidden" name="payer" value="${e(defaultPayer)}">`}
+        <label class="field"><span>Hilsen til ${e(kids.length > 1 ? "barnet" : selectedChild.name)} (valgfritt)</span><textarea name="thanks" rows="2" maxlength="${THANKS_MAX}" placeholder="Så snilt av deg!"></textarea></label>
+        <button class="primary" type="submit">Gi bonus</button>`
+        : `<p class="empty">Legg til et barn under Mer → Familien → Barn først.</p>`}
       <button class="text-btn" type="button" data-action="close-screen">Avbryt</button>
     </form>`;
 }
@@ -2111,7 +2153,7 @@ function toPay(vm, unpaid) {
       <article class="card pay-row" id="betaling-${e(payout.id)}" tabindex="-1" aria-label="${e(label)}"${selected >= 0 && unpaid[0] === payout ? ' aria-current="true"' : ""}>
         <div class="row"><strong>${e(who)} · ${e(formatKr(payout.amountKr))}</strong>${late}</div>
         <p class="tiny">${e(payerName(payout.payer, adults))} betaler${range ? ` · ${e(range)}` : ""}${payout.bonusKr ? ` · med bonus ${e(formatKr(payout.bonusKr))}` : ""}</p>
-        ${payout.detail?.length ? `<details><summary>Se oppgaver</summary>${payoutDetails(payout)}</details>` : ""}
+        ${payout.detail?.length ? `<details><summary>${payout.choreKr === 0 && payout.bonusKr > 0 ? "Se bonus" : "Se oppgaver"}</summary>${payoutDetails(payout)}</details>` : ""}
         <div class="pay-actions">
           <button class="primary" type="button" data-action="open-vipps" data-amount="${e(payout.amountKr)}" data-id="${e(payout.id)}" aria-label="Åpne Vipps og kopier beløp for ${e(label)}">Åpne Vipps</button>
           <button class="ghost" type="button" data-action="copy-amount" data-amount="${e(payout.amountKr)}" data-id="${e(payout.id)}" aria-label="Kopier beløp for ${e(label)}">Kopier beløp</button>
@@ -2134,20 +2176,54 @@ function olderButton(list, hidden, label) {
   return `<button class="ghost" type="button" data-action="show-older" data-list="${list}">${label} (${hidden})</button>`;
 }
 
+// Rask oppsummering per betaler (1.73.0): gjør delt økonomi og annenhver uke oversiktlig uten eksport.
+function payerSummaryCard(vm, childId = null) {
+  const summary = payerTotals(vm.state, vm.today, childId);
+  if (summary.total <= 0) return "";
+  if (summary.rows.length < 2 && !vm.allPayments) return "";
+  const showYear = summary.yearTotal !== summary.monthTotal;
+  const showTotal = summary.total !== summary.yearTotal;
+  const heading = summary.rows.length > 1 ? "Fordeling mellom voksne" : "Oppsummering";
+  const scope = childId ? childName(vm.state, childId) : "Hele familien";
+  return `
+    <section class="card payer-summary">
+      <h3>${e(heading)}</h3>
+      <p class="tiny">${e(scope)} · betalte og ubetalte utbetalinger.</p>
+      <ul class="payer-summary-list">
+        ${summary.rows.map((row) => `
+          <li class="payer-summary-row">
+            <div class="payer-summary-head">
+              <strong>${e(row.name)}</strong>
+              ${row.unpaidKr > 0 ? `<span class="pill wait">${e(formatKr(row.unpaidKr))} ubetalt</span>` : `<span class="pill green">Ajour</span>`}
+            </div>
+            <div class="payer-summary-nums">
+              <span>${e(summary.monthLabel)}: <strong>${e(formatKr(row.monthKr))}</strong></span>
+              ${showYear ? `<span>${e(summary.yearLabel)}: <strong>${e(formatKr(row.yearKr))}</strong></span>` : ""}
+              ${showTotal ? `<span>Totalt: <strong>${e(formatKr(row.totalKr))}</strong></span>` : ""}
+            </div>
+          </li>`).join("")}
+      </ul>
+    </section>`;
+}
+
 function moneyTab(vm) {
   const child = vm.child;
   if (!child) return `<section class="card"><h3>Penger</h3><p>Legg til et barn under Mer → Familien → Barn først.</p></section>`;
+  const bonusAction = `<div class="money-actions"><button class="ghost" type="button" data-action="new-bonus" data-child="${vm.allPayments ? "" : e(child.id)}">+ Gi en bonus</button></div>`;
   if (vm.allPayments && vm.children.length > 1) {
     const unpaid = vm.state.payouts.filter(p => !p.paid).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-    return toPay(vm, unpaid) || `<section class="card"><h2 id="a-betale" tabindex="-1">Alt er betalt</h2><p>Velg et barn for å se lommebok og historikk.</p></section>`;
+    const top = toPay(vm, unpaid) || `<section class="card"><h2 id="a-betale" tabindex="-1">Alt er betalt</h2><p>Velg et barn for å se lommebok og historikk.</p></section>`;
+    return `${bonusAction}${top}${payerSummaryCard(vm, null)}`;
   }
   const wallet = walletFor(vm.state, child.id, vm.today);
   const unpaid = wallet.payouts.filter(p => !p.paid);
   const paid = wallet.payouts.filter(p => p.paid);
   const payouts = showOlder(vm, "payouts") ? paid : paid.slice(0, HISTORY_SHOWN);
   return `
+    ${bonusAction}
     ${toPay(vm, unpaid)}
     ${walletCard(wallet, vm)}
+    ${payerSummaryCard(vm, child.id)}
     ${goalSummary(vm.state, child)}
     ${paid.length ? `<h2 class="section-title">Tidligere utbetalinger</h2>` : ""}
     ${payouts.map((payout, index) => {

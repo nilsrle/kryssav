@@ -46,9 +46,13 @@ import {
   activeGoal,
   endGoal,
   goalProgress,
+  giveBonus,
   payerReminders,
+  payerTotals,
   setGoal,
+  spontaneousBonusKr,
   validateGoal,
+  weeklyBonusKr,
   unpaidDays,
   unpaidLabel,
   WEEKS_SHOWN,
@@ -2527,4 +2531,88 @@ test("engangsoppgaver fra foreldre (1.70.0): enkel, felles, sletting, neste uke 
   toggleInstance(state, nextExtra.instances[0].id, "2026-12-26");
   assert.equal(submitWeek(state, nextWeekId, "2026-12-26").ok, true);
   assert.equal(deleteOneOffChore(state, nextExtra.choreId).ok, false);
+});
+
+test("payerTotals oppsummerer måned, år, totalt og ubetalt per betaler (1.73.0)", () => {
+  const state = payState();
+  // Legg til utbetaling fra tidligere i år og fra i fjor.
+  state.payouts.push(
+    { id: "p-jan", childId: "fugl", periodId: "x-jan", amountKr: 100, bonusKr: 0, choreKr: 100, payer: "mamma", detail: [], paid: true, createdAt: "2026-01-10T10:00:00Z" },
+    { id: "p-fjor", childId: "fugl", periodId: "x-fjor", amountKr: 200, bonusKr: 0, choreKr: 200, payer: "nils", detail: [], paid: true, createdAt: "2025-06-10T10:00:00Z" },
+  );
+  const all = payerTotals(state, "2026-12-16", null);
+  assert.equal(all.monthLabel, "i desember");
+  assert.equal(all.yearLabel, "i 2026");
+  const nils = all.rows.find((r) => r.id === "nils");
+  const mamma = all.rows.find((r) => r.id === "mamma");
+  assert.ok(nils && mamma);
+  assert.equal(nils.totalKr, nils.paidKr + nils.unpaidKr);
+  assert.equal(mamma.totalKr, mamma.paidKr + mamma.unpaidKr);
+  assert.ok(nils.totalKr > nils.yearKr, "Inkluderer utbetaling fra i fjor i totalt");
+  assert.ok(mamma.yearKr > mamma.monthKr, "Inkluderer utbetaling fra januar i årssum");
+
+  const onlyOla = payerTotals(state, "2026-12-16", "ola");
+  assert.ok(onlyOla.total < all.total);
+});
+
+test("spontan påskjønnelse (giveBonus) slår seg sammen, teller mot sparemål og påvirker ikke ukebonus (1.73.0)", () => {
+  const state = materialize(freshState("2026-12-11"), "2026-12-14");
+  setGoal(state, "fugl", { title: "Sykkel", targetKr: 200 }, "2026-12-11T08:00:00Z");
+
+  // Validering
+  assert.equal(giveBonus(state, "2026-12-14", { childId: "ingen", reason: "Bra", amountKr: 30 }).ok, false);
+  assert.equal(giveBonus(state, "2026-12-14", { childId: "fugl", reason: "  ", amountKr: 30 }).ok, false);
+  assert.equal(giveBonus(state, "2026-12-14", { childId: "fugl", reason: "a".repeat(81), amountKr: 30 }).ok, false);
+  assert.equal(giveBonus(state, "2026-12-14", { childId: "fugl", reason: "Bra", amountKr: 0 }).ok, false);
+  assert.equal(giveBonus(state, "2026-12-14", { childId: "fugl", reason: "Bra", amountKr: 10001 }).ok, false);
+  assert.equal(giveBonus(state, "2026-12-14", { childId: "fugl", reason: "Bra", amountKr: 30, payer: "ukjent" }).ok, false);
+
+  // Første bonus oppretter ny utbetaling
+  const first = giveBonus(state, "2026-12-14", {
+    childId: "fugl",
+    reason: "Hjalp lillebror med leksene",
+    amountKr: "30 kr",
+    payer: "nils",
+    thanks: "Så snilt!",
+  }, "2026-12-14T15:00:00Z");
+  assert.equal(first.ok, true);
+  assert.equal(first.merged, false);
+  assert.equal(first.payout.amountKr, 30);
+  assert.equal(first.payout.bonusKr, 30);
+  assert.equal(first.payout.choreKr, 0);
+  assert.equal(spontaneousBonusKr(first.payout), 30);
+  assert.equal(weeklyBonusKr(first.payout), 0);
+  assert.equal(goalProgress(state, "fugl").earnedKr, 30);
+
+  // Andre bonus til samme betaler i samme uke slår seg sammen
+  const second = giveBonus(state, "2026-12-14", {
+    childId: "fugl",
+    reason: "Ryddet gangen",
+    amountKr: 20,
+    payer: "nils",
+  }, "2026-12-14T16:00:00Z");
+  assert.equal(second.ok, true);
+  assert.equal(second.merged, true);
+  assert.equal(second.payout.id, first.payout.id);
+  assert.equal(second.payout.amountKr, 50);
+  assert.equal(second.payout.detail.length, 2);
+  assert.equal(second.payout.thanks, "Så snilt!", "Beholder forrige hilsen når ny er tom");
+
+  // Bonus fra annen betaler oppretter egen utbetaling
+  const otherPayer = giveBonus(state, "2026-12-14", {
+    childId: "fugl",
+    reason: "Bar ut søppel",
+    amountKr: 25,
+    payer: "mor",
+  }, "2026-12-14T17:00:00Z");
+  assert.equal(otherPayer.ok, true);
+  assert.equal(otherPayer.merged, false);
+  assert.equal(state.payouts.length, 2);
+  assert.equal(goalProgress(state, "fugl").earnedKr, 75);
+
+  // Barn uten perioder får syntetisk bonus-periode
+  const freshNoPeriod = freshState("2026-12-11");
+  const noPer = giveBonus(freshNoPeriod, "2026-12-14", { childId: "fugl", reason: "Snill", amountKr: 15 }, "2026-12-14T12:00:00Z");
+  assert.equal(noPer.ok, true);
+  assert.equal(noPer.payout.periodId, "bonus-fugl_2026-12-14");
 });

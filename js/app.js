@@ -28,6 +28,7 @@ import {
   choreCopies,
   deleteDuty,
   dutyDone,
+  giveBonus,
   markPaid,
   materialize,
   occurrenceLabel,
@@ -110,6 +111,7 @@ import {
   sendBackCloud,
   addOneOffCloud,
   deleteOneOffCloud,
+  giveBonusCloud,
   codeLoginError,
   sendCodeError,
   verifyCodeError,
@@ -1424,7 +1426,7 @@ function typing() {
 
 // Noe er skrevet i et skjema, men ikke sendt, for eksempel et anbud. Da lastes ikke siden på nytt.
 function unsavedInput() {
-  if (document.querySelector("[data-form='save-chore'], [data-form='add-one-off'], [data-form='choices'], [data-form='save-duty'], [data-form='save-child']")) return true;
+  if (document.querySelector("[data-form='save-chore'], [data-form='add-one-off'], [data-form='give-bonus'], [data-form='choices'], [data-form='save-duty'], [data-form='save-child']")) return true;
   return [...document.querySelectorAll("form input, form textarea, form select")].some(fieldChanged);
 }
 
@@ -1900,6 +1902,14 @@ async function onAction(button) {
     render();
     window.scrollTo(0, 0);
     root.querySelector('form[data-form="add-one-off"] [name="title"]')?.focus();
+    return;
+  }
+  if (action === "new-bonus") {
+    ui.screen = { type: "bonus", childId: button.dataset.child || "" };
+    ui.error = ui.notice = "";
+    render();
+    window.scrollTo(0, 0);
+    root.querySelector('form[data-form="give-bonus"] [name="reason"]')?.focus();
     return;
   }
   if (action === "dismiss-install") {
@@ -3803,6 +3813,35 @@ async function onSubmit(form) {
     }, kickParentPush, (before) => saveReview(before, () => addOneOffCloud(client, familyId(), {
       ...input,
       amountKr: created.instances[0].amountKr,
+    })));
+    return;
+  }
+  if (kind === "give-bonus") {
+    const data = new FormData(form);
+    const input = {
+      childId: String(data.get("childId") || "").trim(),
+      reason: String(data.get("reason") || "").trim(),
+      amountKr: String(data.get("amount") || "").trim(),
+      payer: String(data.get("payer") || "").trim(),
+      thanks: String(data.get("thanks") || "").trim(),
+    };
+    let awarded = null;
+    await commit(() => {
+      const result = giveBonus(state, today(), input);
+      if (!changed(result)) return false;
+      awarded = result;
+      ui.childId = result.childId;
+      ui.allPayments = false;
+      ui.tab = "penger";
+      ui.paymentTarget = `betaling-${result.payout.id}`;
+      ui.notice = `Bonus på ${formatKr(result.amountKr)} til ${childName(result.childId)} er lagt til utbetaling (${result.reason}).`;
+      ui.screen = null;
+    }, kickParentPush, (before) => saveReview(before, () => giveBonusCloud(client, familyId(), {
+      childId: awarded.childId,
+      reason: awarded.reason,
+      amountKr: awarded.amountKr,
+      payer: awarded.payer,
+      thanks: awarded.thanks,
     })));
     return;
   }

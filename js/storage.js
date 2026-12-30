@@ -517,7 +517,7 @@ export const OUTDATED_DATABASE = "Databasen er ikke oppdatert til denne versjone
 
 // Versjonen av supabase/schema.sql som denne versjonen av appen trenger. Den samme står nederst i
 // schema.sql. js/storage.test.js sjekker at de er like.
-export const DB_VERSION = "1.72.0";
+export const DB_VERSION = "1.73.0";
 
 // Versjonen i databasen og når påminnelsen kjørte sist (reminderRanAt, fra 1.14.0). version "" betyr at
 // tabellen mangler (eldre enn 1.7.0), og null at den ikke kunne leses. reminderRanAt er null når
@@ -904,6 +904,19 @@ export async function deleteOneOffCloud(client, familyId, choreId) {
     p_chore_id: choreId,
   });
   return { error: error || null };
+}
+
+// Spontan påskjønnelse («Gi en bonus», 1.73.0): lagrer bonus atomisk som utbetaling eller slår inn i ubetalt utbetaling.
+export async function giveBonusCloud(client, familyId, input) {
+  const { data, error } = await client.rpc("give_bonus", {
+    p_family: familyId,
+    p_child: input.childId,
+    p_reason: input.reason,
+    p_amount_kr: input.amountKr,
+    p_payer: input.payer || null,
+    p_thanks: input.thanks || "",
+  });
+  return { data: data || null, error: error || null };
 }
 
 // Funksjonen finnes ikke før schema.sql er kjørt på nytt.
