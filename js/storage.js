@@ -378,7 +378,7 @@ function rowDiff(beforeRows, afterRows, key = "id") {
 
 export function planCloudSave(beforeState, afterState) {
   // Barnets valg følger eksporten, men lagres bare gjennom child_action.
-  const profiles = rows => rows.map(({ bird_name, bird_outfit, bird_wardrobe, bird_favorite, bird_goal, bird_personality, bird_quiet, ...profile }) => profile);
+  const profiles = rows => rows.map(({ bird_name, bird_outfit, bird_wardrobe, bird_favorite, bird_goal, bird_personality, bird_quiet, bird_hidden, ...profile }) => profile);
   // Uendret historikk gir ingen skriving. Unngå å bygge to sett med like
   // databaserader når en forelder for eksempel redigerer et navn.
   const skip = {};
@@ -517,7 +517,7 @@ export const OUTDATED_DATABASE = "Databasen er ikke oppdatert til denne versjone
 
 // Versjonen av supabase/schema.sql som denne versjonen av appen trenger. Den samme står nederst i
 // schema.sql. js/storage.test.js sjekker at de er like.
-export const DB_VERSION = "1.73.0";
+export const DB_VERSION = "1.76.0";
 
 // Versjonen i databasen og når påminnelsen kjørte sist (reminderRanAt, fra 1.14.0). version "" betyr at
 // tabellen mangler (eldre enn 1.7.0), og null at den ikke kunne leses. reminderRanAt er null når

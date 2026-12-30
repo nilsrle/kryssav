@@ -47,6 +47,8 @@ try {
   const cap = '[data-action="dress-item"][data-id="cap"]';
   await click('[data-tab="meg"]');
   await click('[data-action="dress-open"]');
+  await page.getByText(/\d+ av \d+ plagg åpnet/).waitFor();
+  assert.ok(await page.locator('.garments button.locked').count() > 0, "Garderoben markerer låste plagg");
   await click('[data-action="dress-slot"][data-id="head"]');
   await click(cap);
   await click('[data-action="dress-save"]');
@@ -219,8 +221,35 @@ try {
   await page.getByText(/Leo er lagt til med forslag for 8–10 år/).waitFor();
   await click('[data-tab="oppgaver"]');
   assert.equal(await page.locator('[data-form="apply-starter-pack"]').count(), 0);
+  // Alderstilpasset barnevisning (1.76.0): bytt til enkel visning uten fugl og tilbake igjen.
+  await click('[data-role="child"]');
+  const closeBeforeSimple = page.locator('[data-action="close-celebrate"]');
+  if (await closeBeforeSimple.isVisible()) await closeBeforeSimple.click();
+  await click('[data-tab="meg"]');
+  await click('[data-action="settings"]');
+  await click('[data-action="bird-hidden"][data-hidden="1"]');
+  await page.locator(".streak-card", { hasText: "Ukeoversikt" }).waitFor();
+  assert.equal(await page.locator(".bird-card").count(), 0);
+  await click('[data-tab="oppgaver"]');
+  assert.equal(await page.locator(".top .bird").count(), 0);
+  await click('[data-tab="meg"]');
+  await click('[data-action="settings"]');
+  await click('[data-action="bird-hidden"][data-hidden="0"]');
+  await page.locator(".bird-card", { hasText: "Fuglen min" }).waitFor();
+  // Delt enhet / barne-modus på forelderens enhet (1.77.0): forelder åpner for Leo, barnet huker av og sender inn, forelder går tilbake med bekreftelse.
+  await click('[data-role="parent"]');
+  await click('[data-tab="oversikt"]');
+  await page.locator('.home-child', { hasText: "Leo" }).locator('[data-action="shared-child"]').click();
+  await page.locator(".shared-bar", { hasText: "Leo" }).waitFor();
+  await page.locator(".duty .check").first().click();
+  assert.equal(await page.locator(".duty .check").first().getAttribute("aria-pressed"), "true");
+  await click('[data-tab="meg"]');
+  assert.equal(await page.locator(".settings").count(), 0);
+  page.once("dialog", dialog => /Gå tilbake til foreldervisning/.test(dialog.message()) ? dialog.accept() : dialog.dismiss());
+  await click('[data-action="exit-shared-child"]');
+  await page.locator(".overview").waitFor();
   assert.deepEqual(errors, []);
-  console.log("OK – rollevalg, sjekkliste, innsending, godkjenning, betaling, antrekk, oppgavepakker, ekstrajobb, sparemål, bonus og hurtigvalg etter oppdatering og frakoblet omstart.");
+  console.log("OK – rollevalg, sjekkliste, innsending, godkjenning, betaling, antrekk, oppgavepakker, ekstrajobb, sparemål, bonus, hurtigvalg, enkel visning og delt enhet etter oppdatering og frakoblet omstart.");
 } finally {
   await browser.close();
   server.close();

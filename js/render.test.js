@@ -2695,3 +2695,132 @@ test("Sparemål-stripe på Oppgaver, sjekkliste-punktteller og raske takkechips 
   assert.match(approveForm, /data-action="thanks-chip" data-text="God innsats denne uken!"/);
 });
 
+test("Alderstilpasset barnevisning: enkel visning uten fugl og ikoner på hverdagsplikter (1.76.0)", () => {
+  const state = materialize(blankState(), DAY);
+  state.duties = [
+    { id: "d-1", title: "Legge skittentøy i skittentøyskurven", childId: "fugl", position: 0, active: true },
+    { id: "d-2", title: "Skifte eget sengetøy", childId: "fugl", position: 1, active: true },
+    { id: "d-3", title: "Skylle matboksen", childId: "fugl", position: 2, active: true },
+  ];
+
+  // Standardvisning viser fugl i topplinjen, Fuglen min på Meg og ikoner på hverdagsplikter.
+  const normalTasks = renderApp(viewModel(state, { role: "child", tab: "oppgaver" }));
+  assert.match(normalTasks, /class="bird/);
+  assert.match(normalTasks, /<article class="duty">[\s\S]*<span class="chore-icon small" aria-hidden="true">🧺<\/span>[\s\S]*Legge skittentøy/);
+  assert.match(normalTasks, /<span class="chore-icon small" aria-hidden="true">🛏️<\/span>[\s\S]*Skifte eget sengetøy/);
+  assert.match(normalTasks, /<span class="chore-icon small" aria-hidden="true">🎒<\/span>[\s\S]*Skylle matboksen/);
+
+  const normalMeg = renderApp(viewModel(state, { role: "child", tab: "meg" }));
+  assert.match(normalMeg, /<h2>Fuglen min<\/h2>/);
+  assert.match(normalMeg, /data-action="bird-hidden" data-hidden="0" aria-pressed="true"/);
+  assert.match(normalMeg, /data-action="bird-hidden" data-hidden="1" aria-pressed="false"/);
+
+  // Foreldre ser også ikonene i sin hverdagsplikt-liste.
+  const parentTasks = renderApp(viewModel(state, { role: "parent", tab: "oppgaver" }));
+  assert.match(parentTasks, /data-action="edit-duty" data-id="d-1"[\s\S]*🧺/);
+
+  // Enkel visning skjuler fuglen i topplinjen, erstatter Fuglen min med Ukeoversikt og tilpasser feiringen.
+  state.children[0].birdHidden = true;
+  const simpleTasks = renderApp(viewModel(state, { role: "child", tab: "oppgaver" }));
+  assert.doesNotMatch(simpleTasks, /<svg class="bird/);
+  const simpleExtra = renderApp(viewModel(state, { role: "child", tab: "oppdrag", missionDraft: null }));
+  assert.doesNotMatch(simpleExtra, /<svg class="bird/);
+
+  const simpleMeg = renderApp(viewModel(state, { role: "child", tab: "meg" }));
+  assert.doesNotMatch(simpleMeg, /Fuglen min|Kle på fuglen|<svg class="bird/);
+  assert.match(simpleMeg, /<h2>Ukeoversikt<\/h2>/);
+  assert.match(simpleMeg, /data-action="bird-hidden" data-hidden="1" aria-pressed="true"/);
+
+  const simpleCelebrate = renderApp(viewModel(state, {
+    role: "child",
+    tab: "oppgaver",
+    celebrate: { title: "Godkjent!", text: "150 kr godkjent.", quote: "Bra jobbet!" },
+  }));
+  assert.match(simpleCelebrate, /class="celebrate simple"/);
+  assert.match(simpleCelebrate, /class="celebrate-badge"/);
+  assert.match(simpleCelebrate, />Flott!<\/button>/);
+  assert.doesNotMatch(simpleCelebrate, /<svg class="bird/);
+});
+
+test("Delt enhet (barne-modus på forelderens enhet) lar barnet krysse av og sende inn uten tilgang til foreldrekonto (1.77.0)", () => {
+  const state = blankState();
+  state.chores[0].doneCriteria = [];
+  materialize(state, DAY);
+  const period = Object.values(state.periods).find((item) => item.start <= DAY && item.end >= DAY);
+  const open = state.instances.filter((item) => item.periodId === period.id && item.status === "open");
+  const simpleTask = open.find((item) => !(item.doneCriteria || []).length);
+  assert.ok(simpleTask);
+
+  // Oversikt viser snarvei for å åpne delt enhet-modus for barnet.
+  const overview = renderApp(viewModel(state, { role: "parent", tab: "oversikt" }));
+  assert.match(overview, /data-action="shared-child" data-child="fugl"[^>]*>La Fugl krysse av her<\/button>/);
+
+  // Forhåndsvisning har snarvei til å gå rett over i aktiv delt enhet-modus.
+  const preview = renderApp(viewModel(state, { role: "parent", tab: "oppgaver", preview: true }));
+  assert.match(preview, /data-action="shared-child"[^>]*>La Fugl krysse av her<\/button>/);
+
+  // I delt enhet-modus er avkrysningsbokser og innsending aktive (ikke disabled), og topplinjen har «Tilbake til forelder».
+  toggleInstance(state, simpleTask.id);
+  const sharedTasks = renderApp(viewModel(state, { role: "parent", tab: "oppgaver", sharedChild: true }));
+  assert.match(sharedTasks, /class="shared-bar"[\s\S]*delt enhet[\s\S]*data-action="exit-shared-child"/);
+  assert.match(sharedTasks, /data-action="submit-week"/);
+  assert.doesNotMatch(rowOf(sharedTasks, simpleTask.id), /data-action="toggle"[^>]*disabled/);
+
+  // Ekstra-fanen viser status uten aktivt forslagsskjema.
+  const sharedExtra = renderApp(viewModel(state, { role: "parent", tab: "oppdrag", sharedChild: true }));
+  assert.match(sharedExtra, /På delt enhet kan du se ekstraoppgaver her/);
+  assert.doesNotMatch(sharedExtra, /data-form="propose-mission"/);
+
+  // Meg-fanen skjuler forelderens innstillinger, Logg ut, tilbakemelding og garderobeknapp.
+  assert.equal(setGoal(state, "fugl", { title: "Sykkel", targetKr: 500 }, `${DAY}T09:00:00Z`).ok, true);
+  const sharedMeg = renderApp(viewModel(state, { role: "parent", tab: "meg", sharedChild: true, mode: "cloud", email: "forelder@test.no" }));
+  assert.match(sharedMeg, /Sparemålet mitt[\s\S]*Sykkel/);
+  assert.doesNotMatch(sharedMeg, /Innstillinger|data-action="logout"|data-action="dress-open"|data-form="feedback"|forelder@test\.no|Endre målet/);
+});
+
+test("Oversikt har snarvei til telefonkobling, tydeligere tilkoblingsvalg og ryddigere Garderobe (1.78.0)", () => {
+  const state = materialize(blankState(), DAY);
+  const child = state.children[0];
+
+  // Oversikt viser snarvei når barnet ikke har app-tilgang i skyen, og skjuler den når barnet har tilgang, er invitert eller i prøvemodus.
+  const cloudNoPhone = renderApp(viewModel(state, { role: "parent", tab: "oversikt", mode: "cloud", childAccounts: [], codeMembers: [] }));
+  assert.match(cloudNoPhone, /data-action="setup-child-phone" data-id="fugl"[^>]*>Koble til Fugls telefon ›<\/button>/);
+
+  const cloudConnected = renderApp(viewModel(state, { role: "parent", tab: "oversikt", mode: "cloud", childAccounts: ["fugl"], codeMembers: [] }));
+  assert.doesNotMatch(cloudConnected, /class="text-btn home-connect"/);
+
+  const cloudInvited = renderApp(viewModel({
+    ...state,
+    allowedEmails: [{ email: "fugl@example.com", role: "child", childId: "fugl", displayName: "Fugl" }],
+  }, { role: "parent", tab: "oversikt", mode: "cloud", childAccounts: [], codeMembers: [] }));
+  assert.doesNotMatch(cloudInvited, /class="text-btn home-connect"/);
+
+  const localOverview = renderApp(viewModel(state, { role: "parent", tab: "oversikt", mode: "local", childAccounts: [], codeMembers: [] }));
+  assert.doesNotMatch(localOverview, /class="text-btn home-connect"/);
+
+  // Tilkoblingskortet forklarer hvert valg tydelig og tipser om delt enhet når ingen telefon er koblet til.
+  const phoneCard = renderApp(viewModel(state, {
+    tab: "mer",
+    morePage: "familien",
+    mode: "cloud",
+    codeLogin: true,
+    screen: { type: "child", child, openAccess: true },
+  }));
+  assert.match(phoneCard, /Anbefalt uten e-post/);
+  assert.match(phoneCard, /Barnet har egen e-post eller Google-konto/);
+  assert.match(phoneCard, /Du får en engangskode du taster inn på barnets telefon/);
+  assert.match(phoneCard, /krysse av på din enhet fra Oversikt/);
+
+  // Garderoben viser antall åpne plagg totalt og per kategori, markerer låste plagg tydelig og har fjernet erstatningsteksten.
+  const room = renderApp(viewModel(state, {
+    role: "child",
+    tab: "meg",
+    dressing: { slot: "head", auto: true, clothes: { head: "cap", neck: "", tail: "", effect: "" } },
+  }));
+  assert.match(room, /\d+ av \d+ plagg åpnet/);
+  assert.match(room, /Ukeantrekk · /);
+  assert.match(room, /data-action="dress-slot" data-id="head"[\s\S]*?<small>\d+\/\d+<\/small>/);
+  assert.match(room, /class="locked" data-action="dress-item"/);
+  assert.match(room, /🔒 /);
+  assert.doesNotMatch(room, /dress-replace/);
+});

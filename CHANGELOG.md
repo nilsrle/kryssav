@@ -1,5 +1,20 @@
 # Endringslogg
 
+## 1.78.0 – 2026-12-30
+
+- Enklere tilkobling av barnets telefon: barnekortene på **Oversikt** viser nå en direkte snarvei **«Koble til [barnets] telefon ›»** for barn som ikke har app-tilgang eller ventende invitasjon ennå. I tilkoblingskortet har hvert valg (e-post, tall fra barnets telefon og engangskode) fått en kort forklaring som viser hva som anbefales uten e-post, sammen med et tips om delt enhet når barnet ikke har egen mobil.
+- Ryddigere Garderobe for barn: Garderoben viser nå hvor mange plagg barnet har åpnet totalt og i hver kategori (`Hode`, `Hals`, `Hale`, `Pynt`), skiller låste og åpne plagg tydeligere visuelt med stiplet ramme og lås-merke, viser når automatisk ukeantrekk er på, og fjerner unødvendig hjelpetekst over listen. Ingen endring i databaseskjema (fortsatt 1.76.0).
+
+## 1.77.0 – 2026-12-30
+
+- Delt enhet / barne-modus på forelderens telefon eller nettbrett: foreldre med yngre barn uten egen mobil kan nå åpne en aktiv barnevisning via **La [barnets navn] krysse av her** direkte fra barnekortet på **Oversikt** (eller fra forhåndsvisningen). Barnet kan huke av oppgaver, sjekklister, valgoppgaver og hverdagsplikter, sende inn til godkjenning og se fremdrift, lommebok, sparemål og godkjenningsfeiring – uten tilgang til forelderens innstillinger, utlogging eller konto. Retur til foreldervisning krever en egen bekreftelse. Ingen endring i databaseskjema (fortsatt 1.76.0).
+
+## 1.76.0 – 2026-12-30
+
+- Alderstilpasset barnevisning («Enkel visning» for eldre barn og ungdom): under **Meg → Innstillinger → Visning** kan barnet når som helst velge mellom **Med fugl** og **Enkel visning**. I enkel visning skjules fuglemaskoten i topplinjen, heiarop på Oppgaver og garderobe/pynt, «Fuglen min» erstattes av et nøytralt «Ukeoversikt»-kort med fremdrift og ukerekke, og godkjenningsfeiringen viser beløp og takk uten fugleprat. Alle opptjente plagg og fuglenavn tas vare på hvis man bytter tilbake.
+- Ikoner på hverdagsplikter: hverdagsplikter får nå gjenkjennelige ikoner hos både barn og foreldre (inkludert støtte for vanlige plikter som skittentøy, sengetøy og matboks), slik at yngre barn lettere skiller pliktene fra hverandre uten å lese all teksten.
+- Database (skjema 1.76.0): ny kolonne `bird_hidden` (`boolean not null default false`) på `public.children` og ny handling `set_bird_hidden` i `public.child_action` i `supabase/schema.sql` og `supabase/migrations/20261230170000_kryssav_1_76_bird_hidden.sql`.
+
 ## 1.75.0 – 2026-12-30
 
 - Enklere oppstart for foreldre og nye barn: ved første innlogging uten invitasjoner står «Opprett en ny familie» nå øverst og åpen som standard. Når du legger til flere barn under Mer → Familien → Barn, kan du velge en aldersbasert oppgavepakke direkte i skjemaet, «Ukeplan» starter lukket med tydelig sammendrag og har hurtigvalg for «Hver uke» og «Annenhver uke (to hjem)».

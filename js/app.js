@@ -148,6 +148,9 @@ const ui = {
   celebrate: null,
   preview: false,
   previewFrom: null,
+  // Barne-modus på forelderens enhet (1.77.0): aktiv avkrysning for barn uten egen telefon.
+  sharedChild: false,
+  sharedFrom: null,
   // Oppgaven barnet har åpnet i listen, med punktene og «Slik gjør du det».
   expandedId: null,
   // Barnet flytter oppgavene opp og ned.
@@ -311,7 +314,7 @@ function activeChild() {
 // Bare i minnet. Et annet barn, en annen familie og forhåndsvisning skal aldri få utkastet.
 function childDraftOwner() {
   const child = activeChild();
-  return role() === "child" && child && !ui.preview && ui.authView === "app"
+  return (role() === "child" || ui.sharedChild) && child && !ui.preview && ui.authView === "app"
     ? JSON.stringify([session?.user.id, familyId(), child.id]) : null;
 }
 
@@ -341,6 +344,7 @@ function viewModel() {
     reminderRanAt: mode === "cloud" && role() === "parent" ? ui.reminderRanAt : null,
     celebrate: ui.celebrate,
     preview: ui.preview,
+    sharedChild: ui.sharedChild,
     expandedId: ui.expandedId,
     reorder: ui.reorder,
     helpOpen: ui.helpOpen,
@@ -680,7 +684,7 @@ function readPushTarget() {
 function applyPushTarget() {
   if (!pushTarget) return;
   const tab = pushTabFor(pushTarget);
-  if (tab && !ui.preview) openPushTab(tab);
+  if (tab && !ui.preview && !ui.sharedChild) openPushTab(tab);
   pushTarget = null;
 }
 
@@ -695,7 +699,7 @@ async function openFromPush(tab, family) {
     return;
   }
   const own = pushTabFor(target);
-  if (!own || ui.preview) return;
+  if (!own || ui.preview || ui.sharedChild) return;
   openPushTab(own);
   Object.assign(ui, { notice: "", error: "" });
   render();
@@ -716,7 +720,7 @@ function render({ background = false } = {}) {
   }
   if (state) materialize(state, today());
   document.title = pageTitle();
-  root.classList.toggle("child-tabs", ui.authView === "app" && !!state && (role() === "child" || ui.preview));
+  root.classList.toggle("child-tabs", ui.authView === "app" && !!state && (role() === "child" || ui.preview || ui.sharedChild));
   const enteringWelcome = ui.authView === "denied" && !root.querySelector(".welcome");
   const focus = focusKey();
   const restoreReview = reviewDrafts();
@@ -846,7 +850,7 @@ async function persist(before, { background = false } = {}) {
     throw new Error(`${reason}${partialNote} ${identityLine()}`);
   }
   remember();
-  if (!background && !ui.notice) ui.notice = "Lagret.";
+  if (!background && !ui.notice && !ui.sharedChild) ui.notice = "Lagret.";
 }
 
 function cloudChild() {
@@ -1058,7 +1062,7 @@ function readSeenMap(key) {
 
 const CELEBRATE_WITHIN_MS = 1000 * 60 * 60 * 24 * 7;
 function maybeCelebrateApproval() {
-  if (role() !== "child" && !ui.preview) return;
+  if (role() !== "child" && !ui.preview && !ui.sharedChild) return;
   const child = activeChild();
   if (!child) return;
   const seen = seenPayouts();
@@ -1105,14 +1109,17 @@ function maybeCelebrateApproval() {
   storageSet("kryssav-sett-utbetaling", JSON.stringify([...seen]));
   storageSet("kryssav-sett-belop", JSON.stringify(seenAmounts));
   storageSet("kryssav-sett-takk", JSON.stringify(seenThanks));
-  if (!fresh.length && !garments.length) return;
+  const simple = !!child.birdHidden;
+  if (!fresh.length && (simple || !garments.length)) return;
   const { outfits, record } = birdAwards(state, today(), child.id, fresh);
   const lines = fresh.length ? [`${formatKr(amount)} godkjent.`] : [];
-  for (const outfit of outfits) lines.push(`Nytt antrekk til fuglen din – ${outfit.name}!`);
+  if (!simple) {
+    for (const outfit of outfits) lines.push(`Nytt antrekk til fuglen din – ${outfit.name}!`);
+  }
   if (record) lines.push(`Ny personlig rekord! ${record} ${record === 1 ? "uke" : "uker"} på rad.`);
-  if (garments.length) lines.push(`Nytt i garderoben – ${garments.map(g => g.name).join(", ")}!`);
+  if (!simple && garments.length) lines.push(`Nytt i garderoben – ${garments.map(g => g.name).join(", ")}!`);
   const newest = garments.at(-1);
-  const outfit = newest ? { [newest.slot]: newest.id } : outfits.at(-1)?.id;
+  const outfit = simple ? null : newest ? { [newest.slot]: newest.id } : outfits.at(-1)?.id;
   celebrate(fresh.length ? "Godkjent!" : "Nye plagg!", lines.join(" "), thanks, { outfit, record });
 }
 
@@ -1434,7 +1441,7 @@ function unsavedInput() {
 // kan få tilbake en kladd. Ingen takk eller beskjed lagres på telefonen.
 let reviewOwner = null;
 function reviewDrafts() {
-  const owner = state && role() === "parent" && !ui.preview && ui.authView === "app" && ui.tab === "godkjenning"
+  const owner = state && role() === "parent" && !ui.preview && !ui.sharedChild && ui.authView === "app" && ui.tab === "godkjenning"
     ? JSON.stringify([session?.user.id, familyId()]) : null;
   const drafts = [];
   if (owner && owner === reviewOwner) {
@@ -1456,7 +1463,7 @@ function reviewDrafts() {
 }
 
 function parentHasDraft(except = null, preserveReviews = false) {
-  if (!state || role() !== "parent" || ui.preview || ui.authView !== "app") return false;
+  if (!state || role() !== "parent" || ui.preview || ui.sharedChild || ui.authView !== "app") return false;
   return [...root.querySelectorAll("form[data-form]")].some(form =>
     form !== except && !form.matches(taskSelector) && !(preserveReviews && form.dataset.form === "approve") &&
     [...form.querySelectorAll("input:not([type=hidden]), textarea, select")].some(fieldChanged));
@@ -1871,6 +1878,21 @@ async function saveBirdSettings(form) {
   }
 }
 
+async function setBirdHidden(button) {
+  const child = activeChild();
+  if (!child || ui.preview || ui.sharedChild || ui.busy) return;
+  const hidden = button.dataset.hidden === "1";
+  if (!!child.birdHidden === hidden) return;
+  ui.settingsOpen = true;
+  ui.notePlace = "display-mode";
+  await commit(async () => {
+    if (cloudChild()) await childDo("set_bird_hidden", { hidden });
+    else child.birdHidden = hidden;
+    if (hidden) ui.dressing = null;
+    ui.notice = hidden ? "Byttet til enkel visning uten fugl." : "Fuglen er tilbake.";
+  });
+}
+
 async function onAction(button) {
   const action = button.dataset.action;
   // Flytt bare fokus. Utkast i begge gruppene skal bli stående.
@@ -1881,6 +1903,7 @@ async function onAction(button) {
     return;
   }
   if (action === "bird-goal") return chooseBirdGoal(button);
+  if (action === "bird-hidden") return setBirdHidden(button);
   if (action === "greet-bird") return playBirdTrick(button);
   document.querySelector(".bird-reply")?.remove();
   if (action.startsWith("dress-")) return dressBird(action, button.dataset.id);
@@ -1892,7 +1915,7 @@ async function onAction(button) {
     if (!["remove-image", "delete-chore"].includes(action) && taskDirty(task) &&
         !confirm("Forkaste endringene du ikke har lagret?")) return;
   }
-  const leavesPage = ["tab", "more-page", "more-back", "close-screen", "pick-child", "role", "preview", "logout", "exit-demo", "accept-invite", "restore-family"].includes(action);
+  const leavesPage = ["tab", "more-page", "more-back", "close-screen", "pick-child", "role", "preview", "shared-child", "logout", "exit-demo", "accept-invite", "restore-family"].includes(action);
   const safe = ["help", "step", "add-point", "remove-point", "icon-menu", "remove-image", "payer", "clear-pack", "plan-preset", "thanks-chip"].includes(action);
   const quick = action === "new-chore" ? button.closest('form[data-form="add-chore"]') : null;
   const submitting = quick || (["counter-mission", "reject-mission"].includes(action) ? button.closest("form") : null);
@@ -2036,6 +2059,8 @@ async function onAction(button) {
     ui.roleLocal = button.dataset.role;
     ui.tab = null;
     ui.preview = false;
+    ui.sharedChild = false;
+    ui.sharedFrom = null;
     storageSet("kryssav-rolle", ui.roleLocal);
     if (button.dataset.child) chooseChild(button.dataset.child);
     maybeCelebrateApproval();
@@ -2148,8 +2173,46 @@ async function onAction(button) {
       ui.tab = ui.previewFrom;
       ui.previewFrom = null;
     }
+    ui.sharedChild = false;
+    ui.sharedFrom = null;
     ui.preview = !ui.preview;
     ui.notice = ui.preview ? PREVIEW_NOTICE : "";
+    render();
+    window.scrollTo(0, 0);
+    return;
+  }
+  if (action === "shared-child") {
+    if (role() !== "parent") return;
+    if (button.dataset.child) chooseChild(button.dataset.child);
+    if (!ui.sharedChild) {
+      ui.sharedFrom = ui.preview ? ui.previewFrom : ui.tab;
+      ui.preview = false;
+      ui.previewFrom = null;
+      ui.sharedChild = true;
+      ui.tab = "oppgaver";
+      ui.screen = null;
+      ui.morePage = null;
+      ui.expandedId = null;
+      ui.reorder = false;
+      ui.notice = "";
+      ui.error = "";
+      maybeCelebrateApproval();
+      render();
+      window.scrollTo(0, 0);
+    }
+    return;
+  }
+  if (action === "exit-shared-child") {
+    if (!ui.sharedChild) return;
+    if (!confirm("Gå tilbake til foreldervisning? Spør en voksen først.")) return;
+    ui.sharedChild = false;
+    ui.tab = ui.sharedFrom || "oversikt";
+    ui.sharedFrom = null;
+    ui.expandedId = null;
+    ui.reorder = false;
+    ui.celebrate = null;
+    ui.notice = "";
+    ui.error = "";
     render();
     window.scrollTo(0, 0);
     return;
@@ -2157,6 +2220,9 @@ async function onAction(button) {
   if (ui.preview && ["toggle", "criterion", "up", "down", "pick", "unpick", "submit-week", "duty", "save-reminder", "clear-reminder", "withdraw-mission", "answer-offer"].includes(action)) {
     ui.notice = "Dette er bare en forhåndsvisning. Ingenting lagres.";
     render();
+    return;
+  }
+  if (ui.sharedChild && ["save-reminder", "clear-reminder", "withdraw-mission", "answer-offer", "end-goal"].includes(action)) {
     return;
   }
   if (action === "close-screen") {
@@ -2312,7 +2378,7 @@ async function onAction(button) {
       if (!wasChecked && state.instances.find(item => item.id === id)?.checked && ui.expandedId === id) ui.expandedId = null;
     });
     const child = activeChild();
-    if (!wasChecked && !ui.error && owner && owner === childDraftOwner() && !child.birdQuiet &&
+    if (!wasChecked && !ui.error && owner && owner === childDraftOwner() && !child.birdQuiet && !child.birdHidden &&
         state.instances.find(item => item.id === id)?.checked) {
       const period = state.periods[instance.periodId];
       const items = state.instances.filter(item => item.periodId === instance.periodId && item.status !== "taken");
@@ -2761,6 +2827,8 @@ async function logout() {
   // En telefon som logget inn med kode, har ingen e-post å logge inn med igjen.
   if (ui.anonymous && !confirm("Du logget inn med kode. Logger du ut, trenger du en ny kode fra en voksen for å komme inn igjen. Vil du logge ut?")) return;
   ui.preview = false;
+  ui.sharedChild = false;
+  ui.sharedFrom = null;
   // Varsler slås av på telefonen før utloggingen, mens databasen fortsatt vet hvem som er logget inn.
   await stopPush(true);
   forgetSignedIn();
@@ -2820,6 +2888,8 @@ function enterDemo() {
     roleLocal: "child",
     tab: null,
     preview: false,
+    sharedChild: false,
+    sharedFrom: null,
     screen: null,
     morePage: null,
     dressing: null,
@@ -2845,6 +2915,8 @@ function exitDemo() {
     loginStep: "start",
     tab: null,
     preview: false,
+    sharedChild: false,
+    sharedFrom: null,
     screen: null,
     morePage: null,
     dressing: null,
@@ -3646,7 +3718,7 @@ function clockTime(iso) {
 }
 
 async function submitFeedback(form) {
-  if (mode !== "cloud" || !familyId() || ui.preview || form.dataset.sending) return;
+  if (mode !== "cloud" || !familyId() || ui.preview || ui.sharedChild || form.dataset.sending) return;
   const data = new FormData(form);
   const message = data.get("message").trim();
   const status = form.querySelector('[role="status"], [role="alert"]');
@@ -3720,6 +3792,7 @@ async function onSubmit(form) {
       render();
       return;
     }
+    if (ui.sharedChild) return;
     const child = activeChild();
     if (!child) return;
     const input = readMissionForm(form);
@@ -3749,6 +3822,7 @@ async function onSubmit(form) {
       render();
       return;
     }
+    if (ui.sharedChild) return;
     const child = activeChild();
     if (!child) return;
     const input = {

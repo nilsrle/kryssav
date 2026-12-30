@@ -25,24 +25,30 @@ export function dressingRoom(vm) {
   const christmas = today.slice(5, 7) === "12";
   const wearing = GARMENTS.filter(g => clothes[g.slot] === g.id);
   const locked = wearing.filter(g => !hasGarment(g, progress));
+  const visibleGarments = GARMENTS.filter(g => g.id !== "royal" || hasGarment(g, progress));
+  const unlockedTotal = visibleGarments.filter(g => hasGarment(g, progress)).length;
   const options = [{ id: "", name: "Ingen", at: 0 },
-    ...GARMENTS.filter(g => g.slot === slot && (g.id !== "royal" || hasGarment(g, progress)))
+    ...visibleGarments.filter(g => g.slot === slot)
       .sort((a, b) => Number(hasGarment(b, progress)) - Number(hasGarment(a, progress)))];
   const description = wearing.map(g => g.name).join(", ") || "Uten pynt";
+  const stageSub = trial ? garmentGoal(trial, progress) : auto ? `Ukeantrekk · ${description}` : description;
   const goal = BIRD_GOALS.find(g => g.id === child.birdGoal);
   const saveLabel = vm.error ? "Prøv igjen" : dressing.favoriteChange === true ? "Bruk og lagre favoritt" :
     dressing.favoriteChange === false ? "Bruk og fjern favoritt" : "Bruk antrekket";
   return `<main class="dressing" data-notes="wardrobe">
     <div class="dress-header">
       <div class="dress-title">
-        <h1 id="dress-title" tabindex="-1">Garderoben</h1>
+        <div class="dress-title-group">
+          <h1 id="dress-title" tabindex="-1">Garderoben</h1>
+          <p class="tiny">${unlockedTotal} av ${visibleGarments.length} plagg åpnet</p>
+        </div>
         <button type="button" class="text-btn" data-action="dress-cancel">Avbryt</button>
       </div>
       <div class="dress-stage">
         ${birdMarkup(shown, "calm", true)}
         <div role="status">
           <strong>${trial ? `Prøver ${trial.name.toLowerCase()}` : e(child.birdName || "Fuglen min")}</strong>
-          <span>${trial ? garmentGoal(trial, progress) : e(description)}</span>
+          <span>${e(stageSub)}</span>
         </div>
       </div>
       ${trial ? `<div class="trial-actions">
@@ -53,21 +59,21 @@ export function dressingRoom(vm) {
       ${placedNotes(vm, "wardrobe")}
     </div>
     <div class="dress-slots" role="group" aria-label="Velg kategori">
-      ${Object.entries(SLOTS).map(([id, label]) => `<button type="button" data-action="dress-slot" data-id="${id}" aria-pressed="${id === slot}">
-        <span aria-hidden="true">${({ head:"🧢", neck:"🧣", tail:"🎀", effect:"✨" })[id]}</span>${label}</button>`).join("")}
+      ${Object.entries(SLOTS).map(([id, label]) => {
+        const slotItems = visibleGarments.filter(g => g.slot === id);
+        const slotOwned = slotItems.filter(g => hasGarment(g, progress)).length;
+        return `<button type="button" data-action="dress-slot" data-id="${id}" aria-pressed="${id === slot}">
+          <span aria-hidden="true">${({ head:"🧢", neck:"🧣", tail:"🎀", effect:"✨" })[id]}</span>${label}<small>${slotOwned}/${slotItems.length}</small></button>`;
+      }).join("")}
     </div>
-    ${(() => {
-      const current = !trial && clothes[slot] ? GARMENTS.find(g => g.id === clothes[slot]) : null;
-      return current ? `<p class="tiny dress-replace">Velger du et nytt plagg her, erstatter det «${e(current.name)}».</p>` : "";
-    })()}
     <div class="garments count-${options.length}" role="group" aria-label="${SLOTS[slot]}">
       ${options.map(g => {
         const chosen = (trial ? trial.id : clothes[slot]) === g.id;
         const unavailable = !hasGarment(g, progress);
-        return `<button type="button" data-action="dress-item" data-id="${g.id}" aria-pressed="${chosen}">
+        return `<button type="button" class="${unavailable ? "locked" : ""}" data-action="dress-item" data-id="${g.id}" aria-pressed="${chosen}">
           ${birdMarkup({ [slot]: g.id }, "calm", true)}
           <strong>${g.name}</strong>
-          <span>${unavailable ? chosen ? "Prøver" : `Låst · ${garmentGoal(g, progress, true)}` : chosen ? "✓ Valgt" : "Velg"}</span>
+          <span>${unavailable ? chosen ? "Prøver" : `🔒 ${garmentGoal(g, progress, true)}` : chosen ? "✓ Valgt" : "Velg"}</span>
         </button>`;
       }).join("")}
     </div>
@@ -88,10 +94,10 @@ export function dressingRoom(vm) {
         <button class="ghost" type="button" data-action="dress-settings">Navn og personlighet</button>
       </div>
     </details>
-    <div class="dress-goal">
-      ${trial ? "" : goal ? `<strong>Plaggmål · ${goal.name}</strong>
+    <div class="dress-goal${!trial && goal ? " active" : ""}">
+      ${trial ? "" : goal ? `<span><strong>Plaggmål · ${goal.name}</strong></span>
         <button class="text-btn" type="button" data-action="bird-goal" data-id="">Velg automatisk</button>`
-        : BIRD_GOALS.some(g => !hasGarment(g, progress)) ? '<p class="tiny">Prøv et låst plagg for å velge det som mål.</p>' : ""}
+        : BIRD_GOALS.some(g => !hasGarment(g, progress)) ? '<p class="tiny">Trykk på et låst plagg for å prøve det eller velge det som mål.</p>' : ""}
     </div>
     <div class="dress-footer">
       ${trial ? `<p class="tiny">Du lagrer antrekket uten ${trial.name.toLowerCase()}.</p>` : ""}
@@ -123,6 +129,7 @@ function birdCloset(child, vm) {
             </label>`).join("")}
         </fieldset>
         <label class="checkline"><input type="checkbox" name="quiet" ${child.birdQuiet ? "checked" : ""}>Slå av både bevegelse og heiarop på Oppgaver</label>
+        <p class="tiny">Vil du skjule fuglen helt? Velg «Enkel visning» under Meg → Innstillinger.</p>
         <button type="submit" class="primary">Lagre fuglen</button>
       </fieldset>
     </form>

@@ -2290,6 +2290,7 @@ alter table public.children add column if not exists bird_name text not null def
 alter table public.children add column if not exists bird_outfit text not null default 'auto'
   check (bird_outfit in ('auto','base','bow','beanie','scarf','crown','stars'));
 alter table public.children add column if not exists bird_quiet boolean not null default false;
+alter table public.children add column if not exists bird_hidden boolean not null default false;
 
 alter table public.children add column if not exists bird_wardrobe jsonb;
 alter table public.children add column if not exists bird_favorite jsonb;
@@ -2353,6 +2354,11 @@ begin
       raise exception 'velg et gyldig plaggmål';
     end if;
     update public.children set bird_goal = payload->>'goal' where id = me;
+  elsif action = 'set_bird_hidden' then
+    if not (payload ? 'hidden') or jsonb_typeof(payload->'hidden') <> 'boolean' then
+      raise exception 'velg en visning';
+    end if;
+    update public.children set bird_hidden = (payload->>'hidden')::boolean where id = me;
   elsif action in ('set_bird', 'set_wardrobe') then
     if action = 'set_wardrobe' then
       clothes := nullif(payload->'clothes', 'null'::jsonb);
@@ -4476,6 +4482,6 @@ grant execute on function public.feedback_pending(), public.feedback_ack(uuid[])
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.73.0')
+  values (true, '1.76.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 

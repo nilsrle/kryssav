@@ -168,4 +168,4 @@ select test.ok(exists(select 1 from information_schema.columns where table_schem
   'Kolonnen start_kr på goals består etter ny kjøring');
 select test.ok(not has_function_privilege('anon', 'public.give_bonus(text, text, text, int, text, text)', 'execute'),
   'anon kan ikke kalle give_bonus etter ny kjøring');
-select test.ok((select version from public.schema_version) = '1.73.0', 'Databasen er 1.73.0');
+select test.ok((select version from public.schema_version) = '1.76.0', 'Databasen er 1.76.0');

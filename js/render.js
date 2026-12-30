@@ -242,7 +242,7 @@ export function renderApp(vm) {
   if (vm.authView === "loading") return `<main class="login"><p>Laster…</p></main>`;
   if (vm.authView === "login") return loginView(vm);
   if (vm.authView === "denied") return deniedView(vm);
-  const role = vm.preview ? "child" : vm.role;
+  const role = vm.preview || vm.sharedChild ? "child" : vm.role;
   // Kun dette kallet deler beregningene. Neste tegning får alltid ferske data.
   const index = vm.state ? indexInstances(vm.state) : null;
   if ((role === "child" && vm.child) || (vm.celebrate && !vm.celebrate.outfit)) {
@@ -258,14 +258,15 @@ export function renderApp(vm) {
 
 function celebrateOverlay(vm) {
   if (!vm.celebrate) return "";
+  const simple = !!vm.child?.birdHidden;
   return `
-    <dialog class="celebrate" aria-labelledby="celebrate-title">
+    <dialog class="celebrate${simple ? " simple" : ""}" aria-labelledby="celebrate-title">
       <canvas id="confetti" aria-hidden="true"></canvas>
-      ${birdMarkup(vm.celebrate.outfit || birdClothes(vm.child, vm.bird), "happy")}
+      ${simple ? '<div class="celebrate-badge" aria-hidden="true">🎉</div>' : birdMarkup(vm.celebrate.outfit || birdClothes(vm.child, vm.bird), "happy")}
       <h2 id="celebrate-title">${e(vm.celebrate.title)}</h2>
       <p>${e(vm.celebrate.text)}</p>
       ${vm.celebrate.quote ? `<blockquote class="thanks"><p>«${e(vm.celebrate.quote)}»</p><footer>Hilsen fra en forelder</footer></blockquote>` : ""}
-      <button class="primary" type="button" data-action="close-celebrate" autofocus>Hurra</button>
+      <button class="primary" type="button" data-action="close-celebrate" autofocus>${simple ? "Flott!" : "Hurra"}</button>
     </dialog>`;
 }
 
@@ -273,8 +274,8 @@ function notice(vm) {
   const local = vm.mode === "local"
     ? `<div class="local-banner"><span><strong>Prøvemodus</strong> · lagres bare her</span>
         <div class="roles" aria-label="Bytt rolle">
-          ${(vm.children || []).map((child) => `<button type="button" data-action="role" data-role="child" data-child="${e(child.id)}" class="${vm.role === "child" && !vm.preview && vm.child?.id === child.id ? "on" : ""}">${e(child.name)}</button>`).join("")}
-          <button type="button" data-action="role" data-role="parent" class="${vm.role === "parent" && !vm.preview ? "on" : ""}">Forelder</button>
+          ${(vm.children || []).map((child) => `<button type="button" data-action="role" data-role="child" data-child="${e(child.id)}" class="${vm.role === "child" && !vm.preview && !vm.sharedChild && vm.child?.id === child.id ? "on" : ""}">${e(child.name)}</button>`).join("")}
+          <button type="button" data-action="role" data-role="parent" class="${vm.role === "parent" && !vm.preview && !vm.sharedChild ? "on" : ""}">Forelder</button>
           ${vm.canLeaveDemo ? `<button type="button" class="demo-exit" data-action="exit-demo">Logg inn</button>` : ""}
         </div>
       </div>`
@@ -336,12 +337,29 @@ function childWeekLine(vm) {
   return `<p class="week-line">${e(many ? `Hos ${homeName(state)} · ${when.charAt(0).toLowerCase()}${when.slice(1)}` : when)}</p>`;
 }
 
+// Når en forelder åpner barnets side: enten lesevisning (preview) eller aktiv barne-modus på delt enhet (sharedChild).
+function childModeBar(vm) {
+  if (vm.sharedChild) {
+    return `<div class="shared-bar" role="status">
+      <span class="tiny"><strong>${e(vm.child?.name || "Barnet")}</strong> · delt enhet</span>
+      <button class="text-btn" type="button" data-action="exit-shared-child">Tilbake til forelder</button>
+    </div>`;
+  }
+  if (vm.preview) {
+    return `<div class="shared-bar preview-bar">
+      <button class="text-btn" type="button" data-action="preview">Tilbake til forelder</button>
+      <button class="ghost" type="button" data-action="shared-child">La ${e(vm.child?.name || "barnet")} krysse av her</button>
+    </div>`;
+  }
+  return "";
+}
+
 function childView(vm) {
   if (!vm.child) {
     return `<main class="login">${birdMarkup("base", "calm")}<h1>Ingen barn ennå</h1><p>En forelder må legge til et barn under Mer → Familien → Barn.</p></main>`;
   }
   const tab = vm.tab === "meg" || vm.tab === "oppdrag" ? vm.tab : "oppgaver";
-  if (vm.dressing && tab === "meg" && !vm.preview) return dressingRoom(vm);
+  if (vm.dressing && tab === "meg" && !vm.preview && !vm.sharedChild) return dressingRoom(vm);
   const page = tab === "meg" ? childMine(vm) : tab === "oppdrag" ? childMissions(vm) : childTasks(vm);
   const offers = missionsFor(vm.state, vm.child.id).filter((mission) => mission.status === "countered").length;
   return `
@@ -370,7 +388,7 @@ function childTasks(vm) {
     <div class="split${lists ? " two" : ""}">
       <div class="split-side">
         ${childHeader(vm)}
-        ${vm.preview ? `<button class="text-btn" type="button" data-action="preview">Tilbake til forelder</button>` : ""}
+        ${childModeBar(vm)}
         ${childWeekLine(vm)}
         ${period?.feedback ? `<div class="note"><strong>Fra en forelder</strong><p>${e(period.feedback)}</p></div>` : ""}
         ${lists ? lists.side : ""}
@@ -412,14 +430,14 @@ function childMissions(vm) {
   const rest = missions.filter((mission) => mission.status !== "countered").slice(0, 12);
   const full = openMissions(state, child.id).length >= MAX_OPEN_MISSIONS;
   const draft = vm.missionDraft || {};
-  const locked = vm.preview ? "disabled" : "";
+  const locked = vm.preview || vm.sharedChild ? "disabled" : "";
   // Fra 1.23.3: svarene og forslagene står først. Skjemaet er lukket bak «Foreslå noe nytt», unntatt før
   // det første forslaget, når det er noe skrevet som ikke kom frem (missionDraft), og når barnet har åpnet det.
   const first = !missions.length;
   const showForm = first || vm.missionFormOpen || !!vm.missionDraft;
   return `
     ${childHeader(vm)}
-    ${vm.preview ? `<button class="text-btn" type="button" data-action="preview">Tilbake til forelder</button>` : ""}
+    ${childModeBar(vm)}
     ${offers.map((mission) => `
       <article class="card stack mission">
         <div class="row"><h3>${e(mission.title)}</h3>${MISSION_PILL.countered}</div>
@@ -428,7 +446,9 @@ function childMissions(vm) {
         <button class="primary" type="button" data-action="answer-offer" data-accept="1" data-id="${e(mission.id)}" ${locked}>Ja, ${e(formatKr(mission.offerKr))}</button>
         <button class="ghost" type="button" data-action="answer-offer" data-accept="0" data-id="${e(mission.id)}" ${locked}>Nei takk</button>
       </article>`).join("")}
-    ${full
+    ${vm.sharedChild
+      ? `<section class="card"><h3>Ekstraoppgaver</h3><p class="tiny">På delt enhet kan du se ekstraoppgaver her. For å sende egne forslag trenger du egen innlogging på din egen enhet.</p></section>`
+      : full
       ? `<section class="card">${helpTitle("Foreslå en ekstraoppgave", "oppdrag", vm)}${missionHelp(vm)}<p>Du har ${MAX_OPEN_MISSIONS} forslag som venter på svar. Vent til en voksen har svart før du sender flere.</p></section>`
       : showForm ? `<form class="card stack" data-form="propose-mission">
       ${helpTitle("Foreslå en ekstraoppgave", "oppdrag", vm)}
@@ -503,11 +523,20 @@ function childMine(vm) {
     streak.pendingWouldQualify ? "Du har gjort din del. Uken teller når en forelder har godkjent den." : "",
     failed ? "Ny sjanse neste uke!" : "",
   ].filter(Boolean).map((line) => `<p class="tiny">${e(line)}</p>`).join("");
-  return `
-    ${childHeader(vm, false)}
-    ${vm.preview ? `<button class="text-btn" type="button" data-action="preview">Tilbake til forelder</button>` : ""}
-    ${childWalletCard(wallet, vm, paused || !current ? "" : weekBonus(vm, current))}
-    ${goalCard(vm)}
+  const weekStatus = progress?.total ? `<p><strong>${progress.done} av ${progress.total}</strong> ${progress.total === 1 ? "oppgave" : "oppgaver"} gjort denne uken</p>
+          <progress max="${progress.total}" value="${progress.done}" aria-label="Oppgaver denne uken"></progress>`
+    : `<p class="tiny">${paused ? "Pause denne uken" : "Ingen oppgaver nå"}</p>`;
+  const progressCard = child.birdHidden ? `
+    <section class="card streak-card">
+      <h2>Ukeoversikt</h2>
+      ${weekStatus}
+      <details class="bird-rules">
+        <summary>${streak.streak ? flameMarkup() : ""}<strong>${run}</strong>${record}</summary>
+        ${streak.completedWeeks ? `<p class="tiny">${streak.completedWeeks} ${streak.completedWeeks === 1 ? "hel uke" : "hele uker"} totalt.</p>` : ""}
+        <p class="tiny">Send inn alle vanlige oppgaver i tide og få dem godkjent for å få en hel uke. Ekstraoppgaver er frivillige.</p>
+      </details>
+      ${streakNotes}
+    </section>` : `
     <section class="card bird-card">
       <h2>Fuglen min</h2>
       <div class="mascot">
@@ -517,9 +546,7 @@ function childMine(vm) {
         </button>
         <div>
           ${child.birdName ? `<h3>${e(child.birdName)}</h3>` : ""}
-          ${progress?.total ? `<p><strong>${progress.done} av ${progress.total}</strong> ${progress.total === 1 ? "oppgave" : "oppgaver"} gjort denne uken</p>
-          <progress max="${progress.total}" value="${progress.done}" aria-label="Oppgaver denne uken"></progress>`
-            : `<p class="tiny">${paused ? "Pause denne uken" : "Ingen oppgaver nå"}</p>`}
+          ${weekStatus}
         </div>
       </div>
       <details class="bird-rules">
@@ -529,13 +556,36 @@ function childMine(vm) {
       </details>
       ${streakNotes}
       ${birdGoalCard(child, bird)}
-      ${vm.preview ? "" : '<button class="ghost dress-open" type="button" data-action="dress-open">Kle på fuglen</button>'}
-    </section>
+      ${vm.preview || vm.sharedChild ? "" : '<button class="ghost dress-open" type="button" data-action="dress-open">Kle på fuglen</button>'}
+    </section>`;
+  return `
+    ${childHeader(vm, false)}
+    ${childModeBar(vm)}
+    ${childWalletCard(wallet, vm, paused || !current ? "" : weekBonus(vm, current))}
+    ${goalCard(vm)}
+    ${progressCard}
     ${thanks ? `<blockquote class="card thanks"><p>«${e(thanks)}»</p><footer>Siste takk fra en forelder</footer></blockquote>` : ""}
     ${achievedList(vm.state, child.id, vm.index)}
-    ${feedbackCard(vm)}
-    ${childSettings(vm)}
+    ${vm.sharedChild ? "" : feedbackCard(vm)}
+    ${vm.sharedChild ? "" : childSettings(vm)}
   `;
+}
+
+function displayModeCard(vm) {
+  const child = vm.child;
+  if (!child) return "";
+  const locked = vm.preview ? "disabled" : "";
+  const simple = !!child.birdHidden;
+  return `
+    <section class="card stack display-mode" data-notes="display-mode">
+      <h3>Visning</h3>
+      <p class="tiny">Velg om du vil ha fuglen på sidene dine, eller en enklere visning uten fugl og pynt. Du kan bytte når som helst, og plaggene dine blir tatt vare på.</p>
+      <div class="chip-row" role="group" aria-label="Visning">
+        <button class="chip-btn" type="button" data-action="bird-hidden" data-hidden="0" aria-pressed="${simple ? "false" : "true"}" ${locked}>Med fugl</button>
+        <button class="chip-btn" type="button" data-action="bird-hidden" data-hidden="1" aria-pressed="${simple ? "true" : "false"}" ${locked}>Enkel visning</button>
+      </div>
+      ${placedNotes(vm, "display-mode")}
+    </section>`;
 }
 
 // Meg er fuglen, pengene og sparemålet. Det barnet sjelden trenger, ligger samlet bak én lukket
@@ -543,6 +593,7 @@ function childMine(vm) {
 // siden tegnes på nytt, for eksempel etter «Lagre påminnelse».
 function childSettings(vm) {
   const inner = [
+    vm.role === "parent" ? "" : displayModeCard(vm),
     vm.role === "parent" ? "" : pushSection(vm),
     vm.role === "parent" ? "" : reminderCard(vm.state, vm.child, placedNotes(vm, "reminder")),
     familySwitcher(vm),
@@ -678,8 +729,9 @@ function goalCard(vm) {
   if (!child) return "";
   const progress = goalProgress(vm.state, child.id);
   const done = achievedGoals(vm.state, child.id);
-  const locked = vm.preview ? "disabled" : "";
+  const locked = vm.preview || vm.sharedChild ? "disabled" : "";
   if (!progress) {
+    if (vm.sharedChild) return achievedGoalsList(done);
     return `
     <details class="card goal goal-new">
       <summary>Lag sparemål</summary>
@@ -704,12 +756,12 @@ function goalCard(vm) {
       ${goalBar(progress)}
       ${reached ? `<div class="goal-celebrate"><span class="goal-trophy" aria-hidden="true">🎉</span><strong>Hurra! Målet er nådd!</strong></div>` : ""}
       <p class="tiny">${e(reached ? reachedText : pendingText)}</p>
-      ${reached ? `<button class="primary" type="button" data-action="end-goal" data-reached="1" ${locked}>Lag et nytt mål</button>` : ""}
-      <details class="goal-edit">
+      ${vm.sharedChild ? "" : reached ? `<button class="primary" type="button" data-action="end-goal" data-reached="1" ${locked}>Lag et nytt mål</button>` : ""}
+      ${vm.sharedChild ? "" : `<details class="goal-edit">
         <summary>Endre målet</summary>
         ${goalForm(vm, goal, "Lagre")}
         ${reached ? "" : `<button class="text-btn" type="button" data-action="end-goal" ${locked}>Avslutt målet</button>`}
-      </details>
+      </details>`}
     </section>
     ${achievedGoalsList(done)}`;
 }
@@ -790,12 +842,12 @@ function achievedList(state, childId, index) {
     </details>`;
 }
 
-// Én fugl i toppen. På Meg står den store fuglen lenger ned, så der vises bare hilsenen.
+// Én fugl i toppen. På Meg står den store fuglen lenger ned, og i enkel visning skjules fuglen.
 function childHeader(vm, mascot = true) {
   return `
     <header class="top compact">
       <div><h1>Hei, ${e(vm.child?.name || "du")}</h1></div>
-      ${mascot ? birdMarkup(birdClothes(vm.child, vm.bird), vm.celebrate ? "happy" : "calm", true) : ""}
+      ${mascot && !vm.child?.birdHidden ? birdMarkup(birdClothes(vm.child, vm.bird), vm.celebrate ? "happy" : "calm", true) : ""}
     </header>
   `;
 }
@@ -1066,6 +1118,7 @@ function dutiesBlock(vm) {
         <button class="check" type="button" data-action="duty" data-id="${e(duty.id)}" aria-pressed="${done ? "true" : "false"}" aria-label="${e(duty.title)}">
           <span class="box"></span>
         </button>
+        <span class="chore-icon small" aria-hidden="true">${e(guessIcon(duty.title))}</span>
         <div class="duty-body"><h2>${e(duty.title)}</h2></div>
       </article>`;
     }).join("")}
@@ -1230,6 +1283,7 @@ function overviewChild(vm, child, pending, unpaid) {
     : left ? `${left} gjenstår` : "Alt er huket av";
   const id = e(child.id);
   const name = e(child.name);
+  const needsPhone = vm.mode === "cloud" && vm.childAccounts != null && childAccess(vm, child) === "Ingen app-tilgang";
   return `<article class="card home-child">
     <div class="home-title">
       <h3>${name}</h3>
@@ -1245,6 +1299,10 @@ function overviewChild(vm, child, pending, unpaid) {
     <div class="home-links">
       <button type="button" data-action="tab" data-tab="uker" data-child="${id}" aria-label="Se uker for ${name}">${DOCK_ICONS.uker}Se uker</button>
       <button type="button" data-action="preview" data-child="${id}">Se ${e(possessive(child.name))} side</button>
+    </div>
+    <div class="home-child-foot">
+      <button class="ghost shared-open" type="button" data-action="shared-child" data-child="${id}">La ${name} krysse av her</button>
+      ${needsPhone ? `<button class="text-btn home-connect" type="button" data-action="setup-child-phone" data-id="${id}">Koble til ${e(possessive(child.name))} telefon ›</button>` : ""}
     </div>
   </article>`;
 }
@@ -1451,7 +1509,7 @@ function choresTab(vm) {
       ${duties.map((duty) => `
         <div class="edit-row">
           ${vm.reorder ? moveButtons("duty", duty.id, duty.title) : ""}
-          <button class="edit-main" type="button" data-action="edit-duty" data-id="${e(duty.id)}" aria-label="Endre ${e(duty.title)}"><span>${e(duty.title)}</span>${many && !duty.childId ? `<span class="pill">Alle barna</span>` : ""}${vm.reorder ? "" : `<span class="chevron" aria-hidden="true">✎</span>`}</button>
+          <button class="edit-main" type="button" data-action="edit-duty" data-id="${e(duty.id)}" aria-label="Endre ${e(duty.title)}"><span class="edit-title"><span class="chore-icon small" aria-hidden="true">${e(guessIcon(duty.title))}</span><span>${e(duty.title)}</span></span>${many && !duty.childId ? `<span class="pill">Alle barna</span>` : ""}${vm.reorder ? "" : `<span class="chevron" aria-hidden="true">✎</span>`}</button>
         </div>`).join("")}
       ${duties.length ? "" : `<p class="tiny">Ingen hverdagsplikter ennå. Det er små ting uten lønn, som å re opp sengen.</p>`}
       <form class="field" data-form="add-duty">
@@ -1946,6 +2004,11 @@ function childPhoneCard(child, vm) {
       </form>`,
   }[way] || "";
   const box = { email: inviteBox(vm), number: pairedBox(vm), code: joinCodeBox(vm) }[way] || "";
+  const wayHints = {
+    email: "Barnet har egen e-post eller Google-konto",
+    number: "Anbefalt uten e-post · barnet viser et tall på sin telefon",
+    code: "Du får en engangskode du taster inn på barnets telefon",
+  };
   return `
     <section class="card stack child-phone" id="child-phone" data-notes="child-phone">
       ${helpTitle(fresh ? `Skal ${name} ha appen på sin egen telefon?` : `Telefonen til ${name}`, "barnetelefon", vm)}
@@ -1957,10 +2020,10 @@ function childPhoneCard(child, vm) {
       ])}
       ${emails.map((person) => `<div class="row"><span>Med e-post<br><span class="tiny">${e(person.email)}</span></span><span class="row-actions"><button class="tiny-btn" type="button" data-action="share-invite" data-email="${e(person.email)}" aria-label="Del invitasjonen til ${e(person.email)}">Del</button><button class="tiny-btn" type="button" data-action="delete-email" data-email="${e(person.email)}" aria-label="Fjern ${e(person.email)}">Fjern</button></span></div>`).join("")}
       ${phones.map((device) => `<div class="row"><span>Med kode eller tall<br><span class="tiny">Med siden ${e(formatDate(device.since))}</span></span><button class="tiny-btn" type="button" data-action="remove-code-member" data-user="${e(device.userId)}" data-name="${e(name)}">Fjern</button></div>`).join("")}
-      ${emails.length || phones.length ? "" : `<p class="tiny">Ingen telefon er koblet til ${e(name)} ennå.</p>`}
+      ${emails.length || phones.length ? "" : `<p class="tiny">Ingen telefon er koblet til ${e(name)} ennå.</p><p class="tiny">Har ikke ${e(name)} egen telefon? Du kan også la ${e(name)} krysse av på din enhet fra Oversikt.</p>`}
       <p class="tiny" id="child-way">Hvordan skal ${e(name)} logge inn?</p>
       <div class="way-choice" role="group" aria-labelledby="child-way">
-        ${ways.map((item) => `<button class="ghost" type="button" data-action="add-way" data-way="${item}" aria-pressed="${item === way ? "true" : "false"}">${ADD_WAY_LABELS[item]}</button>`).join("")}
+        ${ways.map((item) => `<button class="ghost way-option" type="button" data-action="add-way" data-way="${item}" aria-pressed="${item === way ? "true" : "false"}"><strong>${ADD_WAY_LABELS[item]}</strong><small>${wayHints[item]}</small></button>`).join("")}
       </div>
       ${intro ? `<p class="tiny${way === "number" ? " pair-help" : ""}">${e(intro)}</p>` : ""}
       ${form}
@@ -2397,7 +2460,7 @@ function settingsTab(vm) {
 
 // Menyen: én rad per side, med det viktigste fra siden under navnet, så forelderen vet hva som står der.
 function feedbackCard(vm) {
-  if (vm.mode !== "cloud" || vm.preview) return "";
+  if (vm.mode !== "cloud" || vm.preview || vm.sharedChild) return "";
   const child = vm.role === "child";
   return `<details class="card settings feedback">
     <summary>${child ? "Hva synes du om KryssAv?" : "Gi tilbakemelding"}</summary>
