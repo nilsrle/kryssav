@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 1.71.0 – 2026-12-30
+
+- «Kom i gang»-sjekkliste på Oversikt for nye familier i skymodus: viser status og ett-trykks snarveier for å legge til oppgaver, koble til barnets telefon (åpner «Tilgang til appen» direkte) og slå på varsler når nettleseren støtter det. Kortet forsvinner automatisk så snart alle steg er gjort eller familien har sin første utbetaling, og kan også skjules med «Skjul». Ingen endring i databaseskjema (fortsatt 1.70.0).
+
 ## 1.70.0 – 2026-12-30
 
 - Engangsoppgaver fra foreldre («Ekstrajobb denne uken»): foreldre kan legge ut engangsjobber for denne uken rett fra Oversikt eller under Oppgaver – enten til ett barn eller felles («førstemann til mølla») for alle barna med åpen uke. Ekstrajobbene gjentar seg ikke neste uke, gir penger og teller mot ukebonus, men bryter ikke streaken om de ikke tas, og kan fjernes så lenge de ikke er sendt inn eller godkjent.

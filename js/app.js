@@ -379,6 +379,7 @@ function viewModel() {
     inviteAdultId: ui.inviteAdultId,
     invites: ui.invites,
     deletedFamilies: ui.deletedFamilies,
+    setupDismissed: isSetupDismissed(familyId()),
     install: {
       standalone: standalone(),
       ...installer.snapshot(),
@@ -397,6 +398,28 @@ function viewModel() {
       }),
     },
   };
+}
+
+const SETUP_DISMISSED_KEY = "kryssav-kom-i-gang-skjult";
+
+function setupDismissedIds() {
+  try {
+    const parsed = JSON.parse(storageGet(SETUP_DISMISSED_KEY) || "[]");
+    return new Set(Array.isArray(parsed) ? parsed.filter((item) => typeof item === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function isSetupDismissed(id) {
+  return !!id && setupDismissedIds().has(id);
+}
+
+function dismissSetup(id) {
+  if (!id) return;
+  const ids = setupDismissedIds();
+  ids.add(id);
+  storageSet(SETUP_DISMISSED_KEY, JSON.stringify([...ids]));
 }
 
 function standalone() {
@@ -2189,6 +2212,34 @@ async function onAction(button) {
     render();
     window.scrollTo(0, 0);
     root.querySelector('[data-action="close-screen"]')?.focus();
+    return;
+  }
+  if (action === "setup-child-phone") {
+    const child = childById(state, button.dataset.id);
+    if (!child) return;
+    ui.screen = { type: "child", fromParent: null, child, openAccess: true };
+    Object.assign(ui, { notice: "", error: "", addWay: null, joinCode: null, invite: null, paired: null });
+    render();
+    const card = root.querySelector("#child-phone");
+    if (card) {
+      card.scrollIntoView({ block: "nearest" });
+      card.querySelector('[data-action="add-way"]')?.focus({ preventScroll: true });
+    } else {
+      window.scrollTo(0, 0);
+      root.querySelector('[data-action="close-screen"]')?.focus();
+    }
+    return;
+  }
+  if (action === "setup-push") {
+    Object.assign(ui, { tab: "mer", morePage: "varsler", screen: null, notice: "", error: "" });
+    render();
+    window.scrollTo(0, 0);
+    root.querySelector('[data-action="push-on"], [data-action="more-back"]')?.focus();
+    return;
+  }
+  if (action === "dismiss-setup") {
+    dismissSetup(familyId());
+    render();
     return;
   }
   if (action === "toggle" || action === "criterion") {
