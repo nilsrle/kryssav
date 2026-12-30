@@ -26,7 +26,9 @@ import {
   deleteChoreRow,
   deleteOneOffChore,
   choreCopies,
+  choresFor,
   deleteDuty,
+  dutiesFor,
   dutyDone,
   giveBonus,
   markPaid,
@@ -3414,7 +3416,8 @@ function updatePackPicker(picker, ageChanged = false) {
   if (!picker) return;
   const select = picker.querySelector("[data-pack-age]");
   const preview = picker.querySelector("[data-pack-preview]");
-  const submit = picker.closest("form")?.querySelector("[data-pack-submit]");
+  const form = picker.closest("form");
+  const submit = form?.querySelector("[data-pack-submit]");
   if (!select || !preview) return;
   const pack = packForAge(select.value);
   if (!pack) {
@@ -3424,24 +3427,37 @@ function updatePackPicker(picker, ageChanged = false) {
     if (submit) submit.hidden = true;
     return;
   }
+  const append = preview.dataset.packAppend === "1";
   if ((ageChanged && preview.dataset.packId !== pack.id) || !preview.innerHTML.trim()) {
+    const childId = append ? (form?.elements.namedItem("childId")?.value || activeChild()?.id) : null;
+    const existingChores = append && state && childId ? choresFor(state, childId).map((chore) => chore.title) : [];
+    const existingDuties = append && state && childId ? dutiesFor(state, childId).map((duty) => duty.title) : [];
     preview.innerHTML = starterPackPreviewMarkup(pack, {
       clearLabel: preview.dataset.clearLabel || "Start med tom liste",
       showClear: preview.dataset.showClear !== "0",
+      existingChores,
+      existingDuties,
+      keepExistingBonus: append,
     });
     preview.dataset.packId = pack.id;
     preview.hidden = false;
   }
-  const selection = readPackForm(picker.closest("form"));
+  const selection = readPackForm(form);
   const summary = packSummary(pack, selection);
   const summaryEl = preview.querySelector("[data-pack-summary]");
   if (summaryEl) summaryEl.textContent = starterPackSummaryText(pack, selection);
   const bonusMeta = preview.querySelector("[data-pack-bonus-meta]");
   if (bonusMeta) {
     const need = Math.min(pack.bonusChores || 3, summary.slotCount);
-    bonusMeta.textContent = summary.slotCount > 0
-      ? `Når minst ${need} ${need === 1 ? "oppgave" : "oppgaver"} er godkjent`
-      : "Velg minst én oppgave for bonus";
+    if (append && !selection.includeBonus) {
+      bonusMeta.textContent = "Beholder gjeldende ukebonus (huk av for å endre)";
+    } else if (summary.slotCount > 0) {
+      bonusMeta.textContent = append
+        ? `Erstatter ukebonus · når minst ${need} ${need === 1 ? "oppgave" : "oppgaver"} er godkjent`
+        : `Når minst ${need} ${need === 1 ? "oppgave" : "oppgaver"} er godkjent`;
+    } else {
+      bonusMeta.textContent = "Velg minst én oppgave for bonus";
+    }
   }
   if (submit) {
     submit.hidden = false;

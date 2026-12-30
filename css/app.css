@@ -1827,8 +1827,9 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
   background: var(--color-surface); border: 1px solid var(--color-border);
   border-radius: var(--radius-md); padding: 8px 2px; font-weight: var(--weight-bold);
 }
-.dress-slots button span { font-size: 1.2rem; }
-.dress-slots button[aria-pressed=true] { color: white; background: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; }
+.dress-slots button .slot-ico { font-size: 1.2rem; }
+.dress-slots button[aria-pressed=true] { color: white; background: var(--color-primary); }
+.dress-slots button[aria-pressed=true] .slot-name { text-decoration: underline; text-underline-offset: 3px; }
 .garments { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
 .garments button { justify-content: start; overflow-wrap: anywhere; }
 .garments button[aria-pressed=true] { background: var(--color-primary-soft); box-shadow: inset 0 0 0 2px var(--color-primary); }
@@ -2121,6 +2122,18 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
   background: var(--color-primary-soft);
   border-color: var(--color-primary);
 }
+.pack-item.pack-existing:not(:has(:checked)) {
+  border-style: dashed;
+  background: var(--color-surface-muted);
+}
+.starter-more summary {
+  cursor: pointer;
+  font-weight: var(--weight-bold);
+  padding-block: 10px;
+}
+.starter-more[open] > summary {
+  margin-bottom: var(--space-1);
+}
 
 /* Sjekkliste-punktteller (1.75.0): viser 0/3, 1/3 i boksen før oppgaven er ferdig. */
 .checklist:not(.complete) .box {
@@ -2214,8 +2227,8 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
   gap: 6px;
 }
 .chip-btn {
-  min-height: 36px;
-  padding: 6px 12px;
+  min-height: 44px;
+  padding: 8px 14px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   background: var(--color-surface);
@@ -2261,8 +2274,27 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
   margin: 0 0 var(--space-2);
 }
 .streak-card progress {
+  display: block;
   width: 100%;
+  height: 10px;
   margin: var(--space-1) 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  overflow: hidden;
+  appearance: none;
+}
+.streak-card progress::-webkit-progress-bar {
+  background: #e6e2d6;
+  border-radius: var(--radius-pill);
+}
+.streak-card progress::-webkit-progress-value {
+  background: var(--color-primary);
+  border-radius: var(--radius-pill);
+}
+.streak-card progress::-moz-progress-bar {
+  background: var(--color-primary);
+  border-radius: var(--radius-pill);
 }
 .display-mode h3 {
   margin: 0;
@@ -2287,19 +2319,19 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
   justify-content: space-between;
   gap: var(--space-2);
   margin: 0 0 var(--space-3);
-  padding: 6px 12px;
+  padding: 4px 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-primary-soft);
 }
 .shared-bar .text-btn {
-  min-height: 36px;
-  padding: 4px 0;
+  min-height: 44px;
+  padding: 6px 0;
 }
 .preview-bar .ghost {
   width: auto;
-  min-height: 38px;
-  padding: 6px 12px;
+  min-height: 44px;
+  padding: 8px 12px;
   font-size: var(--text-xs);
 }
 .home-child-foot {
@@ -2313,8 +2345,8 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
 }
 .home-child .home-connect {
   justify-self: start;
-  min-height: 40px;
-  padding: 4px 0;
+  min-height: 44px;
+  padding: 6px 0;
   font-size: var(--text-sm);
 }
 
@@ -2352,6 +2384,8 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
   margin: 0;
 }
 .dress-slots button small {
+  display: inline-block;
+  text-decoration: none;
   font-size: 0.72rem;
   font-weight: var(--weight-medium);
   color: var(--color-text-muted);

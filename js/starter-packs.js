@@ -362,6 +362,10 @@ export function applyStarterPack(state, childId, selection = {}) {
     addedDuties += 1;
   }
 
+  if (addedChores === 0 && addedDuties === 0) {
+    return { ok: false, message: "Alle valgte forslag finnes allerede på listen." };
+  }
+
   const summary = packSummary(pack, selection);
   if (includeBonus && summary.bonusKr > 0) {
     child.bonusAmount = summary.bonusKr;

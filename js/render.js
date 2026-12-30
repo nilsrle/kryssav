@@ -1471,6 +1471,23 @@ function choresTab(vm) {
         <button class="primary" type="submit" data-pack-submit hidden>Legg til valgte oppgaver</button>
       </form>
     </section>` : "";
+  const moreStarterCard = chores.length && !vm.reorder ? `
+    <details class="card stack starter-more">
+      <summary>Se forslag etter alder</summary>
+      <p class="tiny">Velg alderen til ${e(child.name)} for å legge til flere oppgaver eller hverdagsplikter. Det som allerede står på listen, er huket bort på forhånd.</p>
+      <form class="stack" data-form="apply-starter-pack" data-pack-mode="append">
+        <input type="hidden" name="childId" value="${e(child.id)}">
+        ${starterPackPicker({
+          prefix: "more-chores",
+          label: `Alderen til ${child.name}`,
+          hint: "Alderen brukes bare til forslaget og lagres ikke.",
+          emptyLabel: "Velg alder …",
+          clearLabel: "Nullstill",
+          append: true,
+        })}
+        <button class="primary" type="submit" data-pack-submit hidden>Legg til valgte forslag</button>
+      </form>
+    </details>` : "";
   return `
     ${starterCard}
     <section class="card">
@@ -1502,6 +1519,7 @@ function choresTab(vm) {
         <button class="text-btn" type="button" data-action="new-chore">Flere detaljer</button>
       </form>
     </section>
+    ${moreStarterCard}
     ${oneOffCard(vm, child)}
     <section class="card">
       ${helpTitle("Hverdagsplikter", "plikter", vm)}

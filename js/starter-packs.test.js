@@ -99,4 +99,15 @@ test("applyStarterPack uten bonus og ved tomt valg", () => {
   assert.equal(state.children[0].bonusAmount, 0);
   assert.equal(state.children[0].bonusChores, 0);
   assert.equal(state.chores.length, 1);
+
+  // Hvis bare plikter som allerede finnes blir valgt, gis tydelig beskjed i stedet for tom lagring.
+  state.duties = [{ id: "d-1", childId: state.children[0].id, title: "Holde eget rom ryddig", position: 0, active: true }];
+  const dupOnly = applyStarterPack(state, state.children[0].id, {
+    age: 12,
+    choreKeys: [],
+    dutyKeys: ["rom"],
+    includeBonus: false,
+  });
+  assert.equal(dupOnly.ok, false);
+  assert.match(dupOnly.message, /finnes allerede/);
 });

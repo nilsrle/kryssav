@@ -293,12 +293,13 @@ export function starterPackSummaryText(pack, selection = {}) {
   return parts.join(" · ");
 }
 
-function packChoreItem(chore) {
+function packChoreItem(chore, existingSet = null) {
+  const exists = !!existingSet?.has(chore.title.trim().toLowerCase());
   const times = chore.times > 1 ? `${formatKr(chore.amountKr)} × ${chore.times} i uken` : formatKr(chore.amountKr);
-  const meta = chore.choiceGroup ? `${times} · Valgfri` : times;
+  const meta = [exists ? "Allerede på listen" : "", times, chore.choiceGroup ? "Valgfri" : ""].filter(Boolean).join(" · ");
   return `
-    <label class="pack-item">
-      <input type="checkbox" name="packChore" value="${e(chore.key)}" checked>
+    <label class="pack-item${exists ? " pack-existing" : ""}">
+      <input type="checkbox" name="packChore" value="${e(chore.key)}"${exists ? "" : " checked"}>
       <span class="pack-item-icon" aria-hidden="true">${e(chore.icon)}</span>
       <span class="pack-item-copy">
         <span class="pack-item-title">${e(chore.title)}</span>
@@ -308,36 +309,53 @@ function packChoreItem(chore) {
 }
 
 // Forhåndsvisning og avkryssing for valgt alderspakke. Brukes både ved familieoppretting og i Oppgaver-fanen.
-export function starterPackPreviewMarkup(pack, { clearLabel = "Start med tom liste", showClear = true } = {}) {
+export function starterPackPreviewMarkup(pack, {
+  clearLabel = "Start med tom liste",
+  showClear = true,
+  existingChores = [],
+  existingDuties = [],
+  keepExistingBonus = false,
+} = {}) {
   if (!pack) return "";
+  const existingChoreSet = new Set(existingChores.map((title) => String(title || "").trim().toLowerCase()).filter(Boolean));
+  const existingDutySet = new Set(existingDuties.map((title) => String(title || "").trim().toLowerCase()).filter(Boolean));
   const fixed = pack.chores.filter((chore) => !chore.choiceGroup);
   const choices = pack.chores.filter((chore) => chore.choiceGroup);
   const choicePick = choices[0]?.choicePick || 1;
+  const initialSelection = {
+    choreKeys: pack.chores.filter((chore) => !existingChoreSet.has(chore.title.trim().toLowerCase())).map((chore) => chore.key),
+    dutyKeys: pack.duties.filter((duty) => !existingDutySet.has(duty.title.trim().toLowerCase())).map((duty) => duty.key),
+    includeBonus: !keepExistingBonus,
+  };
+  const bonusChecked = !keepExistingBonus;
+  const bonusMeta = keepExistingBonus
+    ? "Beholder gjeldende ukebonus (huk av for å endre)"
+    : `Når minst ${pack.bonusChores} oppgaver er godkjent`;
   return `
     <div class="pack-head">
       <div>
         <strong class="pack-title">Forslag for ${e(pack.label)}</strong>
-        <p class="tiny pack-summary" data-pack-summary>${e(starterPackSummaryText(pack))}</p>
+        <p class="tiny pack-summary" data-pack-summary>${e(starterPackSummaryText(pack, initialSelection))}</p>
       </div>
       ${showClear ? `<button class="text-btn pack-clear" type="button" data-action="clear-pack">${e(clearLabel)}</button>` : ""}
     </div>
     <fieldset class="pack-group">
       <legend>Betalte oppgaver</legend>
       <div class="pack-list">
-        ${fixed.map(packChoreItem).join("")}
+        ${fixed.map((chore) => packChoreItem(chore, existingChoreSet)).join("")}
       </div>
       ${choices.length ? `
         <p class="tiny pack-subhead">Barnet velger ${choicePick} av ${choices.length}</p>
         <div class="pack-list">
-          ${choices.map(packChoreItem).join("")}
+          ${choices.map((chore) => packChoreItem(chore, existingChoreSet)).join("")}
         </div>` : ""}
       ${pack.bonusAmount > 0 ? `
         <label class="pack-item pack-bonus">
-          <input type="checkbox" name="packBonus" value="1" checked>
+          <input type="checkbox" name="packBonus" value="1"${bonusChecked ? " checked" : ""}>
           <span class="pack-item-icon" aria-hidden="true">⭐</span>
           <span class="pack-item-copy">
             <span class="pack-item-title">Ukebonus (+${e(formatKr(pack.bonusAmount))})</span>
-            <span class="pack-item-meta" data-pack-bonus-meta>Når minst ${pack.bonusChores} oppgaver er godkjent</span>
+            <span class="pack-item-meta" data-pack-bonus-meta>${e(bonusMeta)}</span>
           </span>
         </label>` : ""}
     </fieldset>
@@ -345,13 +363,17 @@ export function starterPackPreviewMarkup(pack, { clearLabel = "Start med tom lis
       <fieldset class="pack-group">
         <legend>Hverdagsplikter (uten lønn)</legend>
         <div class="pack-list">
-          ${pack.duties.map((duty) => `
-            <label class="pack-item">
-              <input type="checkbox" name="packDuty" value="${e(duty.key)}" checked>
+          ${pack.duties.map((duty) => {
+            const exists = existingDutySet.has(duty.title.trim().toLowerCase());
+            return `
+            <label class="pack-item${exists ? " pack-existing" : ""}">
+              <input type="checkbox" name="packDuty" value="${e(duty.key)}"${exists ? "" : " checked"}>
               <span class="pack-item-copy">
                 <span class="pack-item-title">${e(duty.title)}</span>
+                ${exists ? '<span class="pack-item-meta">Allerede på listen</span>' : ""}
               </span>
-            </label>`).join("")}
+            </label>`;
+          }).join("")}
         </div>
       </fieldset>` : ""}
     <p class="tiny">Huk bort det som ikke passer. Du kan endre beløp, sjekkpunkter og oppgaver etterpå.</p>`;
@@ -365,6 +387,7 @@ export function starterPackPicker({
   emptyLabel = "Start med tom liste",
   clearLabel = "Start med tom liste",
   showClear = true,
+  append = false,
 } = {}) {
   const pack = packForAge(age);
   const selected = pack ? String(Number(age)) : "";
@@ -379,7 +402,7 @@ export function starterPackPicker({
         </select>
       </label>
       <p id="${e(hintId)}" class="tiny">${e(hint)}</p>
-      <div class="pack-preview stack" data-pack-preview data-clear-label="${e(clearLabel)}" data-show-clear="${showClear ? "1" : "0"}" aria-live="polite"${pack ? "" : " hidden"}>${pack ? starterPackPreviewMarkup(pack, { clearLabel, showClear }) : ""}</div>
+      <div class="pack-preview stack" data-pack-preview data-clear-label="${e(clearLabel)}" data-show-clear="${showClear ? "1" : "0"}"${append ? ' data-pack-append="1"' : ""} aria-live="polite"${pack ? "" : " hidden"}>${pack ? starterPackPreviewMarkup(pack, { clearLabel, showClear, keepExistingBonus: append }) : ""}</div>
     </div>`;
 }
 
