@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addDays, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, markPaid, materialize, pickChore, proposeMission, rejectMission, sendBack, setGoal, setPause, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
+import { addDays, addOneOffChore, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, markPaid, materialize, pickChore, proposeMission, rejectMission, sendBack, setGoal, setPause, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
 import { ADD_WAYS, HISTORY_SHOWN, MORE_PAGES, childSummaries, createAppView, earnedBoxes, escapeHtml, inviteMessage, planText, renderApp, renderFramed, resendLabel, starterPackPreviewMarkup, weekLine } from "./render.js";
 import { packForAge } from "./starter-packs.js";
 
@@ -2486,4 +2486,35 @@ test("Aldersbaserte oppgavepakker i familieoppretting og for barn uten oppgaver"
   const noChores = renderApp(viewModel(empty, { tab: "oppgaver" }));
   assert.match(noChores, /Kom raskt i gang med oppgaver/);
   assert.match(noChores, /data-form="apply-starter-pack"/);
+});
+
+test("Ekstrajobber denne uken vises på Oversikt, Oppgaver, skjema, barnevisning og Godkjenn (1.70.0)", () => {
+  const state = materialize(blankState(), DAY);
+  const overviewHtml = renderApp(viewModel(state, { tab: "oversikt" }));
+  assert.match(overviewHtml, /data-action="new-one-off">\+ Ekstrajobb denne uken/);
+
+  const formHtml = renderApp(viewModel(state, { tab: "oversikt", screen: { type: "one-off", childId: "" } }));
+  assert.match(formHtml, /data-form="add-one-off"/);
+  assert.match(formHtml, /Ny ekstrajobb denne uken/);
+  assert.match(formHtml, /Legg ut denne uken/);
+
+  const added = addOneOffChore(state, DAY, { title: "Klipp plenen", amountKr: "75", childId: "fugl" });
+  assert.equal(added.ok, true);
+
+  const choresHtml = renderApp(viewModel(state, { tab: "oppgaver" }));
+  assert.match(choresHtml, /Ekstrajobber denne uken/);
+  assert.match(choresHtml, /Klipp plenen/);
+  assert.match(choresHtml, /data-action="delete-one-off"/);
+
+  const childHtml = renderApp(viewModel(state, { role: "child", tab: "oppgaver" }));
+  assert.match(childHtml, /Klipp plenen/);
+  assert.match(childHtml, /Ekstrajobb/);
+
+  toggleInstance(state, added.instances[0].id, DAY);
+  submitWeek(state, added.instances[0].periodId, DAY);
+  const approveHtml = renderApp(viewModel(state, { tab: "godkjenning" }));
+  assert.match(approveHtml, /Klipp plenen[\s\S]*Ekstrajobb/);
+  const choresAfterSubmit = renderApp(viewModel(state, { tab: "oppgaver" }));
+  assert.match(choresAfterSubmit, /Til godkjenning/);
+  assert.doesNotMatch(choresAfterSubmit, /data-action="delete-one-off"/);
 });

@@ -654,7 +654,7 @@ export function copyRows(items, state) {
   const rows = [];
   const byKey = new Map();
   for (const item of items) {
-    const alone = item.missionId || item.egetOmrade || String(item.choiceGroup || "").trim();
+    const alone = item.missionId || item.oneOff || item.egetOmrade || String(item.choiceGroup || "").trim();
     const key = alone ? null : JSON.stringify([
       item.title.trim().toLowerCase(),
       item.amountKr,
@@ -860,6 +860,7 @@ function snapshotFromChore(chore, period) {
     instructionImage: null,
     egetOmrade: !!chore.egetOmrade,
     choiceGroup: chore.egetOmrade ? null : String(chore.choiceGroup || "").trim() || null,
+    oneOff: false,
     sortOrder: chore.position,
     status: "open",
     checked: false,
@@ -977,6 +978,7 @@ function pauseWeek(state, period, today) {
     (item) =>
       item.periodId !== period.id ||
       item.missionId ||
+      item.oneOff ||
       !((item.status === "open" && !item.checked) || item.status === "taken"),
   );
   if (today > period.end) forfeitOpen(state, period);
@@ -1054,10 +1056,15 @@ function materializeChild(state, child, today) {
   return state;
 }
 
+export function isExtraInstance(item) {
+  return !!(item?.missionId || item?.oneOff);
+}
+
 // En felles oppgave som et søsken har tatt, teller som ferdig, men gir ikke uken noe å vise til alene.
-// Et eget oppdrag er ekstra. Det gir penger og teller mot bonusen, men gjør ikke uken hel og bryter ikke rekken.
+// Et eget oppdrag eller en engangsoppgave fra foreldre er ekstra. Det gir penger og teller mot bonusen,
+// men gjør ikke uken hel og bryter ikke rekken.
 function countsForWeek(item) {
-  return item.status !== "taken" && !item.missionId;
+  return item.status !== "taken" && !isExtraInstance(item);
 }
 
 // Oppgavene i hver uke, etter uken de ligger i (byPeriod) og uken de kom fra (byOrigin). Lages én gang
@@ -1128,7 +1135,7 @@ function addressedInTime(item, period) {
 function waitingOnApproval(state, period, index = null) {
   const own = fromPeriod(state, period.id, index).filter(countsForWeek);
   const week = inPeriod(state, period.id, index);
-  if (week.some((item) => item.status === "missed" && !item.missionId)) return false;
+  if (week.some((item) => item.status === "missed" && !isExtraInstance(item))) return false;
   if (!own.length) return false;
   if (!own.every((item) => addressedInTime(item, period))) return false;
   const fixedOk = (period.requirements?.fixedIds || []).every((choreId) =>
@@ -2415,6 +2422,7 @@ function missionInstance(mission, period) {
     instructionImage: null,
     egetOmrade: false,
     choiceGroup: null,
+    oneOff: false,
     sortOrder: MISSION_SORT,
     status: "open",
     checked: false,
@@ -2667,4 +2675,131 @@ export function saveChoices(state, childId, name, ids, pick) {
     }
   }
   return { ok: true };
+}
+
+// Barn i familien som har en åpen, ikke-pauset uke akkurat nå og kan motta en engangsoppgave.
+export function openChildrenForOneOff(state, today) {
+  const result = [];
+  for (const child of childrenOf(state)) {
+    const meta = periodForDate(today, child);
+    if (!meta || today < meta.start || today > meta.end) continue;
+    if (pausedOn(child, meta.start)) continue;
+    const period = state.periods[meta.id];
+    if (period && (period.closed || period.paused)) continue;
+    result.push({ child, period: period || emptyPeriod(meta) });
+  }
+  return result;
+}
+
+// Engangsoppgave fra forelder for denne uken (1.70.0). Legges rett inn som chore_instances
+// (for ett barn eller felles for alle barn med åpen uke), uten å opprette en fast oppgave.
+export function addOneOffChore(state, today, input) {
+  const title = String(input.title || "").trim();
+  if (!title) return { ok: false, message: "Oppgaven trenger et navn." };
+  if (title.length > LIMITS.titleChars) return { ok: false, message: `Navnet kan ha ${LIMITS.titleChars} tegn.` };
+  const amountKr = parseAmountKr(input.amountKr);
+  if (amountKr == null) return { ok: false, message: "Skriv inn beløpet i hele kroner." };
+  const instructions = String(input.instructions || "").trim();
+  if (instructions.length > LIMITS.instructionsChars) {
+    return { ok: false, message: `Forklaringen kan ha ${LIMITS.instructionsChars} tegn.` };
+  }
+  const rawCriteria = Array.isArray(input.doneCriteria) ? input.doneCriteria : [];
+  if (rawCriteria.some((item) => String(item).trim().length > LIMITS.criterionChars)) {
+    return { ok: false, message: `Hvert punkt kan ha ${LIMITS.criterionChars} tegn.` };
+  }
+  const doneCriteria = rawCriteria.map((item) => String(item).trim()).filter(Boolean).slice(0, LIMITS.criteria);
+
+  materialize(state, today);
+  const open = openChildrenForOneOff(state, today);
+  let targets = open;
+  if (input.childId) {
+    const child = childById(state, input.childId);
+    if (!child) return { ok: false, message: "Fant ikke barnet." };
+    targets = open.filter((entry) => entry.child.id === child.id);
+    if (!targets.length) return { ok: false, message: `${child.name} har ingen åpen uke akkurat nå.` };
+  } else if (!targets.length) {
+    return { ok: false, message: "Ingen barn har åpen uke akkurat nå." };
+  }
+
+  const shared = !input.childId && targets.length > 1;
+  const choreId = input.choreId || `e-${crypto.randomUUID().replace(/-/g, "").slice(0, 10)}`;
+  const created = [];
+  for (const { child, period } of targets) {
+    const existingPeriod = state.periods[period.id];
+    if (!existingPeriod) continue;
+    const item = {
+      id: instanceId(existingPeriod.id, choreId),
+      periodId: existingPeriod.id,
+      childId: child.id,
+      choreId,
+      missionId: null,
+      originPeriodId: existingPeriod.id,
+      shared,
+      takenBy: null,
+      title,
+      amountKr,
+      doneCriteria: [...doneCriteria],
+      criteriaDone: [],
+      instructions,
+      instructionImage: null,
+      egetOmrade: false,
+      choiceGroup: null,
+      oneOff: true,
+      sortOrder: MISSION_SORT,
+      status: "open",
+      checked: false,
+      submittedOn: null,
+      reviewNote: null,
+    };
+    state.instances.push(item);
+    created.push(item);
+  }
+  return { ok: true, choreId, instances: created, shared };
+}
+
+export function deleteOneOffChore(state, choreId) {
+  const matches = (state.instances || []).filter((item) => item.oneOff && item.choreId === choreId);
+  if (!matches.length) return { ok: false, message: "Fant ikke ekstrajobben." };
+  if (matches.some((item) => item.status === "pending" || item.status === "approved")) {
+    return { ok: false, message: "Ekstrajobben er allerede sendt inn eller godkjent." };
+  }
+  state.instances = state.instances.filter((item) => !(item.oneOff && item.choreId === choreId));
+  return { ok: true };
+}
+
+// Aktivt utvalg av engangsoppgaver denne uken, samlet på choreId så felles jobber vises én gang.
+export function oneOffJobsFor(state, today, childId = null) {
+  const currentPeriodIds = new Set();
+  for (const child of childrenOf(state)) {
+    const meta = periodForDate(today, child);
+    if (meta && state.periods[meta.id]) currentPeriodIds.add(meta.id);
+  }
+  const byChore = new Map();
+  for (const item of state.instances || []) {
+    if (!item.oneOff || !item.choreId || !currentPeriodIds.has(item.periodId)) continue;
+    if (!byChore.has(item.choreId)) byChore.set(item.choreId, []);
+    byChore.get(item.choreId).push(item);
+  }
+  const jobs = [];
+  for (const [choreId, instances] of byChore) {
+    if (childId && !instances.some((item) => item.childId === childId)) continue;
+    const first = instances[0];
+    const active = instances.find((i) => i.status === "approved")
+      || instances.find((i) => i.status === "pending")
+      || instances.find((i) => i.status === "open" && i.checked)
+      || instances.find((i) => i.status === "open")
+      || first;
+    const canDelete = !instances.some((i) => i.status === "pending" || i.status === "approved");
+    jobs.push({
+      choreId,
+      title: first.title,
+      amountKr: first.amountKr,
+      shared: instances.some((i) => i.shared),
+      childId: instances.length === 1 ? first.childId : null,
+      instances,
+      active,
+      canDelete,
+    });
+  }
+  return jobs;
 }

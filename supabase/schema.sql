@@ -191,6 +191,8 @@ alter table public.missions add constraint missions_problem_check check (char_le
 alter table public.chore_instances add column if not exists mission_id text references public.missions (id);
 create unique index if not exists chore_instances_one_per_mission
   on public.chore_instances (mission_id) where mission_id is not null;
+-- Engangsoppgave fra forelder for denne uken (1.70.0): gjentar seg ikke i neste uke.
+alter table public.chore_instances add column if not exists one_off boolean not null default false;
 
 -- Flere familier (fra 1.4.0). Alt hører til én familie. En konto kan være med i flere familier,
 -- med én rad i members per familie. Familiens innstillinger ligger i families. settings brukes ikke lenger.
@@ -712,6 +714,7 @@ begin
   new.instruction_image := old.instruction_image;
   new.eget_omrade := old.eget_omrade;
   new.choice_group := old.choice_group;
+  new.one_off := old.one_off;
   if new.status = 'pending' and old.status is distinct from 'pending' then
     if exists (
       select 1 from jsonb_array_elements_text(new.done_criteria) needed
@@ -1858,7 +1861,7 @@ begin
           where id = period_key and not requirements_frozen and not closed
             and requirements is distinct from '{"fixedIds":[],"groups":[]}'::jsonb;
         delete from public.chore_instances
-          where period_id = period_key and mission_id is null
+          where period_id = period_key and mission_id is null and not one_off
             and ((status = 'open' and not checked) or status = 'taken');
       end if;
       continue;
@@ -2395,7 +2398,7 @@ begin
     if required_weeks > 0 and (
       with own as (
         select * from public.chore_instances
-        where child_id = me and status <> 'taken' and mission_id is null
+        where child_id = me and status <> 'taken' and mission_id is null and not one_off
       )
       select count(*) from public.periods p
       where p.child_id = me and not p.paused and p.start_date <= today
@@ -2628,7 +2631,13 @@ begin
     select name into n_name from public.children where id = me;
     select count(*) into n_count from public.chore_instances where period_id = period.id and status = 'pending';
     select count(*) into n_open from public.chore_instances where period_id = period.id and status = 'open';
-    if n_open = 0 and not exists (
+    if exists (
+      select 1 from public.chore_instances
+      where period_id = period.id and mission_id is null and not one_off and status <> 'taken'
+    ) and not exists (
+      select 1 from public.chore_instances
+      where period_id = period.id and status = 'open' and mission_id is null and not one_off
+    ) and not exists (
       select 1 from jsonb_array_elements(coalesce(period.requirements->'groups', '[]'::jsonb)) g
       where jsonb_array_length(coalesce(period.picks->(g->>'name'), '[]'::jsonb)) < coalesce((g->>'pick')::int, 0)
     ) then
@@ -3049,6 +3058,180 @@ begin
       || case when over then ' Uken er over, så det gir ingen penger.' else ' Les beskjeden i appen, rett det og send inn på nytt.' end,
     'oppgaver');
   return jsonb_build_object('missed', over);
+end;
+$$;
+
+-- Engangsoppgave fra forelder for denne uken (1.70.0). Legges direkte inn i åpne uker som
+-- chore_instances med one_off = true, uten å lagres i public.chores (gjentar seg aldri neste uke).
+-- Når p_child er null, legges den ut felles til alle barn i familien med åpen, ikke-pauset uke nå.
+create or replace function public.add_one_off_chore(
+  p_family text,
+  p_child text,
+  p_title text,
+  p_amount_kr int,
+  p_instructions text default '',
+  p_criteria jsonb default '[]'::jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  today date := (now() at time zone 'Europe/Oslo')::date;
+  clean_title text := btrim(coalesce(p_title, ''));
+  clean_instructions text := btrim(coalesce(p_instructions, ''));
+  clean_criteria jsonb := '[]'::jsonb;
+  target_child public.children%rowtype;
+  per record;
+  target_periods text[] := '{}';
+  target_children text[] := '{}';
+  target_count int := 0;
+  is_shared boolean := false;
+  new_chore_id text;
+  i int;
+begin
+  if not public.is_parent(p_family) then
+    raise exception 'bare en forelder kan legge ut ekstrajobber';
+  end if;
+  if clean_title = '' then
+    raise exception 'oppgaven trenger et navn';
+  end if;
+  if char_length(clean_title) > 80 then
+    raise exception 'navnet kan ha 80 tegn';
+  end if;
+  if p_amount_kr is null or p_amount_kr < 0 or p_amount_kr > 10000 then
+    raise exception 'skriv inn beløpet i hele kroner fra 0 til 10 000';
+  end if;
+  if char_length(clean_instructions) > 2000 then
+    raise exception 'forklaringen kan ha 2000 tegn';
+  end if;
+  if p_criteria is not null and jsonb_typeof(p_criteria) <> 'array' then
+    raise exception 'ugyldig sjekkliste';
+  end if;
+  if p_criteria is not null and jsonb_typeof(p_criteria) = 'array' then
+    if exists (
+      select 1 from jsonb_array_elements_text(p_criteria) v
+      where char_length(btrim(v)) > 120
+    ) then
+      raise exception 'hvert punkt kan ha 120 tegn';
+    end if;
+    select coalesce(jsonb_agg(item), '[]'::jsonb) into clean_criteria
+    from (
+      select btrim(v) as item
+      from jsonb_array_elements_text(p_criteria) with ordinality as t(v, ord)
+      where btrim(v) <> ''
+      order by ord
+      limit 8
+    ) cleaned;
+  end if;
+
+  if nullif(btrim(coalesce(p_child, '')), '') is not null then
+    select * into target_child from public.children where id = p_child and family_id = p_family;
+    if not found then
+      raise exception 'fant ikke barnet';
+    end if;
+  end if;
+
+  perform set_config('fugl.trusted', '1', true);
+  perform public.maintain_periods();
+
+  for per in
+    select p.id as period_id, p.child_id
+    from public.periods p
+    join public.children c on c.id = p.child_id and c.family_id = p.family_id
+    where p.family_id = p_family
+      and (target_child.id is null or p.child_id = target_child.id)
+      and p.start_date <= today and p.end_date >= today
+      and not p.closed and not p.paused
+    order by c.position, c.id
+    for update of p
+  loop
+    target_periods := array_append(target_periods, per.period_id);
+    target_children := array_append(target_children, per.child_id);
+  end loop;
+
+  target_count := coalesce(cardinality(target_periods), 0);
+  if target_count = 0 then
+    if target_child.id is not null then
+      raise exception '% har ingen åpen uke akkurat nå', target_child.name;
+    end if;
+    raise exception 'ingen barn har åpen uke akkurat nå';
+  end if;
+
+  -- Mot misbruk: høyst 30 ekstrajobber per familie i åpne uker samtidig.
+  if (
+    select count(distinct i.chore_id)
+    from public.chore_instances i
+    join public.periods p on p.id = i.period_id
+    where i.family_id = p_family and i.one_off and not p.closed and p.end_date >= today
+  ) >= 30 then
+    raise exception 'familien kan ha høyst 30 ekstrajobber i åpne uker samtidig';
+  end if;
+
+  is_shared := target_child.id is null and target_count > 1;
+  new_chore_id := 'e-' || substr(md5(gen_random_uuid()::text), 1, 10);
+
+  for i in 1..target_count loop
+    insert into public.chore_instances (
+      id, family_id, period_id, child_id, chore_id, mission_id, origin_period_id,
+      shared, taken_by, title, amount_kr, done_criteria, criteria_done,
+      instructions, instruction_image, eget_omrade, choice_group, one_off,
+      sort_order, status, checked
+    ) values (
+      'i-' || target_periods[i] || '-' || new_chore_id,
+      p_family, target_periods[i], target_children[i], new_chore_id, null, target_periods[i],
+      is_shared, null, clean_title, p_amount_kr, clean_criteria, '[]'::jsonb,
+      clean_instructions, null, false, null, true,
+      1000, 'open', false
+    );
+    perform public.queue_child_push(
+      target_children[i],
+      case when is_shared then 'Ny felles ekstrajobb' else 'Ny ekstrajobb denne uken' end,
+      clean_title || ': ' || public.push_kr(p_amount_kr) || '.'
+        || case when is_shared then ' Førstemann tar den!' else ' Den ligger i listen din nå.' end,
+      'oppgaver'
+    );
+  end loop;
+
+  return jsonb_build_object('chore_id', new_chore_id, 'count', target_count, 'shared', is_shared);
+end;
+$$;
+
+-- Fjerner en engangsoppgave fra åpne uker før den er sendt inn eller godkjent.
+create or replace function public.delete_one_off_chore(p_family text, p_chore_id text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  total int;
+begin
+  if not public.is_parent(p_family) then
+    raise exception 'bare en forelder kan fjerne ekstrajobber';
+  end if;
+  if nullif(btrim(coalesce(p_chore_id, '')), '') is null then
+    raise exception 'fant ikke ekstrajobben';
+  end if;
+  perform 1 from public.chore_instances
+    where family_id = p_family and one_off and chore_id = p_chore_id
+    order by id
+    for update;
+  select count(*) into total from public.chore_instances
+    where family_id = p_family and one_off and chore_id = p_chore_id;
+  if total = 0 then
+    raise exception 'fant ikke ekstrajobben';
+  end if;
+  if exists (
+    select 1 from public.chore_instances
+    where family_id = p_family and one_off and chore_id = p_chore_id
+      and status in ('pending', 'approved')
+  ) then
+    raise exception 'ekstrajobben er allerede sendt inn eller godkjent';
+  end if;
+  delete from public.chore_instances
+    where family_id = p_family and one_off and chore_id = p_chore_id;
 end;
 $$;
 
@@ -3944,6 +4127,8 @@ revoke execute on function public.child_check(text, jsonb) from public, anon;
 grant execute on function public.child_check(text, jsonb) to authenticated;
 revoke execute on function public.approve_week(jsonb, text[]) from public, anon;
 revoke execute on function public.send_back(text, text[], text) from public, anon;
+revoke execute on function public.add_one_off_chore(text, text, text, int, text, jsonb) from public, anon;
+revoke execute on function public.delete_one_off_chore(text, text) from public, anon;
 grant execute on function public.member_role() to authenticated, service_role;
 grant execute on function public.my_child_id() to authenticated, service_role;
 grant execute on function public.sees_child(text) to authenticated, service_role;
@@ -3956,6 +4141,8 @@ grant execute on function public.maintain_periods() to authenticated, service_ro
 grant execute on function public.child_action(text, jsonb) to authenticated;
 grant execute on function public.approve_week(jsonb, text[]) to authenticated;
 grant execute on function public.send_back(text, text[], text) to authenticated;
+grant execute on function public.add_one_off_chore(text, text, text, int, text, jsonb) to authenticated;
+grant execute on function public.delete_one_off_chore(text, text) to authenticated;
 grant execute on function public.create_family(text, text, text) to authenticated;
 grant execute on function public.create_join_code(text, text, text) to authenticated;
 grant execute on function public.redeem_code(text) to authenticated;
@@ -4039,7 +4226,7 @@ select i.family_id, i.period_id,
         'origin_period_id', i.origin_period_id, 'title', i.title, 'amount_kr', i.amount_kr,
         'choice_group', i.choice_group, 'sort_order', i.sort_order, 'status', i.status,
         'submitted_on', i.submitted_on, 'checked', i.checked, 'shared', i.shared,
-        'taken_by', i.taken_by, 'eget_omrade', i.eget_omrade))
+        'taken_by', i.taken_by, 'eget_omrade', i.eget_omrade, 'one_off', nullif(i.one_off, false)))
       else to_jsonb(i) - 'period_id' - 'family_id'
     end order by i.id
   ) as tasks
@@ -4137,6 +4324,6 @@ grant execute on function public.feedback_pending(), public.feedback_ack(uuid[])
 
 -- Til slutt: versjonen. Den settes bare når resten av filen har gått gjennom.
 insert into public.schema_version (id, version)
-  values (true, '1.69.0')
+  values (true, '1.70.0')
   on conflict (id) do update set version = excluded.version, updated_at = now();
 

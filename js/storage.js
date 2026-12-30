@@ -103,6 +103,7 @@ export function hydrate(raw) {
     instruction_image: item.instructionImage || item.instruction_image || null,
     eget_omrade: item.egetOmrade || item.eget_omrade,
     choice_group: item.choiceGroup || item.choice_group || null,
+    one_off: item.oneOff || item.one_off,
     sort_order: item.sortOrder ?? item.sort_order ?? 0,
     status: item.status,
     checked: item.checked,
@@ -515,7 +516,7 @@ export const OUTDATED_DATABASE = "Databasen er ikke oppdatert til denne versjone
 
 // Versjonen av supabase/schema.sql som denne versjonen av appen trenger. Den samme står nederst i
 // schema.sql. js/storage.test.js sjekker at de er like.
-export const DB_VERSION = "1.69.0";
+export const DB_VERSION = "1.70.0";
 
 // Versjonen i databasen og når påminnelsen kjørte sist (reminderRanAt, fra 1.14.0). version "" betyr at
 // tabellen mangler (eldre enn 1.7.0), og null at den ikke kunne leses. reminderRanAt er null når
@@ -880,6 +881,28 @@ export async function approveCloud(client, payout, ids) {
 export async function sendBackCloud(client, periodId, ids, note) {
   const { data, error } = await client.rpc("send_back", { p_period: periodId, p_ids: [...ids], p_note: note });
   return { data: data || null, error: error || null };
+}
+
+// Engangsoppgave fra forelder for denne uken (1.70.0): lagres atomisk som chore_instances
+// (for ett barn eller felles for alle barn med åpen uke) uten å legges i de faste oppgavene.
+export async function addOneOffCloud(client, familyId, input) {
+  const { data, error } = await client.rpc("add_one_off_chore", {
+    p_family: familyId,
+    p_child: input.childId || null,
+    p_title: input.title,
+    p_amount_kr: input.amountKr,
+    p_instructions: input.instructions || "",
+    p_criteria: input.doneCriteria || [],
+  });
+  return { data: data || null, error: error || null };
+}
+
+export async function deleteOneOffCloud(client, familyId, choreId) {
+  const { error } = await client.rpc("delete_one_off_chore", {
+    p_family: familyId,
+    p_chore_id: choreId,
+  });
+  return { error: error || null };
 }
 
 // Funksjonen finnes ikke før schema.sql er kjørt på nytt.

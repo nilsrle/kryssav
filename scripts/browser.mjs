@@ -131,8 +131,29 @@ try {
   await packForm.locator('[data-pack-submit]').click();
   await page.getByText(/La til forslag for 11–13 år/).waitFor();
   assert.equal(await packForm.count(), 0);
+  // Engangsoppgave fra forelder («Ekstrajobb denne uken», 1.70.0) lagt ut felles fra Oversikt.
+  await click('[data-tab="oversikt"]');
+  await click('[data-action="new-one-off"]');
+  const oneOffForm = page.locator('[data-form="add-one-off"]');
+  await oneOffForm.waitFor();
+  await oneOffForm.locator('[name="title"]').fill("Klipp plenen");
+  await oneOffForm.locator('[name="amount"]').fill("60");
+  await oneOffForm.locator('input[name="who"][value=""]').check();
+  await oneOffForm.locator('[type="submit"]').click();
+  await page.getByText(/«Klipp plenen»/).waitFor();
+  await click('[data-role="child"]');
+  const extraRow = page.locator(".chore", { hasText: "Klipp plenen" });
+  await extraRow.waitFor();
+  assert.match(await extraRow.innerText(), /Ekstrajobb · Felles/);
+  await extraRow.locator(".check").click();
+  await click('[data-action="submit-week"]');
+  await click('[data-role="parent"]');
+  await click('[data-tab="godkjenning"]');
+  assert.match(await page.locator('[data-form="approve"]').innerText(), /Klipp plenen[\s\S]*Ekstrajobb/);
+  await page.locator('[data-form="approve"] [type="submit"]').click();
+  await page.getByText(/Godkjent/).waitFor();
   assert.deepEqual(errors, []);
-  console.log("OK – rollevalg, sjekkliste, innsending, godkjenning, betaling, antrekk og aldersbaserte oppgavepakker etter oppdatering og frakoblet omstart.");
+  console.log("OK – rollevalg, sjekkliste, innsending, godkjenning, betaling, antrekk, oppgavepakker og ekstrajobb etter oppdatering og frakoblet omstart.");
 } finally {
   await browser.close();
   server.close();

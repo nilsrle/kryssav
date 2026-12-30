@@ -240,13 +240,13 @@ test("versjonen i databasen er den samme som appen trenger, og en eldre gir besk
   assert.equal(olderVersion("1.10.0", "1.7.0"), false);
   assert.equal(olderVersion("2.0", "1.7.0"), false);
   assert.equal(databaseWarning(DB_VERSION), "");
-  assert.equal(databaseWarning("1.69.1"), "");
+  assert.equal(databaseWarning("1.70.1"), "");
   assert.equal(databaseWarning(null), "");
-  assert.match(databaseWarning("1.59.0"), /trenger 1\.69\.0/);
-  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.69\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.69\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.69\.0.*schema\.sql/);
-  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.69\.0/);
+  assert.match(databaseWarning("1.59.0"), /trenger 1\.70\.0/);
+  assert.match(databaseWarning("1.33.1"), /på versjon 1\.33\.1.*trenger 1\.70\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.33.0"), /på versjon 1\.33\.0.*trenger 1\.70\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.32.0"), /på versjon 1\.32\.0.*trenger 1\.70\.0.*schema\.sql/);
+  assert.match(databaseWarning("1.6.1"), /på versjon 1\.6\.1.*trenger 1\.70\.0/);
   assert.match(databaseWarning(""), /eldre enn 1\.7\.0/);
 
   const answer = (result) => ({ from: () => ({ select: () => ({ limit: async () => result }) }) });
@@ -1580,4 +1580,38 @@ test("isNetworkError skiller nettverks- og tidsavbruddsfeil fra tilgangs- og dat
   assert.equal(isNetworkError({ message: "hva som helst" }, false), true);
   assert.equal(isNetworkError({ code: "42501", message: "new row violates row-level security policy" }, true), false);
   assert.equal(isNetworkError({ message: "Mangler tilgang" }, true), false);
+});
+
+test("hydrate og tablesFromState bevarer oneOff på engangsoppgaver (1.70.0)", () => {
+  const state = materialize(blankState(), "2026-12-12");
+  const periodId = "fugl_2026-12-11";
+  state.instances.push({
+    id: `i-${periodId}-e-test1`,
+    periodId,
+    childId: "fugl",
+    choreId: "e-test1",
+    missionId: null,
+    originPeriodId: periodId,
+    shared: false,
+    takenBy: null,
+    title: "Klipp plenen",
+    amountKr: 75,
+    doneCriteria: [],
+    criteriaDone: [],
+    instructions: "",
+    instructionImage: null,
+    egetOmrade: false,
+    choiceGroup: null,
+    oneOff: true,
+    sortOrder: 1000,
+    status: "open",
+    checked: false,
+    submittedOn: null,
+    reviewNote: null,
+  });
+  const tables = tablesFromState(state);
+  const row = tables.instances.find((item) => item.chore_id === "e-test1");
+  assert.equal(row.one_off, true);
+  const hydrated = hydrate(JSON.parse(JSON.stringify(state)));
+  assert.equal(hydrated.instances.find((item) => item.choreId === "e-test1").oneOff, true);
 });
