@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addDays, addOneOffChore, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, instanceSort, markPaid, materialize, pickChore, proposeMission, rejectMission, sendBack, setGoal, setPause, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
-import { ADD_WAYS, HISTORY_SHOWN, MORE_PAGES, childSummaries, createAppView, earnedBoxes, escapeHtml, inviteMessage, planText, renderApp, renderFramed, resendLabel, starterPackPreviewMarkup, weekLine } from "./render.js";
+import { ADD_WAYS, HISTORY_SHOWN, MORE_PAGES, childSummaries, createAppView, earnedBoxes, escapeHtml, inviteMessage, onboardingSteps, planText, renderApp, renderFramed, resendLabel, starterPackPreviewMarkup, weekLine } from "./render.js";
 import { packForAge } from "./starter-packs.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
@@ -2517,4 +2517,57 @@ test("Ekstrajobber denne uken vises på Oversikt, Oppgaver, skjema, barnevisning
   const choresAfterSubmit = renderApp(viewModel(state, { tab: "oppgaver" }));
   assert.match(choresAfterSubmit, /Til godkjenning/);
   assert.doesNotMatch(choresAfterSubmit, /data-action="delete-one-off"/);
+});
+
+test("Kom i gang-sjekkliste på Oversikt vises bare for nye skyfamilier og forsvinner når alt er klart (1.71.0)", () => {
+  const state = materialize(blankState(), DAY);
+  // I lokal/prøvemodus vises den ikke.
+  assert.equal(onboardingSteps(viewModel(state, { mode: "local", tab: "oversikt" })).length, 0);
+  assert.doesNotMatch(renderApp(viewModel(state, { mode: "demo", tab: "oversikt" })), /onboarding-card/);
+
+  // Ny familie i skymodus med oppgaver, uten barnetelefon og med varsler av: 1 av 3 gjort.
+  const freshVm = viewModel(state, {
+    mode: "cloud",
+    tab: "oversikt",
+    childAccounts: [],
+    codeMembers: [],
+    push: { offer: "off" },
+  });
+  const steps = onboardingSteps(freshVm);
+  assert.equal(steps.length, 3);
+  assert.deepEqual(steps.map((s) => [s.id, s.done]), [["tasks", true], ["child-phone", false], ["push", false]]);
+  const html = renderApp(freshVm);
+  assert.match(html, /id="onboarding-title">Kom i gang/);
+  assert.match(html, /1 av 3 gjort/);
+  assert.match(html, /data-action="setup-child-phone" data-id="fugl"/);
+  assert.match(html, /data-action="setup-push"/);
+  assert.match(html, /data-action="dismiss-setup"/);
+
+  // Når barnet er koblet til (eller invitert) og varsler er på, forsvinner kortet automatisk.
+  const allDoneVm = viewModel(state, {
+    mode: "cloud",
+    tab: "oversikt",
+    childAccounts: ["fugl"],
+    codeMembers: [],
+    push: { offer: "on" },
+  });
+  assert.equal(onboardingSteps(allDoneVm).length, 0);
+  assert.doesNotMatch(renderApp(allDoneVm), /onboarding-card/);
+
+  // Skjult av bruker -> vises ikke.
+  assert.equal(onboardingSteps({ ...freshVm, setupDismissed: true }).length, 0);
+
+  // Etablert familie (har utbetaling fra før) -> vises ikke.
+  const established = structuredClone(state);
+  established.payouts.push({ id: "pay-1", periodId: "fugl_2026-12-11", childId: "fugl", amountKr: 50, bonusKr: 0, choreKr: 50, payer: "nils", paid: true, createdAt: `${DAY}T12:00:00Z` });
+  assert.equal(onboardingSteps(viewModel(established, { mode: "cloud", tab: "oversikt", childAccounts: [], codeMembers: [], push: { offer: "off" } })).length, 0);
+
+  // openAccess åpner «Tilgang til appen» direkte på barnekortet.
+  const accessOpen = renderApp(viewModel(state, {
+    mode: "cloud",
+    tab: "oversikt",
+    childAccounts: [],
+    screen: { type: "child", child: state.children[0], openAccess: true },
+  }));
+  assert.match(accessOpen, /child-setting" open>\s*<summary>Tilgang til appen/);
 });

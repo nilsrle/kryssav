@@ -1009,6 +1009,87 @@ function reminderCard(state, child, notes = "") {
     </section>`;
 }
 
+// «Kom i gang»-steg for nye familier i skymodus (1.71.0). Vises bare til familier uten
+// utbetalinger ennå, og forsvinner automatisk når stegene er gjort eller brukeren skjuler kortet.
+export function onboardingSteps(vm) {
+  if (vm.mode !== "cloud" || vm.setupDismissed) return [];
+  if ((vm.state?.payouts || []).length > 0) return [];
+  const children = vm.children || [];
+  const activeChores = (vm.state?.chores || []).filter((c) => c.active !== false);
+  const steps = [
+    {
+      id: "tasks",
+      title: "Legg til oppgaver",
+      done: activeChores.length > 0,
+      sub: activeChores.length > 0
+        ? `${activeChores.length} ${activeChores.length === 1 ? "oppgave" : "oppgaver"} klare`
+        : "Velg forslag etter alder eller legg til selv",
+      attrs: 'data-action="tab" data-tab="oppgaver"',
+    },
+  ];
+  if (children.length && vm.childAccounts != null) {
+    const hasConnected = (vm.codeMembers || []).some((m) => m.role === "child") || vm.childAccounts.length > 0;
+    const hasInvited = (vm.state?.allowedEmails || []).some((p) => p.role === "child");
+    const firstChild = children[0];
+    steps.push({
+      id: "child-phone",
+      title: children.length === 1 ? `Koble til ${possessive(firstChild.name)} telefon` : "Koble til barnas telefoner",
+      done: hasConnected || hasInvited,
+      sub: hasConnected
+        ? "Klar på barnets telefon"
+        : hasInvited
+          ? "Invitasjon sendt – barnet godtar ved innlogging"
+          : "Med kode, tall eller e-post – barnet ser bare sitt eget",
+      attrs: `data-action="setup-child-phone" data-id="${e(firstChild.id)}"`,
+    });
+  }
+  const offer = vm.push?.offer;
+  if (offer === "on" || offer === "off" || offer === "apple") {
+    steps.push({
+      id: "push",
+      title: "Slå på varsler på telefonen",
+      done: offer === "on",
+      sub: offer === "on"
+        ? "På for denne telefonen"
+        : offer === "apple"
+          ? "Legg til på Hjem-skjerm først for varsler på iPhone/iPad"
+          : "Få beskjed når barnet sender inn oppgaver",
+      attrs: 'data-action="setup-push"',
+    });
+  }
+  return steps.some((s) => !s.done) ? steps : [];
+}
+
+function onboardingCard(vm) {
+  const steps = onboardingSteps(vm);
+  if (!steps.length) return "";
+  const doneCount = steps.filter((s) => s.done).length;
+  return `
+    <section class="card onboarding-card" aria-labelledby="onboarding-title">
+      <div class="onboarding-head">
+        <div>
+          <h3 id="onboarding-title">Kom i gang</h3>
+          <p class="tiny">${doneCount} av ${steps.length} gjort</p>
+        </div>
+        <button type="button" class="text-btn onboarding-dismiss" data-action="dismiss-setup">Skjul</button>
+      </div>
+      <ol class="onboarding-list">
+        ${steps.map((step, index) => step.done
+          ? `<li class="onboarding-item done">
+              <span class="onboarding-mark" aria-hidden="true">✓</span>
+              <span class="row-text"><span class="row-title">${e(step.title)}</span><span class="row-sub">${e(step.sub)}</span></span>
+            </li>`
+          : `<li class="onboarding-item">
+              <button type="button" class="onboarding-btn" ${step.attrs}>
+                <span class="onboarding-mark" aria-hidden="true">${index + 1}</span>
+                <span class="row-text"><span class="row-title">${e(step.title)}</span><span class="row-sub">${e(step.sub)}</span></span>
+                <span class="chevron" aria-hidden="true">›</span>
+              </button>
+            </li>`).join("")}
+      </ol>
+    </section>`;
+}
+
 function overview(vm) {
   const pending = vm.state.instances.filter(item => item.status === "pending");
   const proposals = (vm.state.missions || []).filter(m => m.status === "proposed");
@@ -1022,6 +1103,7 @@ function overview(vm) {
   return `
     <section class="overview">
       <div class="home-title"><h2>Oversikt</h2><span class="tiny">${e(dayLabel(vm.today))}</span></div>
+      ${onboardingCard(vm)}
       ${waiting || unpaid.length ? `<div class="home-actions">
         ${waiting ? `<button type="button" data-action="tab" data-tab="godkjenning">
           ${DOCK_ICONS.godkjenn}<span>Venter på svar<strong>${waiting}</strong></span><span aria-hidden="true">›</span>
@@ -1686,7 +1768,7 @@ function childEditor(child, vm) {
       <button class="primary" type="submit">${isNew ? "Legg til barnet" : "Lagre"}</button>
     </form>
     ${isNew || fresh || vm.mode !== "cloud" ? "" : childSection("access", "Tilgang til appen", childAccess(vm, child),
-      childPhoneCard(child, vm), !!vm.addWay || vm.notePlace === "child-phone")}
+      childPhoneCard(child, vm), !!vm.screen?.openAccess || !!vm.addWay || vm.notePlace === "child-phone")}
     ${isNew ? "" : pauseCard(child, vm)}
     ${isNew ? "" : deleteChildCard(child, vm)}`;
 }
