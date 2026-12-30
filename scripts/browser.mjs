@@ -175,8 +175,23 @@ try {
   await page.reload();
   await click('[data-tab="meg"]');
   await page.locator(".goal-history summary", { hasText: "Nådde sparemål (1)" }).waitFor();
+  // Spontan bonus og betaleroppsummering under Penger (1.73.0).
+  await click('[data-role="parent"]');
+  await click('[data-tab="penger"]');
+  await click('[data-action="new-bonus"]');
+  const bonusForm = page.locator('[data-form="give-bonus"]');
+  await bonusForm.waitFor();
+  await bonusForm.locator('[name="reason"]').fill("Hjalp til med middagen");
+  await bonusForm.locator('[name="amount"]').fill("35");
+  await bonusForm.locator('[name="thanks"]').fill("Tusen takk!");
+  await bonusForm.locator('[type="submit"]').click();
+  await page.getByText(/Bonus på 35 kr/).waitFor();
+  await page.locator(".payer-summary", { hasText: "Fordeling mellom voksne" }).waitFor();
+  await page.reload();
+  await click('[data-tab="penger"]');
+  await page.locator(".payer-summary", { hasText: "Fordeling mellom voksne" }).waitFor();
   assert.deepEqual(errors, []);
-  console.log("OK – rollevalg, sjekkliste, innsending, godkjenning, betaling, antrekk, oppgavepakker, ekstrajobb og sparemål etter oppdatering og frakoblet omstart.");
+  console.log("OK – rollevalg, sjekkliste, innsending, godkjenning, betaling, antrekk, oppgavepakker, ekstrajobb, sparemål og bonus etter oppdatering og frakoblet omstart.");
 } finally {
   await browser.close();
   server.close();

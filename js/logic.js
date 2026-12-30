@@ -2110,10 +2110,11 @@ export function achievementHistory(state, childId, limit = WEEKS_SHOWN, index = 
     const period = state.periods?.[periodId] || null;
     const weekItems = inPeriod(state, periodId, index);
     const approved = weekItems.filter((item) => item.status === "approved");
+    const bonusTitles = payouts.flatMap((p) => (p.detail || []).filter((line) => line && line.bonus && line.title).map((line) => line.title));
     return {
       periodId,
       period,
-      titles: approved.map((item) => occurrenceLabel(item, weekItems, state.chores)),
+      titles: [...approved.map((item) => occurrenceLabel(item, weekItems, state.chores)), ...bonusTitles],
       count: approved.length,
       amountKr: sum(payouts, "amountKr"),
       bonusKr: sum(payouts, "bonusKr"),
@@ -2207,6 +2208,115 @@ export function walletFor(state, childId, today) {
     monthLabel: `i ${MONTHS[Number(month.slice(5, 7)) - 1]}`,
     payouts,
   };
+}
+
+// Skiller spontan påskjønnelse (detail-linjer merket bonus: true) fra ukebonus for oppgaver.
+export function spontaneousBonusKr(payout) {
+  return (payout?.detail || [])
+    .filter((line) => line && line.bonus)
+    .reduce((sum, line) => sum + (Number(line.amountKr) || 0), 0);
+}
+
+export function weeklyBonusKr(payout) {
+  return Math.max(0, (Number(payout?.bonusKr) || 0) - spontaneousBonusKr(payout));
+}
+
+// Fordeling per betaler under Penger (1.73.0): måned, år og totalt i norsk tid, pluss betalt/ubetalt.
+export function payerTotals(state, today, childId = null) {
+  const adults = adultsOf(state);
+  const month = today.slice(0, 7);
+  const year = today.slice(0, 4);
+  const map = new Map();
+  const ensure = (id) => {
+    if (!map.has(id)) {
+      map.set(id, { id, name: payerName(id, adults), monthKr: 0, yearKr: 0, totalKr: 0, paidKr: 0, unpaidKr: 0 });
+    }
+    return map.get(id);
+  };
+  for (const adult of adults) ensure(adult.id);
+  for (const payout of state.payouts || []) {
+    if (childId && payout.childId !== childId) continue;
+    const row = ensure(payout.payer);
+    const amount = Number(payout.amountKr) || 0;
+    row.totalKr += amount;
+    if (payout.paid) row.paidKr += amount;
+    else row.unpaidKr += amount;
+    const when = new Date(payout.createdAt || payout.paidAt || "");
+    if (!Number.isNaN(when.getTime())) {
+      const day = osloToday(when);
+      if (day.slice(0, 4) === year) row.yearKr += amount;
+      if (day.slice(0, 7) === month) row.monthKr += amount;
+    }
+  }
+  const rows = [...map.values()];
+  const sum = (key) => rows.reduce((total, row) => total + row[key], 0);
+  return {
+    monthLabel: `i ${MONTHS[Number(month.slice(5, 7)) - 1]}`,
+    yearLabel: `i ${year}`,
+    rows,
+    monthTotal: sum("monthKr"),
+    yearTotal: sum("yearKr"),
+    total: sum("totalKr"),
+    paidTotal: sum("paidKr"),
+    unpaidTotal: sum("unpaidKr"),
+  };
+}
+
+// Spontan påskjønnelse («Gi en bonus», 1.73.0): forelder gir en engangsbonus direkte til utbetaling
+// uten oppgave. Slår seg inn i eksisterende ubetalt utbetaling for samme barn, uke og betaler.
+// Reglene står også i give_bonus i supabase/schema.sql.
+export function giveBonus(state, today, input = {}, nowIso = new Date().toISOString()) {
+  const child = childById(state, input.childId);
+  if (!child) return { ok: false, message: "Velg hvilket barn som får bonusen." };
+  const reason = String(input.reason || "").trim();
+  if (!reason) return { ok: false, message: "Skriv kort hva bonusen er for." };
+  if (reason.length > LIMITS.titleChars) return { ok: false, message: `Begrunnelsen kan ha ${LIMITS.titleChars} tegn.` };
+  const rawAmount = String(input.amountKr ?? "").trim().replace(/\s+/g, "").replace(/kr$/i, "");
+  const amountKr = /^\d{1,5}$/.test(rawAmount) ? Number(rawAmount) : 0;
+  if (amountKr < 1 || amountKr > 10000) {
+    return { ok: false, message: "Skriv beløpet som et helt tall fra 1 til 10 000." };
+  }
+  const adults = adultsOf(state);
+  const current = periodForDate(today, child);
+  const period = (current && state.periods?.[current.id])
+    || Object.values(state.periods || {})
+      .filter((item) => item.childId === child.id && item.start <= today)
+      .sort((a, b) => b.start.localeCompare(a.start))[0]
+    || null;
+  const periodId = period ? period.id : `bonus-${child.id}_${today}`;
+  const defaultPayer = period ? payerFor(period, child, adults) : (adults[0]?.id || "nils");
+  const requestedPayer = String(input.payer || "").trim();
+  const payer = requestedPayer || defaultPayer;
+  if (adults.length && !adults.some((adult) => adult.id === payer)) {
+    return { ok: false, message: "Den som skal betale, finnes ikke i familien." };
+  }
+  const note = String(input.thanks || "").trim().slice(0, THANKS_MAX);
+  const line = { title: reason, amountKr, bonus: true };
+  const existing = (state.payouts || []).find((item) => item.periodId === periodId && item.childId === child.id && item.payer === payer && !item.paid);
+  if (existing) {
+    existing.bonusKr = (existing.bonusKr || 0) + amountKr;
+    existing.amountKr = (existing.amountKr || 0) + amountKr;
+    existing.detail = [...(existing.detail || []), line];
+    existing.createdAt = nowIso;
+    if (note) existing.thanks = note;
+    return { ok: true, payout: existing, merged: true, amountKr, reason, payer, childId: child.id, thanks: note };
+  }
+  const payout = {
+    id: `pay-${periodId}-${Math.random().toString(36).slice(2, 10)}`,
+    periodId,
+    childId: child.id,
+    amountKr,
+    bonusKr: amountKr,
+    choreKr: 0,
+    payer,
+    detail: [line],
+    paid: false,
+    paidAt: null,
+    createdAt: nowIso,
+    thanks: note || null,
+  };
+  state.payouts = [...(state.payouts || []), payout];
+  return { ok: true, payout, merged: false, amountKr, reason, payer, childId: child.id, thanks: note };
 }
 
 export function bonusProgress(state, period, child = planFor(state, period)) {

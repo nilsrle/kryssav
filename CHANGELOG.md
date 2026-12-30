@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.73.0 – 2026-12-30
+
+- Oppsummering per betaler under **Penger** («Fordeling mellom voksne»): viser raskt hvor mye hver voksen har i betalte og ubetalte utbetalinger denne måneden, i år og totalt – både samlet for hele familien (under «Alle») og per barn.
+- Spontan påskjønnelse («Gi en bonus»): foreldre kan gi en engangsbonus uten oppgave direkte fra **Penger**, med valgfri hilsen og valg av betaler. Bonusen slår seg inn i eksisterende ubetalt utbetaling for samme barn, uke og betaler (eller oppretter en ny), teller mot sparemålet og barnefeiringen, og påvirker ikke ukens oppgavebonus.
+- Database (skjema 1.73.0): ny RPC-funksjon `public.give_bonus` (med varsel til barnet uten hilsen-teksten) i `supabase/schema.sql` og `supabase/migrations/20261230160000_kryssav_1_73_give_bonus.sql`.
+
 ## 1.72.0 – 2026-12-30
 
 - Mer fleksible sparemål: barnet kan legge inn valgfritt startbeløp («Allerede spart», f.eks. bursdagspenger eller kontanter) når sparemålet lages eller oppdateres underveis. Fremdriftslinjen viser prosent og fordelingen mellom allerede spart beløp og det som er tjent i KryssAv.
