@@ -1628,7 +1628,7 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
 .home-actions .dock-icon { color: var(--color-accent); }
 .home-actions span:last-child { font-size: var(--text-xl); }
 .overview-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-4); }
-.overview-tools button { width: 100%; justify-content: center; }
+.overview-tools button { flex: 1 1 200px; justify-content: center; }
 .onboarding-card { margin-bottom: var(--space-4); border-color: color-mix(in srgb, var(--color-primary) 24%, var(--color-border)); }
 .onboarding-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-2); }
 .onboarding-head h3 { margin: 0; font-size: var(--text-lg); }

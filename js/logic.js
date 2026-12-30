@@ -2653,9 +2653,9 @@ export function missionStage(state, mission) {
 // En forelder kan avlyse et godkjent oppdrag så lenge det ikke er sendt inn.
 export function cancelMission(state, id, nowIso = new Date().toISOString()) {
   const mission = findMission(state, id);
-  if (!mission || mission.status !== "accepted") return { ok: false, message: "Oppdraget kan ikke avlyses." };
+  if (!mission || mission.status !== "accepted") return { ok: false, message: "Ekstraoppgaven kan ikke avlyses." };
   const instance = mission.instanceId ? state.instances.find((item) => item.id === mission.instanceId) : null;
-  if (instance && instance.status !== "open") return { ok: false, message: "Oppdraget er allerede sendt inn eller stengt." };
+  if (instance && instance.status !== "open") return { ok: false, message: "Ekstraoppgaven er allerede sendt inn eller stengt." };
   if (instance) state.instances = state.instances.filter((item) => item.id !== instance.id);
   mission.status = "rejected";
   mission.parentNote = "Avlyst.";

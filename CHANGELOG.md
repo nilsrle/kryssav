@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.74.0 – 2026-12-30
+
+- Språk- og begrepsrydding i appen: konsekvent sammensatt norsk skrivemåte («ekstraoppgave» / «ekstraoppgaver») på tvers av barnets Ekstra-fane, oppgaveliste, pausehjelp, varselbeskrivelser og personvernside, samt oppdaterte avlysnings- og feilmeldinger uten eldre «oppdrag»-rester.
+- Oppdaterte hjelpe- og personverntekster: varselbeskrivelser, «Ekstra»-hjelp og automatisk innsending gjenspeiler løpende godkjenning, ekstrajobber og spontane bonuser, og «Hva appen lagrer» dekker nå også allerede spart beløp og bonuser.
+- Ryddigere hurtigvalg og Mer-meny: snarveien «+ Gi en bonus» står nå ved siden av «+ Ekstrajobb denne uken» rett på Oversikt, Mer-menyen viser ventende foreldreinvitasjoner under Familien og har tydeligere undertittel for «Konto og personvern». Ingen endring i databaseskjema (fortsatt 1.73.0).
+
 ## 1.73.0 – 2026-12-30
 
 - Oppsummering per betaler under **Penger** («Fordeling mellom voksne»): viser raskt hvor mye hver voksen har i betalte og ubetalte utbetalinger denne måneden, i år og totalt – både samlet for hele familien (under «Alle») og per barn.

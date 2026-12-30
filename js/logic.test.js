@@ -1231,7 +1231,7 @@ test("forelder kan avlyse et godkjent oppdrag til det er sendt inn", () => {
   approveMission(state, done.id, "2026-12-16");
   toggleInstance(state, missionTask(state, done).id);
   submitWeek(state, "fugl_2026-12-11", "2026-12-16");
-  assert.equal(cancelMission(state, done.id).message, "Oppdraget er allerede sendt inn eller stengt.");
+  assert.equal(cancelMission(state, done.id).message, "Ekstraoppgaven er allerede sendt inn eller stengt.");
   assert.equal(cancelMission(state, mission.id).ok, false);
 });
 

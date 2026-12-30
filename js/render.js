@@ -396,14 +396,14 @@ const MISSION_PILL = {
 const MISSION_LINE = {
   proposed: "En voksen ser på forslaget ditt.",
   waiting: "Den kommer i listen din når neste uke hos {home} starter.",
-  open: "Den ligger i listen din under Oppgaver. Huk den av og send den inn med uken.",
+  open: "Den ligger i listen din under Oppgaver. Huk den av og send inn når du er ferdig.",
   pending: "Venter på en voksen.",
   missed: "Du fikk ingen penger for denne. Du beholder ukene på rad.",
   withdrawn: "Du trakk tilbake forslaget.",
 };
 
 // Barnets egne oppdrag: foreslå et oppdrag, svar på en ny pris, se hva som har skjedd.
-// Fra 1.23.0 heter fanen Ekstra for barnet. Inne i fanen ser barnet ordene «ekstra oppgave», «forslag» og
+// Fra 1.23.0 heter fanen Ekstra for barnet. Inne i fanen ser barnet ordene «ekstraoppgave», «forslag» og
 // «ny pris». Foreldrene bruker også «forslag» og «ny pris».
 function childMissions(vm) {
   const { state, child } = vm;
@@ -429,9 +429,9 @@ function childMissions(vm) {
         <button class="ghost" type="button" data-action="answer-offer" data-accept="0" data-id="${e(mission.id)}" ${locked}>Nei takk</button>
       </article>`).join("")}
     ${full
-      ? `<section class="card">${helpTitle("Foreslå en ekstra oppgave", "oppdrag", vm)}${missionHelp(vm)}<p>Du har ${MAX_OPEN_MISSIONS} forslag som venter på svar. Vent til en voksen har svart før du sender flere.</p></section>`
+      ? `<section class="card">${helpTitle("Foreslå en ekstraoppgave", "oppdrag", vm)}${missionHelp(vm)}<p>Du har ${MAX_OPEN_MISSIONS} forslag som venter på svar. Vent til en voksen har svart før du sender flere.</p></section>`
       : showForm ? `<form class="card stack" data-form="propose-mission">
-      ${helpTitle("Foreslå en ekstra oppgave", "oppdrag", vm)}
+      ${helpTitle("Foreslå en ekstraoppgave", "oppdrag", vm)}
       ${first ? `<details class="mission-examples">
         <summary>Vis eksempler</summary>
         <ul class="examples">
@@ -448,7 +448,7 @@ function childMissions(vm) {
       ${first ? "" : `<button class="text-btn" type="button" data-action="close-mission-form">Avbryt</button>`}
     </form>`
       : `<button class="primary new-mission" type="button" data-action="open-mission-form">Foreslå noe nytt</button>`}
-    ${rest.length ? `<h2 class="section-title">Dine ekstra oppgaver</h2>${rest.map((mission) => {
+    ${rest.length ? `<h2 class="section-title">Dine ekstraoppgaver</h2>${rest.map((mission) => {
       let stage = missionStage(state, mission);
       // Én uke kan ha flere utbetalinger. Vis bare Betalt når hele beløpet for uken er betalt.
       if (stage === "approved") {
@@ -473,8 +473,8 @@ function childMissions(vm) {
 function missionHelp(vm) {
   return helpBox("oppdrag", vm, [
     "Vent på svar før du starter. En voksen kan si ja, foreslå en ny pris eller si nei.",
-    `Sier en voksen ja, kommer den ekstra oppgaven i listen din, denne uken eller neste gang du er hos ${homeName(vm.state)}. Du sender den inn sammen med uken, og den teller mot bonusen.`,
-    "Ekstra oppgaver er frivillige. Du kan få en hel uke uten å gjøre dem.",
+    `Sier en voksen ja, kommer ekstraoppgaven i listen din, denne uken eller neste gang du er hos ${homeName(vm.state)}. Du kan sende den inn så snart den er gjort, og den teller mot bonusen.`,
+    "Ekstraoppgaver er frivillige. Du kan få en hel uke uten å gjøre dem.",
   ]);
 }
 
@@ -974,7 +974,7 @@ function choreRow(row, vm, interactive, isNext = false) {
   const done = row.filter((copy) => copy.checked).length;
   const points = criteria.length === 1 ? "1 punkt" : `${criteria.length} punkter`;
   const sub = [
-    item.missionId ? "Din ekstra oppgave"
+    item.missionId ? "Din ekstraoppgave"
       : item.oneOff ? (item.shared ? "Ekstrajobb · Felles" : "Ekstrajobb")
       : item.egetOmrade ? "Ditt område"
       : item.shared ? "Felles" : "",
@@ -1164,7 +1164,10 @@ function overview(vm) {
           ${DOCK_ICONS.penger}<span>Til utbetaling<strong>${e(formatKr(sum))}</strong></span><span aria-hidden="true">›</span>
         </button>` : ""}
       </div>` : ""}
-      ${openKids.length ? `<div class="overview-tools"><button type="button" class="ghost" data-action="new-one-off">+ Ekstrajobb denne uken</button></div>` : ""}
+      ${openKids.length || vm.children.length ? `<div class="overview-tools">
+        ${openKids.length ? `<button type="button" class="ghost" data-action="new-one-off">+ Ekstrajobb denne uken</button>` : ""}
+        ${vm.children.length ? `<button type="button" class="ghost" data-action="new-bonus">+ Gi en bonus</button>` : ""}
+      </div>` : ""}
       <div class="home-children">
         ${vm.children.map(child => overviewChild(vm, child, pending, unpaid)).join("") ||
           `<section class="card"><h3>Ingen barn ennå</h3><button type="button" class="text-btn" data-action="new-child">Legg til barn</button></section>`}
@@ -1942,7 +1945,7 @@ function pauseCard(child, vm) {
       ${helpBox("pause", vm, [
         "En uke på pause har ingen oppgaver og ingen påminnelse. Den verken teller eller bryter ukerekken.",
         "Settes pausen midt i en uke, forsvinner det barnet ikke har huket av. Det som er huket av, sendt inn eller godkjent, blir.",
-        "Ekstra oppgaver dere har sagt ja til, venter til neste uke uten pause.",
+        "Ekstraoppgaver dere har sagt ja til, venter til neste uke uten pause.",
       ])}
       <p class="tiny" id="pause-now">${e(pauseLine(child, vm.today) ? `${pauseLine(child, vm.today)}.` : `${child.name} har ingen pause. Velg ukene ${child.name} er hos dere, men har fri.`)}</p>
       <div class="field-pair">
@@ -2352,10 +2355,19 @@ function feedbackCard(vm) {
 function moreMenu(vm) {
   const adults = adultsOf(vm.state);
   const children = vm.children || [];
+  const pendingInvites = vm.mode === "cloud"
+    ? parentAccounts(vm).filter((a) => !adults.some((adult) => adult.accountRef === a.key) && a.access === "Invitert").length
+    : 0;
+  const familySub = [
+    vm.state.familyName || "Uten navn",
+    adults.length === 1 ? "1 forelder" : `${adults.length} foreldre`,
+    `${children.length} barn`,
+    pendingInvites ? `${pendingInvites} invitert` : "",
+  ].filter(Boolean).join(" · ");
   const rows = [
-    ["familien", "Familien", `${vm.state.familyName || "Uten navn"} · ${adults.length === 1 ? "1 forelder" : `${adults.length} foreldre`} · ${children.length} barn`],
+    ["familien", "Familien", familySub],
     ["varsler", "Varsler", pushStatusLine(vm.push?.offer || "local")],
-    ["konto", "Konto og personvern", vm.mode === "cloud" ? "Personvern, last ned og slett" : "Prøvemodus. Lagres bare her."],
+    ["konto", "Konto og personvern", vm.mode === "cloud" ? "Konto, eksport (CSV/JSON) og personvern" : "Prøvemodus · lagres bare på denne enheten"],
   ];
   return `
     ${familySwitcher(vm)}
@@ -2492,7 +2504,7 @@ function familyPage(vm) {
       <form class="stack" data-form="save-settings" data-page="familien">
         <label class="field"><span>Familienavn</span><input name="familyName" required maxlength="60" value="${e(vm.state.familyName || "")}"></label>
         <label class="checkline"><input name="autoSubmit" type="checkbox" aria-describedby="auto-submit-help" ${vm.state.settings.autoSubmit ? "checked" : ""}> Send det som er huket av til godkjenning ved ukeslutt</label>
-        <p class="tiny" id="auto-submit-help">Når dette er av, må barnet sende inn selv. En uke som ikke sendes inn, gir 0 kr.</p>
+        <p class="tiny" id="auto-submit-help">Når dette er av, må barnet sende inn selv. Oppgaver som ikke er sendt inn innen ukeslutt, gir 0 kr.</p>
         <button class="primary" type="submit">Lagre felles innstillinger</button>
       </form></details>
     </section>`;
@@ -2551,8 +2563,8 @@ export function pushStatusLine(offer) {
 
 // Det barnet og de voksne får varsel om. Står både i «?» og over knappen når varsler er av.
 const PUSH_ABOUT = {
-  parent: "Du får varsel når et barn sender inn uken, foreslår en ekstraoppgave eller svarer på en ny pris, og når en ukelønn ikke er betalt dagen etter.",
-  child: "Du får en påminnelse når du har noe igjen i uken. Du får også varsel når uken er godkjent, når en oppgave må gjøres på nytt, og når en voksen svarer på en ekstra oppgave du har foreslått.",
+  parent: "Du får varsel når et barn sender inn oppgaver, foreslår en ekstraoppgave eller svarer på en ny pris, og når en ukelønn ikke er betalt dagen etter.",
+  child: "Du får påminnelse når du har oppgaver igjen i uken, og varsel når noe blir godkjent, må gjøres på nytt, når du får en ny ekstrajobb eller bonus, eller når en voksen svarer på forslaget ditt.",
 };
 
 function pushSection(vm) {
@@ -2650,7 +2662,7 @@ function accountPage(vm) {
     <section class="card">
       <h3>Konto og personvern</h3>
       ${accountLine(vm)}
-      <button class="text-btn" type="button" data-action="more-page" data-page="familien">Administrer tilganger under Familien</button>
+      <button class="text-btn" type="button" data-action="more-page" data-page="familien">Administrer barn, foreldre og tilganger ›</button>
       <h4>Personvern</h4>
       <p class="tiny">Appen har ingen reklame og ingen analyseverktøy. Dataene lagres i Supabase, i Irland (EU). Skriften og Supabase-biblioteket ligger sammen med appen på GitHub Pages. Når sjekken mot roboter er på, ser Cloudflare Turnstile innloggingen.</p>
       ${privacyDetails(vm)}
@@ -2700,8 +2712,8 @@ function privacyDetails(vm) {
         <li>Oppgavene og pliktene, med beløp, forklaringer og bilder.</li>
         <li>For hver uke: hva barnet har huket av, når uken ble sendt inn, beskjeder og hva som ble godkjent.</li>
         <li>Forslagene barna har sendt, og svarene.</li>
-        <li>Sparemålene barna har laget: navnet, beløpet og når målet ble satt og avsluttet.</li>
-        <li>Utbetalingene, med takken og om de er betalt, og når de voksne fikk påminnelse om dem.</li>
+        <li>Sparemålene barna har laget: navnet, målbeløpet, eventuelt allerede spart beløp og når målet ble satt og avsluttet.</li>
+        <li>Utbetalingene og eventuelle bonuser, med takken og om de er betalt, og når de voksne fikk påminnelse om dem.</li>
         <li>For voksne og barn som har slått på varsler: adressen telefonen får varsler på, og nøklene som krypterer dem. Den slettes når varsler slås av, ved utlogging, og når telefonen ikke tar imot varsler lenger.</li>
       </ul>
       <p class="tiny">Alt ligger i Supabase. Søsken ser ikke hverandres oppgaver, penger, forslag eller sparemål. Kontoer og barn administreres under Familien, og hele familien nederst her.</p>
@@ -2719,13 +2731,13 @@ function aboutMe(vm) {
         <li>Navnet ditt, og e-posten du logger inn med hvis du har en.</li>
         <li>Hvilke uker du er hos ${e(home)}.</li>
         <li>Oppgavene dine, hva du har huket av, og beskjedene du har fått.</li>
-        <li>De ekstra oppgavene du har foreslått.</li>
+        <li>Ekstraoppgavene du har foreslått.</li>
         <li>Sparemålet ditt, og de du har hatt før.</li>
         <li>Navnet og personligheten til fuglen, plaggene du har valgt og om du har dempet reaksjonene.</li>
         <li>Pengene du har tjent, og takken du har fått.</li>
         <li>Har du slått på varsler: adressen telefonen din får varsler på. Den slettes når du slår av varsler eller logger ut.</li>
       </ul>
-      <p class="tiny">De voksne i familien kan se alt dette. Søsknene dine kan ikke se oppgavene, pengene, de ekstra oppgavene eller sparemålet ditt. Vil du at noe skal slettes, spør en voksen. <a href="./personvern.html">Personvern</a></p>
+      <p class="tiny">De voksne i familien kan se alt dette. Søsknene dine kan ikke se oppgavene, pengene, ekstraoppgavene eller sparemålet ditt. Vil du at noe skal slettes, spør en voksen. <a href="./personvern.html">Personvern</a></p>
     </details>`;
 }
 
