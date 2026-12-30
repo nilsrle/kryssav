@@ -1,11 +1,11 @@
 import { escapeHtml as e, notes, placedNotes, DOCK_ICONS } from "./view-helpers.js";
 import {
-  loginView, invitesCard, deletedFamiliesCard, createFamilyForm, familySwitcher,
+  loginView, invitesCard, deletedFamiliesCard, createFamilyForm, starterPackPicker, familySwitcher,
   joinOtherFamily, sameEmail, inviteBox, joinCodeBox, installBlock, accountLine, pairedBox, deniedView,
 } from "./account-view.js";
 import { dressingRoom, birdGoalCard } from "./wardrobe-view.js";
 export { escapeHtml } from "./view-helpers.js";
-export { resendLabel, inviteMessage, pairingDigits } from "./account-view.js";
+export { resendLabel, inviteMessage, pairingDigits, starterPackPreviewMarkup, starterPackSummaryText } from "./account-view.js";
 import { birdMarkup, birdTricks, flameMarkup } from "./bird.js";
 import {
   addDays,
@@ -1244,7 +1244,18 @@ function choresTab(vm) {
     </div>`;
   };
   const groups = groupsOf(chores);
+  const starterCard = !chores.length && !vm.reorder ? `
+    <section class="card stack starter-card" aria-labelledby="starter-pack-title">
+      <h3 id="starter-pack-title">Kom raskt i gang med oppgaver</h3>
+      <p class="tiny">Velg alderen til ${e(child.name)} for å få et forslag du kan tilpasse – eller legg inn oppgaver én for én under.</p>
+      <form class="stack" data-form="apply-starter-pack">
+        <input type="hidden" name="childId" value="${e(child.id)}">
+        ${starterPackPicker({ prefix: "chores", label: `Alderen til ${child.name}`, hint: "Alderen brukes bare til forslaget og lagres ikke.", emptyLabel: "Velg alder …", clearLabel: "Nullstill" })}
+        <button class="primary" type="submit" data-pack-submit hidden>Legg til valgte oppgaver</button>
+      </form>
+    </section>` : "";
   return `
+    ${starterCard}
     <section class="card">
       ${helpTitle(many ? `${possessive(child.name)} oppgaver` : "Oppgaver", "oppgaver", vm)}
       ${helpBox("oppgaver", vm, [

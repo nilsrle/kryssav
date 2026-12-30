@@ -28,6 +28,7 @@ export const SITE_FILES = [
   "js/logic.js",
   "js/map.js",
   "js/render.js",
+  "js/starter-packs.js",
   "js/storage.js",
 ];
 

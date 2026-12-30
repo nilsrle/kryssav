@@ -81,7 +81,8 @@ import {
 } from "./logic.js";
 import { createLoginMemory, FAMILY_KEY } from "./login.js";
 import { authNeedsReload, createFamilySubscription, createRefreshQueue, createInstaller, createReloadQueue } from "./live.js";
-import { ADD_WAYS, MORE_PAGES, inviteMessage, planText, childSummaries, createAppView, renderFramed, resendLabel } from "./render.js";
+import { ADD_WAYS, MORE_PAGES, inviteMessage, planText, childSummaries, createAppView, renderFramed, resendLabel, starterPackPreviewMarkup, starterPackSummaryText } from "./render.js";
+import { applyStarterPack, packForAge, packSummary } from "./starter-packs.js";
 import { emailFromRow, exportFamily, payoutsCsv, stateFromTables } from "./map.js";
 import {
   OUTDATED_DATABASE,
@@ -1460,7 +1461,7 @@ function readChildForm(form) {
 document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
-  const openActions = ["login", "login-step", "try-demo", "exit-demo", "resend-code", "recheck", "logout", "install", "dismiss-install", "accept-invite", "decline-invite", "restore-family",
+  const openActions = ["login", "login-step", "try-demo", "exit-demo", "clear-pack", "resend-code", "recheck", "logout", "install", "dismiss-install", "accept-invite", "decline-invite", "restore-family",
     "start-pairing", "new-pairing", "confirm-pairing", "decline-pairing"];
   if (!state && !openActions.includes(button.dataset.action)) return;
   // Et kort med data-notes viser feil og beskjeder selv, ved knappene sine (1.34.0).
@@ -1487,8 +1488,10 @@ document.addEventListener("input", (event) => {
   const taskForm = field.closest?.(taskSelector);
   if (taskForm) updateTask(taskForm);
   if (kind === "join-code" || kind === "create-family") {
-    field.removeAttribute("aria-invalid");
-    field.removeAttribute("aria-describedby");
+    if (field.hasAttribute("aria-invalid")) {
+      field.removeAttribute("aria-invalid");
+      field.removeAttribute("aria-describedby");
+    }
     form.querySelector('[role="alert"]')?.remove();
   }
   if (field.id === "login-email" && form) {
@@ -1573,6 +1576,14 @@ function updatePlan(form, moved) {
 document.addEventListener("change", async (event) => {
   const target = event.target;
 
+  if (target.matches?.("[data-pack-age]")) {
+    updatePackPicker(target.closest("[data-pack-picker]"), true);
+    return;
+  }
+  if (target.type === "checkbox" && target.closest?.("[data-pack-picker]")) {
+    updatePackPicker(target.closest("[data-pack-picker]"), false);
+    return;
+  }
   if (target.name === "personality" && target.form?.dataset.form === "set-bird") {
     cheerBird(target.closest("label").querySelector(".bird"), personalityId(target.value));
     return;
@@ -1832,6 +1843,16 @@ async function onAction(button) {
   if (action === "login-step") return goLoginStep(button.dataset.step);
   if (action === "try-demo") return enterDemo();
   if (action === "exit-demo") return exitDemo();
+  if (action === "clear-pack") {
+    const picker = button.closest("[data-pack-picker]");
+    const select = picker?.querySelector("[data-pack-age]");
+    if (select) {
+      select.value = "";
+      updatePackPicker(picker, true);
+      select.focus({ preventScroll: true });
+    }
+    return;
+  }
   if (action === "resend-code") return sendCode(ui.pendingEmail);
   if (action === "recheck") return recheckInvites();
   if (action === "start-pairing" || action === "new-pairing") return startPairing();
@@ -3145,14 +3166,84 @@ function rpcErrorText(error, outdated) {
   return missingFunction(error) ? outdated : sentence(error?.message);
 }
 
+// Leser aldersvalget og avkryssingen fra et skjema med data-pack-picker. Alderen brukes bare her og lagres ikke.
+function readPackForm(form) {
+  if (!form) return null;
+  const age = form.querySelector("[data-pack-age]")?.value || "";
+  const pack = packForAge(age);
+  if (!pack) return null;
+  const choreKeys = [...form.querySelectorAll('input[name="packChore"]:checked')].map((input) => input.value);
+  const dutyKeys = [...form.querySelectorAll('input[name="packDuty"]:checked')].map((input) => input.value);
+  const bonusInput = form.querySelector('input[name="packBonus"]');
+  const includeBonus = bonusInput ? bonusInput.checked : true;
+  return { age: Number(age), packId: pack.id, choreKeys, dutyKeys, includeBonus };
+}
+
+function updatePackPicker(picker, ageChanged = false) {
+  if (!picker) return;
+  const select = picker.querySelector("[data-pack-age]");
+  const preview = picker.querySelector("[data-pack-preview]");
+  const submit = picker.closest("form")?.querySelector("[data-pack-submit]");
+  if (!select || !preview) return;
+  const pack = packForAge(select.value);
+  if (!pack) {
+    preview.hidden = true;
+    preview.innerHTML = "";
+    delete preview.dataset.packId;
+    if (submit) submit.hidden = true;
+    return;
+  }
+  if ((ageChanged && preview.dataset.packId !== pack.id) || !preview.innerHTML.trim()) {
+    preview.innerHTML = starterPackPreviewMarkup(pack, {
+      clearLabel: preview.dataset.clearLabel || "Start med tom liste",
+      showClear: preview.dataset.showClear !== "0",
+    });
+    preview.dataset.packId = pack.id;
+    preview.hidden = false;
+  }
+  const selection = readPackForm(picker.closest("form"));
+  const summary = packSummary(pack, selection);
+  const summaryEl = preview.querySelector("[data-pack-summary]");
+  if (summaryEl) summaryEl.textContent = starterPackSummaryText(pack, selection);
+  const bonusMeta = preview.querySelector("[data-pack-bonus-meta]");
+  if (bonusMeta) {
+    const need = Math.min(pack.bonusChores || 3, summary.slotCount);
+    bonusMeta.textContent = summary.slotCount > 0
+      ? `Når minst ${need} ${need === 1 ? "oppgave" : "oppgaver"} er godkjent`
+      : "Velg minst én oppgave for bonus";
+  }
+  if (submit) {
+    submit.hidden = false;
+    submit.disabled = summary.choreCount === 0 && summary.dutyCount === 0;
+  }
+}
+
+async function submitStarterPack(form) {
+  const childId = form.elements.namedItem("childId")?.value || activeChild()?.id;
+  const selection = readPackForm(form);
+  if (!selection || (!selection.choreKeys.length && !selection.dutyKeys.length)) {
+    ui.error = "Velg en alder og minst én oppgave eller hverdagsplikt.";
+    render();
+    return;
+  }
+  await commit(() => {
+    const result = applyStarterPack(state, childId, selection);
+    if (!changed(result)) return false;
+    const child = childById(state, childId);
+    ui.notice = `La til forslag for ${result.pack.label} til ${child?.name || "barnet"}. Du kan endre alt her under Oppgaver.`;
+  });
+}
+
 // Ny familie. Den som oppretter den, blir forelder, og barnet blir det første barnet.
 async function createFamily(form) {
   if (ui.busy) return;
   const field = (name) => String(form.elements.namedItem(name)?.value || "").trim();
   const name = field("familyName");
   const child = field("childName");
+  const selection = readPackForm(form);
+  const hasPack = Boolean(selection && (selection.choreKeys.length || selection.dutyKeys.length));
   setBusy(true);
-  let created = false;
+  let created = null;
   try {
     const { data, error } = await client.rpc("create_family", { p_name: name, p_adult: field("adultName"), p_child: child });
     if (error) {
@@ -3162,7 +3253,7 @@ async function createFamily(form) {
     storageSet(FAMILY_KEY, data);
     Object.assign(ui, { childId: null, tab: null, screen: null, joinCode: null, invite: null, paired: null, settingsOpen: false, missionFormOpen: false, missionReply: null, morePage: null, addWay: null, preview: false, error: "" });
     ui.notice = `${name} er opprettet. Legg inn oppgavene til ${child} under Oppgaver.`;
-    created = true;
+    created = data;
   } catch (error) {
     if (form.isConnected) formProblem(form, isNetworkError(error) ? OFFLINE_LOAD_ERROR : "Kunne ikke opprette familien. Prøv igjen.");
     else {
@@ -3173,7 +3264,17 @@ async function createFamily(form) {
   } finally {
     setBusy(false);
   }
-  if (created) await queueRefresh();
+  if (created) {
+    await queueRefresh();
+    if (hasPack && state?.familyId === created && state.children?.[0]) {
+      const firstChild = state.children[0];
+      await commit(() => {
+        const result = applyStarterPack(state, firstChild.id, selection);
+        if (!result.ok) return false;
+        ui.notice = `${name} er opprettet med forslag for ${result.pack.label}. Du kan endre oppgaver og beløp under Oppgaver.`;
+      });
+    }
+  }
 }
 
 // Bytter til en annen familie kontoen er med i. Rollen kan være en annen der.
@@ -3450,6 +3551,7 @@ async function onSubmit(form) {
   if (kind === "join-code") return joinWithCode(form);
   if (kind === "pair-phone") return offerPairing(form);
   if (kind === "create-family") return createFamily(form);
+  if (kind === "apply-starter-pack") return submitStarterPack(form);
   if (kind === "switch-family") return switchFamily(form.elements.namedItem("family")?.value);
   if (kind === "make-code") return makeCode(form.elements.namedItem("who")?.value);
   if (kind === "delete-family") return deleteFamily(form.elements.namedItem("confirm")?.value);
