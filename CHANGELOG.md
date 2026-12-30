@@ -1,5 +1,11 @@
 # Endringslogg
 
+## 1.70.0 – 2026-12-30
+
+- Engangsoppgaver fra foreldre («Ekstrajobb denne uken»): foreldre kan legge ut engangsjobber for denne uken rett fra Oversikt eller under Oppgaver – enten til ett barn eller felles («førstemann til mølla») for alle barna med åpen uke. Ekstrajobbene gjentar seg ikke neste uke, gir penger og teller mot ukebonus, men bryter ikke streaken om de ikke tas, og kan fjernes så lenge de ikke er sendt inn eller godkjent.
+- Varsler og merking: barn får varsel når en ny ekstrajobb legges ut, og oppgaven merkes som «Ekstrajobb» (eller «Ekstrajobb · Felles») hos barnet og under Godkjenn.
+- Database (skjema 1.70.0): ny kolonne `one_off` på `chore_instances`, nye RPC-funksjoner `add_one_off_chore` og `delete_one_off_chore`, samt oppdateringer i `guard_instance`, `maintain_periods`, `child_action` og `week_tasks` i `supabase/schema.sql` og `supabase/migrations/20261230120000_kryssav_1_70_one_off_chores.sql`.
+
 ## 1.69.0 – 2026-12-30
 
 - Løpende godkjenning gjennom uken: barnet kan sende inn ferdige oppgaver fortløpende uten at resten av uken stenges eller gir 0 kr, og advarselsdialogen ved delvis innsending er fjernet. Når alle ukens vanlige oppgaver er sendt inn, fryses ukekravene som før.

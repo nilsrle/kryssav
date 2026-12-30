@@ -3,6 +3,10 @@ import test from "node:test";
 import { birdMarkup, birdTricks } from "./bird.js";
 import {
   addDays,
+  addOneOffChore,
+  deleteOneOffChore,
+  oneOffJobsFor,
+  openChildrenForOneOff,
   birdReaction, BIRD_PERSONALITIES, personalityId,
   birdClothes,
   wardrobeProgress, newGarments, CHRISTMAS, GARMENTS, birdGoal,
@@ -2394,4 +2398,84 @@ test("løpende godkjenning slår sammen ubetalte utbetalinger, gir bonus én gan
   assert.equal(thirdApproval.payout.amountKr, 170);
   assert.equal(state.payouts.length, 2);
   assert.equal(streakInfo(state, "2026-12-16").streak, 1);
+});
+
+test("engangsoppgaver fra foreldre (1.70.0): enkel, felles, sletting, neste uke og streak", () => {
+  const state = blankState();
+  const child2 = upsertChild(state, {
+    name: "Maja",
+    anchorDate: state.children[0].anchorDate,
+    cycleDays: state.children[0].cycleDays,
+    stayDays: state.children[0].stayDays,
+    bonusAmount: 0,
+    bonusChores: 0,
+    payerMode: "nils",
+  }).child;
+  materialize(state, "2026-12-12");
+  const choreCountBefore = state.chores.length;
+  assert.equal(openChildrenForOneOff(state, "2026-12-12").length, 2);
+
+  // 1. Felles engangsoppgave for begge barna med åpen uke.
+  const sharedRes = addOneOffChore(state, "2026-12-12", {
+    title: "Klipp plenen",
+    amountKr: "80",
+    childId: null,
+    instructions: "Også bak garasjen",
+    doneCriteria: ["Klippet gresset", "Ryddet klipperen"],
+  });
+  assert.equal(sharedRes.ok, true);
+  assert.equal(sharedRes.shared, true);
+  assert.equal(sharedRes.instances.length, 2);
+  assert.equal(state.chores.length, choreCountBefore, "Legges ikke til i faste oppgaver");
+
+  // Når Fugl huker av, forsvinner oppgaven hos Maja (status = taken). Når Fugl angrer, åpnes den igjen.
+  const fuglJob = sharedRes.instances.find((i) => i.childId === "fugl");
+  const majaJob = sharedRes.instances.find((i) => i.childId === child2.id);
+  assert.equal(toggleInstance(state, fuglJob.id, "2026-12-12").ok, true);
+  assert.equal(majaJob.status, "taken");
+  assert.equal(majaJob.takenBy, "fugl");
+  assert.equal(toggleInstance(state, fuglJob.id, "2026-12-12").ok, true);
+  assert.equal(majaJob.status, "open");
+  assert.equal(majaJob.takenBy, null);
+
+  // oneOffJobsFor samler felles ekstrajobb til én rad med canDelete = true før innsending.
+  const jobs = oneOffJobsFor(state, "2026-12-12");
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].shared, true);
+  assert.equal(jobs[0].canDelete, true);
+
+  // Fjerning av åpen felles ekstrajobb fjerner radene hos begge barna.
+  assert.equal(deleteOneOffChore(state, sharedRes.choreId).ok, true);
+  assert.equal(oneOffJobsFor(state, "2026-12-12").length, 0);
+
+  // 2. Personlig ekstrajobb for Fugl: bryter ikke streaken om den ikke gjøres, og kommer ikke neste uke.
+  const singleRes = addOneOffChore(state, "2026-12-12", {
+    title: "Vask bilen",
+    amountKr: "60",
+    childId: "fugl",
+  });
+  assert.equal(singleRes.ok, true);
+  assert.equal(singleRes.shared, false);
+  assert.equal(singleRes.instances.length, 1);
+
+  // Fugl gjør alle faste oppgaver, men lar ekstrajobben stå åpen ved ukeslutt -> likevel hel uke (streak = 1)!
+  const periodId = "fugl_2026-12-11";
+  const regular = state.instances.filter((i) => i.periodId === periodId && !i.oneOff);
+  for (const item of regular) toggleInstance(state, item.id, "2026-12-14");
+  assert.equal(submitWeek(state, periodId, "2026-12-14").ok, true);
+  assert.equal(approvePending(state, periodId, "2026-12-14", "2026-12-14T18:00:00Z").ok, true);
+
+  // Neste uke starter: ekstrajobben er «missed» i gammel uke, bryter IKKE streak, og finnes IKKE i ny uke.
+  materialize(state, "2026-12-26");
+  assert.equal(singleRes.instances[0].status, "missed");
+  assert.equal(streakInfo(state, "2026-12-26", "fugl").streak, 1);
+  const nextWeekId = "fugl_2026-12-25";
+  assert.equal(state.instances.some((i) => i.periodId === nextWeekId && i.oneOff), false, "Gjentar seg ikke neste uke");
+
+  // Sendt inn / godkjent ekstrajobb kan ikke fjernes.
+  const nextExtra = addOneOffChore(state, "2026-12-26", { title: "Bære ved", amountKr: "40", childId: "fugl" });
+  assert.equal(nextExtra.ok, true);
+  toggleInstance(state, nextExtra.instances[0].id, "2026-12-26");
+  assert.equal(submitWeek(state, nextWeekId, "2026-12-26").ok, true);
+  assert.equal(deleteOneOffChore(state, nextExtra.choreId).ok, false);
 });

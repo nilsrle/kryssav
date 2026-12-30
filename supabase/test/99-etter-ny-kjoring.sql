@@ -160,4 +160,8 @@ select test.ok(exists(select 1 from pg_indexes where schemaname = 'kryssav_priva
   'Partiell indeks på uvarslede tilbakemeldinger består etter ny kjøring');
 select test.ok(exists(select 1 from pg_indexes where schemaname = 'public' and indexname = 'payouts_period_unpaid'),
   'Partiell indeks på ubetalte utbetalinger består etter ny kjøring');
-select test.ok((select version from public.schema_version) = '1.69.0', 'Databasen er 1.69.0');
+select test.ok(exists(select 1 from information_schema.columns where table_schema = 'public' and table_name = 'chore_instances' and column_name = 'one_off'),
+  'Kolonnen one_off på chore_instances består etter ny kjøring');
+select test.ok(not has_function_privilege('anon', 'public.add_one_off_chore(text, text, text, int, text, jsonb)', 'execute'),
+  'anon kan ikke kalle add_one_off_chore etter ny kjøring');
+select test.ok((select version from public.schema_version) = '1.70.0', 'Databasen er 1.70.0');

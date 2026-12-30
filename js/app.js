@@ -3,6 +3,7 @@ import { openWardrobe, editWardrobe, wardrobePayload } from "./wardrobe.js";
 import { birdTricks } from "./bird.js";
 import {
   addDays,
+  addOneOffChore,
   birdAwards,
   wardrobeProgress,
   newGarments,
@@ -23,6 +24,7 @@ import {
   adultsOf,
   LIMITS,
   deleteChoreRow,
+  deleteOneOffChore,
   choreCopies,
   deleteDuty,
   dutyDone,
@@ -106,6 +108,8 @@ import {
   outdatedDatabase,
   approveCloud,
   sendBackCloud,
+  addOneOffCloud,
+  deleteOneOffCloud,
   codeLoginError,
   sendCodeError,
   verifyCodeError,
@@ -1397,7 +1401,7 @@ function typing() {
 
 // Noe er skrevet i et skjema, men ikke sendt, for eksempel et anbud. Da lastes ikke siden på nytt.
 function unsavedInput() {
-  if (document.querySelector("[data-form='save-chore'], [data-form='choices'], [data-form='save-duty'], [data-form='save-child']")) return true;
+  if (document.querySelector("[data-form='save-chore'], [data-form='add-one-off'], [data-form='choices'], [data-form='save-duty'], [data-form='save-child']")) return true;
   return [...document.querySelectorAll("form input, form textarea, form select")].some(fieldChanged);
 }
 
@@ -1867,6 +1871,14 @@ async function onAction(button) {
     window.scrollTo(0, 0);
     return;
   }
+  if (action === "new-one-off") {
+    ui.screen = { type: "one-off", childId: button.dataset.child || "" };
+    ui.error = ui.notice = "";
+    render();
+    window.scrollTo(0, 0);
+    root.querySelector('form[data-form="add-one-off"] [name="title"]')?.focus();
+    return;
+  }
   if (action === "dismiss-install") {
     installer.dismiss();
     refreshInstall();
@@ -2289,6 +2301,18 @@ async function onAction(button) {
       deleteChoreRow(state, button.dataset.id);
       ui.screen = null;
     });
+    return;
+  }
+  if (action === "delete-one-off") {
+    const choreId = button.dataset.id;
+    const matches = (state.instances || []).filter((item) => item.oneOff && item.choreId === choreId);
+    const title = matches[0]?.title || "ekstrajobben";
+    if (!confirm(`Fjerne ekstrajobben «${title}» fra denne uken?`)) return;
+    await commit(() => {
+      const result = deleteOneOffChore(state, choreId);
+      if (!changed(result)) return false;
+      ui.notice = `«${title}» er fjernet.`;
+    }, null, (before) => saveReview(before, () => deleteOneOffCloud(client, familyId(), choreId)));
     return;
   }
   if (action === "delete-duty") {
@@ -3695,6 +3719,30 @@ async function onSubmit(form) {
       }
       ui.screen = null;
     });
+    return;
+  }
+  if (kind === "add-one-off") {
+    const data = new FormData(form);
+    const input = {
+      title: String(data.get("title") || "").trim(),
+      amountKr: String(data.get("amount") || "").trim(),
+      childId: String(data.get("who") || "").trim() || null,
+      instructions: String(data.get("instructions") || "").trim(),
+      doneCriteria: data.getAll("criterion").map((s) => String(s).trim()).filter(Boolean),
+    };
+    let created = null;
+    await commit(() => {
+      const result = addOneOffChore(state, today(), input);
+      if (!changed(result)) return false;
+      created = result;
+      const item = result.instances[0];
+      const target = result.shared ? "alle barna med åpen uke" : childName(item?.childId);
+      ui.notice = `«${item?.title || input.title}» (${formatKr(item?.amountKr ?? 0)}) er lagt ut for ${target}.`;
+      ui.screen = null;
+    }, kickParentPush, (before) => saveReview(before, () => addOneOffCloud(client, familyId(), {
+      ...input,
+      amountKr: created.instances[0].amountKr,
+    })));
     return;
   }
   if (kind === "save-duty") {

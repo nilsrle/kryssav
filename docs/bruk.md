@@ -96,16 +96,24 @@ Barnet kan se et problem, finne en løsning og gi foreldrene et anbud. Det gjør
 - En forelder kan avlyse et godkjent oppdrag så lenge det ikke er sendt inn.
 - Foreldrene får varsel når et anbud kommer og når barnet svarer på et motbud. Barnet får varsel når foreldrene svarer.
 
-### Send til en voksen
+### Ekstrajobber denne uken
 
-Knappen sender inn det hun har huket av, og stenger uken. Ved delvis innsending viser appen først oppgavene som blir stengt og antall valg som mangler. «Fortsett med oppgavene» går tilbake uten å sende inn. Før noe er huket av, er det ingen knapp. Midt i uken ligger den lys nederst i listen, så den ikke dytter på. Er noe ikke huket av, står det for eksempel «Send inn 2 av 7 · 150 kr», og under «5 oppgaver blir stengt og gir 0 kr». Når alt er huket av, eller det er siste dag i uken og barnet har valgt alle oppgavene, blir den den mørke hovedknappen som ligger fast over fanene. Er alt huket av, står det «Send til en voksen · 370 kr». Når ingen oppgaver er åpne lenger, vises den ikke. Ukesbanneret viser siste dag: «Siste dag i dag», «Siste dag i morgen» eller for eksempel «Siste dag fredag, om 2 dager».
+Fra 1.70.0 kan foreldre også legge ut engangsoppgaver som bare gjelder denne uken – rett fra **Oversikt** (+ Ekstrajobb denne uken) eller under **Oppgaver**.
 
-- Oppgaver hun har huket av, blir «venter på godkjenning».
-- Oppgaver hun ikke har huket av, blir «ikke gjort». De gir ingen penger.
+- Velg ett barn eller **Felles (førstemann)** hvis flere barn har åpen uke. Med Felles ser alle barna med åpen uke jobben, og den som huker av først, tar den.
+- Oppgaven gjentar seg ikke neste uke. Den gir avtalt beløp og teller mot ukebonus, men gjør ikke uken hel alene og bryter ikke streaken om den ikke gjøres.
+- Barna får varsel på telefonen når en ny ekstrajobb legges ut. En forelder kan fjerne ekstrajobben igjen så lenge ingen har sendt den inn eller fått den godkjent.
+
+### Send til godkjenning
+
+Fra 1.69.0 kan barnet sende inn ferdige oppgaver fortløpende gjennom uken uten at resten av uken stenges. Før noe er huket av, vises ingen innsendingsknapp. Når én eller flere oppgaver er huket av, viser knappen hvor mange oppgaver og hvilket beløp som sendes inn (med undertittel «Resten av uken forblir åpen» ved delvis innsending).
+
+- Oppgaver barnet har huket av, blir «til godkjenning».
+- Oppgaver som ikke er huket av ennå, forblir åpne resten av uken og kan gjøres og sendes inn senere.
+- Flere godkjenninger i samme uke og for samme betaler slås sammen i én ubetalt utbetaling under Penger (mens utbetalinger som allerede er markert som betalt, forblir urørt).
 - Neste uke starter med en helt ny liste. Ingenting blir med videre.
-- Hun kan ikke åpne de stengte oppgavene igjen selv.
 
-Hvis uken tar slutt uten at hun har trykket «Send til en voksen», stenges den likevel. Som standard gir da ingen av de åpne oppgavene penger, heller ikke om hun hadde huket dem av uten å sende inn.
+Hvis uken tar slutt uten at åpne oppgaver er sendt inn, stenges uken dagen etter siste dag. Som standard gir da ingen av de åpne oppgavene penger, heller ikke om barnet hadde huket dem av uten å sende inn.
 
 En forelder kan slå på **Ved ukeslutt: send inn det som er huket av** under Mer → Familien. Valget gjelder alle barna i familien. Da sendes det hun har huket av, inn av seg selv dagen etter siste dag, som om hun trykket «Send til en voksen» på siste dag. Det teller også for uker på rad. En oppgave der et punkt mangler, sendes ikke inn. Det som ikke er huket av, blir «ikke gjort» og gir 0 kr, som før. Innsendingen skjer neste gang appen åpnes, eller når påminnelsesjobben kjører i GitHub Actions. Oppgavene står under Godkjenn.
 

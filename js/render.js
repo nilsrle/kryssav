@@ -52,11 +52,14 @@ import {
   approvalPreview,
   homeName,
   instanceSort,
+  isExtraInstance,
   isHere,
   MAX_OPEN_MISSIONS,
   missionStage,
   missionsFor,
   nextPeriodStart,
+  oneOffJobsFor,
+  openChildrenForOneOff,
   openMissions,
   payerFor,
   selectedPayers,
@@ -480,7 +483,7 @@ function childMine(vm) {
   const { streak, bird } = vm;
   const week = current ? vm.index.byPeriod.get(current.id) || [] : [];
   const missed = week.filter(item => item.status === "missed");
-  const failed = current?.closed && missed.some(item => !item.missionId) && !current.paused;
+  const failed = current?.closed && missed.some(item => !isExtraInstance(item)) && !current.paused;
   const paused = meta ? weekPaused(state, child, meta) : false;
   const outfit = birdClothes(child, bird);
   const tricks = birdTricks(outfit);
@@ -820,11 +823,11 @@ function weekHelp(vm) {
     ])}</section>`;
 }
 
-// Ekstraoppdrag har missionId. Valggrupper og felles oppgaver følger den faktiske ukelisten.
+// Ekstraoppdrag har missionId og engangsoppgaver fra foreldre har oneOff. Valggrupper og felles oppgaver følger den faktiske ukelisten.
 function weekAmounts(items) {
   const totals = (list) => {
     const total = list.reduce((sum, item) => sum + item.amountKr, 0);
-    const extra = list.filter((item) => item.missionId).reduce((sum, item) => sum + item.amountKr, 0);
+    const extra = list.filter((item) => isExtraInstance(item)).reduce((sum, item) => sum + item.amountKr, 0);
     return { total, extra, regular: total - extra, count: list.length };
   };
   return {
@@ -919,7 +922,10 @@ function choreRow(row, vm, interactive, isNext = false) {
   const done = row.filter((copy) => copy.checked).length;
   const points = criteria.length === 1 ? "1 punkt" : `${criteria.length} punkter`;
   const sub = [
-    item.missionId ? "Din ekstra oppgave" : item.egetOmrade ? "Ditt område" : item.shared ? "Felles" : "",
+    item.missionId ? "Din ekstra oppgave"
+      : item.oneOff ? (item.shared ? "Ekstrajobb · Felles" : "Ekstrajobb")
+      : item.egetOmrade ? "Ditt område"
+      : item.shared ? "Felles" : "",
     many ? (open ? `${done} av ${row.length} ganger` : `${row.length} ganger`) : turn.count > 1 ? `${turn.index}. gang av ${turn.count}` : "",
     open && criteria.length && !focus.checked ? (criteriaDone.length ? `${criteriaDone.length} av ${points}` : points) : "",
     item.choiceGroup ? "Valgt av deg" : "",
@@ -1008,6 +1014,7 @@ function overview(vm) {
   const proposals = (vm.state.missions || []).filter(m => m.status === "proposed");
   const unpaid = vm.state.payouts.filter(p => !p.paid);
   const sum = unpaid.reduce((total, p) => total + p.amountKr, 0);
+  const openKids = openChildrenForOneOff(vm.state, vm.today);
   const waiting = [
     pending.length ? `${pending.length} ${pending.length === 1 ? "oppgave" : "oppgaver"}` : "",
     proposals.length ? `${proposals.length} forslag` : "",
@@ -1023,6 +1030,7 @@ function overview(vm) {
           ${DOCK_ICONS.penger}<span>Til utbetaling<strong>${e(formatKr(sum))}</strong></span><span aria-hidden="true">›</span>
         </button>` : ""}
       </div>` : ""}
+      ${openKids.length ? `<div class="overview-tools"><button type="button" class="ghost" data-action="new-one-off">+ Ekstrajobb denne uken</button></div>` : ""}
       <div class="home-children">
         ${vm.children.map(child => overviewChild(vm, child, pending, unpaid)).join("") ||
           `<section class="card"><h3>Ingen barn ennå</h3><button type="button" class="text-btn" data-action="new-child">Legg til barn</button></section>`}
@@ -1077,6 +1085,7 @@ function overviewChild(vm, child, pending, unpaid) {
 function parentView(vm) {
   if (vm.screen?.type === "choices") return `<main>${accountLine(vm)}${choiceEditor(vm)}</main>`;
   if (vm.screen?.type === "chore") return `<main>${accountLine(vm)}${choreEditor(vm.screen.chore, vm)}</main>`;
+  if (vm.screen?.type === "one-off") return `<main>${accountLine(vm)}${oneOffEditor(vm)}</main>`;
   if (vm.screen?.type === "duty") return `<main>${accountLine(vm)}${dutyEditor(vm.screen.duty, vm)}</main>`;
   if (vm.screen?.type === "parent") return `<main>${parentEditor(vm)}</main>`;
   if (vm.screen?.type === "child") return `<main>${accountLine(vm)}${childEditor(vm.screen.child, vm)}</main>`;
@@ -1267,6 +1276,7 @@ function choresTab(vm) {
         <button class="text-btn" type="button" data-action="new-chore">Flere detaljer</button>
       </form>
     </section>
+    ${oneOffCard(vm, child)}
     <section class="card">
       ${helpTitle("Hverdagsplikter", "plikter", vm)}
       ${helpBox("plikter", vm, ["Korte ting som hører med i hverdagen. Ingen lønn, og de teller ikke når barnet sender inn uken."])}
@@ -1283,6 +1293,46 @@ function choresTab(vm) {
           <button class="ghost" type="submit">Legg til</button>
         </div>
       </form>
+    </section>`;
+}
+
+function oneOffStatus(job, state) {
+  const item = job.active;
+  const who = job.shared ? childName(state, item.childId) : "";
+  const status = weekItemStatus(item);
+  if (status === "approved") return who ? `Godkjent · ${who}` : "Godkjent";
+  if (status === "pending") return who ? `Til godkjenning · ${who}` : "Til godkjenning";
+  if (status === "checked") return who ? `Tatt av ${who}` : "Huket av";
+  if (status === "missed") return "Ikke gjort";
+  return job.shared ? "Felles · åpen" : "Åpen";
+}
+
+function oneOffCard(vm, child) {
+  const openKids = openChildrenForOneOff(vm.state, vm.today);
+  const jobs = oneOffJobsFor(vm.state, vm.today, child.id);
+  if (!openKids.length && !jobs.length) return "";
+  const childOpen = openKids.some((entry) => entry.child.id === child.id);
+  const targetChild = childOpen ? child.id : "";
+  return `
+    <section class="card stack">
+      ${helpTitle("Ekstrajobber denne uken", "ekstrajobb", vm)}
+      ${helpBox("ekstrajobb", vm, [
+        "Engangsjobber som bare gjelder denne uken og forsvinner når uken er over. De teller mot ukebonus, men bryter ikke streaken om de ikke gjøres.",
+        vm.children.length > 1 ? "Velger du Felles, kan alle barna med åpen uke se jobben – førstemann som huker av, tar den." : "",
+      ])}
+      ${jobs.length ? jobs.map((job) => `
+        <div class="row one-off-row">
+          <span class="edit-title">
+            <span class="chore-icon small" aria-hidden="true">${e(guessIcon(job.title))}</span>
+            <span class="row-text">
+              <span>${e(job.title)}</span>
+              <span class="row-sub">${e(formatKr(job.amountKr))} · ${e(oneOffStatus(job, vm.state))}</span>
+            </span>
+          </span>
+          ${job.canDelete ? `<button class="tiny-btn" type="button" data-action="delete-one-off" data-id="${e(job.choreId)}" aria-label="Fjern ${e(job.title)}">Fjern</button>` : ""}
+        </div>`).join("")
+        : `<p class="tiny">Ingen engangsjobber lagt ut denne uken ennå.</p>`}
+      ${openKids.length ? `<button class="ghost" type="button" data-action="new-one-off" data-child="${e(targetChild)}">+ Ny ekstrajobb denne uken</button>` : ""}
     </section>`;
 }
 
@@ -1438,6 +1488,45 @@ function choreEditor(chore, vm) {
       <button class="primary" type="submit" disabled>${isNew ? "Legg til oppgave" : "Lagre endringer"}</button>
       <button class="text-btn" type="button" data-action="close-screen">Avbryt</button>
       ${isNew ? "" : `<button class="text-btn delete-link" type="button" data-action="delete-chore" data-id="${e(chore.id)}">Slett oppgaven</button>`}
+    </form>`;
+}
+
+function oneOffEditor(vm) {
+  const openKids = openChildrenForOneOff(vm.state, vm.today);
+  const requested = vm.screen?.childId || "";
+  const hasRequested = openKids.some((entry) => entry.child.id === requested);
+  const selected = openKids.length > 1 ? (hasRequested ? requested : "") : (openKids[0]?.child.id || "");
+  const closedKids = vm.children.filter((c) => !openKids.some((entry) => entry.child.id === c.id));
+  return `
+    <button class="text-btn" type="button" data-action="close-screen">Tilbake</button>
+    <form class="card stack" data-form="add-one-off">
+      <h3>Ny ekstrajobb denne uken</h3>
+      <p class="tiny">Engangsoppgave som bare gjelder denne uken – gjentar seg ikke neste uke.</p>
+      ${openKids.length ? `
+        <label class="field"><span>Hva skal gjøres?</span><input name="title" required maxlength="${LIMITS.titleChars}" placeholder="Klipp plenen, tøm bilen …"></label>
+        <label class="field"><span>Betaling (kr)</span><input name="amount" inputmode="numeric" required placeholder="50"></label>
+        ${openKids.length > 1 ? `
+          <fieldset class="field"><legend>Hvem kan gjøre jobben?</legend><div class="task-options">
+            ${openKids.map(({ child: c }) => `<label><input type="radio" name="who" value="${e(c.id)}"${selected === c.id ? " checked" : ""}>${e(c.name)}</label>`).join("")}
+            <label><input type="radio" name="who" value=""${selected === "" ? " checked" : ""}>Felles (førstemann)</label>
+          </div></fieldset>
+          <p class="tiny">Med Felles ser alle barna med åpen uke jobben – den som huker av først, tar den.</p>` : `
+          <input type="hidden" name="who" value="${e(selected)}">
+          <p class="tiny">Legges i uken til ${e(openKids[0].child.name)}.</p>`}
+        ${closedKids.length ? `<p class="tiny">${e(closedKids.map((c) => c.name).join(", "))} har ikke åpen uke akkurat nå.</p>` : ""}
+        <details class="advanced">
+          <summary>Forklaring og sjekkliste <span class="summary-sub">Valgfritt</span></summary>
+          <label class="field"><span>Hvordan skal jobben gjøres?</span><textarea name="instructions" rows="2" maxlength="${LIMITS.instructionsChars}" placeholder="Kort forklaring hvis barnet trenger det."></textarea></label>
+          <div class="stack">
+            <span class="tiny">Sjekkpunkter barnet må krysse av (valgfritt):</span>
+            <input name="criterion" aria-label="Sjekkpunkt 1" maxlength="${LIMITS.criterionChars}" placeholder="Punkt 1 (valgfritt)">
+            <input name="criterion" aria-label="Sjekkpunkt 2" maxlength="${LIMITS.criterionChars}" placeholder="Punkt 2 (valgfritt)">
+            <input name="criterion" aria-label="Sjekkpunkt 3" maxlength="${LIMITS.criterionChars}" placeholder="Punkt 3 (valgfritt)">
+          </div>
+        </details>
+        <button class="primary" type="submit">Legg ut denne uken</button>`
+        : `<p class="empty">Ingen barn har en åpen uke akkurat nå.</p>`}
+      <button class="text-btn" type="button" data-action="close-screen">Avbryt</button>
     </form>`;
 }
 
@@ -1833,7 +1922,7 @@ function approveRow(item, peers, vm, periodId, over) {
   const criteria = item.doneCriteria || [];
   const sub = [
     formatKr(item.amountKr),
-    item.missionId ? "Ekstraoppgave" : "",
+    item.missionId ? "Ekstraoppgave" : item.oneOff ? "Ekstrajobb" : "",
     criteria.length ? `${(item.criteriaDone || []).length} av ${criteria.length} punkter` : "",
   ].filter(Boolean).join(" · ");
   const verb = over ? "Avvis" : "Send tilbake";
