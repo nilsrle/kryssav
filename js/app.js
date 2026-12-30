@@ -2531,10 +2531,10 @@ async function onAction(button) {
   }
   if (action === "cancel-mission") {
     const mission = findMission(button.dataset.id);
-    if (!mission || !confirm(`Avlyse «${mission.title}»? Oppdraget forsvinner fra listen.`)) return;
+    if (!mission || !confirm(`Avlyse «${mission.title}»? Ekstraoppgaven forsvinner fra listen.`)) return;
     await commit(() => {
       if (!changed(cancelMission(state, mission.id))) return false;
-      ui.notice = "Oppdraget er avlyst.";
+      ui.notice = "Ekstraoppgaven er avlyst.";
     }, kickParentPush);
     return;
   }

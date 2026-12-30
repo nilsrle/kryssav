@@ -689,7 +689,7 @@ test("fanen heter Ekstra, og inni ser barnet «ekstra oppgave», «forslag» og 
 
   // Før det første forslaget: skjemaet med eksemplene.
   const empty = renderApp(viewModel(fresh(), { ...quiet, tab: "oppdrag" }));
-  assert.ok(empty.includes("Foreslå en ekstra oppgave") && empty.includes("Send forslaget") && empty.includes("Hvor mange kroner vil du ha?"));
+  assert.ok(empty.includes("Foreslå en ekstraoppgave") && empty.includes("Send forslaget") && empty.includes("Hvor mange kroner vil du ha?"));
   assert.match(empty, /data-tab="oppdrag"[^>]*><svg class="dock-icon"[^>]*aria-hidden="true"[\s\S]*?<\/svg><span>Ekstra<\/span>/, "Fanen heter Ekstra og har et ikon");
   assert.equal((empty.match(/class="dock-icon"/g) || []).length, 3, "Alle tre fanene har ikon");
   assert.ok(!words.test(empty), "Skjemaet sier ikke anbud");
@@ -708,7 +708,7 @@ test("fanen heter Ekstra, og inni ser barnet «ekstra oppgave», «forslag» og 
   const tab = renderApp(viewModel(state, { ...quiet, tab: "oppdrag" }));
   assert.ok(tab.includes(">Ny pris<"), "Merket for motbud heter Ny pris");
   assert.ok(tab.includes("Vil du gjøre det for <strong>40 kr</strong> i stedet?"));
-  assert.ok(tab.includes("Dine ekstra oppgaver") && tab.includes("En voksen ser på forslaget ditt.") && tab.includes("Du trakk tilbake forslaget."));
+  assert.ok(tab.includes("Dine ekstraoppgaver") && tab.includes("En voksen ser på forslaget ditt.") && tab.includes("Du trakk tilbake forslaget."));
   assert.ok(tab.includes("Den ligger i listen din under Oppgaver."));
   assert.ok(tab.includes("Svar fra en voksen:"));
   assert.ok(!words.test(tab), "Innholdet sier ikke oppdrag, anbud eller motbud");
@@ -723,7 +723,7 @@ test("fanen heter Ekstra, og inni ser barnet «ekstra oppgave», «forslag» og 
   // «Dette vet appen om meg» på Meg, og raden i listen under Oppgaver.
   assert.ok(!words.test(renderApp(viewModel(state, { ...quiet, tab: "meg" }))), "Meg sier ikke oppdrag eller anbud");
   const list = renderApp(viewModel(state, { ...quiet, tab: "oppgaver" }));
-  assert.ok(list.includes("Din ekstra oppgave"), "Raden er merket Din ekstra oppgave");
+  assert.ok(list.includes("Din ekstraoppgave"), "Raden er merket Din ekstraoppgave");
   assert.ok(!words.test(list), "Oppgaver sier ikke oppdrag");
 
   // Foreldrene ser hva barnet foreslår og kan foreslå en annen pris.
@@ -762,7 +762,7 @@ test("Ekstra: svarene og forslagene først, skjemaet bak «Foreslå noe nytt» (
   assert.ok(button(closed) && !form(closed), "Skjemaet er lukket");
   assert.match(closed, /<button class="primary new-mission" type="button" data-action="open-mission-form">Foreslå noe nytt<\/button>/);
   assert.ok(closed.includes("Vil du gjøre det for") && closed.indexOf("Vil du gjøre det for") < closed.indexOf("Foreslå noe nytt"), "Svaret fra en voksen står over knappen");
-  assert.ok(closed.indexOf("Foreslå noe nytt") < closed.indexOf("Dine ekstra oppgaver"));
+  assert.ok(closed.indexOf("Foreslå noe nytt") < closed.indexOf("Dine ekstraoppgaver"));
 
   // Åpnet: skjemaet uten eksemplene, med to linjer per tekstfelt og Avbryt.
   const opened = renderApp(viewModel(state, { ...quiet, tab: "oppdrag", missionFormOpen: true }));
@@ -1180,12 +1180,20 @@ test("Mer har Familien, Varsler og Konto og personvern, og Familie samler barn, 
   assert.ok(rowFor("off").includes('<span class="row-sub">Av på denne telefonen</span>'));
   assert.ok(rowFor("setup").includes('<span class="row-sub">Ikke satt opp ennå</span>'));
   for (const offer of ["install", "unsupported", "denied"]) assert.ok(rowFor(offer).includes('<span class="row-sub">Ikke på denne telefonen</span>'), offer);
-  assert.ok(menu.includes("Personvern, last ned og slett"));
+  assert.ok(menu.includes("Konto, eksport (CSV/JSON) og personvern"));
   assert.ok(menu.includes('data-action="logout"') && menu.includes("Innlogget som nils@example.com · Forelder"));
   for (const form of ["save-settings", "add-email", "make-code", "delete-family"]) assert.ok(!menu.includes(`data-form="${form}"`), `Menyen har ikke ${form}`);
   assert.ok(!menu.includes('data-action="more-back"'), "Menyen har ingen Tilbake");
   const local = renderApp(viewModel(state, { ...quiet, mode: "local" }));
-  assert.ok(local.includes("Prøvemodus. Lagres bare her.") && !local.includes('data-action="logout"'));
+  assert.ok(local.includes("Prøvemodus · lagres bare på denne enheten") && !local.includes('data-action="logout"'));
+  // Ventende foreldreinvitasjon vises under Familien i Mer-menyen (1.74.0).
+  const withInvite = structuredClone(state);
+  withInvite.allowedEmails.push({ email: "mamma@example.com", role: "parent", displayName: "Mamma", childId: null });
+  const inviteMenu = renderApp(viewModel(withInvite, { ...quiet, parentEmails: ["nils@example.com"] }));
+  assert.ok(inviteMenu.includes("1 invitert"));
+  // Oversikt har snarvei til både Ekstrajobb og Gi en bonus (1.74.0).
+  const over = renderApp(viewModel(state, { ...quiet, tab: "oversikt" }));
+  assert.ok(over.includes('data-action="new-one-off"') && over.includes('data-action="new-bonus"'));
 
   const page = (morePage) => renderApp(viewModel(state, { ...quiet, morePage }));
   for (const morePage of MORE_PAGES) {
@@ -1254,8 +1262,8 @@ test("Barnet slår på varsler under Meg og Innstillinger, med egne tekster (1.3
   assert.ok(settings.includes('data-action="push-on"'), "Knappen ligger under Innstillinger");
   // Varslene står før påminnelsen.
   assert.ok(settings.indexOf('data-action="push-on"') < settings.indexOf("<h3>Påminn meg</h3>"));
-  assert.ok(off.includes("Du får en påminnelse når du har noe igjen i uken. Du får også varsel når uken er godkjent, når en oppgave må gjøres på nytt, og når en voksen svarer på en ekstra oppgave du har foreslått."));
-  assert.ok(!off.includes("Du får varsel når et barn sender inn uken"), "Barnet ser ikke teksten til de voksne");
+  assert.ok(off.includes("Du får påminnelse når du har oppgaver igjen i uken, og varsel når noe blir godkjent, må gjøres på nytt, når du får en ny ekstrajobb eller bonus, eller når en voksen svarer på forslaget ditt."));
+  assert.ok(!off.includes("Du får varsel når et barn sender inn oppgaver"), "Barnet ser ikke teksten til de voksne");
 
   const on = page("on");
   assert.deepEqual(buttons(on), ["push-test", "push-off"]);
@@ -1287,7 +1295,7 @@ test("Varsler på telefonen: én knapp for å slå på, testvarsel og av når de
   assert.deepEqual(buttons(off), ["push-on"]);
   assert.ok(off.includes('<button class="primary" type="button" data-action="push-on">Slå på varsler på denne telefonen</button>'));
   assert.ok(off.includes('data-push="off"') && off.includes("Varsler er av på denne telefonen."));
-  assert.ok(off.includes("Du får varsel når et barn sender inn uken, foreslår en ekstraoppgave eller svarer på en ny pris, og når en ukelønn ikke er betalt dagen etter."));
+  assert.ok(off.includes("Du får varsel når et barn sender inn oppgaver, foreslår en ekstraoppgave eller svarer på en ny pris, og når en ukelønn ikke er betalt dagen etter."));
   // Varslene står først, påminnelsen etter.
   assert.ok(off.indexOf('data-action="push-on"') < off.indexOf('data-form="save-settings"'));
 
