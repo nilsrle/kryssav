@@ -2275,6 +2275,17 @@ async function onAction(button) {
     render();
     return;
   }
+  if (action === "mission-example") {
+    const form = button.closest('[data-form="propose-mission"]');
+    if (!form || ui.preview || ui.sharedChild || role() !== "child") return;
+    const draft = readMissionForm(form);
+    if ((draft.title || draft.solution) && !confirm("Erstatt oppgaven og beskrivelsen med eksempelet?")) return;
+    form.elements.namedItem("title").value = button.dataset.title;
+    form.elements.namedItem("solution").value = button.dataset.solution;
+    rememberMission(readMissionForm(form));
+    form.elements.namedItem("price").focus();
+    return;
+  }
   if (action === "open-mission-form" || action === "close-mission-form") {
     ui.missionFormOpen = action === "open-mission-form";
     if (!ui.missionFormOpen) ui.missionDraft = null;
@@ -2565,14 +2576,14 @@ async function onAction(button) {
       await commit(async () => {
         await childDo("submit_week", { period_id: periodId });
         const openLeft = state.instances.some((item) => item.periodId === periodId && item.status === "open");
-        celebrate("Sendt!", openLeft ? "En forelder ser på det nå. Resten av uken forblir åpen." : "En forelder ser på det nå.");
+        celebrate("Sendt!", openLeft ? "En voksen må godkjenne det du har sendt. Resten av uken forblir åpen." : "En voksen må godkjenne det du har sendt.");
       });
       return;
     }
     await commit(async () => {
       const result = submitWeek(state, periodId, today());
       if (!changed(result)) return false;
-      celebrate("Sendt!", result.remainingOpen ? "En forelder ser på det nå. Resten av uken forblir åpen." : "En forelder ser på det nå.");
+      celebrate("Sendt!", result.remainingOpen ? "En voksen må godkjenne det du har sendt. Resten av uken forblir åpen." : "En voksen må godkjenne det du har sendt.");
     });
     return;
   }

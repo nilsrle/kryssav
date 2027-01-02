@@ -4,6 +4,8 @@
 
 ## Barnets skjerm
 
+Fra 1.81 skiller ukevisningen mellom avkrysset, innsendt og godkjent beløp med `weekStatusRows`. På gjentatte sjekklister viser boksen gangen, og den åpne listen viser punktene. `mission-example` fyller ut oppgave og løsning i eksisterende utkast. Barnet velger beløpet.
+
 Fra 1.63 har «Vis ferdige oppgaver» ingen egen teller. Bruk `copyRows` også i innsendingen og unngå advarsel om ukerekke når bare frivillige ekstraoppgaver står igjen. `closedWeekLabel` skiller «Til godkjenning» fra en ferdig vurdert uke. Avtalt pris i Ekstra er ikke en godkjenning av arbeidet. Ved flere utbetalinger for samme uke vises «Betalt» på ekstraoppgaven først når alle er betalt, siden betalingen ikke har entydig kobling til hver forekomst.
 
 Garderoben har én inngang på Meg. Under «Flere valg» åpner `dress-settings` navn og personlighet. Behold utkastet ved retur. Prøving av et låst plagg må aldri endre `draft.clothes`, den automatiske stilen eller favoritten. Se [garderoben](../fuglegarderoben.md).

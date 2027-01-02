@@ -4,6 +4,8 @@
 
 Familiens oppgaver og lommepenger samlet på ett sted.
 
+Barn krysser av og sender inn når de er klare. **Ikke sendt inn** betyr at oppgaven fortsatt ligger hos barnet. **Til godkjenning** betyr at foreldrene kan vurdere den. Godkjente beløp betales utenfor appen og registreres under **Penger**.
+
 **Tilbakemelding** finner du under Mer som forelder og «Hva synes du om KryssAv?» under Meg som barn. Bare foreldre kan be om svar. Ved innloggingsproblemer kan du bruke Kontakt oss. Se [oppsett av e-post og lagring](docs/tilbakemelding.md).
 
 På forsiden kan nye familier klikke **Prøv uten konto** for å teste både barne- og foreldrevisningen lokalt, og lese **Slik fungerer KryssAv** for å se hvordan familien fordeler oppgaver, godkjenner og betaler, følger sparemål og tilpasser ukeplanen til ett eller to hjem.

@@ -90,6 +90,16 @@ try {
   await page.getByText("Prøvemodus", { exact: true }).waitFor();
   await click('[data-role="child"]');
 
+  // Eksempel fyller bare utkastet. Beløpet velges av barnet.
+  await click('[data-tab="oppdrag"]');
+  await click('[data-action="mission-example"]');
+  const proposal = page.locator('[data-form="propose-mission"]');
+  assert.equal(await proposal.locator('[name="title"]').inputValue(), "Vask sykkelen");
+  assert.equal(await proposal.locator('[name="price"]').inputValue(), "");
+  await click('[data-tab="oppgaver"]');
+  await click('[data-tab="oppdrag"]');
+  assert.match(await proposal.locator('[name="solution"]').inputValue(), /såpe og vann/);
+
   const cap = '[data-action="dress-item"][data-id="cap"]';
   await click('[data-tab="meg"]');
   await click('[data-action="dress-open"]');
@@ -201,6 +211,7 @@ try {
   assert.match(await page.locator('[data-form="approve"]').innerText(), /Klipp plenen[\s\S]*Ekstrajobb/);
   // Hurtigvalg for takk og direkte betalingskort rett etter godkjenning (1.75.0).
   const thanksChip = page.locator('[data-action="thanks-chip"][data-text="Kjempebra jobbet!"]');
+  await click(".thanks-field summary");
   await thanksChip.click();
   assert.equal(await thanksChip.getAttribute("aria-pressed"), "true");
   assert.equal(await page.locator('[data-form="approve"] textarea[name="thanks"]').inputValue(), "Kjempebra jobbet!");

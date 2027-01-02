@@ -387,11 +387,13 @@ function childTasks(vm) {
   return `
     <div class="split${lists ? " two" : ""}">
       <div class="split-side">
-        ${childHeader(vm)}
-        ${childModeBar(vm)}
-        ${childWeekLine(vm)}
-        ${period?.feedback ? `<div class="note"><strong>Fra en forelder</strong><p>${e(period.feedback)}</p></div>` : ""}
-        ${lists ? lists.side : ""}
+        <div class="week-intro">
+          ${childHeader(vm)}
+          ${childModeBar(vm)}
+          ${childWeekLine(vm)}
+          ${period?.feedback ? `<div class="note"><strong>Fra en forelder</strong><p>${e(period.feedback)}</p></div>` : ""}
+          ${lists ? lists.side : ""}
+        </div>
       </div>
       ${lists ? `<div class="split-main">${lists.main}</div>` : ""}
     </div>
@@ -452,14 +454,16 @@ function childMissions(vm) {
       ? `<section class="card">${helpTitle("Foreslå en ekstraoppgave", "oppdrag", vm)}${missionHelp(vm)}<p>Du har ${MAX_OPEN_MISSIONS} forslag som venter på svar. Vent til en voksen har svart før du sender flere.</p></section>`
       : showForm ? `<form class="card stack" data-form="propose-mission">
       ${helpTitle("Foreslå en ekstraoppgave", "oppdrag", vm)}
-      ${first ? `<details class="mission-examples">
+      <details class="mission-examples"${first && !draft.title ? " open" : ""}>
         <summary>Vis eksempler</summary>
-        <ul class="examples">
-          <li>Vask sykkelen med såpe og vann.</li>
-          <li>Sorter spillene i hylla.</li>
-          <li>Rydd i boden og sett ting på plass.</li>
-        </ul>
-      </details>` : ""}
+        <div class="idea-list">
+          ${[
+            ["🚲", "Vask sykkelen", "Jeg vasker sykkelen med såpe og vann."],
+            ["🎲", "Sorter spillene", "Jeg sjekker brikkene og setter spillene i hylla."],
+            ["📦", "Rydd i boden", "Jeg setter ting på plass og feier gulvet."],
+          ].map(([icon, title, solution]) => `<button type="button" class="ghost" data-action="mission-example" data-title="${e(title)}" data-solution="${e(solution)}" ${locked}><span aria-hidden="true">${icon}</span> ${e(title)}</button>`).join("")}
+        </div>
+      </details>
       ${missionHelp(vm)}
       <label class="field"><span>Hva vil du gjøre?</span><input name="title" maxlength="80" value="${e(draft.title || "")}" placeholder="Vaske sykkelen" ${locked}></label>
       <label class="field"><span>Hvordan vil du gjøre det?</span><textarea name="solution" rows="2" maxlength="500" placeholder="Jeg bruker såpe og vann." ${locked}>${e(draft.solution || "")}</textarea></label>
@@ -561,9 +565,13 @@ function childMine(vm) {
   return `
     ${childHeader(vm, false)}
     ${childModeBar(vm)}
-    ${childWalletCard(wallet, vm, paused || !current ? "" : weekBonus(vm, current))}
-    ${goalCard(vm)}
-    ${progressCard}
+    <div class="mine-overview">
+      <div>
+        ${childWalletCard(wallet, vm, paused || !current ? "" : weekBonus(vm, current))}
+        ${goalCard(vm)}
+      </div>
+      ${progressCard}
+    </div>
     ${thanks ? `<blockquote class="card thanks"><p>«${e(thanks)}»</p><footer>Siste takk fra en forelder</footer></blockquote>` : ""}
     ${achievedList(vm.state, child.id, vm.index)}
     ${vm.sharedChild ? "" : feedbackCard(vm)}
@@ -624,9 +632,11 @@ function walletCard(wallet, vm) {
   const title = vm.children.length > 1 ? `Til utbetaling for ${vm.child.name}` : "Til utbetaling";
   return `
     <section class="card wallet">
-      <h3>${e(title)}</h3>
-      <p class="wallet-num">${e(formatKr(wallet.owed))}</p>
-      <p class="tiny">Alle godkjente beløp som fortsatt skal betales.</p>
+      ${wallet.payouts.filter(p => !p.paid).length === 1
+        ? `<h3>Oversikt og historikk</h3>`
+        : `<h3>${e(title)}</h3>
+          <p class="wallet-num">${e(formatKr(wallet.owed))}</p>
+          <p class="tiny">Alle godkjente beløp som fortsatt skal betales.</p>`}
       ${current ? `<p class="wallet-label">Denne uken</p>
         ${moneyRows([["Huket av", amounts.checked.total], ["Til godkjenning", amounts.pending.total], ["Godkjent denne uken", approved]])}
         ${amounts.checked.count ? `<p class="tiny">Huket av viser oppgaver som fortsatt må sendes inn.</p>` : ""}
@@ -972,25 +982,30 @@ function taskAmountSplit({ regular, extra }) {
   return extra ? `${formatKr(regular)} fra oppgaver + ${formatKr(extra)} fra ekstraoppgaver` : `${formatKr(regular)} fra oppgaver`;
 }
 
+// Bare godkjente oppgaver er opptjent. Bonus og utbetalinger føres separat.
+function weekStatusRows({ checked, pending, approved }, includePending = true) {
+  const rows = [
+    ["Ikke sendt inn", checked],
+    ...(includePending ? [["Til godkjenning", pending]] : []),
+    ["Godkjent for oppgaver", approved],
+  ].filter(([, part]) => part.count);
+  return rows.length ? moneyRows(rows.map(([name, part]) => [name, part.total])) : "";
+}
+
 function weekProgress(items, progress, missing) {
   const amounts = weekAmounts(items);
   const { all, checked } = amounts;
   const { done, total } = progress;
   if (!total || (!all.count && !missing)) return "";
-  const doneKr = checked.total + amounts.pending.total + amounts.approved.total;
-  const reviewed = amounts.pending.count || amounts.approved.count;
-  const label = reviewed ? "Gjort" : "Huket av";
   return `
     <section class="progress">
-      <div class="progress-top">
-        <strong>${done} av ${total} gjort</strong>
-        <span class="tiny progress-count">${e(label)} ${progress.missing ? e(formatKr(doneKr)) : `${e(formatKr(doneKr).replace(" kr", ""))} av ${e(formatKr(all.total))}`}</span>
-      </div>
+      <strong>${done} av ${total} gjort</strong>
       <progress max="${total}" value="${done}" aria-label="${done} av ${total} oppgaver gjort"></progress>
       ${missing ? `<button type="button" class="text-btn" data-action="find-choice">Velg ${missing === 1 ? "1 oppgave" : `${missing} oppgaver`} til ↓</button>` : ""}
       ${all.extra ? `<p class="tiny">Ukelisten: ${e(taskAmountSplit(all))}.</p>` : ""}
       ${checked.extra ? `<p class="tiny">Huket av: ${e(taskAmountSplit(checked))}.</p>` : ""}
-      ${reviewed ? moneyRows([["Huket av", checked], ["Til godkjenning", amounts.pending], ["Godkjent for oppgaver", amounts.approved]].filter(([, part]) => part.count).map(([name, part]) => [name, part.total])) : ""}
+      ${!progress.missing && !all.extra ? `<p class="tiny">Oppgaver på listen · ${e(formatKr(all.total))}</p>` : ""}
+      ${weekStatusRows(amounts)}
     </section>`;
 }
 
@@ -1057,13 +1072,15 @@ function choreRow(row, vm, interactive, isNext = false) {
       : item.egetOmrade ? "Ditt område"
       : item.shared ? "Felles" : "",
     many ? (open ? `${done} av ${row.length} ganger` : `${row.length} ganger`) : turn.count > 1 ? `${turn.index}. gang av ${turn.count}` : "",
-    open && criteria.length && !focus.checked ? (criteriaDone.length ? `${criteriaDone.length} av ${points}` : points) : "",
+    open && !many && criteria.length && !focus.checked ? (criteriaDone.length ? `${criteriaDone.length} av ${points}` : points) : "",
     item.choiceGroup ? "Valgt av deg" : "",
   ].filter(Boolean);
   // Hver del holdes samlet (fra 1.23.4), så linjen brytes ved «·» og ikke midt i «0 av 2 ganger».
   const parts = [kr ? `<strong class="row-kr">${e(kr)}</strong>` : "", ...sub.map((part) => `<span class="part">${e(part)}</span>`)].filter(Boolean).join(" · ");
+  const start = isNext && !expanded && criteria.length && interactive
+    ? `<span class="start-checklist">${criteriaDone.length ? "Fortsett" : "Start oppgaven"} →</span>` : "";
   const label = `<span class="chore-icon" aria-hidden="true">${e(instanceIcon(vm.state, item))}</span>
-      <span class="row-text"><span class="row-title">${e(item.title)}</span>${parts || isNext || pill ? `<span class="row-sub">${isNext ? `<span class="next-tag">Neste</span>` : ""}${pill}${parts}</span>` : ""}</span>
+      <span class="row-text"><span class="row-title">${e(item.title)}</span>${parts || isNext || pill ? `<span class="row-sub">${isNext ? `<span class="next-tag">Neste</span>` : ""}${pill}${parts}</span>` : ""}${start}</span>
       ${hasMore && !reorder ? `<span class="chevron" aria-hidden="true">${expanded ? "▴" : "▾"}</span>` : ""}`;
   const main = hasMore && !reorder
     ? `<button class="row-main" type="button" data-action="expand" data-id="${e(focus.id)}" aria-expanded="${expanded ? "true" : "false"}">${label}</button>`
@@ -1076,7 +1093,7 @@ function choreRow(row, vm, interactive, isNext = false) {
       const copyDone = (copy.criteriaDone || []).length;
       const selected = expanded && copy === focus;
       const partial = !copy.checked && copyDone > 0;
-      const countText = `${copyDone}/${copyCriteria.length}`;
+      const countText = many ? `Gang ${turnOf(copy).index}` : `${copyDone}/${copyCriteria.length}`;
       return `<button class="check checklist${copy.checked ? " complete" : ""}${partial ? " partial" : ""}" type="button" data-action="checklist" data-id="${e(copy.id)}" aria-expanded="${selected}" aria-label="${status}: ${name}. ${selected ? "Lukk" : "Vis"} sjekkliste"><span class="box" aria-hidden="true">${copy.checked ? "" : `<span class="checklist-count">${e(countText)}</span>`}</span></button>`;
     }
     return `<button class="check" type="button" data-action="toggle" data-id="${e(copy.id)}" aria-pressed="${copy.checked ? "true" : "false"}" ${interactive ? "" : "disabled"} aria-label="${status}: ${name}"><span class="box"></span></button>`;
@@ -1094,7 +1111,7 @@ function choreRow(row, vm, interactive, isNext = false) {
       ${end}
       ${item.reviewNote ? `<p class="warn row-wide">${e(item.reviewNote)}</p>` : ""}
       ${expanded ? `<div class="row-wide row-more">
-        ${criteria.length && open ? `<div class="criteria"><p class="criteria-turn">${many ? `${turnOf(focus).index}. gang · ` : ""}Kryss av hvert punkt</p>${criteria.map((line) => {
+        ${criteria.length && open ? `<div class="criteria"><p class="criteria-turn">${many ? `${turnOf(focus).index}. gang · ` : ""}Kryss av hvert punkt · ${criteriaDone.length} av ${points}</p>${criteria.map((line) => {
           const on = criteriaDone.includes(line);
           return `
           <button type="button" class="${on ? "on" : ""}" data-action="criterion" data-id="${e(focus.id)}" data-criterion="${encodeURIComponent(line)}" aria-pressed="${on ? "true" : "false"}" ${interactive ? "" : "disabled"}><span class="box" aria-hidden="true"></span><span>${e(line)}</span></button>`;
@@ -1241,20 +1258,20 @@ function overview(vm) {
       ${onboardingCard(vm)}
       ${waiting || unpaid.length ? `<div class="home-actions">
         ${waiting ? `<button type="button" data-action="tab" data-tab="godkjenning">
-          ${DOCK_ICONS.godkjenn}<span>Venter på svar<strong>${waiting}</strong></span><span aria-hidden="true">›</span>
+          ${DOCK_ICONS.godkjenn}<span>Venter på svar<strong>${waiting}${pending.length && !proposals.length ? ` · ${e(formatKr(weekAmounts(pending).pending.total))}` : ""}</strong></span><span aria-hidden="true">›</span>
         </button>` : ""}
         ${unpaid.length ? `<button type="button" data-action="tab" data-tab="penger" data-to="a-betale">
           ${DOCK_ICONS.penger}<span>Til utbetaling<strong>${e(formatKr(sum))}</strong></span><span aria-hidden="true">›</span>
         </button>` : ""}
       </div>` : ""}
-      ${openKids.length || vm.children.length ? `<div class="overview-tools">
-        ${openKids.length ? `<button type="button" class="ghost" data-action="new-one-off">+ Ekstrajobb denne uken</button>` : ""}
-        ${vm.children.length ? `<button type="button" class="ghost" data-action="new-bonus">+ Gi en bonus</button>` : ""}
-      </div>` : ""}
       <div class="home-children">
         ${vm.children.map(child => overviewChild(vm, child, pending, unpaid)).join("") ||
           `<section class="card"><h3>Ingen barn ennå</h3><button type="button" class="text-btn" data-action="new-child">Legg til barn</button></section>`}
       </div>
+      ${openKids.length || vm.children.length ? `<div class="overview-tools">
+        ${openKids.length ? `<button type="button" class="ghost" data-action="new-one-off">+ Ekstrajobb denne uken</button>` : ""}
+        ${vm.children.length ? `<button type="button" class="ghost" data-action="new-bonus">+ Gi en bonus</button>` : ""}
+      </div>` : ""}
     </section>`;
 }
 
@@ -1271,6 +1288,7 @@ function overviewChild(vm, child, pending, unpaid) {
   const { done, total, missed, missing } = taskProgress(items, period);
   const left = total - done - missed;
   const waiting = pending.filter(i => i.childId === child.id);
+  const amounts = weekAmounts(items);
   const owed = unpaid.filter(p => p.childId === child.id);
   const amount = owed.reduce((sum, p) => sum + p.amountKr, 0);
   const payer = listNames(familyPayers(vm, child).map(id => payerName(id, adultsOf(state))));
@@ -1294,7 +1312,8 @@ function overviewChild(vm, child, pending, unpaid) {
       <div class="progress-top"><strong>${done} av ${total} gjort</strong><span>${status}</span></div>
       <progress value="${done}" max="${total}" aria-label="Oppgaver gjort av ${name}"></progress>
     </div>` : `<p class="tiny">Ingen oppgaver denne uken.</p><button class="text-btn" type="button" data-action="tab" data-tab="oppgaver" data-child="${id}">Se oppgaver ›</button>` : ""}
-    ${waiting.length ? `<button class="text-btn home-wait" type="button" data-action="tab" data-tab="godkjenning" data-child="${id}" data-review="${e(waiting[0].periodId)}">${waiting.length} til godkjenning ›</button>` : ""}
+    ${current && !paused ? weekStatusRows(amounts, false) : ""}
+    ${waiting.length ? `<button class="text-btn home-wait" type="button" data-action="tab" data-tab="godkjenning" data-child="${id}" data-review="${e(waiting[0].periodId)}">${waiting.length} til godkjenning · ${e(formatKr(weekAmounts(waiting).pending.total))} ›</button>` : ""}
     ${payer && total ? `<p class="tiny">${e(payer)} betaler denne uken</p>` : ""}
     <div class="home-links">
       <button type="button" data-action="tab" data-tab="uker" data-child="${id}" aria-label="Se uker for ${name}">${DOCK_ICONS.uker}Se uker</button>
@@ -2205,7 +2224,6 @@ function approveTab(vm) {
 }
 
 function weekApprovals(vm, groups) {
-  const many = (vm.children || []).length > 1;
   const adults = adultsOf(vm.state);
   return [...groups.entries()]
     .map(([periodId, items]) => ({ periodId, items, period: vm.state.periods[periodId] }))
@@ -2224,22 +2242,23 @@ function weekApprovals(vm, groups) {
         : `${e(payer)} betaler ${e(child.name)} etter godkjenning.`;
       return `
       <form class="card stack approve" data-form="approve" data-period="${e(periodId)}" id="vurder-${e(periodId)}" tabindex="-1">
-        <h3>${many ? `${e(child.name)} · ${e(range)}` : e(range)}</h3>
+        <h3>${e(child.name)} · ${e(range)}</h3>
         <p class="tiny">Godkjenningen gjelder alle oppgavene i listen. ${over ? "Velg «Avvis» for oppgaver som ikke skal betales." : "Velg «Send tilbake» hvis noe må gjøres på nytt."}</p>
         <ul class="approve-list">
           ${items.map((item) => approveRow(item, peers, vm, periodId, over)).join("")}
         </ul>
-        <div class="thanks-field">
+        <details class="thanks-field">
+          <summary>Legg til en takk</summary>
           <label class="field"><span>Takk til ${e(child.name)} (valgfritt)</span><textarea name="thanks" rows="2" maxlength="${THANKS_MAX}" placeholder="Takk for at du tok badet så grundig!"></textarea></label>
           <div class="chip-row thanks-chips" role="group" aria-label="Hurtigvalg for takk">
             ${THANKS_CHIPS.map((text) => `<button class="chip-btn" type="button" data-action="thanks-chip" data-text="${e(text)}" aria-pressed="false">${e(text)}</button>`).join("")}
           </div>
-        </div>
+        </details>
         <div class="approval-total">
           ${moneyRows([["Oppgaver", preview.choreKr], ...(preview.bonusKr ? [["Bonus", preview.bonusKr]] : []), ["Ved godkjenning", preview.amountKr]])}
           <p class="tiny">${payNote}</p>
         </div>
-        <button class="primary" type="submit">Godkjenn ${preview.count} ${preview.count === 1 ? "oppgave" : "oppgaver"}</button>
+        <button class="primary" type="submit">Godkjenn ${preview.count} ${preview.count === 1 ? "oppgave" : "oppgaver"} · ${e(formatKr(preview.amountKr))}</button>
       </form>`;
     }).join("");
 }

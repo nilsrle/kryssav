@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 1.81.0 – 2027-01-02
+
+- Barn ser ukens fremdrift og hvilke beløp som er sendt eller godkjent. Neste sjekkliste har en egen starttekst. Gjentatte oppgaver skiller gang fra punkt. Eksempler på ekstrajobber kan brukes som utkast, og Meg får to kolonner på stor skjerm.
+- Foreldrene ser usendte beløp, innsendte oppgaver og barnas status før hurtigvalgene. Godkjenning viser navn og total med eventuell bonus, og takk kan åpnes ved behov. Én utbetaling vises uten en ekstra totalsum. Ingen endring i databaseskjema eller betalingsregler.
+
 ## 1.80.0 – 2027-01-02
 
 - Redesign av offentlig forside og utloggede innloggingssider: ny toppbar med liggende logo og «Slik fungerer det», to-kolonners hero på desktop med tydelige rolleknapper for forelder og barn, samt interaktiv eksempeluke i minnet der bare godkjente oppgaver gir ukelønn (med skille mellom gjort og godkjent og isolert fra lagret prøvemodus og nettverk). Under heroen følger tre nummererte steg og sammenleggbare vanlige spørsmål, mens ekte prøvemodus («Prøv uten konto»), personvern, kontakt og betinget installasjonsveiledning er bevart.

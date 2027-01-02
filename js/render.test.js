@@ -802,7 +802,7 @@ test("Ekstra: svarene og forslagene først, skjemaet bak «Foreslå noe nytt» (
   // Før det første forslaget: skjemaet med eksemplene, uten Avbryt og uten knappen.
   const empty = renderApp(viewModel(fresh(), { ...quiet, tab: "oppdrag" }));
   assert.ok(form(empty) && !button(empty));
-  assert.ok(empty.includes('class="examples"') && !empty.includes('data-action="close-mission-form"'));
+  assert.ok(empty.includes('data-action="mission-example"') && !empty.includes('data-action="close-mission-form"'));
 
   // Med forslag: knappen står der skjemaet var, og forslagene står over og under den.
   const state = fresh();
@@ -815,10 +815,10 @@ test("Ekstra: svarene og forslagene først, skjemaet bak «Foreslå noe nytt» (
   assert.ok(closed.includes("Vil du gjøre det for") && closed.indexOf("Vil du gjøre det for") < closed.indexOf("Foreslå noe nytt"), "Svaret fra en voksen står over knappen");
   assert.ok(closed.indexOf("Foreslå noe nytt") < closed.indexOf("Dine ekstraoppgaver"));
 
-  // Åpnet: skjemaet uten eksemplene, med to linjer per tekstfelt og Avbryt.
+  // Åpnet: skjemaet med lukkede eksempler, med to linjer per tekstfelt og Avbryt.
   const opened = renderApp(viewModel(state, { ...quiet, tab: "oppdrag", missionFormOpen: true }));
   assert.ok(form(opened) && !button(opened));
-  assert.ok(!opened.includes('class="examples"'), "Eksemplene vises bare før det første forslaget");
+  assert.ok(opened.includes('<details class="mission-examples">'), "Eksemplene er lukket ved senere forslag");
   assert.ok(opened.includes('data-action="close-mission-form">Avbryt</button>'));
   // Fra 1.25.0 er «Hva er galt?» borte. Tittelen sier det samme.
   assert.equal((opened.match(/<textarea name="solution" rows="2"/g) || []).length, 1);
@@ -1135,7 +1135,7 @@ test("Oppgaver: like kopier på én rad med én boks per gang, og en egen sjekkl
   toggleInstance(state, dishes[0].id);
   const half = rowOf(html({ expandedId: dishes[1].id }), "Ta ut av oppvaskmaskin");
   assert.ok(half.includes("1 av 2 ganger") && !half.includes(" checked "), "Raden er hvit til begge er gjort");
-  assert.ok(half.includes('<p class="criteria-turn">2. gang · Kryss av hvert punkt</p>'));
+  assert.ok(half.includes('<p class="criteria-turn">2. gang · Kryss av hvert punkt · 0 av 2 punkter</p>'));
   assert.match(half, new RegExp(`data-action="criterion" data-id="${dishes[1].id}"[^>]*aria-pressed="false"[^>]*><span class="box" aria-hidden="true"></span><span>Alt er tatt ut</span>`), "Punktet har en tom boks");
   toggleCriterion(state, dishes[1].id, "Alt er tatt ut");
   const started = rowOf(html({ expandedId: dishes[1].id }), "Ta ut av oppvaskmaskin");
@@ -1519,7 +1519,7 @@ test("Godkjenn viser uker, anbud og oppdrag uten betalingsknapper", () => {
   assert.ok(card.includes('data-action="mission-reply" data-kind="reject"') && card.includes(">Avslå</button>"));
   assert.ok(!card.includes('name="offer"') && !card.includes('name="note"') && !card.includes('class="primary"'));
   assert.equal((html.match(/class="primary"/g) || []).length, 1);
-  assert.match(html, /<button class="primary" type="submit">Godkjenn 1 oppgave</);
+  assert.match(html, /<button class="primary" type="submit">Godkjenn 1 oppgave · \d+\s?kr</);
   assert.doesNotMatch(html, /open-vipps|copy-amount|mark-paid|id="a-betale"/);
   assert.match(html, /<details class="back">\s*<summary>Send tilbake<\/summary>/);
   // Motbud: beløp og beskjed, med det som allerede er skrevet.
@@ -1561,7 +1561,9 @@ test("beløpene følger oppgaven fra ukelisten via innsending til betaling", () 
   assert.match(setup, /Mulig ukelønn<\/span>[\s\S]*?<span class="price total">220\s?kr/);
   assert.match(setup, /Oppgaver på ukelisten: 220\s?kr fra oppgaver \+ 20\s?kr fra ekstraoppgaver = 240\s?kr/);
   const child = render("oppgaver", "child");
-  assert.match(child, /Huket av 70 av 240\s?kr/);
+  assert.match(child, moneyRow("Ikke sendt inn", 70));
+  assert.match(render("oversikt"), moneyRow("Ikke sendt inn", 70));
+  assert.doesNotMatch(child, /Godkjent for oppgaver/);
   assert.match(child, /Huket av: 50\s?kr fra oppgaver \+ 20\s?kr fra ekstraoppgaver/);
   assert.match(render("godkjenning"), /3 oppgaver er huket av, men ikke sendt inn/);
   let money = render("penger");
@@ -1584,7 +1586,8 @@ test("beløpene følger oppgaven fra ukelisten via innsending til betaling", () 
   money = render("penger");
   assert.match(money, moneyRow("Til godkjenning", 0));
   assert.match(money, moneyRow("Godkjent denne uken", 70));
-  assert.match(money, /Til utbetaling<\/h3>\s*<p class="wallet-num">70\s?kr/);
+  assert.match(money, /class="card pay-row"[\s\S]*Fugl · 70\s?kr/);
+  assert.doesNotMatch(money, /class="wallet-num">70\s?kr/);
   assert.match(money, moneyRow("Betalt hittil", 0));
 
   assert.equal(markPaid(state, review.payout.id, "2026-12-15T19:00:00Z").ok, true);
@@ -2075,8 +2078,9 @@ test("Godkjenn viser oppgavesum, bonus, total og betaler før knappen", () => {
   toggleInstance(state, item.id);
   assert.ok(submitWeek(state, item.periodId, DAY).ok);
   const html = renderApp(viewModel(state, { tab: "godkjenning" }));
-  const summary = html.slice(html.indexOf('class="approval-total"'), html.indexOf(">Godkjenn 1 oppgave<"));
+  const summary = html.slice(html.indexOf('class="approval-total"'), html.indexOf(">Godkjenn 1 oppgave ·"));
   assert.match(summary, /<dt>Oppgaver<\/dt><dd>80\s?kr/);
+  assert.match(html, /Godkjenn 1 oppgave · 130\s?kr/);
   assert.match(summary, /<dt>Bonus<\/dt><dd>50\s?kr/);
   assert.match(summary, /<dt>Ved godkjenning<\/dt><dd>130\s?kr/);
   assert.match(summary, /betaler Fugl etter godkjenning/);
@@ -2172,7 +2176,7 @@ test("Bonus på Oppgaver og Meg skiller gjort, sendt og godkjent og beholder avt
 test("Ekstra har valgfrie eksempler og Meg viser penger og mål først", () => {
   const state = materialize(blankState(), DAY);
   const page = tab => renderApp(viewModel(state, { role: "child", tab, missionDraft: null, notice: "", error: "", dbWarning: "" }));
-  assert.match(page("oppdrag"), /<details class="mission-examples">[\s\S]*Vis eksempler[\s\S]*<\/details>[\s\S]*Hva vil du gjøre/);
+  assert.match(page("oppdrag"), /<details class="mission-examples" open>[\s\S]*Vis eksempler[\s\S]*<\/details>[\s\S]*Hva vil du gjøre/);
   const period = Object.values(state.periods).find(p => p.start <= DAY && p.end >= DAY);
   state.payouts.push({ id: "p", childId: "fugl", periodId: period.id, amountKr: 60, paid: false, createdAt: DAY + "T18:00:00Z", thanks: "Takk for hjelpen!" });
   const meg = page("meg");

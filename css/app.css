@@ -2918,3 +2918,81 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
   align-items: center;
   min-height: 36px;
 }
+
+/* Familieuka: tydelig skille mellom avkrysning, innsendt arbeid og betaling. */
+.week-intro, .home-child .progress, .app.child-tabs .child-wallet, .approval-total {
+  background: var(--color-primary-soft);
+  border-radius: var(--radius-lg);
+  color: var(--color-primary);
+  padding: var(--space-4);
+}
+.week-intro { margin-bottom: var(--space-4); }
+.week-intro .top.compact h1 { font-size: clamp(1.5rem, 4vw, 2rem); letter-spacing: -.035em; }
+.week-intro .bird { width: 78px; max-width: 28%; }
+.week-intro .task-bonus { margin-bottom: 0; }
+.week-intro progress::-webkit-progress-bar, .home-child progress::-webkit-progress-bar { background: var(--color-surface); }
+.week-intro .progress, .split.two .week-intro .progress { margin: 10px 0; }
+.week-intro .tiny, .week-intro .task-bonus { font-size: var(--text-sm); }
+.week-intro .money-rows, .home-child .money-rows { font-size: var(--text-sm); margin-block: var(--space-2); }
+.week-intro .money-rows > div, .home-child .money-rows > div { padding-block: 4px; flex-wrap: wrap; }
+.chore.open:has(.next-tag) {
+  background: color-mix(in srgb, var(--color-accent-soft) 70%, var(--color-surface));
+  border-color: var(--color-accent);
+  padding-block: var(--space-3);
+}
+.chore:has(.next-tag) .row-title { font-size: var(--text-lg); }
+.chore:has(.next-tag) .chore-icon, .chore.expanded .criteria button { background: var(--color-surface); }
+.chore.expanded .criteria button.on { background: var(--color-done-bg); }
+.chore.pending { background: var(--color-accent-soft); border-color: var(--color-accent); }
+.chore.copies .checklist:not(.complete) .box { width: 42px; min-height: 38px; height: auto; text-align: center; padding: 3px; }
+.chore.copies .checklist-count { font-size: .8rem; line-height: 1.12; }
+.chore.copies .checklist.partial .box { border-style: dashed; }
+.child-tabs .chore { scroll-margin-bottom: calc(190px + env(safe-area-inset-bottom)); }
+.child-tabs .goal:not(.goal-new), .split-main .pay-row { background: var(--color-primary-soft); }
+.child-tabs .goal-new, .child-tabs .bird-card { border-radius: var(--radius-lg); }
+.child-tabs .bird-card .bird { max-width: 100%; }
+.child-tabs .goal-new summary, .thanks-field summary, .mission-examples summary { min-height: var(--tap); padding-block: 10px; font-weight: var(--weight-bold); }
+.idea-list { display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
+.idea-list .ghost { text-align: left; justify-content: flex-start; gap: 10px; }
+.idea-list .ghost span { font-size: 1.35rem; }
+.thanks-field { display: block; border-block: 1px solid var(--color-border); }
+.thanks-field .thanks-chips { margin-block: var(--space-2); }
+.overview .home-title h2 { font-size: var(--text-2xl); letter-spacing: -.03em; }
+.home-child .progress { padding: var(--space-3); }
+.home-child .progress-top { gap: 4px; }
+.home-child .home-wait { background: var(--color-accent-soft); padding-inline: var(--space-3); border-radius: var(--radius-md); }
+.overview-tools .ghost { background: var(--color-surface); border: 1px solid var(--color-border-strong); }
+.split-main .edit-row:has([data-action="edit-chore"]) { padding-block: 6px; }
+.split-main .chore-total { background: var(--color-primary-soft); padding: var(--space-3); border-radius: var(--radius-md); }
+@media (min-width: 900px) {
+  .app:has(.overview), .app:has(.overview) .dock.five { width: min(1060px, 100%); }
+  .overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 32%); column-gap: var(--space-5); align-items: start; }
+  .overview > * { grid-column: 1 / -1; min-width: 0; }
+  .overview .home-children { grid-column: 1; }
+  .overview .overview-tools { grid-column: 2; margin-top: 0; }
+  .overview .overview-tools button { flex-basis: 100%; }
+  .overview .home-actions { gap: 2px; }
+  .idea-list { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .idea-list .ghost { flex-direction: column; text-align: center; }
+}
+.start-checklist {
+  display: block;
+  width: fit-content;
+  margin-top: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  padding: 9px 14px;
+  font-weight: var(--weight-bold);
+}
+.chore:has(.start-checklist) .chevron { display: none; }
+.mine-overview > * { min-width: 0; }
+.mine-overview .dress-open { background: var(--color-primary); color: var(--color-on-primary); }
+@media (min-width: 900px) {
+  .app.child-tabs:has(.mine-overview) { width: min(1000px, 100%); }
+  .mine-overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--space-4); }
+  .app.child-tabs:has(.mine-overview) main > .card { max-width: 680px; margin-inline: auto; }
+  .overview:has(.home-child + .home-child) .home-children { grid-column: 1 / -1; }
+  .overview:has(.home-child + .home-child) .overview-tools { grid-column: 1 / -1; }
+  .overview:has(.home-child + .home-child) .overview-tools button { flex-basis: 200px; }
+}

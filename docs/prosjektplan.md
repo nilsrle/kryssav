@@ -2,6 +2,8 @@
 
 ## Utprøving med familier
 
+Ved neste utprøving bør barnet vise forskjellen på en avkrysset og en innsendt oppgave. Be forelderen finne beløpet som blir godkjent med bonus, og skille det fra beløpet som er betalt.
+
 [Levering av e-postvarsler](tilbakemelding.md#bekreftet-levering-22-desember-2026) ble bekreftet i innboksen 22. desember 2026.
 
 - [ ] La barn og foreldre prøve KryssAv uten veiledning. Bruk observasjoner og innsendte tilbakemeldinger til å velge neste forbedring.
