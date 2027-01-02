@@ -1,5 +1,10 @@
 # Endringslogg
 
+## 1.80.0 – 2027-01-02
+
+- Redesign av offentlig forside og utloggede innloggingssider: ny toppbar med liggende logo og «Slik fungerer det», to-kolonners hero på desktop med tydelige rolleknapper for forelder og barn, samt interaktiv eksempeluke i minnet der bare godkjente oppgaver gir ukelønn (med skille mellom gjort og godkjent og isolert fra lagret prøvemodus og nettverk). Under heroen følger tre nummererte steg og sammenleggbare vanlige spørsmål, mens ekte prøvemodus («Prøv uten konto»), personvern, kontakt og betinget installasjonsveiledning er bevart.
+- Oppdatert foreldre- og barneinnlogging i sentrert hvitt kort med tilbakeknapp i toppen, veiledning om riktig invitert e-post før innloggingsmetodene, sammenleggbar hjelp for familiekode, bevart iOS-hjemskjermrekkefølge og ekte Google-knapp, samt oppdatert barneinngang med fuglen, «Vis kode til en voksen», sammenleggbart 10-tegns kodefelt og e-postinnlogging. Ingen endring i databaseskjema (fortsatt 1.76.0).
+
 ## 1.79.0 – 2026-12-30
 
 - «Se forslag etter alder» i eksisterende familier: på **Oppgaver** ligger det nå en sammenfoldet **Se forslag etter alder**-seksjon også for barn som allerede har oppgaver, slik at foreldre enkelt kan hente inspirasjon og legge til flere oppgaver eller hverdagsplikter etter hvert som barnet vokser. Oppgaver og plikter som allerede står på listen markeres med «Allerede på listen» og er huket bort på forhånd, og eksisterende ukebonus beholdes uendret med mindre forelderen aktivt huker av for å erstatte den.

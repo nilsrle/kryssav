@@ -2,7 +2,7 @@
 
 Oppdateres av `npm run release` fra endringsloggen, appen og prosjektplanen.
 
-- Utgave i denne koden **1.79.0** · 2026-12-30
+- Utgave i denne koden **1.80.0** · 2027-01-02
 - Forventet databaseskjema **1.76.0**
 - Hurtigbuffer `kryssav-v67131350430345`
 - Neste forslag i planen: La barn og foreldre prøve KryssAv uten veiledning. Bruk observasjoner og innsendte tilbakemeldinger til å velge neste forbedring.
