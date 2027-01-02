@@ -101,30 +101,50 @@ export function changeFromPayload(payload) {
   return { table, type, row: pick(payload?.new), old: pick(payload?.old) };
 }
 
-// «Ikke nå» gjelder forsiden i denne nettleseren, uavhengig av kontoen.
+// Valgene gjelder denne nettleseren. Ingen bruker- eller familie-ID lagres.
 // Et beforeinstallprompt kan bare brukes én gang. Et nytt tilbud kan komme etter avbrudd.
-export function createInstaller(storage = () => localStorage) {
+export function createInstaller(storage = () => localStorage, now = Date.now) {
   const key = "kryssav-skjul-installasjon";
-  let dismissed = false;
+  const seenKey = "kryssav-installasjon-vist";
+  const delay = 14 * 86400000;
+  let hideUntil = 0;
+  let seen = false;
+  let showing = false;
   let installed = false;
   let prompt = null;
   let outcome = "";
   try {
-    dismissed = storage().getItem(key) === "1";
+    const stored = storage().getItem(key);
+    // Behold tidligere skjuling på enheten.
+    hideUntil = stored === "1" ? Infinity : Number(stored) || 0;
+    seen = storage().getItem(seenKey) === "1";
   } catch {
     // Innstillingen virker fortsatt i minnet når nettleseren nekter lagring.
   }
   return {
-    snapshot: () => ({ dismissed, installed, canPrompt: !!prompt, outcome }),
+    snapshot: () => ({
+      dismissed: hideUntil > now(), installed, canPrompt: !!prompt, outcome,
+      remind: showing || !seen,
+    }),
+    // Vis kortet gjennom første besøk, også ved bakgrunnsoppdateringer.
+    reminderVisible(visible) {
+      showing = visible;
+      if (!visible || seen) return;
+      seen = true;
+      try { storage().setItem(seenKey, "1"); } catch { /* Bare i minnet. */ }
+    },
     offer(event) {
       prompt = event;
       installed = false;
       outcome = "";
     },
-    dismiss() {
-      dismissed = true;
+    dismiss(forever = false) {
+      hideUntil = forever ? Infinity : now() + delay;
+      showing = false;
+      seen = false;
       try {
-        storage().setItem(key, "1");
+        storage().setItem(key, forever ? "1" : String(hideUntil));
+        storage().setItem(seenKey, "0");
       } catch {
         // Behold valget på den åpne siden.
       }

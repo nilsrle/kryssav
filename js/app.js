@@ -729,6 +729,7 @@ function render({ background = false } = {}) {
   const focus = focusKey();
   const restoreReview = reviewDrafts();
   if (!appView.show(viewModel(), background)) return;
+  installer.reminderVisible(!!root.querySelector('section[data-install-slot="reminder"]'));
   restoreReview();
   if (enteringWelcome) {
     window.scrollTo(0, 0);
@@ -1540,6 +1541,13 @@ function readChildForm(form) {
 }
 
 document.addEventListener("click", (event) => {
+  const guide = event.target.closest("[data-guide]");
+  if (guide) {
+    const panel = guide.nextElementSibling;
+    panel.addEventListener("close", refreshInstall, { once: true });
+    panel.showModal();
+    return;
+  }
   const button = event.target.closest("[data-action]");
   if (!button) return;
   const openActions = ["login", "login-step", "try-demo", "exit-demo", "sample-role", "sample-task", "scroll-about", "clear-pack", "resend-code", "recheck", "logout", "install", "dismiss-install", "accept-invite", "decline-invite", "restore-family",
@@ -1950,9 +1958,10 @@ async function onAction(button) {
     return;
   }
   if (action === "dismiss-install") {
-    installer.dismiss();
+    installer.dismiss(button.dataset.forever === "1");
     refreshInstall();
-    root.querySelector(".login-start .about")?.focus({ preventScroll: true });
+    const target = root.querySelector('.login-demo-link, .role-btn-child, .dock [aria-current="page"], .dock [aria-pressed="true"]');
+    target?.focus({ preventScroll: true });
     return;
   }
   if (action === "install") {
@@ -4238,6 +4247,7 @@ function startConfetti() {
 }
 
 function refreshInstall() {
+  if (root.querySelector(".install-guide[open]")) return;
   if (root.querySelector("[data-install-slot]")) appView.updateInstall(viewModel());
 }
 

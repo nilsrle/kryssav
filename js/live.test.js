@@ -288,3 +288,25 @@ test("bare nåværende kanal får utløse oppdatering, også etter A → B → A
   assert.deepEqual(requests, [changeFromPayload(event), { data: true }]);
   assert.equal(removed.at(-1), current);
 });
+
+test("Installasjon kan skjules i 14 dager eller til lagringen tømmes", () => {
+  const values = new Map();
+  let time = 100000;
+  const open = () => createInstaller(() => ({
+    getItem: key => values.get(key), setItem: (key, value) => values.set(key, value),
+  }), () => time);
+  const first = open();
+  assert.ok(first.snapshot().remind);
+  first.reminderVisible(true);
+  assert.ok(first.snapshot().remind);
+  assert.ok(!open().snapshot().remind);
+  first.dismiss();
+  time += 14 * 86400000 - 1;
+  assert.ok(open().snapshot().dismissed);
+  time++;
+  assert.ok(!open().snapshot().dismissed);
+  assert.ok(open().snapshot().remind);
+  open().dismiss(true);
+  time += 365 * 86400000;
+  assert.ok(open().snapshot().dismissed);
+});

@@ -1,7 +1,7 @@
 import { escapeHtml as e, notes, placedNotes, DOCK_ICONS } from "./view-helpers.js";
 import {
   loginView, invitesCard, deletedFamiliesCard, createFamilyForm, starterPackPicker, familySwitcher,
-  joinOtherFamily, sameEmail, inviteBox, joinCodeBox, installBlock, accountLine, pairedBox, deniedView,
+  joinOtherFamily, sameEmail, inviteBox, joinCodeBox, installBlock, installReminder, accountLine, pairedBox, deniedView,
 } from "./account-view.js";
 import { dressingRoom, birdGoalCard } from "./wardrobe-view.js";
 export { escapeHtml } from "./view-helpers.js";
@@ -209,8 +209,9 @@ export function createAppView(root) {
       const slot = root.querySelector("[data-install-slot]");
       if (!slot) return;
       const settings = slot.dataset.installSlot === "settings";
-      const before = installBlock({ install }, settings);
-      const after = installBlock(vm, settings);
+      const reminder = slot.dataset.installSlot === "reminder";
+      const before = installBlock({ install, role: vm.role }, settings, reminder);
+      const after = installBlock(vm, settings, reminder);
       if (before !== after) {
         slot.outerHTML = after;
         previous = previous?.replace(before, () => after) ?? null;
@@ -390,6 +391,7 @@ function childTasks(vm) {
         ${childHeader(vm)}
         ${childModeBar(vm)}
         ${childWeekLine(vm)}
+        ${installReminder(vm)}
         ${period?.feedback ? `<div class="note"><strong>Fra en forelder</strong><p>${e(period.feedback)}</p></div>` : ""}
         ${lists ? lists.side : ""}
       </div>
@@ -1238,6 +1240,7 @@ function overview(vm) {
   return `
     <section class="overview">
       <div class="home-title"><h2>Oversikt</h2><span class="tiny">${e(dayLabel(vm.today))}</span></div>
+      ${installReminder(vm)}
       ${onboardingCard(vm)}
       ${waiting || unpaid.length ? `<div class="home-actions">
         ${waiting ? `<button type="button" data-action="tab" data-tab="godkjenning">
@@ -2869,6 +2872,7 @@ function privacyDetails(vm) {
         <li>For voksne og barn som har slått på varsler: adressen telefonen får varsler på, og nøklene som krypterer dem. Den slettes når varsler slås av, ved utlogging, og når telefonen ikke tar imot varsler lenger.</li>
       </ul>
       <p class="tiny">Alt ligger i Supabase. Søsken ser ikke hverandres oppgaver, penger, forslag eller sparemål. Kontoer og barn administreres under Familien, og hele familien nederst her.</p>
+      <p class="tiny">Nettleseren husker om du har sett installasjonstipset eller valgt å skjule det. Dette deles ikke med familien.</p>
     </details>`;
 }
 
@@ -2890,6 +2894,7 @@ function aboutMe(vm) {
         <li>Har du slått på varsler: adressen telefonen din får varsler på. Den slettes når du slår av varsler eller logger ut.</li>
       </ul>
       <p class="tiny">De voksne i familien kan se alt dette. Søsknene dine kan ikke se oppgavene, pengene, ekstraoppgavene eller sparemålet ditt. Vil du at noe skal slettes, spør en voksen. <a href="./personvern.html">Personvern</a></p>
+      <p class="tiny">Nettleseren husker om du har sett installasjonstipset eller valgt å skjule det. Dette deles ikke med familien.</p>
     </details>`;
 }
 

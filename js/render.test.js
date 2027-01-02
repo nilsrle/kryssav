@@ -562,14 +562,14 @@ test("installasjonsruten gir riktig veiledning og forsvinner i installert app", 
   assert.match(android, /hjemskjermen.*ett trykk.*Installer KryssAv.*Ikke nå/s);
   assert.ok(!android.includes("Vis hvordan"));
   assert.match(start({ device: "desktop", canPrompt: true }), /datamaskinen.*ett klikk.*Installer KryssAv/s);
-  assert.match(start({ device: "android", outcome: "failed" }), /role="alert".*<details open>.*Chrome/s);
+  assert.match(start({ device: "android", outcome: "failed" }), /role="alert".*data-guide.*Chrome/s);
   assert.match(start({ device: "desktop", outcome: "dismissed" }), /Du avbrøt.*Vis hvordan/s);
   for (const install of [{ standalone: true, apple: true }, { installed: true }, { dismissed: true, apple: true }]) {
     assert.ok(!start(install).includes("Ikke nå"));
   }
 });
 
-test("Ikke nå gjelder bare forsiden, både Mer og Meg beholder installasjon", () => {
+test("Ikke nå skjuler forslag, både Mer og Meg beholder installasjon", () => {
   const state = materialize(blankState(), DAY);
   for (const options of [{ tab: "mer" }, { tab: "meg", role: "child", settingsOpen: true }]) {
     const page = extra => renderApp(viewModel(state, { ...options, install: { dismissed: true, ...extra } }));
@@ -2884,4 +2884,30 @@ test("Oversikt har snarvei til telefonkobling, tydeligere tilkoblingsvalg og ryd
   assert.match(room, /class="locked" data-action="dress-item"/);
   assert.match(room, /🔒 /);
   assert.doesNotMatch(room, /dress-replace/);
+});
+
+test("Mobilkortet står mellom rollevalg og eksempeluke. På datamaskinen står det etter FAQ", () => {
+  const home = device => renderApp(viewModel(blankState(), { authView: "login", install: { device, canPrompt: true } }));
+  for (const device of ["ios", "android"]) {
+    const html = home(device);
+    assert.match(html, /role-choice.*try-demo.*data-install-slot="start".*sample-panel.*Hvordan får jeg KryssAv på mobilen/s);
+    assert.equal(html.split('data-install-slot="start"').length, 2);
+  }
+  assert.match(home("desktop"), /sample-panel.*landing-faq.*data-install-slot="start"/s);
+});
+
+test("Kun vanlige innloggede mobilbrukere får påminnelsen på sin første hovedside", () => {
+  const state = materialize(blankState(), DAY);
+  for (const [role, tab] of [["parent","oversikt"], ["child","oppgaver"]]) {
+    const html = (extra, options = {}) => renderApp(viewModel(state, {
+      role, tab, install: { device: "ios", remind: true, ...extra }, ...options,
+    }));
+    assert.match(html({}), /section class="install install-mobile" data-install-slot="reminder"/);
+    for (const extra of [{ remind: false }, { installed: true }, { standalone: true }, { dismissed: true }, { device: "desktop" }]) {
+      assert.doesNotMatch(html(extra), /data-guide/);
+    }
+    for (const options of [{mode:"local"}, {sharedChild:true}, {preview:true}]) {
+      assert.doesNotMatch(html({}, options), /data-install-slot="reminder"/);
+    }
+  }
 });

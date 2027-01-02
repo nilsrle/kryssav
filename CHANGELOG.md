@@ -1,5 +1,9 @@
 # Endringslogg
 
+## 1.80.1 – 2027-01-02
+
+- Installasjon på mobil vises etter rollevalgene med illustrert veiledning for iPhone, iPad og Android. Påminnelsen ved første innloggede besøk kan skjules i 14 dager eller permanent i nettleseren. Veiledning finnes også i vanlige spørsmål og innstillinger. Ingen databaseendring.
+
 ## 1.80.0 – 2027-01-02
 
 - Redesign av offentlig forside og utloggede innloggingssider: ny toppbar med liggende logo og «Slik fungerer det», to-kolonners hero på desktop med tydelige rolleknapper for forelder og barn, samt interaktiv eksempeluke i minnet der bare godkjente oppgaver gir ukelønn (med skille mellom gjort og godkjent og isolert fra lagret prøvemodus og nettverk). Under heroen følger tre nummererte steg og sammenleggbare vanlige spørsmål, mens ekte prøvemodus («Prøv uten konto»), personvern, kontakt og betinget installasjonsveiledning er bevart.

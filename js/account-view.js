@@ -111,7 +111,12 @@ function loginFooter() {
     </footer>`;
 }
 
+function mobileInstall(install) {
+  return install?.apple || ["ios", "android"].includes(install?.device);
+}
+
 function startStep(vm) {
+  const mobile = mobileInstall(vm.install);
   const demo = vm.canDemo === false ? "" : `
     <button class="login-demo-link" type="button" data-action="try-demo">Prøv uten konto <span aria-hidden="true">→</span></button>`;
   return `
@@ -141,12 +146,13 @@ function startStep(vm) {
               </button>
             </div>
             ${demo}
+            ${mobile ? installBlock(vm) : ""}
           </div>
           ${landingPreview(vm.sampleWeek)}
         </section>
         ${loginIntro()}
         ${loginFaq()}
-        ${installBlock(vm)}
+        ${mobile ? "" : installBlock(vm)}
       </main>
       ${loginFooter()}
     </div>`;
@@ -256,6 +262,11 @@ function loginFaq() {
     <section class="landing-section landing-faq-section" aria-labelledby="faq-title">
       <h2 id="faq-title" class="about-title">Vanlige spørsmål</h2>
       <div class="landing-faq">
+        <details>
+          <summary>Hvordan får jeg KryssAv på mobilen?</summary>
+          <p>På iPhone åpner du siden i Safari og velger Del → Legg til på Hjem-skjermen. På Android åpner du menyen i Chrome og velger Legg til på startskjermen eller Installer.</p>
+          <p>Du finner også veiledningen under Mer for foreldre og Meg → Innstillinger for barn.</p>
+        </details>
         <details>
           <summary>Trenger barnet egen e-post?</summary>
           <p>Nei. Dere kan koble til barnets telefon med en kode.</p>
@@ -659,14 +670,6 @@ export function joinCodeBox(vm) {
 }
 
 function installGuide(device) {
-  if (device === "ios") return `
-    <li>Åpne KryssAv i Safari. Trykk på ${svgIcon('<path d="M5 10H3v11h18V10h-2M12 15V3m-5 5 5-5 5 5"/>')} <strong>Del</strong>. Du finner den også under «…».</li>
-    <li>Velg «Legg til på Hjem-skjermen». Slå på «Åpne som nettapp» hvis du ser valget.</li>
-    <li>Trykk «Legg til» og åpne KryssAv fra det nye ikonet.</li>`;
-  if (device === "android") return `
-    <li>Åpne KryssAv i Chrome og trykk på menyen ⋮.</li>
-    <li>Velg «Installer og opprett snarvei» eller «Legg til på startskjermen».</li>
-    <li>Velg «Installer» hvis du får valget, og følg veiledningen.</li>`;
   if (device === "mac") return `
     <li>Åpne KryssAv i Safari og velg «Fil».</li>
     <li>Velg «Legg til i Dock» hvis du ser valget, og bekreft med «Legg til».</li>`;
@@ -675,38 +678,76 @@ function installGuide(device) {
     <li>Velg «Installer» og følg veiledningen. Du kan fortsatt bruke KryssAv i nettleseren hvis valget mangler.</li>`;
 }
 
-export function installBlock(vm, settings = false) {
+const GUIDE_ICONS = {
+  share: '<path d="M5 10H3v11h18V10h-2M12 15V3m-5 5 5-5 5 5"/>',
+  menu: '<path d="M12 5h.1M12 12h.1M12 19h.1" stroke-width="4" stroke-linecap="round"/>',
+  add: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 12h10M12 7v10"/>',
+};
+
+function mobileGuide(device) {
+  const ios = device === "ios";
+  const steps = ios ? [
+    ["Åpne KryssAv i Safari", "Trykk på Del. Du finner også Del under «…».", "share"],
+    ["Velg «Legg til på Hjem-skjermen»", "Slå på «Åpne som nettapp» hvis du ser valget.", "add"],
+    ["Trykk på «Legg til»", "Åpne KryssAv fra det nye ikonet på hjemskjermen."],
+  ] : [
+    ["Åpne KryssAv i Chrome", "Trykk på menyen med tre prikker øverst til høyre.", "menu"],
+    ["Velg «Legg til på startskjermen»", "Valget kan også hete «Installer og opprett snarvei».", "add"],
+    ["Velg «Installer» hvis du får valget", "Bekreft og åpne KryssAv fra det nye ikonet."],
+  ];
+  return `<button type="button" class="primary guide-open" data-guide aria-haspopup="dialog">Vis hvordan</button>
+    <dialog class="install-guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">KryssAv på ${ios ? "iPhone eller iPad" : "Android"}</h2>
+      <ol>${steps.map(([title, description, icon]) => `<li>
+        <div><strong>${title}</strong><p>${description}</p></div>
+        ${icon ? svgIcon(GUIDE_ICONS[icon]) : '<img src="./icons/icon-192.png" alt="" width="40" height="40">'}
+      </li>`).join("")}</ol>
+      <form method="dialog"><button type="submit" class="primary" autofocus>Lukk</button></form>
+    </dialog>`;
+}
+
+export function installReminder(vm) {
+  if (vm.mode !== "cloud" || vm.sharedChild || vm.preview || !mobileInstall(vm.install)) return "";
+  return installBlock(vm, false, true);
+}
+
+export function installBlock(vm, settings = false, reminder = false) {
   const install = vm.install || {};
-  const offer = installOffer(install, settings);
-  const slot = `data-install-slot="${settings ? "settings" : "start"}"`;
+  const offer = reminder && !install.remind ? "none" : installOffer(install, settings);
+  const slot = `data-install-slot="${settings ? "settings" : reminder ? "reminder" : "start"}"`;
   if (offer === "none") return `<template ${slot}></template>`;
   const device = install.apple ? "ios" : install.device;
   const mobile = device === "ios" || device === "android";
-  const title = mobile ? "Få KryssAv på hjemskjermen" : device === "mac" ? "Legg KryssAv i Dock" : "Få KryssAv på datamaskinen";
-  const tip = settings
+  const title = reminder && vm.role === "child" ? "Vil du ha KryssAv på mobilen?" : mobile ? "Få KryssAv på hjemskjermen" : device === "mac" ? "Legg KryssAv i Dock" : "Få KryssAv på datamaskinen";
+  const tip = settings || reminder
     ? "Du må kanskje logge inn på nytt når du åpner appen fra ikonet."
-    : "Legg til KryssAv før du logger inn. Da slipper du å logge inn to ganger.";
+    : "Legg til appen før du logger inn.";
   const status = {
     failed: "Fikk ikke åpnet installasjonen. Prøv med nettlesermenyen.",
     dismissed: "Du avbrøt installasjonen. Du kan prøve igjen senere.",
     accepted: "Du har valgt å installere KryssAv.",
   }[install.outcome];
-  return `<section class="${settings ? "card install" : "install"}" ${slot}>
+  const intro = reminder && vm.role === "child"
+    ? "Finn oppgavene dine med ett trykk på fuglen."
+    : mobile ? "Åpne appen med ett trykk." : "Åpne KryssAv med ett klikk fra et eget ikon.";
+  return `<section class="install${settings ? " card" : ""}${mobile ? " install-mobile" : ""}" ${slot}>
       <div class="install-heading">
         <img src="./icons/icon-192.png" alt="" width="44" height="44">
         <h2>${title}</h2>
       </div>
-      <p>${mobile ? "Åpne KryssAv med ett trykk, som andre apper." : "Åpne KryssAv med ett klikk fra et eget ikon."}</p>
-      ${device === "ios" ? `<p class="tiny">${tip}</p>` : ""}
+      <p>${intro}</p>
+      ${device === "ios" ? `<p class="tiny"><strong>${tip}</strong></p>` : ""}
       ${status ? `<p role="${install.outcome === "failed" ? "alert" : "status"}" tabindex="-1">${e(status)}</p>` : ""}
       ${install.outcome === "accepted" ? "" : `<div class="install-actions">
         ${offer === "prompt"
           ? '<button class="ghost" type="button" data-action="install">Installer KryssAv</button>'
+          : mobile ? mobileGuide(device)
           : `<details${install.outcome === "failed" ? " open" : ""}>
               <summary>Vis hvordan</summary>
               <ol>${installGuide(device)}</ol>
             </details>`}
-        ${settings ? "" : '<button class="text-btn" type="button" data-action="dismiss-install">Ikke nå</button>'}
+        ${settings ? "" : `<button class="text-btn" type="button" data-action="dismiss-install" aria-label="Ikke nå, skjul i 14 dager">Ikke nå</button>
+          ${mobile ? '<button class="text-btn" type="button" data-action="dismiss-install" data-forever="1">Ikke vis igjen</button>' : ""}`}
       </div>`}
     </section>`;
 }

@@ -2918,3 +2918,64 @@ form[data-form="save-chore"] legend, form[data-form="choices"] legend { font-wei
   align-items: center;
   min-height: 36px;
 }
+
+/* Mobilinstallasjon. På desktop ligger det opprinnelige kortet etter spørsmålene. */
+.login-start .install-mobile, .app .install-mobile:not(.card) {
+  background: var(--color-primary-soft);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 12%, transparent);
+  margin: 12px auto 16px;
+  padding: 14px 16px 8px;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+  text-align: left;
+}
+.install-mobile .install-heading img { width: 36px; height: 36px; }
+.install-mobile .install-heading h2 { font-size: 1.05rem; letter-spacing: -.02em; }
+.install-mobile > p { margin-top: 5px; font-size: var(--text-sm); }
+.install-mobile .install-actions { display: flex; gap: 0 12px; justify-content: space-between; }
+.install-mobile .install-actions > button:first-child {
+  flex: 1 0 100%;
+  min-height: var(--tap);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+}
+.install-mobile .install-actions .text-btn { margin: 0; min-height: var(--tap); }
+.install-guide {
+  width: min(100%, 460px);
+  max-height: 90dvh;
+  margin: auto auto 0;
+  border: none;
+  border-radius: 24px 24px 0 0;
+  padding: 24px 20px calc(20px + env(safe-area-inset-bottom));
+  color: var(--color-text);
+  background: var(--color-surface);
+  text-align: left;
+  overscroll-behavior: contain;
+}
+.install-guide::backdrop { background: var(--color-overlay); }
+.install .install-guide h2 { font-size: var(--text-xl); margin: 0; }
+.install .install-guide ol { list-style: none; padding: 0; margin: 18px 0; counter-reset: step; gap: 16px; }
+.install-guide li { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; align-items: center; }
+.install-guide li::before {
+  counter-increment: step;
+  content: counter(step);
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: var(--weight-bold);
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+}
+.install .install-guide .dock-icon, .install-guide img { width: 32px; height: 32px; color: var(--color-primary); border-radius: 8px; }
+.install-guide li p { margin: 4px 0 0; color: var(--color-text-muted); }
+.install-guide .primary { width: 100%; }
+@media (max-height: 700px) {
+  .login-start .install-mobile { padding-top: 10px; margin-top: 6px; }
+  .login-start .install-mobile .install-heading img { width: 28px; height: 28px; }
+  .login-start .install-mobile .install-heading h2 { font-size: 1rem; }
+  .login-start .install-mobile:has(.tiny) > p:first-of-type { display: none; }
+}

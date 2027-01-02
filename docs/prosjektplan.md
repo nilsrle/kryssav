@@ -2,6 +2,8 @@
 
 ## Utprøving med familier
 
+Be en forelder og et barn finne installasjonshjelpen selv på iPhone og Android. Kontroller at ikonet åpner appen og at veiledningen er lett å finne igjen etter «Ikke nå».
+
 [Levering av e-postvarsler](tilbakemelding.md#bekreftet-levering-22-desember-2026) ble bekreftet i innboksen 22. desember 2026.
 
 - [ ] La barn og foreldre prøve KryssAv uten veiledning. Bruk observasjoner og innsendte tilbakemeldinger til å velge neste forbedring.
