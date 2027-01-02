@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addDays, addOneOffChore, approveMission, approvePending, blankState as freshState, childrenOf, counterMission, giveBonus, instanceSort, markPaid, materialize, pickChore, proposeMission, rejectMission, sendBack, setGoal, setPause, submitWeek, toggleCriterion, toggleDuty, toggleInstance, withdrawMission } from "./logic.js";
-import { ADD_WAYS, HISTORY_SHOWN, MORE_PAGES, childSummaries, createAppView, earnedBoxes, escapeHtml, inviteMessage, onboardingSteps, planText, renderApp, renderFramed, resendLabel, starterPackPreviewMarkup, weekLine } from "./render.js";
+import { ADD_WAYS, HISTORY_SHOWN, MORE_PAGES, childSummaries, createAppView, earnedBoxes, escapeHtml, initialSampleWeek, inviteMessage, onboardingSteps, planText, renderApp, renderFramed, resendLabel, sampleWeekSummary, starterPackPreviewMarkup, toggleSampleTask, weekLine } from "./render.js";
 import { packForAge } from "./starter-packs.js";
 
 // Testene bruker en fast, oppdiktet ukeplan, så datoene i testene ikke avhenger av når de kjøres.
@@ -254,9 +254,9 @@ test("barnet logger inn med kode, og foreldrene lager koder og ser telefonene", 
   const noCodes = renderApp(viewModel(state, { authView: "login", loginStep: "child", ...quiet }));
   assert.ok(!noCodes.includes('data-form="join-code"') && noCodes.includes('data-form="send-code"') && noCodes.includes('Logg inn som barn'));
   const login = renderApp(viewModel(state, { authView: "login", loginStep: "child", codeLogin: true, ...quiet }));
-  // 1.22.0: barnet får et tall som en voksen skriver inn. Koden ligger under «Jeg har fått en kode».
-  assert.ok(login.includes('<button class="primary" type="button" data-action="start-pairing">Vis et tall</button>'));
-  assert.ok(login.includes("<summary>Jeg har fått en kode</summary>") && login.includes('data-form="join-code"'));
+  // 1.22.0 + redesign: barnet viser kode til en voksen (start-pairing). Koden ligger under «Jeg har fått en kode».
+  assert.ok(login.includes('data-action="start-pairing"') && login.includes("Vis kode til en voksen") && login.includes("6-sifret tall"));
+  assert.ok(login.includes("Jeg har fått en kode") && login.includes("10-tegnskoden") && login.includes('data-form="join-code"'));
   assert.ok(login.indexOf('data-action="start-pairing"') < login.indexOf('data-form="join-code"'), "Tallet først");
   assert.ok(login.includes(">Logg inn med e-post</button>"));
 
@@ -375,12 +375,12 @@ test("en forelder sletter et barn eller hele familien, kan angre i sju dager, og
   assert.ok(!renderApp(viewModel(state, { ...quiet, deletedFamilies, preview: true, role: "parent" })).includes('data-action="restore-family"'), "Ikke i forhåndsvisningen");
 
   const login = renderApp(viewModel(state, { ...quiet, authView: "login" }));
-  const slogan = login.indexOf('<h1 class="login-lead">Små oppgaver. Stor mestring.</h1>');
-  const description = login.indexOf("Familiens oppgaver og lommepenger samlet på ett sted");
+  const slogan = login.indexOf('<h1 class="login-lead" tabindex="-1">Små oppgaver.<br>Stor <em>mestring.</em></h1>');
+  const description = login.indexOf("Fordel oppgaver, følg med på lommepengene og spar til noe gøy.");
   assert.ok(slogan >= 0 && slogan < description && description < login.indexOf("Jeg er forelder"));
   assert.ok(!login.includes("pilotfasen"), "Forsiden skal ikke lenger ha pilotfase-forbehold");
   assert.match(login, /Jeg er barn[\s\S]*data-action="try-demo"[\s\S]*Prøv uten konto[\s\S]*Data lagret i EU[\s\S]*Personvern/);
-  assert.ok(login.includes('class="hero-preview" aria-hidden="true"') && login.includes("Eksempelvisning"));
+  assert.ok(login.includes('class="sample-panel"') && login.includes("Eksempeluke") && !login.includes('class="hero-preview" aria-hidden="true"'));
   assert.ok(login.includes('href="./personvern.html"'));
 
   const noDemo = renderApp(viewModel(state, { ...quiet, authView: "login", canDemo: false }));
@@ -392,18 +392,67 @@ test("en forelder sletter et barn eller hele familien, kan angre i sju dager, og
   assert.ok(!localOnlyBanner.includes('data-action="exit-demo"'));
 });
 
-test("Slik fungerer KryssAv vises direkte på forsiden og forklarer oppgaver, betaling, sparing og to hjem", () => {
+test("Slik fungerer KryssAv og Vanlige spørsmål vises direkte på forsiden og dekker oppgaver, betaling, sparing og to hjem", () => {
   const html = renderApp(viewModel(blankState(), { authView: "login" }));
-  const about = html.match(/<section class="about"[\s\S]*?<\/section>/)?.[0];
+  const about = html.match(/<section class="about landing-section"[\s\S]*?<\/section>/)?.[0];
   assert.ok(about && html.indexOf(about) > html.indexOf("Jeg er barn"));
   assert.ok(about.includes(">Slik fungerer KryssAv</h2>"));
-  assert.equal(about.match(/<li>/g)?.length, 5);
-  assert.equal(about.match(/<svg [^>]*aria-hidden="true"/g)?.length, 5);
-  for (const text of ["hverdagsplikter uten lønn", "foreslå egne ekstraoppgaver", "Vipps eller nettbank",
-    "marker beløpet som betalt", "egne sparemål", "ett eller to hjem"]) {
+  assert.equal(about.match(/<li>/g)?.length, 3);
+  for (const text of ["Fordel oppgavene", "Kryss av underveis", "Godkjenn og betal",
+    "sparemålet sitt", "Vipps eller nettbank", "merk beløpet som betalt"]) {
     assert.ok(about.includes(text), text);
   }
-  assert.ok(html.includes("100 % gratis · Ingen reklame · Ingen sporing"));
+  assert.ok(html.includes("Vanlige spørsmål"));
+  for (const text of ["Trenger barnet egen e-post?", "to hjem", "oppgaver uten betaling", "hverdagsplikter uten lønn", "Kom i gang gratis"]) {
+    assert.ok(html.includes(text), text);
+  }
+  for (const badge of ["Gratis", "Ingen reklame", "Ingen sporing"]) {
+    assert.ok(html.includes(`<li>${badge}</li>`), badge);
+  }
+});
+
+test("eksempeluken på forsiden beregner bare godkjente oppgaver, lar aldri barnet godkjenne og deler tilstand mellom fanene", () => {
+  const initial = initialSampleWeek();
+  const childInit = sampleWeekSummary(initial);
+  assert.equal(childInit.approvedKr, 120);
+  assert.equal(childInit.totalKr, 160);
+  assert.equal(childInit.percent, 75);
+  assert.equal(childInit.waitingCount, 0);
+
+  // Samme beløp og prosent i begge roller ved oppstart.
+  const parentInit = sampleWeekSummary({ ...initial, role: "parent" });
+  assert.equal(parentInit.approvedKr, 120);
+  assert.equal(parentInit.percent, 75);
+
+  // Når barnet krysser av «Brett klær» (40 kr), venter den på godkjenning og beløpet forblir 120 kr (75 %).
+  const afterChildCheck = toggleSampleTask(initial, "klaer");
+  const childWaiting = sampleWeekSummary(afterChildCheck);
+  assert.equal(childWaiting.approvedKr, 120);
+  assert.equal(childWaiting.percent, 75);
+  assert.equal(childWaiting.waitingCount, 1);
+  assert.equal(childWaiting.items[2].done, true);
+  assert.equal(childWaiting.items[2].approved, false);
+
+  const waitingHtml = renderApp(viewModel(blankState(), { authView: "login", sampleWeek: afterChildCheck }));
+  assert.ok(waitingHtml.includes("120 av 160 kr") && waitingHtml.includes("75 %") && waitingHtml.includes("Venter på godkjenning"));
+
+  // Forelderen godkjenner oppgaven som venter -> 160 av 160 kr og 100 % i begge roller.
+  const afterParentApprove = toggleSampleTask({ ...afterChildCheck, role: "parent" }, "klaer");
+  const parentApproved = sampleWeekSummary(afterParentApprove);
+  assert.equal(parentApproved.approvedKr, 160);
+  assert.equal(parentApproved.percent, 100);
+  assert.equal(parentApproved.waitingCount, 0);
+  assert.equal(sampleWeekSummary({ ...afterParentApprove, role: "child" }).approvedKr, 160);
+
+  // Forelderen kan ikke godkjenne en ugjort oppgave.
+  const parentTriesUndone = toggleSampleTask({ ...initial, role: "parent" }, "klaer");
+  assert.equal(sampleWeekSummary(parentTriesUndone).approvedKr, 120);
+
+  // Barnet kan ikke godkjenne ved å krysse av en oppgave på nytt.
+  const unchecked = toggleSampleTask(initial, "oppvask");
+  const rechecked = toggleSampleTask(unchecked, "oppvask");
+  assert.equal(sampleWeekSummary(rechecked).items[0].approved, false);
+  assert.equal(sampleWeekSummary(rechecked).items[0].waiting, true);
 });
 
 // Innloggingen i steg (1.21.0): forsiden, de voksne, koden fra e-posten og barnet.
@@ -414,20 +463,21 @@ test("innloggingen spør om du er voksen eller barn, og de voksne logger inn ute
   const iphoneApp = { standalone: true, canPrompt: false, apple: true };
 
   const start = renderApp(viewModel(state, { ...quiet, authView: "login", install: android }));
-  assert.ok(start.includes('data-action="login-step" data-step="adult"><strong>Jeg er forelder</strong>'));
-  assert.ok(start.includes('data-action="login-step" data-step="child"><strong>Jeg er barn</strong>'));
+  assert.match(start, /data-action="login-step" data-step="adult"[\s\S]*?<strong>Jeg er forelder<\/strong>/);
+  assert.match(start, /data-action="login-step" data-step="child"[\s\S]*?<strong>Jeg er barn<\/strong>/);
   assert.ok(start.includes(">Slik fungerer KryssAv</h2>"));
   assert.ok(!start.includes('id="login-email"'), "E-posten kommer først etter «Jeg er forelder»");
   assert.equal(renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "start", install: android })), start);
 
   const adult = renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "adult", install: android }));
   assert.ok(adult.indexOf("Fortsett med Google") < adult.indexOf('data-form="send-code"'), "Google øverst");
-  assert.ok(adult.includes("eller med e-post") && adult.includes(">Send innloggingskode</button>"));
+  assert.ok(adult.indexOf("e-postadressen du ble invitert med") < adult.indexOf("Fortsett med Google"), "Invitasjonsråd før innloggingsmetode");
+  assert.ok(adult.includes("eller bruk e-post") && adult.includes(">Send kode på e-post</button>"));
   assert.ok(adult.includes('placeholder="navn@eksempel.no"') && !adult.includes("gmail"));
   assert.ok(adult.includes('type="email" required autocomplete="email"'));
   assert.ok(adult.includes("data-captcha-slot"));
   assert.ok(adult.includes("Du trenger ikke passord"));
-  assert.ok(adult.includes("<h2>Har du fått en invitasjon?</h2>"));
+  assert.ok(adult.includes("<summary>Har du fått en invitasjon?</summary>"));
   assert.ok(adult.includes('data-action="login-step" data-step="start"'), "Tilbake til forsiden");
   assert.ok(!adult.includes("google-hint"));
   const busy = renderApp(viewModel(state, { ...quiet, authView: "login", loginStep: "adult", install: android, busy: true }));
@@ -664,8 +714,8 @@ test("logoene og fuglen er bilder, ikke knapper, og ingen sier «Du er en fugl!�
   const state = materialize({ ...blankState(), familyId: "f-1", familyName: "Familie" }, DAY);
   const quiet = { notice: "", error: "", dbWarning: "", missionDraft: null, codeSent: false, pendingEmail: "" };
   const login = renderApp(viewModel(state, { ...quiet, authView: "login" }));
-  assert.ok(login.includes('<img class="login-logo" src="./icons/logo-staende.png" alt="KryssAv"'), "Appens navn står i logoen på forsiden");
-  assert.ok(login.includes('<h1 class="login-lead">Små oppgaver. Stor mestring.</h1>'));
+  assert.ok(login.includes('<img class="login-logo" src="./icons/logo-liggende.png" alt="KryssAv"'), "Appens navn står i logoen på forsiden");
+  assert.ok(login.includes('<h1 class="login-lead" tabindex="-1">Små oppgaver.<br>Stor <em>mestring.</em></h1>'));
   const parent = renderApp(viewModel(state, { ...quiet }));
   assert.ok(parent.includes('<img class="logo-wide" src="./icons/logo-liggende.png" alt="KryssAv"'), "Appens navn står bare i logoen");
   assert.ok(parent.includes("<h1>Familie</h1>"));

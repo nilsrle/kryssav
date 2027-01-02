@@ -86,7 +86,7 @@ import {
 } from "./logic.js";
 import { createLoginMemory, FAMILY_KEY } from "./login.js";
 import { authNeedsReload, createFamilySubscription, createRefreshQueue, createInstaller, createReloadQueue } from "./live.js";
-import { ADD_WAYS, MORE_PAGES, inviteMessage, planText, childSummaries, createAppView, renderFramed, resendLabel, starterPackPreviewMarkup, starterPackSummaryText } from "./render.js";
+import { ADD_WAYS, MORE_PAGES, inviteMessage, planText, childSummaries, createAppView, renderFramed, resendLabel, starterPackPreviewMarkup, starterPackSummaryText, initialSampleWeek, toggleSampleTask } from "./render.js";
 import { applyStarterPack, packForAge, packSummary } from "./starter-packs.js";
 import { emailFromRow, exportFamily, payoutsCsv, stateFromTables } from "./map.js";
 import {
@@ -188,6 +188,7 @@ const ui = {
   // Steget på innloggingen (1.21.0): start, adult, code eller child. pendingEmail og codeSentAt gjelder
   // koden som er sendt på e-post.
   loginStep: "start",
+  sampleWeek: initialSampleWeek(),
   childLogin: false,
   pendingEmail: "",
   codeSentAt: 0,
@@ -363,6 +364,7 @@ function viewModel() {
     email: ui.email,
     memberName: ui.memberName,
     loginStep: ui.loginStep,
+    sampleWeek: ui.sampleWeek,
     childLogin: ui.childLogin,
     pendingEmail: ui.pendingEmail,
     resendIn: resendWait(ui.codeSentAt, Date.now()),
@@ -1540,7 +1542,7 @@ function readChildForm(form) {
 document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
-  const openActions = ["login", "login-step", "try-demo", "exit-demo", "clear-pack", "resend-code", "recheck", "logout", "install", "dismiss-install", "accept-invite", "decline-invite", "restore-family",
+  const openActions = ["login", "login-step", "try-demo", "exit-demo", "sample-role", "sample-task", "scroll-about", "clear-pack", "resend-code", "recheck", "logout", "install", "dismiss-install", "accept-invite", "decline-invite", "restore-family",
     "start-pairing", "new-pairing", "confirm-pairing", "decline-pairing"];
   if (!state && !openActions.includes(button.dataset.action)) return;
   // Et kort med data-notes viser feil og beskjeder selv, ved knappene sine (1.34.0).
@@ -1964,6 +1966,25 @@ async function onAction(button) {
   if (action === "login-step") return goLoginStep(button.dataset.step);
   if (action === "try-demo") return enterDemo();
   if (action === "exit-demo") return exitDemo();
+  if (action === "sample-role") {
+    ui.sampleWeek = { ...ui.sampleWeek, role: button.dataset.role === "parent" ? "parent" : "child" };
+    render();
+    return;
+  }
+  if (action === "sample-task") {
+    ui.sampleWeek = toggleSampleTask(ui.sampleWeek, button.dataset.id);
+    render();
+    return;
+  }
+  if (action === "scroll-about") {
+    const target = root.querySelector("#about-title") || root.querySelector(".login-start .about");
+    if (target) {
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+      target.focus({ preventScroll: true });
+    }
+    return;
+  }
   if (action === "clear-pack") {
     const picker = button.closest("[data-pack-picker]");
     const select = picker?.querySelector("[data-pack-age]");
@@ -2876,7 +2897,7 @@ function goLoginStep(step) {
   Object.assign(ui, { loginStep: step, error: "", notice: "" });
   render();
   window.scrollTo(0, 0);
-  if (step !== "start") root.querySelector("main.login h1")?.focus({ preventScroll: true });
+  root.querySelector("main.login h1")?.focus({ preventScroll: true });
 }
 
 // Lar nye besøkende prøve hele appen lokalt som både barn og forelder uten å lage konto først.

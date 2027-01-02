@@ -21,15 +21,61 @@ try {
   });
   for (const [step, role] of [["adult", "forelder"], ["child", "barn"]]) {
     await login.goto(origin);
-    await login.locator('[data-step="' + step + '"]').click();
+    await login.locator('.role-choice [data-step="' + step + '"]').click();
     await login.getByRole("heading", { name: "Logg inn som " + role }).waitFor();
+    assert.equal(await login.evaluate(() => document.activeElement?.tagName), "H1");
   }
   await login.goto(origin);
+  // Eksempeluken på forsiden: bare godkjente oppgaver teller, og tilstanden er isolert fra localStorage.
+  const storageBefore = await login.evaluate(() => JSON.stringify(localStorage));
+  assert.equal(await login.locator(".sample-money").textContent(), "120 av 160 kr");
+  await login.locator('[data-action="sample-task"][data-id="klaer"]').click();
+  assert.equal(await login.locator(".sample-money").textContent(), "120 av 160 kr");
+  await login.getByText("Venter på godkjenning").first().waitFor();
+  await login.locator('[data-action="sample-role"][data-role="parent"]').click();
+  await login.locator('[data-action="sample-task"][data-id="klaer"]').click();
+  assert.equal(await login.locator(".sample-money").textContent(), "160 av 160 kr");
+  assert.equal(await login.evaluate(() => JSON.stringify(localStorage)), storageBefore);
+  await login.locator('[data-action="scroll-about"]').click();
+  assert.equal(await login.evaluate(() => document.activeElement?.id), "about-title");
+
+  // Foreldreinnlogging: tom e-post gir feilmelding og ugyldig-markering, tilbake flytter fokus til h1.
+  await login.locator(".landing-cta").click();
+  await login.getByRole("heading", { name: "Logg inn som forelder" }).waitFor();
+  await login.locator('#login-email').focus();
+  await login.keyboard.press("Enter");
+  await login.locator('#login-email-error').waitFor({ state: "visible" });
+  await login.locator('.login-back').click();
+  await login.locator(".login-start").waitFor();
+  assert.equal(await login.evaluate(() => document.activeElement?.tagName), "H1");
+
   await login.locator('[data-action="try-demo"]').click();
   await login.getByText("Prøvemodus", { exact: true }).waitFor();
   await login.locator('[data-action="exit-demo"]').click();
   await login.locator('[data-action="try-demo"]').waitFor();
   await login.context().close();
+
+  // Barneinngang med codeLogin: true (Vis kode til en voksen, Jeg har fått en kode, Logg inn med e-post).
+  const childLogin = await browser.newPage({ ...mobile, serviceWorkers: "block" });
+  childLogin.on("pageerror", error => errors.push(error.message));
+  childLogin.setDefaultTimeout(5000);
+  await childLogin.route("**/*", route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname !== "/js/config.js") return route.continue();
+    return route.fulfill({ contentType: "text/javascript",
+      body: 'window.KRYSSAV_CONFIG = {supabaseUrl:"https://test.supabase.co",supabaseAnonKey:"demo",codeLogin:true};' });
+  });
+  await childLogin.goto(origin);
+  await childLogin.locator('.role-choice [data-step="child"]').click();
+  await childLogin.getByRole("heading", { name: "Hei! Er du klar?" }).waitFor();
+  await childLogin.locator(".child-code-details > summary").click();
+  await childLogin.locator('[data-form="join-code"] input[name="code"]').waitFor({ state: "visible" });
+  await childLogin.locator('[data-step="child-email"]').click();
+  await childLogin.getByRole("heading", { name: "Logg inn som barn" }).waitFor();
+  await childLogin.locator(".login-back").click();
+  await childLogin.getByRole("heading", { name: "Hei! Er du klar?" }).waitFor();
+  await childLogin.context().close();
 
   // Start med et annet cachenavn. Bytt til den faktiske workeren etter lagring.
   const worker = files.get("/sw.js");

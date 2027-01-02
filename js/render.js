@@ -5,7 +5,7 @@ import {
 } from "./account-view.js";
 import { dressingRoom, birdGoalCard } from "./wardrobe-view.js";
 export { escapeHtml } from "./view-helpers.js";
-export { resendLabel, inviteMessage, pairingDigits, starterPackPreviewMarkup, starterPackSummaryText } from "./account-view.js";
+export { resendLabel, inviteMessage, pairingDigits, starterPackPreviewMarkup, starterPackSummaryText, initialSampleWeek, sampleWeekSummary, toggleSampleTask } from "./account-view.js";
 import { birdMarkup, birdTricks, flameMarkup } from "./bird.js";
 import {
   addDays,
